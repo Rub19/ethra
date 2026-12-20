@@ -1,7 +1,10 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Motion, Act, Api, Chevron, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Card, Reveal, Page, Notice, PageHead, Opt } from "theme.slint";
 import { Data, SearchOpt, ShareData, OvWidget, OvAlert, GameCard } from "data.slint";
-import { ProfilePage, MatchPageView, TierListView, ChampionsView, BuildsView, LiveView, OverlaysView, ShareCard, OvWidgetView, OvAlertView, OvSkillView, OvPanel } from "pages_lol.slint";
+import { OnboardView } from "onboard.slint";
+import { WrapView, WrapShareWindow } from "wrapped.slint";
+export { WrapShareWindow }
+import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePage, MatchPageView, TierListView, ChampionsView, BuildsView, LiveView, OverlaysView, ShareCard, OvWidgetView, OvAlertView, OvSkillView, OvPanel } from "pages_lol.slint";
 import { VProfileView, VMatchView, VLiveView, VAgentsView } from "pages_valo.slint";
 import { SettingsView, TftDecksView, TftProfileView } from "pages_misc.slint";
 
@@ -93,7 +96,7 @@ component Header {
         ti.clear-focus();
     }
     Rectangle {
-        background: Theme.bg;
+        background: #0a090d;
         TouchArea {
             pointer-event(e) => {
                 if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
@@ -102,13 +105,8 @@ component Header {
             }
             double-clicked => { Act.act("win-max"); }
         }
-        Rectangle {
-            y: parent.height - 1px;
-            height: 1px;
-            background: #ffffff0f;
-        }
         HorizontalLayout {
-            padding-left: 16px;
+            padding-left: 8px;
             spacing: 6px;
             VerticalLayout {
                 alignment: center;
@@ -135,132 +133,179 @@ component Header {
                     }
                 }
             }
-            HorizontalLayout {
-                spacing: 8px;
+            VerticalLayout {
+                alignment: center;
                 horizontal-stretch: 0;
-                padding-left: 6px;
-                padding-right: 10px;
-                if Theme.win-w > 1200px: VerticalLayout {
-                    alignment: center;
-                    Image {
-                        width: 24px;
-                        height: 24px;
-                        source: @image-url("../assets/logo-128.png");
-                        image-fit: contain;
+                Rectangle {
+                    height: 34px;
+                    border-radius: 10px;
+                    background: #ffffff08;
+                    border-width: 1px;
+                    border-color: #ffffff10;
+                    HorizontalLayout {
+                        padding-left: 2px;
+                        padding-right: 2px;
+                for b[i] in [{ en: Data.can-back, key: "back", p: "M9 2.5 4.5 7 9 11.5" }, { en: Data.can-fwd, key: "fwd", p: "M5 2.5 9.5 7 5 11.5" }]: VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 30px;
+                                height: 30px;
+                                border-radius: 9px;
+                                background: hb.hover ? #ffffff0f : transparent;
+                                opacity: b.en ? 1 : 0.3;
+                                transform-scale: hb.down && !Motion.reduced ? 0.94 : 1;
+                                animate transform-scale { duration: Motion.xfast; }
+                                animate background { duration: Motion.xfast; }
+                                hb := Press {
+                                    enabled: b.en;
+                                    ring-radius: 9px;
+                                    clicked => { Act.act(b.key); }
+                                }
+                                Path {
+                                    width: 14px;
+                                    height: 14px;
+                                    viewbox-width: 14;
+                                    viewbox-height: 14;
+                                    commands: b.p;
+                                    stroke: hb.hover ? Theme.text : Theme.muted;
+                                    stroke-width: 1.8px;
+                                    stroke-line-cap: round;
+                                    fill: transparent;
+                                }
+                            }
+                        }
                     }
                 }
-                if Theme.win-w > 1200px: Text {
-                    text: "Kairo";
-                    font-family: Theme.num;
-                    font-weight: 700;
-                    font-size: 21px;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                }
             }
-            HorizontalLayout {
-                spacing: 2px;
-                horizontal-stretch: 0;
-                padding-right: 10px;
-                for b[i] in [{ en: Data.can-back, key: "back", p: "M9 2.5 4.5 7 9 11.5" }, { en: Data.can-fwd, key: "fwd", p: "M5 2.5 9.5 7 5 11.5" }]: VerticalLayout {
+            strip := HorizontalLayout {
+                horizontal-stretch: 1;
+                min-width: 60px;
+                spacing: 4px;
+                padding-left: 4px;
+                property <length> tab-w: clamp((Theme.win-w - clamp(Theme.win-w * 0.2, 170px, 270px) - 420px) / max(1, Data.top-tabs.length) - 4px, 70px, 210px);
+                for t[i] in Data.top-tabs: VerticalLayout {
                     alignment: center;
+                    horizontal-stretch: 0;
+                    Rectangle {
+                        width: strip.tab-w;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: t.on ? Theme.bg : tp.hover ? #ffffff0a : transparent;
+                        border-width: t.on ? 1px : 0px;
+                        border-color: #ffffff12;
+                        animate background { duration: Motion.xfast; }
+                        tp := Press {
+                            ring-radius: 10px;
+                            clicked => { Act.act("tab:" + i); }
+                        }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 4px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+                                if t.pic != "": Pic {
+                                    url: t.pic;
+                                    width: 18px;
+                                    height: 18px;
+                                    radius: 5px;
+                                }
+                                if t.pic == "": Path {
+                                    width: 15px;
+                                    height: 15px;
+                                    viewbox-width: 16;
+                                    viewbox-height: 16;
+                                    commands: t.path;
+                                    stroke: t.on ? Theme.accent : Theme.muted;
+                                    stroke-width: 1.5px;
+                                    stroke-line-cap: round;
+                                    stroke-line-join: round;
+                                    fill: transparent;
+                                }
+                            }
+                            Text {
+                                text: t.title;
+                                font-size: 13px;
+                                font-weight: t.on ? 600 : 500;
+                                color: t.on || tp.hover ? Theme.text : Theme.muted;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+                                Rectangle {
+                                    width: 22px;
+                                    height: 22px;
+                                    border-radius: 6px;
+                                    opacity: t.on || tp.hover || cx.hover ? 1 : 0;
+                                    background: cx.hover ? #ffffff14 : transparent;
+                                    animate opacity, background { duration: Motion.xfast; }
+                                    cx := Press {
+                                        ring-radius: 6px;
+                                        clicked => { Act.act("tab-close:" + i); }
+                                    }
+                                    Path {
+                                        width: 8px;
+                                        height: 8px;
+                                        viewbox-width: 10;
+                                        viewbox-height: 10;
+                                        commands: "M1 1l8 8M9 1l-8 8";
+                                        stroke: cx.hover ? Theme.text : Theme.muted;
+                                        stroke-width: 1.4px;
+                                        stroke-line-cap: round;
+                                        fill: transparent;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
                     Rectangle {
                         width: 30px;
                         height: 30px;
                         border-radius: 9px;
-                        background: hb.hover ? #ffffff0f : transparent;
-                        opacity: b.en ? 1 : 0.3;
-                        transform-scale: hb.down && !Motion.reduced ? 0.94 : 1;
-                        animate transform-scale { duration: Motion.xfast; }
+                        background: np.hover ? #ffffff0f : transparent;
                         animate background { duration: Motion.xfast; }
-                        hb := Press {
-                            enabled: b.en;
+                        np := Press {
                             ring-radius: 9px;
-                            clicked => { Act.act(b.key); }
+                            clicked => { Act.act("tab-new"); }
                         }
                         Path {
-                            width: 14px;
-                            height: 14px;
-                            viewbox-width: 14;
-                            viewbox-height: 14;
-                            commands: b.p;
-                            stroke: hb.hover ? Theme.text : Theme.muted;
-                            stroke-width: 1.8px;
+                            width: 12px;
+                            height: 12px;
+                            viewbox-width: 12;
+                            viewbox-height: 12;
+                            commands: "M6 1v10M1 6h10";
+                            stroke: np.hover ? Theme.text : Theme.muted;
+                            stroke-width: 1.5px;
                             stroke-line-cap: round;
                             fill: transparent;
                         }
                     }
                 }
-            }
-            nav := HorizontalLayout {
-                spacing: 2px;
-                horizontal-stretch: 0;
-                property <length> pad: Theme.win-w > 1280px ? 12px : Theme.win-w > 1200px ? 9px : 7px;
-                for t in Data.tabs: Rectangle {
-                    min-width: tl.preferred-width + 2 * nav.pad + (t.sub != "" ? 13px : 0px);
-                    tp := Press {
-                        ring-radius: 10px;
-                        clicked => { Act.act(t.key); }
-                    }
-                    HorizontalLayout {
-                        alignment: center;
-                        spacing: 6px;
-                        tl := Text {
-                            text: t.label;
-                            font-weight: 600;
-                            font-size: 14.5px;
-                            color: t.on || tp.hover ? Theme.text : Theme.muted;
-                            vertical-alignment: center;
-                            animate color { duration: Motion.fast; }
-                        }
-                        if t.sub != "": VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 7px;
-                                height: 7px;
-                                border-radius: 4px;
-                                background: Theme.teal;
-                                property <bool> dim;
-                                opacity: dim ? 0.3 : 1;
-                                animate opacity { duration: Motion.reduced ? 0ms : 800ms; easing: ease-in-out; }
-                                Timer {
-                                    interval: 800ms;
-                                    running: !Motion.reduced;
-                                    triggered => { parent.dim = !parent.dim; }
-                                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    min-width: 10px;
+                    TouchArea {
+                        pointer-event(e) => {
+                            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                                Act.act("drag");
                             }
                         }
+                        double-clicked => { Act.act("win-max"); }
                     }
-                    Rectangle {
-                        y: parent.height - 2px;
-                        x: nav.pad;
-                        width: parent.width - 2 * nav.pad;
-                        height: 2px;
-                        border-radius: 2px;
-                        background: Theme.accent;
-                        opacity: t.on ? 1 : 0;
-                        transform-scale-x: t.on || Motion.still ? 1 : 0.4;
-                        animate opacity { duration: Motion.fast; }
-                        animate transform-scale-x { duration: Motion.slow; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                    }
-                }
-            }
-            Rectangle {
-                horizontal-stretch: 1;
-                min-width: 10px;
-                TouchArea {
-                    pointer-event(e) => {
-                        if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
-                            Act.act("drag");
-                        }
-                    }
-                    double-clicked => { Act.act("win-max"); }
                 }
             }
             if !Data.searchable: Rectangle { width: 0px; }
             sb := VerticalLayout {
                 alignment: center;
-                width: Data.searchable ? clamp(Theme.win-w - 1180px, 120px, 340px) : 0px;
+                width: Data.searchable ? clamp(Theme.win-w * 0.2, 170px, 270px) : 0px;
                 visible: Data.searchable;
                 Rectangle {
                     height: 38px;
@@ -315,20 +360,24 @@ component Header {
                                 overflow: elide;
                             }
                         }
-                        if Theme.win-w > 1500px: VerticalLayout {
-                            alignment: center;
+                        if Theme.win-w > 1050px: HorizontalLayout {
+                            spacing: 3px;
                             horizontal-stretch: 0;
-                            Rectangle {
-                                width: 42px;
-                                height: 20px;
-                                border-radius: 6px;
-                                border-width: 1px;
-                                border-color: #ffffff1a;
-                                Text {
-                                    text: "Ctrl K";
-                                    font-family: Theme.num;
-                                    font-size: 11.5px;
-                                    color: Theme.muted;
+                            for k in ["Ctrl", "K"]: VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: kt.preferred-width + 10px;
+                                    height: 19px;
+                                    border-radius: 5px;
+                                    background: #ffffff0d;
+                                    border-width: 1px;
+                                    border-color: #ffffff1a;
+                                    kt := Text {
+                                        text: k;
+                                        font-family: Theme.num;
+                                        font-size: 11px;
+                                        color: Theme.muted;
+                                    }
                                 }
                             }
                         }
@@ -336,41 +385,56 @@ component Header {
                 }
             }
             HorizontalLayout {
-                padding-left: 14px;
+                spacing: 2px;
                 horizontal-stretch: 0;
-                if Data.has-account: VerticalLayout {
+                if Data.fav-show: VerticalLayout {
                     alignment: center;
                     Rectangle {
-                        min-width: ac.preferred-width;
-                        height: 34px;
-                        border-radius: 5px;
-                        background: Theme.panel2;
-                        ap := Press {
-                            ring-radius: 5px;
-                            clicked => { root.account = !root.account; }
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 9px;
+                        background: fb.hover ? #ffffff0f : transparent;
+                        animate background { duration: Motion.xfast; }
+                        fb := Press {
+                            ring-radius: 9px;
+                            clicked => { Act.act("fav-here"); }
                         }
-                        ac := HorizontalLayout {
-                            padding-left: 4px;
-                            padding-right: 8px;
-                            spacing: 8px;
+                        Path {
+                            width: 15px;
+                            height: 15px;
+                            viewbox-width: 16;
+                            viewbox-height: 16;
+                            commands: "M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4L2.2 6.3l4-.6z";
+                            stroke: Data.fav-on ? Theme.accent : fb.hover ? Theme.text : Theme.muted;
+                            fill: Data.fav-on ? Theme.accent : transparent;
+                            stroke-width: 1.5px;
+                            stroke-line-join: round;
+                            animate fill { duration: Motion.fast; }
+                        }
+                    }
+                }
                             VerticalLayout {
-                                alignment: center;
-                                Pic {
-                                    url: Data.acc-avatar;
-                                    width: 26px;
-                                    height: 26px;
-                                    radius: 13px;
-                                }
-                            }
-                            if Theme.win-w > 1200px: HorizontalLayout {
-                                spacing: 4px;
-                                T { text: Data.acc-name; font-weight: 600; font-size: 13.5px; max-width: 120px; }
-                                Small { text: "#" + Data.acc-tag; font-size: 13.5px; }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                Chevron { }
-                            }
+                    alignment: center;
+                    Rectangle {
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 9px;
+                        background: xb.hover ? #ffffff0f : transparent;
+                        animate background { duration: Motion.xfast; }
+                        xb := Press {
+                            ring-radius: 9px;
+                            clicked => { Act.act("xmas-toggle"); }
+                        }
+                        Path {
+                            width: 15px;
+                            height: 15px;
+                            viewbox-width: 16;
+                            viewbox-height: 16;
+                            commands: "M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5M6.3 2.6 8 4.2l1.7-1.6M6.3 13.4 8 11.8l1.7 1.6";
+                            stroke: Data.xmas ? #9fd8ff : xb.hover ? Theme.text : Theme.muted;
+                            stroke-width: 1.4px;
+                            stroke-line-cap: round;
+                            fill: transparent;
                         }
                     }
                 }
@@ -749,6 +813,191 @@ component AvatarPicker inherits Rectangle {
     }
 }
 
+component NavItem inherits Rectangle {
+    in property <string> key;
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> on;
+    in property <bool> live;
+    in property <bool> slim;
+    height: 38px;
+    border-radius: 10px;
+    background: root.on ? Theme.accent.transparentize(0.86) : np.hover ? #ffffff0a : transparent;
+    animate background { duration: Motion.xfast; }
+    np := Press {
+        ring-radius: 10px;
+        clicked => { Act.act(root.key); }
+    }
+    Rectangle {
+        x: -10px;
+        y: 9px;
+        width: 3px;
+        height: 20px;
+        border-radius: 2px;
+        background: Theme.accent;
+        opacity: root.on ? 1 : 0;
+        animate opacity { duration: Motion.fast; }
+    }
+    HorizontalLayout {
+        padding-left: root.slim ? 0px : 12px;
+        padding-right: 10px;
+        spacing: 12px;
+        alignment: root.slim ? center : start;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 17px;
+                height: 17px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: root.icon;
+                stroke: root.on ? Theme.accent : np.hover ? Theme.text : Theme.muted;
+                stroke-width: 1.5px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+                fill: transparent;
+                animate stroke { duration: Motion.fast; }
+            }
+        }
+        if !root.slim: Text {
+            text: root.label;
+            font-weight: 600;
+            font-size: 14px;
+            color: root.on || np.hover ? Theme.text : Theme.muted;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            animate color { duration: Motion.fast; }
+        }
+        if root.live: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 4px;
+                background: Theme.accent;
+                property <bool> dim;
+                opacity: dim ? 0.3 : 1;
+                animate opacity { duration: Motion.reduced ? 0ms : 800ms; easing: ease-in-out; }
+                Timer {
+                    interval: 800ms;
+                    running: !Motion.reduced;
+                    triggered => { parent.dim = !parent.dim; }
+                }
+            }
+        }
+    }
+}
+
+component Sidebar inherits Rectangle {
+    in property <bool> slim;
+    in-out property <bool> account;
+    background: #0a090d;
+    TouchArea {
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                Act.act("drag");
+            }
+        }
+    }
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 16px;
+        padding-bottom: 14px;
+        spacing: 2px;
+        HorizontalLayout {
+            padding-left: root.slim ? 0px : 10px;
+            padding-bottom: 18px;
+            spacing: 10px;
+            alignment: root.slim ? center : start;
+            Image {
+                width: 28px;
+                height: 28px;
+                source: @image-url("../assets/logo-128.png");
+                image-fit: contain;
+            }
+            if !root.slim: Text {
+                text: "Kairo";
+                font-weight: 800;
+                font-size: 19px;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+        }
+        for t in Data.tabs: VerticalLayout {
+            if t.key == "sep": Rectangle {
+                height: 17px;
+                Rectangle {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    height: 1px;
+                    background: #ffffff0d;
+                }
+            }
+            if t.key != "sep": NavItem {
+                key: t.key;
+                label: t.label;
+                icon: t.icon;
+                on: t.on;
+                live: t.sub != "";
+                slim: root.slim;
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+        NavItem {
+            key: "go:reglages";
+            label: "Réglages";
+            icon: "M8 10.2a2.2 2.2 0 1 0 0-4.4a2.2 2.2 0 1 0 0 4.4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
+            on: Data.view == "reglages";
+            slim: root.slim;
+        }
+        Rectangle {
+            height: 13px;
+            Rectangle {
+                y: 6px;
+                height: 1px;
+                background: #ffffff0d;
+            }
+        }
+        if Data.has-account: Rectangle {
+            height: 50px;
+            border-radius: 12px;
+            background: ap.hover || root.account ? #ffffff0a : transparent;
+            animate background { duration: Motion.xfast; }
+            ap := Press {
+                ring-radius: 12px;
+                clicked => { root.account = !root.account; }
+            }
+            HorizontalLayout {
+                padding-left: root.slim ? 0px : 8px;
+                padding-right: 8px;
+                spacing: 10px;
+                alignment: root.slim ? center : start;
+                VerticalLayout {
+                    alignment: center;
+                    Pic {
+                        url: Data.acc-avatar;
+                        width: 34px;
+                        height: 34px;
+                        radius: 17px;
+                    }
+                }
+                if !root.slim: VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    T { text: Data.acc-name; font-weight: 700; font-size: 14px; overflow: elide; }
+                    Small { text: "#" + Data.acc-tag; font-size: 12.5px; }
+                }
+                if !root.slim: VerticalLayout {
+                    alignment: center;
+                    Chevron { transform-rotation: root.account ? 0deg : 180deg; }
+                }
+            }
+        }
+    }
+}
+
 component Bar2 {
     in property <float> value;
     height: 6px;
@@ -759,7 +1008,7 @@ component Bar2 {
             x: 0px;
             width: parent.width * max(0.04, root.value);
             border-radius: 3px;
-            background: #2fd3b5;
+            background: #5fd4a8;
             animate width { duration: Motion.normal; }
         }
     }
@@ -785,7 +1034,7 @@ component UpdateCorner inherits Rectangle {
                             width: 10px;
                             height: 10px;
                             border-radius: 5px;
-                            background: Data.update.error ? Theme.loss : #2fd3b5;
+                            background: Data.update.error ? Theme.loss : #5fd4a8;
                         }
                     }
                     VerticalLayout {
@@ -847,13 +1096,179 @@ export component MiniWindow inherits Window {
 
 export component ShareWindow inherits Window {
     no-frame: true;
-    background: #0e1220;
+    background: #0d0c10;
     width: 1100px;
     height: 400px;
     in property <ShareData> share;
     ShareCard {
         s: root.share;
         capture: true;
+    }
+}
+
+component Snow inherits Rectangle {
+    property <float> t: Motion.reduced ? 0 : animation-tick() / 1ms;
+    for i in 34: Rectangle {
+        property <float> speed: 0.012 + mod(i * 7, 5) * 0.004;
+        property <float> fy: mod(root.t * speed + i * 211, 1000) / 1000;
+        property <length> size: 2px + mod(i * 3, 4) * 1px;
+        x: (mod(i * 137 + 40, 1000) / 1000) * root.width + 14px * sin(root.t * 0.03deg + i * 40deg);
+        y: fy * (root.height + 20px) - 10px;
+        width: size;
+        height: size;
+        border-radius: size / 2;
+        background: #ffffff;
+        opacity: (0.18 + mod(i * 5, 4) * 0.08) * min(1, (1 - fy) * 4);
+    }
+}
+
+component Garland inherits Rectangle {
+    property <float> t: Motion.reduced ? 0 : animation-tick() / 1ms;
+    property <int> n: ceil(root.width / 96px);
+    for i in root.n: Rectangle {
+        x: i * 96px;
+        y: 0px;
+        width: 96px;
+        height: root.height;
+        Path {
+            x: 0px;
+            y: 0px;
+            width: 96px;
+            height: 16px;
+            viewbox-width: 96;
+            viewbox-height: 16;
+            commands: "M0 2Q48 14 96 2";
+            stroke: #6b5a4e;
+            stroke-width: 1.2px;
+            fill: transparent;
+        }
+        for b[j] in [{ px: 24px, py: 6.5px }, { px: 48px, py: 8px }, { px: 72px, py: 6.5px }]: Rectangle {
+            property <int> k: i * 3 + j;
+            property <color> c: mod(k, 4) == 0 ? #ff5a5a : mod(k, 4) == 1 ? #ffd36b : mod(k, 4) == 2 ? #6bd6ff : #8dff8a;
+            x: b.px - 3px;
+            y: b.py;
+            width: 6px;
+            height: 8px;
+            border-radius: 3px;
+            background: c;
+            opacity: 0.55 + 0.45 * abs(sin(root.t * 0.09deg + k * 67deg));
+            drop-shadow-blur: 6px;
+            drop-shadow-color: c.transparentize(0.3);
+        }
+    }
+}
+
+component Welcome inherits Rectangle {
+    property <bool> shown;
+    init => { shown = true; }
+    background: #0a090d;
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: Motion.slow; easing: ease-out; }
+    TouchArea { }
+    Rectangle {
+        clip: true;
+        Pic {
+            url: Data.welcome.splash;
+            width: parent.width * (root.shown ? 1 : 1.06);
+            height: parent.height * (root.shown ? 1 : 1.06);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            animate width, height { duration: 2400ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        }
+    }
+    Rectangle {
+        background: @linear-gradient(180deg, #0a090d00 0%, #0a090d33 40%, #0a090dee 78%, #0a090d 100%);
+    }
+    VerticalLayout {
+        alignment: end;
+        padding-bottom: root.height * 0.12;
+        spacing: 10px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 92px;
+                height: 92px;
+                border-radius: 22px;
+                border-width: 2px;
+                border-color: Theme.accent;
+                clip: true;
+                background: Theme.panel2;
+                Pic { url: Data.welcome.icon; }
+            }
+        }
+        Text {
+            text: "Bienvenue sur Kairo";
+            horizontal-alignment: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: Theme.accent;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            Text {
+                text: Data.welcome.name;
+                font-size: 56px;
+                font-weight: 800;
+                color: #f3eee8;
+            }
+            Text {
+                text: Data.welcome.tag;
+                font-size: 26px;
+                color: #9d95a3;
+                vertical-alignment: bottom;
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 14px;
+            if Data.welcome.ranked: Pic {
+                url: Data.welcome.emblem;
+                width: 56px;
+                height: 56px;
+                fit: contain;
+            }
+            Text {
+                text: Data.welcome.rank;
+                font-size: 26px;
+                font-weight: 800;
+                color: Data.welcome.color;
+                vertical-alignment: center;
+            }
+            if Data.welcome.lp != "": Text {
+                text: Data.welcome.lp + " LP";
+                font-size: 22px;
+                font-weight: 700;
+                color: #f3eee8;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 18px;
+            Primary {
+                label: "Entrer dans Kairo";
+                clicked => { Act.act("welcome-close"); }
+            }
+        }
+    }
+    TouchArea {
+        y: 0px;
+        height: 44px;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                Act.act("drag");
+            }
+        }
+    }
+    if Data.welcome.champ != "": HorizontalLayout {
+        x: 26px;
+        y: root.height - 40px;
+        width: self.preferred-width;
+        height: 20px;
+        spacing: 8px;
+        Text { text: Data.welcome.champ; font-size: 12.5px; font-weight: 700; color: #f3eee8; }
+        Text { text: Data.welcome.points; font-size: 12.5px; color: #9d95a3; }
     }
 }
 
@@ -866,20 +1281,21 @@ export component AppWindow inherits Window {
     min-height: 640px;
     preferred-width: 1360px;
     preferred-height: 860px;
-    default-font-family: "Barlow";
+    default-font-family: "Sora";
     default-font-size: 15px;
     forward-focus: root-scope;
     in-out property <bool> gmenu;
     in-out property <bool> gsticky;
     in-out property <bool> account;
+    property <length> sw: root.width < 1180px ? 72px : 224px;
     public function focus-search() {
         head.focus-search();
     }
     public function restore-focus() {
         root-scope.focus();
     }
-    init => { Theme.win-w = root.width; }
-    changed width => { Theme.win-w = root.width; }
+    init => { Theme.win-w = root.width - root.sw - 10px; }
+    changed width => { Theme.win-w = root.width - root.sw - 10px; }
     root-scope := FocusScope {
         capture-key-pressed(e) => {
             if (e.modifiers.control && (e.text == "k" || e.text == "K")) {
@@ -890,6 +1306,18 @@ export component AppWindow inherits Window {
             if (e.modifiers.control && (e.text == "1" || e.text == "2" || e.text == "3")) {
                 Act.act("kbd");
                 Act.act("game:" + (e.text == "1" ? "lol" : e.text == "2" ? "valo" : "tft"));
+                return accept;
+            }
+            if (e.modifiers.control && (e.text == "t" || e.text == "T")) {
+                Act.act("tab-new");
+                return accept;
+            }
+            if (e.modifiers.control && (e.text == "w" || e.text == "W")) {
+                Act.act("tab-close-current");
+                return accept;
+            }
+            if (e.modifiers.control && e.text == Key.Tab) {
+                Act.act(e.modifiers.shift ? "tab-prev" : "tab-next");
                 return accept;
             }
             if (e.modifiers.alt && e.text == Key.LeftArrow) {
@@ -921,10 +1349,31 @@ export component AppWindow inherits Window {
             }
             return reject;
         }
-        VerticalLayout {
-            Rectangle { height: 60px; }
+        Rectangle { background: #0a090d; }
+        side := Sidebar {
+            x: 0px;
+            y: 0px;
+            width: root.sw;
+            height: root.height;
+            slim: root.sw < 100px;
+            account <=> root.account;
+        }
+        Rectangle {
+            x: root.sw;
+            y: 60px;
+            width: root.width - root.sw - 10px;
+            height: root.height - 70px;
+            border-radius: 16px;
+            border-width: 1px;
+            border-color: #ffffff0f;
+            background: Theme.bg;
+            clip: true;
             main := Rectangle {
-                vertical-stretch: 1;
+                if Data.view == "accueil": HomeView { width: 100%; height: 100%; }
+                if Data.view == "matchups": MatchupsView { width: 100%; height: 100%; }
+                if Data.view == "favoris": FavsView { width: 100%; height: 100%; }
+                if Data.view == "clips": ClipsView { width: 100%; height: 100%; }
+                if Data.view == "collection": CollectionView { width: 100%; height: 100%; }
                 if Data.view == "profil": ProfilePage { width: 100%; height: 100%; }
                 if Data.view == "match": MatchPageView { width: 100%; height: 100%; }
                 if Data.view == "tierlist": TierListView { width: 100%; height: 100%; }
@@ -940,6 +1389,16 @@ export component AppWindow inherits Window {
                 if Data.view == "t-profil": TftProfileView { width: 100%; height: 100%; }
                 if Data.view == "t-decks": TftDecksView { width: 100%; height: 100%; }
             }
+            if Data.xmas: Snow {
+                width: 100%;
+                height: 100%;
+            }
+        }
+        if Data.xmas: Garland {
+            x: root.sw + 14px;
+            y: 56px;
+            width: root.width - root.sw - 38px;
+            height: 20px;
         }
         if root.gsticky || root.account || Data.search-open: TouchArea {
             y: 60px;
@@ -952,9 +1411,9 @@ export component AppWindow inherits Window {
             }
         }
         head := Header {
-            x: 0px;
+            x: root.sw;
             y: 0px;
-            width: root.width;
+            width: root.width - root.sw;
             height: 60px;
             gmenu: root.gmenu;
             account <=> root.account;
@@ -964,7 +1423,7 @@ export component AppWindow inherits Window {
             }
         }
         gm := GameMenu {
-            x: 10px;
+            x: root.sw + 4px;
             y: 52px;
             width: 620px;
             height: 346px;
@@ -978,8 +1437,8 @@ export component AppWindow inherits Window {
             open: Data.search-open;
         }
         if root.account: AccountMenu {
-            x: root.width - 300px;
-            y: 56px;
+            x: 12px;
+            y: root.height - 392px;
             width: 260px;
             height: 322px;
             closed => { root.account = false; }
@@ -1066,6 +1525,20 @@ export component AppWindow inherits Window {
             width: 372px;
             height: 190px;
         }
+        if Data.wrap.show: WrapView {
+            width: root.width;
+            height: root.height;
+            w: Data.wrap;
+        }
+        if Data.onboard.show: OnboardView {
+            width: root.width;
+            height: root.height;
+            d: Data.onboard;
+        }
+        if Data.welcome.show: Welcome {
+            width: root.width;
+            height: root.height;
+        }
         for e in [
             { x: 0px, y: 0px, w: 6px, h: root.height, c: MouseCursor.ew-resize, k: "resize:w" },
             { x: root.width - 6px, y: 40px, w: 6px, h: root.height - 40px, c: MouseCursor.ew-resize, k: "resize:e" },
@@ -1094,7 +1567,7 @@ export component OverlayWindow inherits Window {
     no-frame: true;
     background: transparent;
     always-on-top: true;
-    default-font-family: "Barlow";
+    default-font-family: "Sora";
     in property <[OvWidget]> widgets;
     in property <[OvAlert]> alerts;
     in property <bool> skill-show;

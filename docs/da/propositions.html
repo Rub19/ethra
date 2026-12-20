@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kairo : trois directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=Chakra+Petch:wght@500;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#08080a;color:#e9e9ee;font:15px/1.45 system-ui,sans-serif;padding:40px 32px 64px}
+h1{font-size:26px;font-weight:700;margin-bottom:6px}
+.lead{color:#9a9aa6;max-width:760px;margin-bottom:36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:24px}
+.dir{border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:20px;border:1px solid #ffffff12}
+.head{display:flex;gap:18px;align-items:center}
+.head svg{width:84px;height:84px;flex:none}
+.tag{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+.name{font-size:30px;font-weight:800;line-height:1.1}
+.why{font-size:14px;opacity:.75}
+.sw{display:flex;gap:8px}
+.sw div{flex:1;height:54px;border-radius:10px;display:flex;align-items:flex-end;padding:6px 7px;font-size:10.5px;font-family:ui-monospace,monospace}
+.app{border-radius:14px;overflow:hidden;display:grid;grid-template-columns:110px minmax(0,1fr);min-height:250px}
+.side{padding:14px 10px;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.side .brand{display:flex;gap:7px;align-items:center;font-weight:800;font-size:15px;margin-bottom:12px}
+.side .brand svg{width:22px;height:22px}
+.side span{padding:6px 8px;border-radius:8px;opacity:.7}
+.side span.on{opacity:1}
+.main{padding:16px;display:flex;flex-direction:column;gap:10px}
+.card{border-radius:12px;padding:14px;display:flex;align-items:center;gap:14px}
+.emb{width:42px;height:42px;border-radius:50%;flex:none}
+.rk{font-size:22px;font-weight:800}
+.rk small{font-size:12px;opacity:.6;font-weight:600;margin-left:4px}
+.bar{height:5px;border-radius:3px;margin-top:6px;width:110px;overflow:hidden}
+.bar i{display:block;height:100%;width:54%}
+.row{border-radius:10px;padding:9px 12px;display:flex;justify-content:space-between;font-size:12.5px;border-left:3px solid}
+.pill{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:700}
+.note{font-size:13px;opacity:.7}
+</style>
+</head>
+<body>
+<h1>Kairo : trois directions pour la nouvelle DA</h1>
+<p class="lead">Même organisation qu'Invade (barre latérale, cartes, onglets), mais aucune des trois n'utilise leur violet. Chaque direction a son logo, sa palette, sa police et un aperçu de l'accueil. Kairo vient de « kairos » : le bon moment pour agir.</p>
+
+<div class="grid">
+
+<section class="dir" style="background:#0d0c10">
+  <div class="head">
+    <svg viewBox="0 0 100 100"><defs><linearGradient id="a1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc061"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient></defs><rect width="100" height="100" rx="24" fill="#17141c"/><rect x="25" y="20" width="13" height="60" rx="5" fill="url(#a1)"/><path d="M45 50 70 22" stroke="url(#a1)" stroke-width="13" stroke-linecap="round"/><path d="M51 55 74 79" stroke="url(#a1)" stroke-width="13" stroke-linecap="round"/><circle cx="45" cy="50" r="7" fill="#fff4e6"/></svg>
+    <div><div class="tag">Direction A</div><div class="name" style="font-family:Sora">Braise</div><div class="why">Encre chaude et ambre. Le point blanc, c'est l'instant où tout bascule.</div></div>
+  </div>
+  <div class="sw">
+    <div style="background:#0d0c10;border:1px solid #ffffff18;color:#888">#0d0c10</div>
+    <div style="background:#1a1720;color:#999">#1a1720</div>
+    <div style="background:#ff8a3d;color:#2a1000">#ff8a3d</div>
+    <div style="background:#ffc061;color:#2a1800">#ffc061</div>
+    <div style="background:#5fd4a8;color:#07261b">#5fd4a8</div>
+    <div style="background:#ff5470;color:#2a0008">#ff5470</div>
+  </div>
+  <div class="app" style="background:#100e14;font-family:Sora">
+    <div class="side" style="background:#0b0a0e"><div class="brand"><svg viewBox="0 0 100 100"><rect x="25" y="20" width="13" height="60" rx="5" fill="#ff8a3d"/><path d="M45 50 70 22M51 55 74 79" stroke="#ff8a3d" stroke-width="13" stroke-linecap="round"/><circle cx="45" cy="50" r="7" fill="#fff4e6"/></svg>Kairo</div><span class="on" style="background:#ff8a3d1c;color:#ffb06b">Accueil</span><span>Profil</span><span>En direct</span><span>Méta</span><span>Matchups</span></div>
+    <div class="main">
+      <div class="card" style="background:#1a1720"><div class="emb" style="background:radial-gradient(#ffc061,#8a4a12)"></div><div><div class="rk">Or IV<small>4 LP</small></div><div class="bar" style="background:#2b2633"><i style="background:linear-gradient(90deg,#ffc061,#ff6a3d)"></i></div></div><span class="pill" style="margin-left:auto;background:#5fd4a822;color:#5fd4a8">+24 LP</span></div>
+      <div class="row" style="background:#16131b;border-color:#5fd4a8"><span>Solo/Duo · Victoire</span><b>11 / 4 / 8</b></div>
+      <div class="row" style="background:#16131b;border-color:#ff5470"><span>Solo/Duo · Défaite</span><b>9 / 7 / 6</b></div>
+    </div>
+  </div>
+  <p class="note">Police : Sora. Ambiance chaude, lisible, qui ne ressemble à aucun tracker connu.</p>
+</section>
+
+<section class="dir" style="background:#0b0d0c">
+  <div class="head">
+    <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#141816"/><path d="M50 14 81 32v36L50 86 19 68V32z" fill="none" stroke="#c8ff4d" stroke-width="6" stroke-linejoin="round"/><rect x="34" y="31" width="10" height="38" rx="3" fill="#c8ff4d"/><path d="M47 50 64 31M51 53 66 69" stroke="#c8ff4d" stroke-width="10" stroke-linecap="round"/></svg>
+    <div><div class="tag">Direction B</div><div class="name" style="font-family:'Chakra Petch'">Faille</div><div class="why">Graphite et vert acide. Un K dans un hexagone, nerveux et esport.</div></div>
+  </div>
+  <div class="sw">
+    <div style="background:#0b0d0c;border:1px solid #ffffff18;color:#888">#0b0d0c</div>
+    <div style="background:#161a18;color:#999">#161a18</div>
+    <div style="background:#c8ff4d;color:#1a2600">#c8ff4d</div>
+    <div style="background:#4de2ff;color:#00222a">#4de2ff</div>
+    <div style="background:#9cf06a;color:#122600">#9cf06a</div>
+    <div style="background:#ff4d6a;color:#2a0008">#ff4d6a</div>
+  </div>
+  <div class="app" style="background:#0f1211;font-family:'Chakra Petch'">
+    <div class="side" style="background:#0a0c0b"><div class="brand"><svg viewBox="0 0 100 100"><path d="M50 14 81 32v36L50 86 19 68V32z" fill="none" stroke="#c8ff4d" stroke-width="7"/><rect x="34" y="31" width="10" height="38" fill="#c8ff4d"/><path d="M47 50 64 31M51 53 66 69" stroke="#c8ff4d" stroke-width="10" stroke-linecap="round"/></svg>KAIRO</div><span class="on" style="background:#c8ff4d18;color:#c8ff4d">Accueil</span><span>Profil</span><span>En direct</span><span>Méta</span><span>Matchups</span></div>
+    <div class="main">
+      <div class="card" style="background:#161a18"><div class="emb" style="background:radial-gradient(#ffd77a,#6b5212);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0"></div><div><div class="rk">OR IV<small>4 LP</small></div><div class="bar" style="background:#232a26"><i style="background:#c8ff4d"></i></div></div><span class="pill" style="margin-left:auto;background:#c8ff4d1f;color:#c8ff4d">+24 LP</span></div>
+      <div class="row" style="background:#131715;border-color:#4de2ff"><span>Solo/Duo · Victoire</span><b>11 / 4 / 8</b></div>
+      <div class="row" style="background:#131715;border-color:#ff4d6a"><span>Solo/Duo · Défaite</span><b>9 / 7 / 6</b></div>
+    </div>
+  </div>
+  <p class="note">Police : Chakra Petch pour les titres et les chiffres. Très marquée, plus gaming.</p>
+</section>
+
+<section class="dir" style="background:#080d16">
+  <div class="head">
+    <svg viewBox="0 0 100 100"><defs><linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe8ff"/><stop offset="1" stop-color="#3d7bff"/></linearGradient></defs><rect width="100" height="100" rx="24" fill="#0f1828"/><path d="M76 34A30 30 0 1 0 79 58" fill="none" stroke="url(#c1)" stroke-width="10" stroke-linecap="round"/><rect x="34" y="34" width="9" height="32" rx="3" fill="#eaf6ff"/><path d="M46 50 60 36M49 53 61 65" stroke="#eaf6ff" stroke-width="9" stroke-linecap="round"/></svg>
+    <div><div class="tag">Direction C</div><div class="name" style="font-family:Outfit">Givre</div><div class="why">Nuit bleue et bleu glacé. L'anneau ouvert du logo actuel, avec un K dedans.</div></div>
+  </div>
+  <div class="sw">
+    <div style="background:#080d16;border:1px solid #ffffff18;color:#888">#080d16</div>
+    <div style="background:#121b2c;color:#9ab">#121b2c</div>
+    <div style="background:#3d7bff;color:#fff">#3d7bff</div>
+    <div style="background:#9fe8ff;color:#00222e">#9fe8ff</div>
+    <div style="background:#3ee0a8;color:#00261a">#3ee0a8</div>
+    <div style="background:#ff6b81;color:#2a0008">#ff6b81</div>
+  </div>
+  <div class="app" style="background:#0c1320;font-family:Outfit">
+    <div class="side" style="background:#090f1a"><div class="brand"><svg viewBox="0 0 100 100"><path d="M76 34A30 30 0 1 0 79 58" fill="none" stroke="#6fb3ff" stroke-width="11" stroke-linecap="round"/><rect x="34" y="34" width="9" height="32" fill="#eaf6ff"/><path d="M46 50 60 36M49 53 61 65" stroke="#eaf6ff" stroke-width="9" stroke-linecap="round"/></svg>Kairo</div><span class="on" style="background:#3d7bff22;color:#9fd0ff">Accueil</span><span>Profil</span><span>En direct</span><span>Méta</span><span>Matchups</span></div>
+    <div class="main">
+      <div class="card" style="background:#121b2c"><div class="emb" style="background:radial-gradient(#ffd77a,#6b5212)"></div><div><div class="rk">Or IV<small>4 LP</small></div><div class="bar" style="background:#1d2840"><i style="background:linear-gradient(90deg,#9fe8ff,#3d7bff)"></i></div></div><span class="pill" style="margin-left:auto;background:#3ee0a822;color:#3ee0a8">+24 LP</span></div>
+      <div class="row" style="background:#0f1726;border-color:#3d7bff"><span>Solo/Duo · Victoire</span><b>11 / 4 / 8</b></div>
+      <div class="row" style="background:#0f1726;border-color:#ff6b81"><span>Solo/Duo · Défaite</span><b>9 / 7 / 6</b></div>
+    </div>
+  </div>
+  <p class="note">Police : Outfit. La plus proche de l'ambiance d'Invade (froide et douce) tout en restant à Kairo.</p>
+</section>
+
+</div>
+</body>
+</html>

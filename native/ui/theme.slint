@@ -1,8 +1,8 @@
 import { ScrollView } from "std-widgets.slint";
-import "../assets/fonts/Barlow-Regular.ttf";
-import "../assets/fonts/Barlow-Medium.ttf";
-import "../assets/fonts/Barlow-SemiBold.ttf";
-import "../assets/fonts/Barlow-Bold.ttf";
+import "../assets/fonts/Sora-Regular.ttf";
+import "../assets/fonts/Sora-SemiBold.ttf";
+import "../assets/fonts/Sora-Bold.ttf";
+import "../assets/fonts/Sora-ExtraBold.ttf";
 import "../assets/fonts/BarlowSemiCondensed-Medium.ttf";
 import "../assets/fonts/BarlowSemiCondensed-SemiBold.ttf";
 import "../assets/fonts/BarlowSemiCondensed-Bold.ttf";
@@ -30,18 +30,18 @@ export global Motion {
 export global Theme {
     in property <string> game: "lol";
     in-out property <length> win-w: 1360px;
-    out property <color> bg: #0e1220;
-    out property <color> panel: #151a2a;
-    out property <color> panel2: #1c2236;
-    out property <color> line: #262d44;
+    out property <color> bg: #0d0c10;
+    out property <color> panel: #1a1720;
+    out property <color> panel2: #221e29;
+    out property <color> line: #2b2633;
     out property <color> line-soft: #ffffff0e;
-    out property <color> text: #eef0f7;
-    out property <color> muted: #8b93ab;
-    out property <color> teal: #2fd3b5;
-    out property <color> loss: #f0506e;
-    out property <color> bad-soft: #ff6b7d;
-    out property <color> accent: game == "valo" ? #ff4655 : game == "tft" ? #b48cff : #e3b34c;
-    out property <color> on-accent: game == "valo" ? #ffffff : game == "tft" ? #170c2b : #1a1405;
+    out property <color> text: #f3eee8;
+    out property <color> muted: #9d95a3;
+    out property <color> teal: #5fd4a8;
+    out property <color> loss: #ff5470;
+    out property <color> bad-soft: #ff7a8e;
+    out property <color> accent: game == "valo" ? #ff4655 : game == "tft" ? #b48cff : #ff8a3d;
+    out property <color> on-accent: game == "valo" ? #ffffff : game == "tft" ? #170c2b : #2a1000;
     out property <string> num: "Barlow Semi Condensed";
     pure public function tone(t: int) -> color {
         if (t == 1) { return teal; }
@@ -223,7 +223,7 @@ export component Ghost {
         border-radius: 10px;
         border-width: 1px;
         border-color: root.armed ? Theme.loss : p.hover ? Theme.accent : Theme.line;
-        background: #0e1220aa;
+        background: #0d0c10aa;
         opacity: root.enabled ? 1 : 0.45;
         animate border-color { duration: Motion.fast; }
         transform-scale: p.down && !Motion.reduced ? 0.97 : 1;
@@ -435,7 +435,7 @@ export component Switch {
     height: 22px;
     Rectangle {
         border-radius: 11px;
-        background: root.on ? #2fd3b533 : Theme.panel2;
+        background: root.on ? #5fd4a833 : Theme.panel2;
         border-width: 1px;
         border-color: root.on ? Theme.teal : Theme.line;
         animate background, border-color { duration: Motion.fast; easing: cubic-bezier(0.23, 1, 0.32, 1); }

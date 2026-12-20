@@ -1,7 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod clips;
+mod collection;
+mod wrapped;
+mod onboard;
+mod meta_tabs;
+mod match_tabs;
 #[cfg(feature = "e2e")]
 mod e2e;
+mod favs;
+mod tabs;
+mod welcome;
 mod build_data;
 mod history;
 mod hotkey;
@@ -13,6 +22,7 @@ mod opgg;
 mod opgg_parse;
 mod overlay;
 mod page_builds;
+mod page_matchups;
 mod page_misc;
 mod page_profile;
 mod page_valo;
@@ -78,6 +88,27 @@ pub fn good(ok: bool) -> i32 {
     }
 }
 
+pub const HOME: &str = "M2.5 7.2 8 2.5l5.5 4.7V13a.8.8 0 0 1-.8.8H10V10H6v3.8H3.3a.8.8 0 0 1-.8-.8z";
+pub const PROFIL: &str = "M8 8a3 3 0 1 0 0-6a3 3 0 1 0 0 6M2.5 14c.6-2.8 2.8-4.2 5.5-4.2s4.9 1.4 5.5 4.2";
+pub const LIVE: &str = "M8 9.2a1.2 1.2 0 1 0 0-2.4a1.2 1.2 0 1 0 0 2.4M5.2 5a4.2 4.2 0 0 0 0 6M10.8 5a4.2 4.2 0 0 1 0 6M2.9 3a7 7 0 0 0 0 10M13.1 3a7 7 0 0 1 0 10";
+pub const META: &str = "M2 3.5c2-1 4-1 6 0v10c-2-1-4-1-6 0zM8 3.5c2-1 4-1 6 0v10c-2-1-4-1-6 0z";
+pub const CHAMPS: &str = "M3 3l7 7M10 13l3-3M2.5 13.5l2-2M13 3l-7 7M6 13l-3-3M13.5 13.5l-2-2";
+pub const VERSUS: &str = "M2.5 2.5 9 9M2.5 2.5h3M2.5 2.5v3M13.5 2.5 7 9M13.5 2.5h-3M13.5 2.5v3M5 11l-2.5 2.5M11 11l2.5 2.5";
+pub const STAR: &str = "M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4L2.2 6.3l4-.6z";
+pub const CROWN: &str = "M2.5 12.5h11M3 11 2 4.5l3.5 3L8 3l2.5 4.5L14 4.5 13 11z";
+pub const CLIP: &str = "M2 4.5h8.5v7H2zM10.5 7l3.5-2v6l-3.5-2";
+pub const LAYERS: &str = "M8 2 14 5.5 8 9 2 5.5zM2 9.5l6 3.5 6-3.5";
+pub const DECKS: &str = "M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5H9z";
+pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
+
+pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] {
+    match game {
+        "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS)],
+        "valo" => &[("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-agents", "Méta", META)],
+        _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
+    }
+}
+
 pub struct App {
     pub ui: AppWindow,
     pub stack: Vec<String>,
@@ -106,6 +137,9 @@ pub struct App {
     pub update: update::UpdateState,
     pub valo: page_valo::ValoState,
     pub script: Vec<String>,
+    pub here: Option<favs::Fav>,
+    pub tabs: Vec<tabs::Slot>,
+    pub tab: usize,
 }
 
 impl App {
@@ -166,7 +200,7 @@ impl App {
         let home = match g {
             "valo" => "v-profil",
             "tft" => "t-profil",
-            _ => "profil",
+            _ => "accueil",
         };
         let target = saved.unwrap_or_else(|| home.to_string());
         if self.route() == target {
@@ -179,7 +213,7 @@ impl App {
     pub fn refresh_view(&mut self) {
         let page = self.page();
         let route = self.route();
-        let needs_client = self.phase.is_none() && !["reglages", "overlays", "champions", "champion", "tierlist", "v-profil", "v-match", "v-partie", "v-agents", "t-decks", "t-profil"].contains(&page.as_str());
+        let needs_client = self.phase.is_none() && !["reglages", "overlays", "champions", "champion", "tierlist", "matchups", "favoris", "clips", "collection", "v-profil", "v-match", "v-partie", "v-agents", "t-decks", "t-profil"].contains(&page.as_str());
         let needs_valo = self.vself.is_none() && ["v-profil", "v-match", "v-partie"].contains(&page.as_str());
         let mut notice = ("", "");
         let view = if page == "t-profil" && self.phase.is_none() {
@@ -204,6 +238,7 @@ impl App {
         if key != self.key {
             self.key = key;
             self.gen += 1;
+            favs::offer(self, None);
             self.start_view(&view, &route);
             let d = self.data();
             d.set_view(ss(""));
@@ -220,8 +255,13 @@ impl App {
         let arg = |i: usize| parts.get(i).filter(|_| parts[0] == view).map(|s| s.to_string());
         match view {
             "profil" => page_profile::open_profile(self, arg(1)),
+            "accueil" => page_profile::open_profile(self, None),
             "match" => page_profile::open_match(self, arg(1).and_then(|x| x.parse().ok()).unwrap_or(0), arg(2).unwrap_or_default()),
             "tierlist" => page_builds::open_tier(self),
+            "favoris" => favs::open(self),
+            "clips" => clips::open(self),
+            "collection" => collection::open(self),
+            "matchups" => page_matchups::open(self, arg(1).and_then(|x| x.parse().ok()), arg(2), arg(3).and_then(|x| x.parse().ok())),
             "champions" => page_builds::open_champs(self),
             "champion" => page_builds::open_builds(self, arg(1).and_then(|x| x.parse().ok()).unwrap_or(0), arg(2).unwrap_or_default(), false, "ranked"),
             "partie" => page_builds::open_live(self),
@@ -254,17 +294,17 @@ impl App {
         } else {
             page
         };
-        let tabs: &[(&str, &str)] = match self.game.as_str() {
-            "tft" => &[("t-profil", "Profil"), ("t-decks", "Decks méta"), ("reglages", "Réglages")],
-            "valo" => &[("v-profil", "Profil"), ("v-agents", "Agents"), ("v-partie", "Partie en cours"), ("reglages", "Réglages")],
-            _ => &[("profil", "Profil"), ("tierlist", "Tier list"), ("champions", "Champions"), ("partie", "Partie en cours"), ("overlays", "Overlays"), ("reglages", "Réglages")],
-        };
+        let tabs = nav(&self.game);
         let live_route = if self.game == "valo" { "v-partie" } else { "partie" };
         let in_game = self.in_game();
         let list = tabs
             .iter()
-            .map(|(k, l)| {
+            .map(|(k, l, icon)| {
+                if k.is_empty() {
+                    return opt("sep", "", false);
+                }
                 let mut o = opt(format!("go:{k}"), l, active == *k);
+                o.icon = ss(icon);
                 if *k == live_route && in_game {
                     o.sub = ss("live");
                 }
@@ -272,6 +312,7 @@ impl App {
             })
             .collect();
         self.data().set_tabs(ms(list));
+        tabs::render(self);
     }
 
     pub fn in_game(&self) -> bool {
@@ -287,7 +328,9 @@ impl App {
         let valo = self.game == "valo";
         let tft = self.game == "tft";
         d.set_searchable(!tft);
-        d.set_search_hint(ss(if valo { "Joueur croisé" } else { "Joueur#TAG ou champion" }));
+        d.set_xmas(welcome::xmas_on());
+        d.set_wrap_year(ss(wrapped::wrap_year().map(|y| y.to_string()).unwrap_or_default()));
+        d.set_search_hint(ss(if valo { "Joueur croisé" } else { "Rechercher" }));
         let connected = if valo { self.vopen } else { self.phase.is_some() };
         d.set_client_on(connected);
         d.set_client_text(ss(if valo {
@@ -381,7 +424,7 @@ pub fn dispatch_pub(a: &mut App, key: &str) {
 
 fn dispatch(a: &mut App, key: &str) {
     if let Some(r) = key.strip_prefix("go:") {
-        if r == "profil" && a.game != "lol" {
+        if (r == "profil" || r == "accueil") && a.game != "lol" {
             a.switch_game("lol");
         }
         a.go(r);
@@ -445,7 +488,7 @@ fn dispatch(a: &mut App, key: &str) {
                 });
                 return;
             }
-            let _ = page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || page_valo::action(a, key) || update::action(a, key);
+            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || page_valo::action(a, key) || update::action(a, key);
         }
     }
 }
@@ -461,6 +504,8 @@ fn poll_lcu() {
                     on_ui(move |a| {
                         a.self_ = Some(s);
                         a.refresh_view();
+                        onboard::render(a);
+                        welcome::start(a, false);
                     });
                 }
             }
@@ -517,7 +562,7 @@ fn main() {
     let home = match game.as_str() {
         "valo" => "v-profil",
         "tft" => "t-profil",
-        _ => "profil",
+        _ => "accueil",
     };
     let first = store::get(&format!("rw-route-{game}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty()).unwrap_or_else(|| home.to_string());
     let script = std::env::var("KAIRO_SCRIPT").map(|s| s.split(';').map(String::from).collect()).unwrap_or_default();
@@ -549,6 +594,9 @@ fn main() {
         update: Default::default(),
         valo: Default::default(),
         script,
+        here: None,
+        tabs: vec![],
+        tab: 0,
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
     let dd_ui = ui.as_weak();
@@ -565,6 +613,7 @@ fn main() {
     with_app(|a| {
         page_misc::render_games(a);
         a.refresh_view();
+        onboard::start(a, false);
     });
     poll_lcu();
     page_valo::poll();

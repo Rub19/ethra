@@ -3,7 +3,7 @@ wait 3000
 key Ctrl+1
 waitfor Testeur|20000
 expect Classé Solo/Duo
-expect Gold II 40 LP
+expect Or II 40 LP
 expect Tendances
 click Mini fenêtre
 expect Mini fenêtre ouverte
@@ -39,8 +39,8 @@ click Draft
 click Tous les modes
 expect Tous les modes
 
-scrollto 30:00, à l'instant|300,400
-click 30:00, à l'instant
+scrollto 30:00, il y a|300,400
+click 30:00, il y a
 waitfor Courbe de la partie|20000
 expect Ton point fort
 expect Copier l'image
@@ -63,13 +63,13 @@ key Alt+Left
 wait 800
 key Alt+Left
 waitfor Session du jour|10000
-click Joueur#TAG ou champion
+click Rechercher
 wait 600
 expect Joueur épinglé
 snap 02c-recherche-epingle
 key Escape
 
-click Tier list
+click Méta
 wait 3000
 snap 03-tierlist
 click Overlays

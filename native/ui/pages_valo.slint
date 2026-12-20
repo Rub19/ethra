@@ -226,7 +226,7 @@ export component VProfileView inherits Rectangle {
                     width: parent.width * 0.45;
                     fit: ImageFit.cover;
                 }
-                Rectangle { background: @linear-gradient(90deg, #0e1220 30%, #0e1220cc 55%, #0e122000 100%); }
+                Rectangle { background: @linear-gradient(90deg, #0d0c10 30%, #0d0c10cc 55%, #0d0c1000 100%); }
                 HorizontalLayout {
                     padding-left: 28px;
                     padding-right: 28px;
@@ -460,7 +460,7 @@ export component VMatchView inherits Rectangle {
                 background: Theme.panel;
                 clip: true;
                 Pic { url: Data.vmatch.splash; }
-                Rectangle { background: @linear-gradient(90deg, #0e1220 25%, #0b0f17aa 60%, #0b0f1733 100%); }
+                Rectangle { background: @linear-gradient(90deg, #0d0c10 25%, #0a090daa 60%, #0a090d33 100%); }
                 VerticalLayout {
                     padding-left: 28px;
                     alignment: center;
@@ -499,7 +499,7 @@ export component VMatchView inherits Rectangle {
                                         width: 26px;
                                         height: 26px;
                                         border-radius: 6px;
-                                        background: r.won ? #2fd3b533 : #f0506e2e;
+                                        background: r.won ? #5fd4a833 : #ff54702e;
                                         border-width: r.selected ? 2px : rb.hover ? 1px : 0px;
                                         border-color: r.selected ? Theme.accent : #ffffff40;
                                         transform-scale: rb.down && !Motion.reduced ? 0.94 : 1;
@@ -513,7 +513,7 @@ export component VMatchView inherits Rectangle {
                                             font-family: Theme.num;
                                             font-weight: 700;
                                             font-size: 11px;
-                                            color: r.won ? Theme.teal : #ff6b7d;
+                                            color: r.won ? Theme.teal : #ff7a8e;
                                         }
                                     }
                                 }
@@ -746,7 +746,7 @@ export component VLiveView inherits Rectangle {
                 background: Theme.panel;
                 clip: true;
                 Pic { url: Data.vlive.splash; }
-                Rectangle { background: @linear-gradient(90deg, #0e1220 25%, #0e1220a6 60%, #0e122000 100%); }
+                Rectangle { background: @linear-gradient(90deg, #0d0c10 25%, #0d0c10a6 60%, #0d0c1000 100%); }
                 VerticalLayout {
                     padding-left: 28px;
                     alignment: center;

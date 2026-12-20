@@ -1,0 +1,157 @@
+use crate::lol::img_champ;
+use crate::{ms, nav, ss, store, App, Theme, TopTab, GEAR, PROFIL, VERSUS};
+use slint::ComponentHandle;
+
+pub const MAX: usize = 8;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Slot {
+    pub stack: Vec<String>,
+    pub at: usize,
+}
+
+fn save(a: &mut App) {
+    let cur = Slot { stack: a.stack.clone(), at: a.at };
+    if a.tabs.is_empty() {
+        a.tabs.push(cur);
+        a.tab = 0;
+    } else {
+        a.tabs[a.tab] = cur;
+    }
+}
+
+fn home(game: &str) -> &'static str {
+    match game {
+        "valo" => "v-profil",
+        "tft" => "t-profil",
+        _ => "accueil",
+    }
+}
+
+fn load(a: &mut App, i: usize) {
+    a.tab = i;
+    a.stack = a.tabs[i].stack.clone();
+    a.at = a.tabs[i].at;
+    let page = a.page();
+    let owner = if page.starts_with("v-") { "valo" } else if page.starts_with("t-") { "tft" } else if page == "reglages" { "" } else { "lol" };
+    if !owner.is_empty() && owner != a.game {
+        a.game = owner.to_string();
+        store::set("rw-game", owner.to_string());
+        a.ui.global::<Theme>().set_game(ss(owner));
+        a.data().set_game(ss(owner));
+        crate::page_misc::render_games(a);
+    }
+    a.after_nav();
+}
+
+pub fn close_index(len: usize, active: usize, closed: usize) -> usize {
+    if closed < active {
+        active - 1
+    } else if closed == active {
+        closed.min(len.saturating_sub(2))
+    } else {
+        active
+    }
+}
+
+pub fn action(a: &mut App, key: &str) -> bool {
+    if key == "tab-new" {
+        save(a);
+        if a.tabs.len() >= MAX {
+            a.toast(format!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre"));
+            return true;
+        }
+        a.tabs.push(Slot { stack: vec![home(&a.game).to_string()], at: 0 });
+        load(a, a.tabs.len() - 1);
+    } else if key == "tab-next" || key == "tab-prev" {
+        save(a);
+        let n = a.tabs.len();
+        let i = if key == "tab-next" { (a.tab + 1) % n } else { (a.tab + n - 1) % n };
+        if i != a.tab {
+            load(a, i);
+        }
+    } else if key == "tab-close-current" {
+        let t = a.tab;
+        return action(a, &format!("tab-close:{t}"));
+    } else if let Some(i) = key.strip_prefix("tab-close:").and_then(|x| x.parse::<usize>().ok()) {
+        save(a);
+        if i >= a.tabs.len() {
+            return true;
+        }
+        if a.tabs.len() == 1 {
+            a.tabs[0] = Slot { stack: vec![home(&a.game).to_string()], at: 0 };
+            load(a, 0);
+            return true;
+        }
+        let next = close_index(a.tabs.len(), a.tab, i);
+        let was_active = i == a.tab;
+        a.tabs.remove(i);
+        if was_active {
+            load(a, next);
+        } else {
+            a.tab = next;
+            render(a);
+        }
+    } else if let Some(i) = key.strip_prefix("tab:").and_then(|x| x.parse::<usize>().ok()) {
+        save(a);
+        if i < a.tabs.len() && i != a.tab {
+            load(a, i);
+        }
+    } else {
+        return false;
+    }
+    true
+}
+
+fn label(a: &App, route: &str) -> (String, String, String) {
+    let parts: Vec<&str> = route.split('/').collect();
+    let page = parts[0];
+    let champ = |i: usize| parts.get(i).and_then(|x| x.parse::<i64>().ok()).and_then(|id| a.d.as_ref().and_then(|d| d.champs.get(&id).map(|c| (c.name.clone(), img_champ(d, id)))));
+    match page {
+        "champion" => champ(1).map(|(n, p)| (n, p, String::new())).unwrap_or(("Champion".into(), String::new(), crate::CHAMPS.into())),
+        "matchups" if parts.len() > 1 => champ(1).map(|(n, p)| (format!("{n}, matchups"), p, String::new())).unwrap_or(("Matchups".into(), String::new(), VERSUS.into())),
+        "profil" | "v-profil" if parts.len() > 1 => {
+            let name = if a.profile.sum.puuid == parts[1] && !a.profile.sum.game_name.is_empty() { a.profile.sum.game_name.clone() } else { "Joueur".into() };
+            (name, String::new(), PROFIL.into())
+        }
+        "match" | "v-match" => ("Partie".into(), String::new(), crate::LIVE.into()),
+        "reglages" => ("Réglages".into(), String::new(), GEAR.into()),
+        _ => ["lol", "valo", "tft"]
+            .iter()
+            .flat_map(|g| nav(g).iter())
+            .find(|x| x.0 == page)
+            .map(|x| (x.1.to_string(), String::new(), x.2.to_string()))
+            .unwrap_or((page.to_string(), String::new(), String::new())),
+    }
+}
+
+pub fn render(a: &App) {
+    let routes: Vec<String> = if a.tabs.is_empty() {
+        vec![a.route()]
+    } else {
+        a.tabs.iter().enumerate().map(|(i, t)| if i == a.tab { a.route() } else { t.stack[t.at].clone() }).collect()
+    };
+    let tab = if a.tabs.is_empty() { 0 } else { a.tab };
+    a.data().set_top_tabs(ms(routes
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let (title, pic, path) = label(a, r);
+            TopTab { title: ss(title), pic: ss(pic), path: ss(path), on: i == tab }
+        })
+        .collect()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closing_keeps_a_sane_active_tab() {
+        assert_eq!(close_index(3, 2, 0), 1);
+        assert_eq!(close_index(3, 1, 1), 1);
+        assert_eq!(close_index(3, 2, 2), 1);
+        assert_eq!(close_index(3, 0, 2), 0);
+        assert_eq!(close_index(2, 0, 0), 0);
+    }
+}

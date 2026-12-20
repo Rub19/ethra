@@ -1,0 +1,425 @@
+use crate::net::{get, json_url};
+use crate::{ms, on_ui, opt, spawn, ss, App, CollCard, CollCount, CollData, CollGroup};
+use serde_json::Value;
+use slint::Color;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Mutex;
+use tokio::sync::OnceCell;
+
+const CDG: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/";
+const CAP: usize = 240;
+const RARITIES: [(&str, &str, u32); 8] = [
+    ("kTranscendent", "Transcendant", 0xc9a7ff),
+    ("kExalted", "Exalté", 0xffd36e),
+    ("kUltimate", "Ultime", 0xff9c3a),
+    ("kMythic", "Mythique", 0xd36bff),
+    ("kLegendary", "Légendaire", 0xff5468),
+    ("kEpic", "Épique", 0x3fd0e0),
+    ("kRare", "Rare", 0x6aa8ff),
+    ("kNoRarity", "Standard", 0x9a918a),
+];
+const MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+#[derive(Clone, Debug, Default)]
+pub struct Item {
+    pub id: i64,
+    pub champ: i64,
+    pub name: String,
+    pub rarity: String,
+    pub lines: Vec<i64>,
+    pub pic: String,
+    pub wide: String,
+    pub sub: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Catalog {
+    pub skins: Vec<Item>,
+    pub wards: Vec<Item>,
+    pub lines: HashMap<i64, String>,
+    pub champs: HashMap<i64, String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct St {
+    pub cat: std::sync::Arc<Catalog>,
+    pub owned: HashMap<i64, i64>,
+    pub owned_wards: HashMap<i64, i64>,
+    pub wards: bool,
+    pub own: u8,
+    pub q: String,
+    pub rarity: String,
+    pub champ: i64,
+    pub line: i64,
+    pub group: String,
+    pub sort: String,
+    pub size: i32,
+    pub shown: Vec<usize>,
+    pub open: Option<usize>,
+}
+
+impl St {
+    fn new(cat: std::sync::Arc<Catalog>) -> St {
+        St { cat, owned: HashMap::new(), owned_wards: HashMap::new(), wards: false, own: 0, q: String::new(), rarity: String::new(), champ: 0, line: 0, group: "year".into(), sort: "date".into(), size: 1, shown: vec![], open: None }
+    }
+    fn items(&self) -> &[Item] {
+        if self.wards {
+            &self.cat.wards
+        } else {
+            &self.cat.skins
+        }
+    }
+    fn bought(&self, id: i64) -> Option<i64> {
+        if self.wards {
+            self.owned_wards.get(&id).copied()
+        } else {
+            self.owned.get(&id).copied()
+        }
+    }
+}
+
+static ST: Mutex<Option<St>> = Mutex::new(None);
+
+fn cd(path: &str) -> String {
+    match path.strip_prefix("/lol-game-data/assets/") {
+        Some(r) => format!("{CDG}default/{}", r.to_lowercase()),
+        None => String::new(),
+    }
+}
+
+pub fn date(s: &str) -> i64 {
+    s.get(..8).and_then(|d| d.parse().ok()).unwrap_or(0)
+}
+
+pub fn day(d: i64, year: bool) -> String {
+    if d == 0 {
+        return String::new();
+    }
+    let m = MONTHS.get(((d / 100 % 100) - 1).clamp(0, 11) as usize).copied().unwrap_or("");
+    if year {
+        format!("{} {m} {}", d % 100, d / 10000)
+    } else {
+        format!("{} {m}", d % 100)
+    }
+}
+
+fn rarity(k: &str) -> (&'static str, Color) {
+    let r = RARITIES.iter().find(|r| r.0 == k).unwrap_or(&RARITIES[7]);
+    (r.1, Color::from_argb_encoded(0xff000000 | r.2))
+}
+
+fn parse_skins(v: &Value) -> Vec<Item> {
+    let mut out: Vec<Item> = v
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+        .filter(|s| !s["isBase"].as_bool().unwrap_or(true))
+        .filter(|s| !(s["skinLines"].is_null() && s["name"].as_str().unwrap_or("").to_lowercase().contains("classic")))
+        .map(|s| {
+            let id = s["id"].as_i64().unwrap_or(0);
+            Item {
+                id,
+                champ: id / 1000,
+                name: s["name"].as_str().unwrap_or("").trim().to_string(),
+                rarity: s["rarity"].as_str().unwrap_or("kNoRarity").to_string(),
+                lines: s["skinLines"].as_array().into_iter().flatten().filter_map(|l| l["id"].as_i64()).collect(),
+                pic: cd(s["loadScreenPath"].as_str().unwrap_or("")),
+                wide: cd(s["splashPath"].as_str().unwrap_or("")),
+                sub: s["description"].as_str().unwrap_or("").to_string(),
+            }
+        })
+        .collect();
+    out.sort_by_key(|s| s.id);
+    out
+}
+
+fn parse_wards(v: &Value) -> Vec<Item> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|w| w["id"].as_i64().unwrap_or(0) > 0)
+        .map(|w| {
+            let pic = cd(w["wardImagePath"].as_str().unwrap_or(""));
+            Item { id: w["id"].as_i64().unwrap_or(0), name: w["name"].as_str().unwrap_or("").trim().to_string(), rarity: "kNoRarity".into(), wide: pic.clone(), pic, sub: w["description"].as_str().unwrap_or("").to_string(), ..Default::default() }
+        })
+        .collect()
+}
+
+fn owned(v: &Value) -> HashMap<i64, i64> {
+    v.as_array().into_iter().flatten().filter(|x| x["owned"].as_bool().unwrap_or(false)).filter_map(|x| Some((x["itemId"].as_i64()?, date(x["purchaseDate"].as_str().unwrap_or(""))))).collect()
+}
+
+async fn catalog() -> Result<std::sync::Arc<Catalog>, String> {
+    static C: OnceCell<std::sync::Arc<Catalog>> = OnceCell::const_new();
+    C.get_or_try_init(|| async {
+        let f = |x: &str| format!("{CDG}fr_fr/v1/{x}.json");
+        let (us, uw, ul) = (f("skins"), f("ward-skins"), f("skinlines"));
+        let (s, w, l, d) = tokio::join!(json_url(&us), json_url(&uw), json_url(&ul), crate::lol::ddragon());
+        let d = d?;
+        let lines = l.unwrap_or(Value::Null).as_array().into_iter().flatten().filter_map(|x| Some((x["id"].as_i64()?, x["name"].as_str()?.to_string()))).filter(|x| !x.1.is_empty()).collect();
+        Ok::<_, String>(std::sync::Arc::new(Catalog { skins: parse_skins(&s?), wards: parse_wards(&w.unwrap_or(Value::Null)), lines, champs: d.champs.iter().map(|(id, c)| (*id, c.name.clone())).collect() }))
+    })
+    .await
+    .cloned()
+}
+
+pub fn open(a: &mut App) {
+    a.data().set_coll(CollData { loading: true, ..Default::default() });
+    let gen = a.gen;
+    spawn(async move {
+        let r: Result<_, String> = async {
+            let (cat, skins, wards) = tokio::join!(catalog(), get("/lol-inventory/v2/inventory/CHAMPION_SKIN"), get("/lol-inventory/v2/inventory/WARD_SKIN"));
+            Ok((cat?, owned(&skins?), owned(&wards.unwrap_or(Value::Null))))
+        }
+        .await;
+        on_ui(move |a| {
+            if a.gen != gen {
+                return;
+            }
+            match r {
+                Ok((cat, o, ow)) => {
+                    let mut g = ST.lock().unwrap();
+                    let st = g.get_or_insert_with(|| St::new(cat.clone()));
+                    st.cat = cat;
+                    st.owned = o;
+                    st.owned_wards = ow;
+                    st.open = None;
+                    a.data().set_coll(view(st));
+                }
+                Err(e) => {
+                    let closed = e.contains("LCU_CLOSED") || e.contains("404");
+                    a.data().set_coll(CollData { error: ss(if closed { "Ouvre le client League pour voir ta collection".to_string() } else { crate::text::friendly_error(&e) }), ..Default::default() });
+                }
+            }
+        });
+    });
+}
+
+fn group_key(st: &St, it: &Item) -> (String, String) {
+    let bought = st.bought(it.id).unwrap_or(0);
+    match st.group.as_str() {
+        "year" => {
+            if bought > 0 {
+                (format!("{:04}", 9999 - bought / 10000), (bought / 10000).to_string())
+            } else {
+                ("9999".into(), "Date inconnue".into())
+            }
+        }
+        "rarity" => {
+            let i = RARITIES.iter().position(|r| r.0 == it.rarity).unwrap_or(7);
+            (i.to_string(), RARITIES[i].1.into())
+        }
+        "champ" => {
+            let n = st.cat.champs.get(&it.champ).cloned().unwrap_or_default();
+            (crate::text::fold(&n), n)
+        }
+        "line" => match it.lines.first().and_then(|l| st.cat.lines.get(l)) {
+            Some(n) => (crate::text::fold(n), n.clone()),
+            None => ("~".into(), "Sans gamme".into()),
+        },
+        _ => (String::new(), String::new()),
+    }
+}
+
+pub fn filtered(st: &St) -> Vec<usize> {
+    let q = crate::text::fold(&st.q);
+    let mut idx: Vec<usize> = st
+        .items()
+        .iter()
+        .enumerate()
+        .filter(|(_, it)| match st.own {
+            0 => st.bought(it.id).is_some(),
+            1 => st.bought(it.id).is_none(),
+            _ => true,
+        })
+        .filter(|(_, it)| st.wards || st.rarity.is_empty() || it.rarity == st.rarity)
+        .filter(|(_, it)| st.wards || st.champ == 0 || it.champ == st.champ)
+        .filter(|(_, it)| st.wards || st.line == 0 || it.lines.contains(&st.line))
+        .filter(|(_, it)| q.is_empty() || crate::text::fold(&it.name).contains(&q))
+        .map(|(i, _)| i)
+        .collect();
+    let items = st.items();
+    let champ = |i: usize| st.cat.champs.get(&items[i].champ).map(|n| crate::text::fold(n)).unwrap_or_default();
+    match st.sort.as_str() {
+        "name" => idx.sort_by_key(|&i| crate::text::fold(&items[i].name)),
+        "rarity" => idx.sort_by_key(|&i| (RARITIES.iter().position(|r| r.0 == items[i].rarity).unwrap_or(7), champ(i))),
+        _ => idx.sort_by_key(|&i| (std::cmp::Reverse(st.bought(items[i].id).unwrap_or(0)), champ(i), items[i].id)),
+    }
+    idx
+}
+
+fn card(st: &St, i: usize, pos: usize, wide: bool) -> CollCard {
+    let it = &st.items()[i];
+    let (_, color) = rarity(&it.rarity);
+    let bought = st.bought(it.id).unwrap_or(0);
+    let sub = if bought > 0 {
+        day(bought, wide || st.group != "year")
+    } else if st.wards {
+        it.sub.clone()
+    } else {
+        st.cat.champs.get(&it.champ).cloned().unwrap_or_default()
+    };
+    CollCard { title: ss(&it.name), sub: ss(sub), pic: ss(if wide { &it.wide } else { &it.pic }), gem: color, gem_on: !st.wards && it.rarity != "kNoRarity", idx: pos as i32, owned: bought > 0 }
+}
+
+pub fn view(st: &mut St) -> CollData {
+    let base = filtered(st);
+    let mut shown = base.clone();
+    shown.sort_by_cached_key(|&i| group_key(st, &st.items()[i]).0);
+    let total = st.items().len();
+    let have = st.items().iter().filter(|it| st.bought(it.id).is_some()).count();
+    let what = if st.wards { "apparences de balise" } else { "skins" };
+    let mut counts = vec![];
+    if !st.wards {
+        for (k, label, c) in RARITIES.iter() {
+            let n = st.cat.skins.iter().filter(|it| it.rarity == *k && st.owned.contains_key(&it.id)).count();
+            if n > 0 {
+                counts.push(CollCount { label: ss(label), n: ss(n.to_string()), color: Color::from_argb_encoded(0xff000000 | c) });
+            }
+        }
+    }
+    let browsing = st.q.is_empty() && st.rarity.is_empty() && st.champ == 0 && st.line == 0;
+    let recent: Vec<CollCard> = if st.own == 0 && st.sort == "date" && browsing && !st.wards { base.iter().take(4).map(|&i| card(st, i, shown.iter().position(|&x| x == i).unwrap_or(0), true)).collect() } else { vec![] };
+    let mut groups: BTreeMap<String, (String, Vec<CollCard>)> = BTreeMap::new();
+    for (p, &i) in shown.iter().enumerate().take(CAP) {
+        let (k, title) = group_key(st, &st.items()[i]);
+        let c = card(st, i, p, false);
+        groups.entry(k).or_insert_with(|| (title, vec![])).1.push(c);
+    }
+    let mut counts_by: HashMap<String, usize> = HashMap::new();
+    for &i in &shown {
+        *counts_by.entry(group_key(st, &st.items()[i]).0).or_default() += 1;
+    }
+    let groups: Vec<CollGroup> = groups.into_iter().map(|(k, (title, items))| CollGroup { title: ss(title), count: ss(counts_by.get(&k).copied().unwrap_or(0).to_string()), items: ms(items) }).collect();
+    let mut champs: Vec<(i64, String)> = st.cat.champs.iter().map(|(i, n)| (*i, n.clone())).collect();
+    champs.sort_by_key(|c| crate::text::fold(&c.1));
+    let mut lines: Vec<(i64, String)> = st.cat.lines.iter().map(|(i, n)| (*i, n.clone())).collect();
+    lines.sort_by_key(|c| crate::text::fold(&c.1));
+    let label = |opts: &[(String, String)], cur: &str, none: &str| opts.iter().find(|o| o.0 == cur).map(|o| o.1.clone()).unwrap_or_else(|| none.to_string());
+    let groups_opts: Vec<(String, String)> = [("year", "Année d'achat"), ("rarity", "Rareté"), ("champ", "Champion"), ("line", "Gamme"), ("none", "Sans groupe")].iter().filter(|g| !st.wards || ["year", "none"].contains(&g.0)).map(|(k, l)| (k.to_string(), l.to_string())).collect();
+    let sort_opts: Vec<(String, String)> = [("date", "Date d'achat"), ("name", "Nom"), ("rarity", "Rareté")].iter().filter(|g| !st.wards || g.0 != "rarity").map(|(k, l)| (k.to_string(), l.to_string())).collect();
+    let open = st.open.and_then(|p| shown.get(p).map(|&i| (p, i)));
+    let detail = open.map(|(p, i)| card(st, i, p, true)).unwrap_or_default();
+    let d_item = open.map(|(_, i)| st.items()[i].clone()).unwrap_or_default();
+    let (r_label, r_color) = rarity(&d_item.rarity);
+    let more = if shown.len() > CAP { format!("{CAP} affichés sur {}. Cherche un nom ou filtre pour voir les autres.", crate::text::fr(shown.len() as i64)) } else { String::new() };
+    let data = CollData {
+        loading: false,
+        error: ss(""),
+        wards: st.wards,
+        head: ss(format!("{} {what} sur {}", crate::text::fr(have as i64), crate::text::fr(total as i64))),
+        pct: ss(format!("{} %", if total > 0 { have * 100 / total } else { 0 })),
+        counts: ms(counts),
+        tabs: ms(vec![opt("coll-tab:skins", format!("Skins {}", st.cat.skins.iter().filter(|s| st.owned.contains_key(&s.id)).count()), !st.wards), opt("coll-tab:wards", format!("Balises {}", st.cat.wards.iter().filter(|w| st.owned_wards.contains_key(&w.id)).count()), st.wards)]),
+        own: ms(vec![opt("coll-own:0", "Possédés", st.own == 0), opt("coll-own:1", "Manquants", st.own == 1), opt("coll-own:2", "Tout", st.own == 2)]),
+        rarity_opts: ms(std::iter::once(opt("coll-rar:", "Toutes les raretés", st.rarity.is_empty())).chain(RARITIES.iter().map(|r| opt(format!("coll-rar:{}", r.0), r.1, st.rarity == r.0))).collect()),
+        rarity_label: ss(RARITIES.iter().find(|r| r.0 == st.rarity).map(|r| r.1).unwrap_or("Rareté")),
+        champ_opts: ms(std::iter::once(opt("coll-champ:0", "Tous les champions", st.champ == 0)).chain(champs.iter().map(|(i, n)| opt(format!("coll-champ:{i}"), n, st.champ == *i))).collect()),
+        champ_label: ss(st.cat.champs.get(&st.champ).cloned().unwrap_or_else(|| "Champion".into())),
+        line_opts: ms(std::iter::once(opt("coll-line:0", "Toutes les gammes", st.line == 0)).chain(lines.iter().map(|(i, n)| opt(format!("coll-line:{i}"), n, st.line == *i))).collect()),
+        line_label: ss(st.cat.lines.get(&st.line).cloned().unwrap_or_else(|| "Gamme".into())),
+        group_opts: ms(groups_opts.iter().map(|(k, l)| opt(format!("coll-group:{k}"), l, st.group == *k)).collect()),
+        group_label: ss(format!("Par {}", label(&groups_opts, &st.group, "Rien").to_lowercase())),
+        sort_opts: ms(sort_opts.iter().map(|(k, l)| opt(format!("coll-sort:{k}"), l, st.sort == *k)).collect()),
+        sort_label: ss(format!("Tri : {}", label(&sort_opts, &st.sort, "Date d'achat").to_lowercase())),
+        sizes: ms(vec![opt("coll-size:0", "Petit", st.size == 0), opt("coll-size:1", "Moyen", st.size == 1), opt("coll-size:2", "Grand", st.size == 2)]),
+        size: st.size,
+        recent: ms(recent),
+        flat: st.group == "none",
+        groups: ms(groups),
+        more: ss(more),
+        empty: shown.is_empty(),
+        detail: open.is_some(),
+        d: detail,
+        d_rarity: ss(if st.wards { "" } else { r_label }),
+        d_color: r_color,
+        d_champ: ss(st.cat.champs.get(&d_item.champ).cloned().unwrap_or_default()),
+        d_line: ss(d_item.lines.iter().filter_map(|l| st.cat.lines.get(l)).cloned().collect::<Vec<_>>().join(", ")),
+        d_bought: ss(st.bought(d_item.id).map(|b| day(b, true)).unwrap_or_else(|| "Pas encore".into())),
+        d_text: ss(&d_item.sub),
+        d_pos: ss(open.map(|(p, _)| format!("{} sur {}", p + 1, shown.len())).unwrap_or_default()),
+    };
+    st.shown = shown;
+    data
+}
+
+pub fn action(a: &mut App, key: &str) -> bool {
+    if !key.starts_with("coll-") {
+        return false;
+    }
+    if key == "coll-retry" {
+        open(a);
+        return true;
+    }
+    let mut g = ST.lock().unwrap();
+    let Some(st) = g.as_mut() else { return true };
+    let (k, v) = key.split_once(':').unwrap_or((key, ""));
+    match k {
+        "coll-tab" => {
+            st.wards = v == "wards";
+            if st.wards && !["year", "none"].contains(&st.group.as_str()) {
+                st.group = "year".into();
+            }
+            if st.wards && st.sort == "rarity" {
+                st.sort = "date".into();
+            }
+        }
+        "coll-own" => st.own = v.parse().unwrap_or(0),
+        "coll-q" => st.q = v.into(),
+        "coll-rar" => st.rarity = v.into(),
+        "coll-champ" => st.champ = v.parse().unwrap_or(0),
+        "coll-line" => st.line = v.parse().unwrap_or(0),
+        "coll-group" => st.group = v.into(),
+        "coll-sort" => st.sort = v.into(),
+        "coll-size" => st.size = v.parse().unwrap_or(1),
+        "coll-open" => st.open = v.parse().ok(),
+        "coll-close" => st.open = None,
+        "coll-step" => {
+            let n = st.shown.len().max(1) as i64;
+            st.open = st.open.map(|p| (p as i64 + v.parse::<i64>().unwrap_or(1)).rem_euclid(n) as usize);
+        }
+        _ => return false,
+    }
+    if !matches!(k, "coll-open" | "coll-close" | "coll-step") {
+        st.open = None;
+    }
+    let data = view(st);
+    a.data().set_coll(data);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use slint::Model;
+
+    #[test]
+    fn skins_owned_and_grouped() {
+        let cat = Catalog {
+            skins: parse_skins(&json!({
+                "1000": {"id": 1000, "isBase": true, "name": "Annie"},
+                "1001": {"id": 1001, "isBase": false, "name": "Annie gothique", "rarity": "kEpic", "skinLines": [{"id": 3}]},
+                "1002": {"id": 1002, "isBase": false, "name": "Annie Classic", "rarity": "kNoRarity", "skinLines": null},
+                "2001": {"id": 2001, "isBase": false, "name": "Olaf brisé", "rarity": "kLegendary", "skinLines": null}
+            })),
+            champs: [(1, "Annie".to_string()), (2, "Olaf".to_string())].into_iter().collect(),
+            ..Default::default()
+        };
+        assert_eq!(cat.skins.len(), 2);
+        let mut st = St::new(std::sync::Arc::new(cat));
+        st.owned = owned(&json!([{"itemId": 1001, "owned": true, "purchaseDate": "20251103T120000.000Z"}, {"itemId": 2001, "owned": true, "purchaseDate": "20260728T140000.000Z"}]));
+        let v = view(&mut st);
+        assert_eq!(v.head.as_str(), "2 skins sur 2");
+        assert_eq!(v.groups.row_count(), 2);
+        assert_eq!(v.groups.row_data(0).unwrap().title.as_str(), "2026");
+        assert_eq!(v.recent.row_data(0).unwrap().title.as_str(), "Olaf brisé");
+        assert_eq!(v.recent.row_data(0).unwrap().sub.as_str(), "28 juil. 2026");
+        st.own = 1;
+        assert!(view(&mut st).empty);
+        st.own = 2;
+        st.rarity = "kEpic".into();
+        assert_eq!(filtered(&st).len(), 1);
+        assert_eq!(day(20261130, false), "30 nov.");
+    }
+}

@@ -1,0 +1,109 @@
+use crate::store::{get, set, settings};
+use crate::{ms, ss, App, Opt};
+
+const DONE: &str = "rw-onboarded";
+const RIOT: &str = "rw-riot-id";
+const STEPS: i32 = 5;
+
+pub fn start(a: &mut App, force: bool) {
+    if !force && (get(DONE).is_some() || std::env::var("KAIRO_E2E").is_ok() || std::env::var("KAIRO_SCRIPT").is_ok()) {
+        return;
+    }
+    let mut d = a.data().get_onboard();
+    d.show = true;
+    d.step = 0;
+    d.riot = ss(get(RIOT).unwrap_or_default());
+    a.data().set_onboard(d);
+    render(a);
+}
+
+pub fn render(a: &mut App) {
+    let mut d = a.data().get_onboard();
+    if !d.show {
+        return;
+    }
+    let s = settings();
+    let o = |key: &str, label: &str, sub: &str, on: bool| Opt { key: ss(format!("ob-set:{key}")), label: ss(label), sub: ss(sub), on, ..Default::default() };
+    d.steps = STEPS;
+    match &a.self_ {
+        Some(me) => {
+            d.detected = true;
+            d.name = ss(&me.game_name);
+            d.tag = ss(format!("#{}", me.tag_line));
+            d.icon = ss(a.d.as_ref().map(|dd| crate::lol::img_icon(dd, me.profile_icon_id)).unwrap_or_default());
+        }
+        None => d.detected = false,
+    }
+    d.riot_ok = valid(&d.riot);
+    d.runes = ms(vec![
+        o("autoRunes", "Importer les runes", "Une page « Kairo » dès que tu verrouilles ton champion.", s.auto_runes),
+        o("autoSpells", "Importer les sorts", "Les sorts les plus joués avec ce champion.", s.auto_spells),
+        o("autoItems", "Créer l'item set", "Ton build dans la boutique en jeu.", s.auto_items),
+    ]);
+    d.overlays = ms(vec![
+        o("ovEnabled", "Activer les overlays", "Ctrl Maj O les montre ou les cache, même en jeu.", s.ov_enabled),
+        o("ovTimers", "Timers des objectifs", "Dragon, Nashor et Héraut au-dessus de la mini-carte.", s.ov_timers),
+        o("ovJungle", "Suivi de la jungle adverse", "Où le jungler ennemi a été vu pour la dernière fois.", s.ov_jungle),
+        o("ovGold", "Écart d'or", "L'or de ton équipe face à l'autre.", s.ov_gold),
+    ]);
+    let (installed, on) = crate::clips::status();
+    d.clip_installed = installed;
+    d.clip_state = ss(match (installed, on) {
+        (_, true) => "Ethone Clip est lancé : tes parties sont déjà enregistrées.",
+        (true, false) => "Ethone Clip est installé. Ouvre-le pour enregistrer tes parties.",
+        _ => "Ethone Clip n'est pas installé. Tu pourras l'ajouter plus tard depuis la page Clips.",
+    });
+    a.data().set_onboard(d);
+}
+
+fn valid(id: &str) -> bool {
+    id.split_once('#').is_some_and(|(n, t)| (3..=16).contains(&n.trim().chars().count()) && (2..=5).contains(&t.trim().chars().count()))
+}
+
+pub fn action(a: &mut App, key: &str) -> bool {
+    if key == "onboard" {
+        start(a, true);
+        return true;
+    }
+    if !key.starts_with("ob-") {
+        return false;
+    }
+    let mut d = a.data().get_onboard();
+    if let Some(k) = key.strip_prefix("ob-set:") {
+        let mut s = settings();
+        crate::page_misc::toggle_setting(&mut s, k);
+        crate::store::save_settings(&s);
+    } else if let Some(t) = key.strip_prefix("ob-riot:") {
+        d.riot = ss(t);
+    } else {
+        match key {
+            "ob-next" if d.step == 0 && !d.detected && !valid(&d.riot) => {}
+            "ob-next" if d.step + 1 < STEPS => {
+                if d.step == 0 && !d.detected {
+                    set(RIOT, d.riot.trim().to_string());
+                }
+                d.step += 1;
+            }
+            "ob-prev" if d.step > 0 => d.step -= 1,
+            "ob-done" | "ob-skip" => {
+                d.show = false;
+                set(DONE, "1".to_string());
+            }
+            _ => {}
+        }
+    }
+    a.data().set_onboard(d);
+    render(a);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn riot_id() {
+        assert!(super::valid("Rub19#EUW"));
+        assert!(!super::valid("Rub19"));
+        assert!(!super::valid("ab#EUW"));
+        assert!(!super::valid("Rub19#E"));
+    }
+}

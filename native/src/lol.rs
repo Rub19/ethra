@@ -279,7 +279,7 @@ pub async fn queue_names() -> Result<Arc<HashMap<i64, String>>, String> {
 pub const TIERS: [&str; 10] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
 const DIVS: [&str; 4] = ["IV", "III", "II", "I"];
 
-fn tier_index(t: &str) -> i64 {
+pub fn tier_index(t: &str) -> i64 {
     TIERS.iter().position(|x| *x == t).map(|x| x as i64).unwrap_or(-1)
 }
 
@@ -290,10 +290,21 @@ pub fn rank_score(q: &Queue) -> i64 {
 }
 
 pub fn title_tier(t: &str) -> String {
-    let mut c = t.chars();
-    match c.next() {
-        Some(f) => f.to_string() + &c.as_str().to_lowercase(),
-        None => String::new(),
+    match t.to_uppercase().as_str() {
+        "IRON" => "Fer".into(),
+        "BRONZE" => "Bronze".into(),
+        "SILVER" => "Argent".into(),
+        "GOLD" => "Or".into(),
+        "PLATINUM" => "Platine".into(),
+        "EMERALD" => "Émeraude".into(),
+        "DIAMOND" => "Diamant".into(),
+        "MASTER" => "Maître".into(),
+        "GRANDMASTER" => "Grand Maître".into(),
+        "CHALLENGER" => "Challenger".into(),
+        _ => {
+            let mut c = t.chars();
+            c.next().map(|f| f.to_string() + &c.as_str().to_lowercase()).unwrap_or_default()
+        }
     }
 }
 
@@ -305,7 +316,7 @@ pub fn rank_label(q: Option<&Queue>) -> String {
     match q {
         Some(q) if has_rank(Some(q)) => {
             let div = if tier_index(&q.tier) >= 7 { "" } else { q.division.as_str() };
-            format!("{} {} {} LP", title_tier(&q.tier), div, q.league_points)
+            format!("{} {div} {} LP", title_tier(&q.tier), q.league_points).replace("  ", " ")
         }
         _ => "Non classé".into(),
     }
@@ -333,10 +344,10 @@ mod tests {
     fn ranks() {
         let q = Queue { tier: "GOLD".into(), division: "II".into(), league_points: 40, ..Default::default() };
         assert_eq!(rank_score(&q), 3 * 400 + 200 + 40);
-        assert_eq!(rank_label(Some(&q)), "Gold II 40 LP");
+        assert_eq!(rank_label(Some(&q)), "Or II 40 LP");
         let m = Queue { tier: "MASTER".into(), division: "NA".into(), league_points: 12, ..Default::default() };
         assert_eq!(rank_score(&m), 7 * 400 + 12);
-        assert_eq!(rank_label(Some(&m)), "Master  12 LP");
+        assert_eq!(rank_label(Some(&m)), "Maître 12 LP");
         assert_eq!(rank_label(None), "Non classé");
     }
 

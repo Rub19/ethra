@@ -84,6 +84,32 @@ fn keep_games(puuid: &str, fresh: Vec<Game>) -> Vec<Game> {
     all
 }
 
+pub fn lp_delta(puuid: &str, g: &Game, all: &[Game]) -> Option<i64> {
+    if g.queue_id != 420 || g.game_duration < 300 {
+        return None;
+    }
+    let pts: Vec<LpPt> = store::load(&format!("rw-lp-{puuid}")).unwrap_or_default();
+    lp_between(&pts, g, all)
+}
+
+fn lp_between(pts: &[LpPt], g: &Game, all: &[Game]) -> Option<i64> {
+    let end = |x: &Game| x.game_creation + x.game_duration * 1000;
+    let p0 = pts.iter().rev().find(|p| p.t <= g.game_creation)?;
+    let p1 = pts.iter().find(|p| p.t >= end(g))?;
+    let other = all.iter().any(|x| x.game_id != g.game_id && x.queue_id == 420 && end(x) > p0.t && x.game_creation < p1.t);
+    (!other).then_some(p1.v - p0.v)
+}
+
+pub fn record_lp() {
+    spawn(async {
+        let Ok(me) = crate::lol::me().await else { return };
+        let Ok(ranks) = ranked(&me.puuid).await else { return };
+        on_ui(move |_| {
+            lp_history(&me.puuid, ranks.get("RANKED_SOLO_5x5"));
+        });
+    });
+}
+
 fn lp_history(puuid: &str, q: Option<&Queue>) -> Vec<LpPt> {
     let key = format!("rw-lp-{puuid}");
     let mut pts: Vec<LpPt> = store::load(&key).unwrap_or_default();
@@ -138,7 +164,8 @@ fn k1(v: f64) -> String {
     format!("{:.1}k", v / 1000.0)
 }
 
-fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full: Option<&Game>) -> MatchRow {
+fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full: Option<&Game>, all: &[Game]) -> MatchRow {
+    let lp = lp_delta(puuid, g, all);
     let p = g.me();
     let s = &p.stats;
     let min = g.game_duration as f64 / 60.0;
@@ -199,6 +226,8 @@ fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full:
         items: ms((0..6).map(item).collect()),
         trinket: item(6),
         badges: badge_list(&bd, 3),
+        lp: ss(lp.map(|x| format!("{}{x} LP", if x >= 0 { "+" } else { "" })).unwrap_or_default()),
+        lp_good: lp.is_some_and(|x| x >= 0),
         team1: team(100),
         team2: team(200),
     }
@@ -277,6 +306,90 @@ fn lp_data(pts: &[LpPt]) -> LpData {
         span: ss(if days > 1 { format!("sur {days} jours") } else { "aujourd'hui".to_string() }),
         path: ss(path),
         points: ms(pts.iter().enumerate().map(|(i, p)| LpPoint { x: x(i) as f32, y: y(p.v) as f32, tip: ss(format!("{} : {} LP depuis le début", date_short(p.t), signed(p.v - first))) }).collect()),
+    }
+}
+
+pub fn spark(vals: &[f64], w: f64, h: f64) -> String {
+    if vals.len() < 2 {
+        return String::new();
+    }
+    let lo = vals.iter().cloned().fold(f64::MAX, f64::min);
+    let hi = vals.iter().cloned().fold(f64::MIN, f64::max);
+    let last = (vals.len() - 1) as f64;
+    vals.iter()
+        .enumerate()
+        .map(|(i, v)| format!("{}{:.1} {:.1}", if i == 0 { "M" } else { "L" }, i as f64 / last * w, if hi - lo < 1e-9 { h / 2.0 } else { h - 3.0 - (v - lo) / (hi - lo) * (h - 6.0) }))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub fn score_arc(score: i64) -> String {
+    let a = (score.clamp(0, 100) as f64).min(99.9) / 100.0 * std::f64::consts::TAU;
+    let (x, y) = (40.0 + 34.0 * a.sin(), 40.0 - 34.0 * a.cos());
+    format!("M40 6A34 34 0 {} 1 {x:.2} {y:.2}", if a > std::f64::consts::PI { 1 } else { 0 })
+}
+
+type Metric = (&'static str, fn(&Game) -> Option<f64>, usize, f64);
+
+const METRICS: [Metric; 5] = [
+    ("CS/min", |g| Some(cs(&g.me().stats) / (g.game_duration as f64 / 60.0).max(1.0)), 1, 7.0),
+    ("Vision/min", |g| (g.map_id == 11).then(|| n(&g.me().stats, "visionScore") / (g.game_duration as f64 / 60.0).max(1.0)), 2, 1.0),
+    ("KDA", |g| Some(kda(&g.me().stats)), 2, 3.0),
+    ("Or/min", |g| Some(n(&g.me().stats, "goldEarned") / (g.game_duration as f64 / 60.0).max(1.0)), 0, 420.0),
+    ("Dégâts/min", |g| Some(n(&g.me().stats, "totalDamageDealtToChampions") / (g.game_duration as f64 / 60.0).max(1.0)), 0, 700.0),
+];
+
+pub fn home_score(played: &[&Game], wins: usize) -> i64 {
+    if played.is_empty() {
+        return 0;
+    }
+    let mut parts: Vec<f64> = METRICS
+        .iter()
+        .filter_map(|(_, f, _, reference)| {
+            let v: Vec<f64> = played.iter().filter_map(|g| f(g)).collect();
+            (!v.is_empty()).then(|| (v.iter().sum::<f64>() / v.len() as f64 / reference).clamp(0.0, 1.5) / 1.5 * 100.0)
+        })
+        .collect();
+    parts.push(wins as f64 / played.len() as f64 * 100.0);
+    (parts.iter().sum::<f64>() / parts.len() as f64).round() as i64
+}
+
+fn home_data(played: &[&Game], games: &[Game], filter: &HistoryFilter, wins: usize) -> crate::HomeData {
+    let recent: Vec<&Game> = played.iter().take(20).rev().cloned().collect();
+    let metrics = METRICS
+        .iter()
+        .filter_map(|(label, f, dec, _)| {
+            let vals: Vec<f64> = recent.iter().filter_map(|g| f(g)).collect();
+            if vals.is_empty() {
+                return None;
+            }
+            let avg = vals.iter().sum::<f64>() / vals.len() as f64;
+            let split = vals.len().saturating_sub(5);
+            let (old, new) = vals.split_at(split);
+            let delta = (!old.is_empty()).then(|| new.iter().sum::<f64>() / new.len() as f64 - old.iter().sum::<f64>() / old.len() as f64);
+            Some(crate::HomeMetric {
+                label: ss(label),
+                value: ss(format!("{avg:.*}", dec).replace('.', ",")),
+                delta: ss(delta.map(|d| format!("{}{d:.*}", if d >= 0.0 { "+" } else { "" }, dec).replace('.', ",")).unwrap_or_default()),
+                tone: delta.map(|d| good(d >= 0.0)).unwrap_or(0),
+                path: ss(spark(&vals, 304.0, 36.0)),
+            })
+        })
+        .collect();
+    let present = queues_in(games);
+    let mut queues = vec![opt("q:0", "Toutes les files", filter.queue == 0)];
+    queues.extend([(420, "Solo/Duo"), (440, "Flex"), (400, "Normale"), (490, "Partie rapide"), (450, "ARAM")].iter().filter(|(q, _)| present.contains(q)).map(|(q, l)| opt(format!("q:{q}"), l, filter.queue == *q)));
+    let score = home_score(played, wins);
+    let plen = played.len();
+    crate::HomeData {
+        ready: true,
+        count: ss(format!("{plen} dernières parties")),
+        queues: ms(queues),
+        score: ss(if plen > 0 { score.to_string() } else { "–".to_string() }),
+        score_arc: ss(if plen > 0 { score_arc(score) } else { String::new() }),
+        score_title: ss(if plen > 0 { format!("{wins}V {}D, {} %", plen - wins, (wins as f64 / plen as f64 * 100.0).round()) } else { "Aucune partie".to_string() }),
+        score_sub: ss(if plen > 0 { format!("{}, sur {plen} parties", grade(score)) } else { String::new() }),
+        metrics: ms(metrics),
     }
 }
 
@@ -513,13 +626,18 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         pool_cols: ms(vec![col("Champion", 0.0), col("Parties", 90.0), col("Winrate", 90.0), col("KDA", 90.0), col("CS/min", 90.0)]),
         pool_rows: ms(pool_rows),
     };
+    if own {
+        let home = home_data(&played, games, &st.filter, wins);
+        a.data().set_home(home);
+    }
     a.data().set_profile(data);
+    crate::tabs::render(a);
     a.profile.session_copy = session_copy;
     if rebuild_rows {
         let st = &a.profile;
         let vis: Vec<Game> = shown.iter().take(st.visible).cloned().collect();
         let puuid = st.sum.puuid.clone();
-        let rows: Vec<MatchRow> = vis.iter().map(|g| match_row(g, &puuid, &dd, &st.queues, st.details.get(&g.game_id).map(|x| &**x))).collect();
+        let rows: Vec<MatchRow> = vis.iter().map(|g| match_row(g, &puuid, &dd, &st.queues, st.details.get(&g.game_id).map(|x| &**x), st.games.as_deref().unwrap_or(&[]))).collect();
         let model = Rc::new(VecModel::from(rows));
         a.data().set_matches(ModelRc::from(model.clone()));
         a.profile.rows = Some(model);
@@ -547,7 +665,7 @@ fn fetch_details(a: &App, vis: Vec<Game>) {
                         let Some(dd) = a.d.clone() else { return };
                         let st = &a.profile;
                         let Some(g) = st.games.as_ref().and_then(|l| l.iter().find(|g| g.game_id == id)) else { return };
-                        let r = match_row(g, &st.sum.puuid, &dd, &st.queues, Some(&full));
+                        let r = match_row(g, &st.sum.puuid, &dd, &st.queues, Some(&full), st.games.as_deref().unwrap_or(&[]));
                         if let Some(m) = &st.rows {
                             if i < m.row_count() {
                                 m.set_row_data(i, r);
@@ -570,6 +688,9 @@ pub struct MatchState {
     pub share: Option<ShareData>,
     pub share_win: Option<crate::ShareWindow>,
     pub histories: HashMap<String, Vec<i64>>,
+    pub tab: String,
+    pub filter: String,
+    pub recent: Option<Vec<Game>>,
 }
 
 pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
@@ -578,6 +699,9 @@ pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
     a.match_.puuid = puuid;
     a.match_.metric = "cs".into();
     a.match_.histories.clear();
+    a.match_.tab = "resume".into();
+    a.match_.filter = "all".into();
+    a.match_.recent = None;
     a.data().set_match(MatchPage { loading: true, ..Default::default() });
     let gen = a.gen;
     spawn(async move {
@@ -819,12 +943,19 @@ fn render_match(a: &mut App) {
     };
     let (cols, rows) = scoreboard_with(&g, &d, &puuid, &a.match_.histories);
     let msg = a.data().get_match().share_msg;
+    let tab = a.match_.tab.clone();
+    let extra = match tab.as_str() {
+        "analyse" => crate::match_tabs::analyse(&g, p, opp, &d),
+        "chrono" => crate::match_tabs::chrono(&g, p, frames, &d, &a.match_.filter),
+        "apres" => crate::match_tabs::apres(&g, p, a.match_.recent.as_deref(), &puuid),
+        _ => Default::default(),
+    };
     let page = MatchPage {
         loading: false,
         error: ss(""),
         result: if remake { 2 } else if win(p) { 0 } else { 1 },
         title: ss(if remake { "Remake" } else if win(p) { "Victoire" } else { "Défaite" }),
-        sub: ss(format!("{qlabel}, {}, le {}", mmss(g.game_duration as f64), date_long_time(g.game_creation))),
+        sub: ss(format!("{qlabel}, {}, le {}{}", mmss(g.game_duration as f64), date_long_time(g.game_creation), lp_delta(&puuid, &g, &store::load::<Vec<Game>>(&format!("rw-games-{puuid}")).unwrap_or_default()).map(|x| format!(", {}{x} LP", if x >= 0 { "+" } else { "" })).unwrap_or_default())),
         champ: ss(img_champ(&d, p.champion_id)),
         badges: badge_list(&bd, 8),
         build_label: ss(format!("Build {}", d.champs.get(&p.champion_id).map(|c| c.name.clone()).unwrap_or_default())),
@@ -857,8 +988,24 @@ fn render_match(a: &mut App) {
         objs: ms(objs),
         cols: ms(cols),
         rows: ms(rows),
+        tabs: ms(crate::match_tabs::TABS.iter().map(|(k, l)| opt(format!("mtab:{k}"), l, tab == *k)).collect()),
+        tab: ss(&tab),
+        x_cols: ms(extra.cols),
+        x_rows: ms(extra.rows),
+        x_good: ms(extra.good.into_iter().map(ss).collect()),
+        x_work: ms(extra.work.into_iter().map(ss).collect()),
+        x_note: ss(extra.note),
+        x_filters: ms(extra.filters),
+    };
+    let fav = crate::favs::Fav {
+        kind: "match".into(),
+        route: a.route(),
+        title: format!("{} avec {}", page.title, d.champs.get(&p.champion_id).map(|c| c.name.clone()).unwrap_or_default()),
+        sub: page.sub.to_string(),
+        icon: page.champ.to_string(),
     };
     a.data().set_match(page);
+    crate::favs::offer(a, Some(fav));
 }
 
 fn build_chart(a: &App, g: &Game, p: &Participant, opp: Option<&Participant>, d: &DD) -> ChartData {
@@ -989,6 +1136,30 @@ pub fn action(a: &mut App, key: &str) -> bool {
         a.profile.filter.result = k.into();
         a.profile.visible = PAGE;
         render(a, true);
+    } else if let Some(k) = key.strip_prefix("mtab:") {
+        a.match_.tab = k.into();
+        if k == "apres" && a.match_.recent.is_none() {
+            let puuid = a.match_.puuid.clone();
+            let gen = a.gen;
+            spawn(async move {
+                let mut games = history(&puuid, 20).await.unwrap_or_default();
+                for g in games.iter_mut() {
+                    if let Ok(full) = game_details(g.game_id).await {
+                        *g = (*full).clone();
+                    }
+                }
+                on_ui(move |a| {
+                    if a.gen == gen {
+                        a.match_.recent = Some(games);
+                        render_match(a);
+                    }
+                });
+            });
+        }
+        render_match(a);
+    } else if let Some(k) = key.strip_prefix("mfilter:") {
+        a.match_.filter = k.into();
+        render_match(a);
     } else if let Some(k) = key.strip_prefix("metric:") {
         a.match_.metric = k.into();
         render_match(a);
@@ -1055,6 +1226,30 @@ pub fn action(a: &mut App, key: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn lp_per_game() {
+        let g = |id: i64, at: i64| Game { game_id: id, queue_id: 420, game_creation: at, game_duration: 1800, ..Default::default() };
+        let pts = vec![LpPt { t: 0, v: 1000 }, LpPt { t: 5_000_000, v: 1018 }, LpPt { t: 9_000_000, v: 1003 }];
+        let (a, b) = (g(1, 1_000_000), g(2, 6_000_000));
+        assert_eq!(lp_between(&pts, &a, &[a.clone(), b.clone()]), Some(18));
+        assert_eq!(lp_between(&pts, &b, &[a.clone(), b.clone()]), Some(-15));
+        let c = g(3, 6_500_000);
+        assert_eq!(lp_between(&pts, &b, &[a, b.clone(), c]), None);
+    }
+
+    #[test]
+    fn home_curves_and_score() {
+        assert_eq!(spark(&[1.0], 10.0, 10.0), "");
+        assert_eq!(spark(&[2.0, 2.0], 10.0, 10.0), "M0.0 5.0 L10.0 5.0");
+        assert_eq!(spark(&[0.0, 1.0], 10.0, 10.0), "M0.0 7.0 L10.0 3.0");
+        assert_eq!(score_arc(50), "M40 6A34 34 0 0 1 40.00 74.00");
+        assert!(score_arc(100).contains(" 1 1 "));
+        assert_eq!(home_score(&[], 0), 0);
+        let g = game();
+        let s = home_score(&[&g], 1);
+        assert!((0..=100).contains(&s));
+    }
 
     fn game() -> Game {
         let part = |id: i64, team: i64, spell: i64, k: i64, dmg: i64| json!({"participantId": id, "teamId": team, "championId": id, "spell1Id": spell, "spell2Id": 4, "stats": {"win": team == 100, "kills": k, "deaths": 1, "assists": 0, "totalDamageDealtToChampions": dmg, "goldEarned": dmg, "visionScore": 1, "totalMinionsKilled": 10 * id, "largestMultiKill": k}});

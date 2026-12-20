@@ -1,7 +1,8 @@
-﻿param([string]$Script = "start;go:tierlist;go:champions;go:champion/103/mid;go:overlays;go:reglages;game:valo;game:tft", [int]$Wait = 7000, [string]$Exe = ".\target\debug\ethra.exe")
-$s = "$env:TEMP\kairo_snap"
+﻿param([string]$Script = "start;go:tierlist;go:champions;go:champion/103/mid;go:overlays;go:reglages;game:valo;game:tft", [int]$Wait = 7000, [string]$Exe = ".\target\debug\ethra.exe", [string]$Seed = "")
+$s = if ($env:KAIRO_SNAP_DIR) { $env:KAIRO_SNAP_DIR } else { "$env:TEMP\kairo_snap" }
 Remove-Item -Recurse -Force $s -ErrorAction SilentlyContinue
 New-Item -ItemType Directory "$s\data" -Force | Out-Null
+if ($Seed) { Copy-Item $Seed "$s\data\store.json" }
 if (Get-Process | Where-Object { $_.ProcessName -match '^(League of Legends|VALORANT-Win64)$' }) { "JEU OUVERT"; exit 1 }
 $env:KAIRO_DATA_DIR = "$s\data"
 $env:KAIRO_READONLY = "1"

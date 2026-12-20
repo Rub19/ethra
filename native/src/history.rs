@@ -13,6 +13,8 @@ pub struct Participant {
     pub spell1_id: i64,
     pub spell2_id: i64,
     pub stats: Map<String, Value>,
+    #[serde(skip_serializing_if = "Value::is_null")]
+    pub timeline: Value,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

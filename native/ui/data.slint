@@ -5,7 +5,7 @@ export struct MatchRow {
     route: string, result: int, title: string, queue: string, when: string, champ: string, level: string,
     icons: [string], k: string, d: string, a: string, kda: string, kda-good: bool, kp: string,
     csmin: string, dmg: string, third-v: string, third-l: string, items: [string], trinket: string,
-    badges: [Badge], team1: [PlayerChip], team2: [PlayerChip],
+    badges: [Badge], lp: string, lp-good: bool, team1: [PlayerChip], team2: [PlayerChip],
 }
 export struct LpPoint { x: float, y: float, tip: string }
 export struct LpData { total: string, tone: int, span: string, path: string, points: [LpPoint] }
@@ -29,8 +29,9 @@ export struct MatchPage {
     loading: bool, error: string, result: int, title: string, sub: string, champ: string, badges: [Badge], build-label: string, build-route: string,
     share: ShareData, share-msg: string, scores: [Score], best: string, summary: string,
     has-chart: bool, chart: ChartData, objs: [ObjTeam], cols: [Col], rows: [TRow], note: string,
+    tabs: [Opt], tab: string, x-cols: [Col], x-rows: [TRow], x-good: [string], x-work: [string], x-note: string, x-filters: [Opt],
 }
-export struct TierData { loading: bool, error: string, q-opts: [Opt], fav: [Opt], roles: [Opt], cols: [Col], rows: [TRow], empty-title: string, empty-text: string }
+export struct TierData { loading: bool, busy: bool, tabs: [Opt], tab: string, note: string, champ-opts: [Opt], champ-label: string, region-opts: [Opt], error: string, q-opts: [Opt], fav: [Opt], roles: [Opt], cols: [Col], rows: [TRow], empty-title: string, empty-text: string }
 export struct GridChamp { icon: string, name: string, sub: string, route: string }
 export struct ChampionsData { loading: bool, text: string, classes: [Opt], played: [Opt], show-table: bool, cols: [Col], rows: [TRow], grid: [GridChamp] }
 export struct RuneCell { icon: string, on: bool, name: string }
@@ -102,17 +103,64 @@ export struct PickerData { open: bool, choice: string, count: string, tabs: [Opt
 export struct GameCard { key: string, name: string, sub: string, art: string, on: bool }
 export struct UpdateData { show: bool, error: bool, title: string, text: string, notes: string, progress: float, busy: bool, progress-text: string, primary: string }
 
+export struct HomeMetric { label: string, value: string, delta: string, tone: int, path: string }
+export struct HomeData { ready: bool, count: string, queues: [Opt], score: string, score-arc: string, score-title: string, score-sub: string, metrics: [HomeMetric] }
+
+export struct MuChamp { icon: string, name: string, win: string, sub: string, tone: int, x: float, lane: int, route: string, on: bool }
+export struct MatchupsData {
+    loading: bool, error: string, champ-icon: string, champ-name: string, pos-name: string, champ-opts: [Opt], positions: [Opt],
+    lanes: int, cloud: [MuChamp], good: string, even: string, hard: string, hardest: MuChamp, easiest: MuChamp, cols: [Col], rows: [TRow],
+    has-opp: bool, opp: MuChamp, advantage: string, solo: string, style: string, tip: string, keystone: string, runes: [string], spells: [string], start: [string], core: [string], skills: string,
+}
+
+export struct FavItem { icon: string, title: string, sub: string, route: string, remove: string }
+export struct FavSection { title: string, items: [FavItem] }
+export struct FavData { empty: bool, sections: [FavSection] }
+
+export struct CollCard { title: string, sub: string, pic: string, gem: color, gem-on: bool, idx: int, owned: bool }
+export struct CollGroup { title: string, count: string, items: [CollCard] }
+export struct CollCount { label: string, n: string, color: color }
+export struct CollData {
+    loading: bool, error: string, wards: bool, head: string, pct: string, counts: [CollCount],
+    tabs: [Opt], own: [Opt], rarity-opts: [Opt], rarity-label: string, champ-opts: [Opt], champ-label: string, line-opts: [Opt], line-label: string,
+    group-opts: [Opt], group-label: string, sort-opts: [Opt], sort-label: string, sizes: [Opt], size: int,
+    recent: [CollCard], flat: bool, groups: [CollGroup], more: string, empty: bool,
+    detail: bool, d: CollCard, d-rarity: string, d-color: color, d-champ: string, d-line: string, d-bought: string, d-text: string, d-pos: string,
+}
+
+export struct OnboardData { show: bool, step: int, steps: int, detected: bool, name: string, tag: string, icon: string, riot: string, riot-ok: bool, runes: [Opt], overlays: [Opt], clip-installed: bool, clip-state: string }
+
+export struct WBar { label: string, pic: string, value: float, rate: float, text: string, sub: string, hi: bool }
+export struct WrapData {
+    show: bool, loading: bool, error: string, status: string, page: int, pages: int, kind: string, year: string, name: string,
+    games: string, busy: string, top: [WBar], guess: [WBar], guessed: int, guess-ok: bool,
+    first-name: string, first-splash: string, first-pct: string, first-wl: string, first-text: string,
+    champ-count: string, champ-word: string, champ-lead: string, champ-share-text: string, top3-share: string, champs: [WBar], role-name: string, roles: [WBar],
+    duo-name: string, duo-pct: string, duo-text: string, duo-a: string, duo-b: string,
+    best-splash: string, best-k: string, best-d: string, best-a: string, best-text: string, best-score: string, best-mvp: bool,
+    night-pct: string, night-text: string, hours: [WBar], style: string,
+    final-splash: string, final-champs: [WBar], final-best: [WBar], winrate: string, hours-played: string, share-msg: string,
+}
+
+export struct ClipsData { loading: bool, installed: bool, running: bool, state: string }
+
+export struct WelcomeData { show: bool, splash: string, icon: string, name: string, tag: string, ranked: bool, emblem: string, rank: string, lp: string, color: color, champ: string, points: string }
+
+export struct TopTab { title: string, pic: string, path: string, on: bool }
+
 export global Data {
     in property <string> view: "boot";
     in property <string> notice-title;
     in property <string> notice-text;
     in property <string> game: "lol";
     in property <[Opt]> tabs;
+    in property <[TopTab]> top-tabs;
+    in property <bool> xmas;
     in property <bool> can-back;
     in property <bool> can-fwd;
     in property <bool> maximized;
     in property <bool> searchable: true;
-    in property <string> search-hint: "Joueur#TAG ou champion";
+    in property <string> search-hint: "Rechercher";
     in-out property <string> search-text;
     in property <int> search-sel;
     in property <[SearchOpt]> search-opts;
@@ -135,6 +183,18 @@ export global Data {
     in property <[GameCard]> games;
     in property <bool> live-dot;
     in property <ProfileData> profile;
+    in property <HomeData> home;
+    in property <MatchupsData> matchups;
+    in property <FavData> favs;
+    in property <ClipsData> clips;
+    in property <CollData> coll;
+    in property <WrapData> wrap;
+    in property <OnboardData> onboard;
+    in property <string> wrap-year;
+    in-out property <string> coll-q;
+    in-out property <WelcomeData> welcome;
+    in property <bool> fav-show;
+    in property <bool> fav-on;
     in property <[MatchRow]> matches;
     in property <MatchPage> match;
     in property <TierData> tier;

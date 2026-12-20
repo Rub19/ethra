@@ -1,0 +1,521 @@
+import { Theme, Motion, Act, Press, Pic, T, Small, Primary } from "theme.slint";
+import { WrapData, WBar } from "data.slint";
+
+component Pop inherits Rectangle {
+    in property <int> i;
+    property <bool> on;
+    init => { on = true; }
+    opacity: on ? 1 : 0;
+    animate opacity { duration: Motion.reduced ? 0ms : 420ms; delay: Motion.reduced ? 0ms : root.i * 140ms; easing: ease-out; }
+    HorizontalLayout {
+        alignment: start;
+        @children
+    }
+}
+
+component Big inherits Text {
+    font-family: Theme.num;
+    font-weight: 800;
+    color: Theme.text;
+}
+
+component Head inherits Text {
+    font-size: 34px;
+    font-weight: 800;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+component Foot inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> year;
+    height: 24px;
+    Image {
+        source: @image-url("../assets/logo-128.png");
+        width: 18px;
+        height: 18px;
+        y: 3px;
+    }
+    Text { text: " Kairo"; color: Theme.text; font-weight: 700; font-size: 13px; vertical-alignment: center; }
+    Rectangle { horizontal-stretch: 1; }
+    Text { text: root.name + ", Wrapped " + root.year; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
+}
+
+component Shade inherits Rectangle {
+    background: @linear-gradient(180deg, #0d0b0f00 0%, #0d0b0fcc 52%, #0d0b0f 78%);
+}
+
+export component WrapCard inherits Rectangle {
+    in property <WrapData> w;
+    in property <bool> capture;
+    width: 420px;
+    height: 748px;
+    border-radius: root.capture ? 0px : 22px;
+    clip: true;
+    background: Theme.panel;
+
+    if w.kind == "intro": Rectangle {
+        background: @linear-gradient(160deg, Theme.accent 0%, #c2410c 100%);
+        Path {
+            x: 0px;
+            y: parent.height - 330px;
+            width: parent.width;
+            height: 330px;
+            viewbox-width: 420;
+            viewbox-height: 330;
+            commands: "M40 330 L120 90 L210 210 L300 40 L420 160 L420 330 Z";
+            fill: #1a0d06;
+        }
+        VerticalLayout {
+            padding: 30px;
+            spacing: 4px;
+            Pop { i: 0; HorizontalLayout { spacing: 8px; Image { source: @image-url("../assets/logo-128.png"); width: 26px; height: 26px; } Text { text: "Kairo"; font-size: 22px; font-weight: 800; color: #1a0d06; vertical-alignment: center; } } }
+            Pop { i: 1; Text { text: "Wrapped"; font-size: 64px; font-weight: 800; color: #fff; } }
+            Pop { i: 2; Big { text: w.year; font-size: 132px; color: #1a0d06; } }
+            Pop { i: 3; Text { text: "Ton année sur League."; font-size: 22px; font-weight: 700; color: #fff; } }
+            Rectangle { }
+        }
+    }
+
+    if w.kind == "games": VerticalLayout {
+        padding: 30px;
+        spacing: 10px;
+        Pop { i: 0; Head { text: "Tu as joué"; } }
+        Pop { i: 1; Big { text: w.games; font-size: 150px; color: Theme.accent; } }
+        Pop { i: 2; Head { text: "parties en " + w.year; font-size: 30px; } }
+        Pop { i: 3; Small { text: w.busy; font-size: 15px; wrap: word-wrap; } }
+        Rectangle { }
+        Foot { name: w.name; year: w.year; }
+    }
+
+    if w.kind == "top": VerticalLayout {
+        padding: 30px;
+        spacing: 14px;
+        Pop { i: 0; HorizontalLayout { spacing: 8px; alignment: start; Head { text: "Ton top"; } Head { text: "3"; color: Theme.accent; } } }
+        Small { text: "Le plus de victoires en " + w.year + ". À toi de deviner le premier."; font-size: 14px; wrap: word-wrap; }
+        Rectangle { height: 10px; }
+        HorizontalLayout {
+            spacing: 10px;
+            height: 270px;
+            for i in [1, 0, 2]: VerticalLayout {
+                spacing: 6px;
+                Pop {
+                    i: i == 0 ? 3 : i == 1 ? 2 : 1;
+                    height: i == 0 ? 210px : 180px;
+                    border-radius: 12px;
+                    background: Theme.panel2;
+                    clip: true;
+                    border-width: i == 0 ? 2px : 0px;
+                    border-color: Theme.accent;
+                    if i != 0: Pic { url: w.top[i].pic; radius: 12px; }
+                    if i == 0: Text { text: "?"; font-size: 72px; font-weight: 800; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Big { text: i + 1; font-size: 28px; color: Theme.accent; }
+                    VerticalLayout {
+                        alignment: center;
+                        T { text: i == 0 ? "C'est qui ?" : w.top[i].label; font-size: 13px; font-weight: 700; overflow: elide; }
+                        if i != 0: Small { text: w.top[i].text; font-size: 11px; }
+                    }
+                }
+            }
+        }
+        Rectangle { height: 8px; }
+        if !root.capture: HorizontalLayout {
+            spacing: 18px;
+            alignment: center;
+            Small { text: "Ton choix"; vertical-alignment: center; font-size: 13px; }
+            for g[k] in w.guess: VerticalLayout {
+                spacing: 4px;
+                Rectangle {
+                    width: 54px;
+                    height: 54px;
+                    border-radius: 27px;
+                    border-width: gp.hover ? 2px : 1px;
+                    border-color: gp.hover ? Theme.accent : Theme.line;
+                    gp := Press { ring-radius: 27px; clicked => { Act.act("wrap-guess:" + k); } }
+                    Pic { url: g.pic; radius: 27px; }
+                }
+                Small { text: g.label; font-size: 11px; horizontal-alignment: center; }
+            }
+        }
+        Rectangle { }
+        Foot { name: w.name; year: w.year; }
+    }
+
+    if w.kind == "reveal": Rectangle {
+        Pic { url: w.first-splash; height: 470px; y: 0px; }
+        Shade { }
+        VerticalLayout {
+            padding: 30px;
+            spacing: 4px;
+            Rectangle { }
+            Pop { i: 0; Head { text: w.guess-ok ? "Bien vu." : "Raté, c'était"; font-size: 24px; } }
+            Pop { i: 1; Head { text: w.first-name; color: Theme.accent; font-size: 44px; } }
+            Pop { i: 2; Head { text: "t'a porté"; font-size: 38px; } }
+            Pop {
+                i: 3;
+                HorizontalLayout {
+                    spacing: 14px;
+                    Big { text: w.first-pct + "%"; font-size: 96px; }
+                    VerticalLayout {
+                        alignment: center;
+                        Big { text: w.first-wl; font-size: 26px; color: Theme.muted; }
+                        Small { text: w.first-text; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+            }
+            Foot { name: w.name; year: w.year; }
+        }
+    }
+
+    if w.kind == "champs": VerticalLayout {
+        padding: 30px;
+        spacing: 8px;
+        Pop { i: 0; HorizontalLayout { spacing: 10px; alignment: start; Head { text: w.champ-count; color: Theme.accent; } Head { text: w.champ-word; } } }
+        Pop { i: 1; Head { text: w.champ-lead; } }
+        Small { text: "Parties par champion, ton top 8."; font-size: 14px; }
+        Pop { i: 2; HorizontalLayout { alignment: start; spacing: 6px; Big { text: w.top3-share + " %"; font-size: 56px; color: Theme.accent; } Small { text: w.champ-share-text; vertical-alignment: center; font-size: 12px; } } }
+        bars := Rectangle {
+            vertical-stretch: 1;
+            property <length> bw: (self.width - 7 * 8px) / 8;
+            for b[i] in w.champs: Rectangle {
+                x: i * (bars.bw + 8px);
+                width: bars.bw;
+                Rectangle {
+                    property <length> h: max(8px, (parent.height - 70px) * b.value);
+                    y: parent.height - 44px - self.h;
+                    height: self.h;
+                    border-radius: 6px;
+                    background: b.hi ? @linear-gradient(180deg, Theme.accent 0%, #c2410c 100%) : Theme.panel2;
+                    animate height { duration: Motion.reduced ? 0ms : 700ms; easing: ease-out; }
+                }
+                Text {
+                    y: parent.height - 44px - max(8px, (parent.height - 70px) * b.value) - 22px;
+                    width: parent.width;
+                    text: b.text;
+                    color: b.hi ? Theme.accent : Theme.muted;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                }
+                Pic { y: parent.height - 38px; width: parent.width; height: parent.width; radius: 6px; url: b.pic; }
+            }
+        }
+        Foot { name: w.name; year: w.year; }
+    }
+
+    if w.kind == "roles": VerticalLayout {
+        padding: 30px;
+        spacing: 8px;
+        Pop { i: 0; Head { text: w.role-name; } }
+        Pop { i: 1; HorizontalLayout { spacing: 10px; alignment: start; Head { text: "ton"; } Head { text: "QG"; color: Theme.accent; } } }
+        Small { text: "La longueur donne les parties jouées, le remplissage ton taux de victoire."; font-size: 13px; wrap: word-wrap; }
+        Rectangle { height: 10px; }
+        for r[i] in w.roles: Pop {
+            i: i + 2;
+            height: i == 0 ? 120px : 62px;
+            Rectangle {
+                width: parent.width * max(0.3, r.value);
+                border-radius: 8px;
+                background: Theme.panel2;
+                clip: true;
+                Rectangle { x: 0px; width: parent.width * r.rate; background: i == 0 ? Theme.accent : Theme.accent.transparentize(0.6); }
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    Pic { url: r.pic; width: 22px; height: 22px; y: (parent.height - 22px) / 2; fit: contain; }
+                    T { text: r.label; font-size: i == 0 ? 22px : 16px; font-weight: 700; vertical-alignment: i == 0 ? bottom : center; }
+                    Small { text: r.sub; font-size: 12px; vertical-alignment: i == 0 ? bottom : center; color: i == 0 ? #ffffffcc : Theme.muted; }
+                    Rectangle { }
+                    Big { text: r.text; font-size: i == 0 ? 44px : 22px; vertical-alignment: center; }
+                }
+            }
+        }
+        Rectangle { }
+        Foot { name: w.name; year: w.year; }
+    }
+
+    if w.kind == "duo": Rectangle {
+        HorizontalLayout {
+            height: 380px;
+            y: 0px;
+            Pic { url: w.duo-a; }
+            Pic { url: w.duo-b; }
+        }
+        Rectangle {
+            x: (parent.width - 52px) / 2;
+            y: 164px;
+            width: 52px;
+            height: 52px;
+            border-radius: 26px;
+            background: Theme.accent;
+            Text { text: "+"; font-size: 30px; font-weight: 800; color: Theme.on-accent; }
+        }
+        Shade { }
+        VerticalLayout {
+            padding: 30px;
+            spacing: 4px;
+            Rectangle { }
+            Pop { i: 0; Head { text: "Toujours avec"; } }
+            Pop { i: 1; Head { text: w.duo-name; color: Theme.accent; } }
+            Rectangle { height: 14px; }
+            Pop {
+                i: 2;
+                HorizontalLayout {
+                    spacing: 14px;
+                    Big { text: w.duo-pct + "%"; font-size: 84px; color: Theme.accent; }
+                    VerticalLayout {
+                        alignment: center;
+                        Small { text: "de victoires ensemble"; font-size: 12px; }
+                        Small { text: w.duo-text; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+            }
+            Rectangle { height: 40px; }
+            Foot { name: w.name; year: w.year; }
+        }
+    }
+
+    if w.kind == "best": Rectangle {
+        Pic { url: w.best-splash; height: 470px; y: 0px; }
+        Shade { }
+        Rectangle {
+            x: parent.width - 120px;
+            y: 230px;
+            width: 92px;
+            height: 92px;
+            border-radius: 46px;
+            background: #0d0b0fcc;
+            border-width: 3px;
+            border-color: #f5c451;
+            VerticalLayout {
+                alignment: center;
+                Big { text: w.best-score; font-size: 32px; color: #f5c451; horizontal-alignment: center; }
+                Text { text: w.best-mvp ? "MVP" : "score"; color: #f5c451; font-size: 12px; font-weight: 700; horizontal-alignment: center; }
+            }
+        }
+        VerticalLayout {
+            padding: 30px;
+            spacing: 4px;
+            Rectangle { }
+            Pop { i: 0; Head { text: "Meilleure"; font-size: 46px; } }
+            Pop { i: 1; Head { text: "partie"; color: Theme.accent; font-size: 46px; } }
+            Pop {
+                i: 2;
+                HorizontalLayout {
+                    alignment: start;
+                    Big { text: w.best-k; font-size: 76px; }
+                    Big { text: "/"; font-size: 50px; color: Theme.muted; vertical-alignment: center; }
+                    Big { text: w.best-d; font-size: 76px; }
+                    Big { text: "/"; font-size: 50px; color: Theme.muted; vertical-alignment: center; }
+                    Big { text: w.best-a; font-size: 76px; }
+                }
+            }
+            Small { text: w.best-text; font-size: 14px; }
+            Rectangle { height: 40px; }
+            Foot { name: w.name; year: w.year; }
+        }
+    }
+
+    if w.kind == "night": VerticalLayout {
+        padding: 30px;
+        spacing: 8px;
+        Pop { i: 0; HorizontalLayout { spacing: 10px; alignment: start; Head { text: "Ton heure :"; font-size: 30px; } } }
+        Pop { i: 1; Head { text: w.style; color: Theme.accent; } }
+        Pop {
+            i: 2;
+            HorizontalLayout {
+                spacing: 12px;
+                Big { text: w.night-pct + "%"; font-size: 76px; color: Theme.accent; }
+                Small { text: w.night-text; font-size: 12.5px; wrap: word-wrap; vertical-alignment: center; }
+            }
+        }
+        hb := Rectangle {
+            vertical-stretch: 1;
+            property <length> bw: (self.width - 23 * 3px) / 24;
+            for b[i] in w.hours: Rectangle {
+                x: i * (hb.bw + 3px);
+                width: hb.bw;
+                y: parent.height - 24px - self.height;
+                height: max(3px, (parent.height - 40px) * b.value);
+                border-radius: 3px;
+                background: b.hi ? Theme.accent : Theme.panel2;
+            }
+            for l[i] in ["00", "06", "12", "18", "23"]: Text {
+                x: (i == 4 ? 23 : i * 6) * (hb.bw + 3px);
+                y: parent.height - 18px;
+                text: l;
+                color: Theme.muted;
+                font-size: 11px;
+            }
+        }
+        Foot { name: w.name; year: w.year; }
+    }
+
+    if w.kind == "final": VerticalLayout {
+        padding: 26px;
+        spacing: 12px;
+        HorizontalLayout { spacing: 8px; Image { source: @image-url("../assets/logo-128.png"); width: 20px; height: 20px; } T { text: "Kairo Wrapped "; font-weight: 800; } T { text: w.year; font-weight: 800; color: Theme.accent; } Rectangle { } }
+        Rectangle { height: 170px; border-radius: 12px; clip: true; Pic { url: w.final-splash; radius: 12px; } }
+        Head { text: w.name; font-size: 40px; }
+        HorizontalLayout {
+            spacing: 18px;
+            VerticalLayout {
+                spacing: 4px;
+                alignment: start;
+                horizontal-stretch: 1;
+                Small { text: "Champions principaux"; font-size: 11px; }
+                for c[i] in w.final-champs: HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: i + 1; color: Theme.accent; font-weight: 700; width: 12px; }
+                    T { text: c.label; font-size: 13px; font-weight: 600; overflow: elide; horizontal-stretch: 1; }
+                    Small { text: c.text; font-size: 11px; }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                alignment: start;
+                horizontal-stretch: 1;
+                Small { text: "Meilleures parties"; font-size: 11px; }
+                for c[i] in w.final-best: HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: i + 1; color: Theme.accent; font-weight: 700; width: 12px; }
+                    T { text: c.label; font-size: 13px; font-weight: 600; overflow: elide; horizontal-stretch: 1; }
+                    Small { text: c.sub; font-size: 11px; }
+                    Text { text: c.text; color: c.hi ? #f5c451 : Theme.text; font-weight: 800; font-family: Theme.num; }
+                }
+                Rectangle { height: 6px; }
+                Small { text: "Style de jeu"; font-size: 11px; }
+                T { text: w.style; font-size: 16px; font-weight: 800; }
+            }
+        }
+        Rectangle { }
+        HorizontalLayout {
+            spacing: 10px;
+            for s[i] in [{ l: "Parties", v: w.games }, { l: "Victoires", v: w.winrate }, { l: "Heures", v: w.hours-played }]: VerticalLayout {
+                horizontal-stretch: 1;
+                Small { text: s.l; font-size: 11px; }
+                Big { text: s.v; font-size: 34px; }
+            }
+        }
+        Foot { name: w.name; year: w.year; }
+    }
+}
+
+export component WrapView inherits Rectangle {
+    background: #050407f2;
+    TouchArea { }
+    fs := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape { Act.act("wrap-close"); return accept; }
+            if e.text == Key.LeftArrow { Act.act("wrap-prev"); return accept; }
+            if e.text == Key.RightArrow || e.text == " " { Act.act("wrap-next"); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        x: parent.width - 50px;
+        y: 14px;
+        width: 34px;
+        height: 34px;
+        border-radius: 17px;
+        background: cp.hover ? Theme.panel2 : Theme.panel;
+        cp := Press { ring-radius: 17px; clicked => { Act.act("wrap-close"); } }
+        Path { width: 12px; height: 12px; viewbox-width: 16; viewbox-height: 16; commands: "M3 3l10 10M13 3 3 13"; stroke: Theme.text; stroke-width: 1.8px; fill: transparent; }
+    }
+    card := Rectangle {
+        width: 420px;
+        height: 748px;
+        x: (parent.width - self.width) / 2;
+        y: max(14px, (parent.height - 748px - 60px) / 2);
+        WrapCard {
+            x: 0px;
+            y: 0px;
+            w: root.w;
+        }
+        if !root.w.loading && root.w.error == "": HorizontalLayout {
+            y: 10px;
+            x: 14px;
+            width: parent.width - 28px;
+            height: 3px;
+            spacing: 4px;
+            for p[i] in root.w.pages: Rectangle {
+                border-radius: 2px;
+                background: i <= root.w.page ? #ffffffe6 : #ffffff40;
+            }
+        }
+        if root.w.kind != "top" && !root.w.loading: TouchArea {
+            x: parent.width / 3;
+            width: parent.width * 2 / 3;
+            clicked => { Act.act("wrap-next"); }
+        }
+        if root.w.kind != "top" && !root.w.loading: TouchArea {
+            width: parent.width / 3;
+            clicked => { Act.act("wrap-prev"); }
+        }
+    }
+    in property <WrapData> w;
+    if w.loading || w.error != "": Rectangle {
+        x: card.x;
+        y: card.y;
+        width: card.width;
+        height: card.height;
+        border-radius: 22px;
+        background: Theme.panel;
+        VerticalLayout {
+            padding: 30px;
+            spacing: 10px;
+            alignment: center;
+            Big { text: w.year; font-size: 110px; color: Theme.accent; horizontal-alignment: center; }
+            T { text: w.error != "" ? w.error : w.status; horizontal-alignment: center; wrap: word-wrap; }
+            if w.loading: Small { text: "La première fois prend une minute ou deux. Tu peux fermer, ça continue."; horizontal-alignment: center; wrap: word-wrap; font-size: 12px; }
+        }
+    }
+    if !w.loading && w.error == "": HorizontalLayout {
+        x: card.x;
+        y: card.y + card.height + 14px;
+        width: card.width;
+        height: 34px;
+        spacing: 8px;
+        Rectangle {
+            width: 34px;
+            border-radius: 10px;
+            background: bp.hover ? Theme.panel2 : Theme.panel;
+            opacity: w.page > 0 ? 1 : 0.4;
+            bp := Press { ring-radius: 10px; clicked => { Act.act("wrap-prev"); } }
+            Path { width: 12px; height: 12px; viewbox-width: 16; viewbox-height: 16; commands: "M10 3 5 8l5 5"; stroke: Theme.text; stroke-width: 1.8px; fill: transparent; }
+        }
+        if w.kind != "intro" && w.kind != "top": Rectangle {
+            width: 120px;
+            border-radius: 10px;
+            background: sp.hover ? Theme.panel2 : Theme.panel;
+            sp := Press { ring-radius: 10px; clicked => { Act.act("wrap-copy"); } }
+            Text { text: "Copier l'image"; color: Theme.text; font-size: 12.5px; }
+        }
+        if w.kind != "intro" && w.kind != "top": Rectangle {
+            width: 100px;
+            border-radius: 10px;
+            background: dp.hover ? Theme.panel2 : Theme.panel;
+            dp := Press { ring-radius: 10px; clicked => { Act.act("wrap-save"); } }
+            Text { text: "Enregistrer"; color: Theme.text; font-size: 12.5px; }
+        }
+        Small { text: w.share-msg; vertical-alignment: center; font-size: 12px; overflow: elide; horizontal-stretch: 1; }
+        if w.kind != "top": Rectangle {
+            width: 104px;
+            border-radius: 10px;
+            background: np.hover ? Theme.accent.brighter(0.1) : Theme.accent;
+            np := Press { ring-radius: 10px; clicked => { Act.act(w.kind == "final" ? "wrap-again" : "wrap-next"); } }
+            Text { text: w.kind == "final" ? "Revoir" : "Suivant"; color: Theme.on-accent; font-weight: 700; font-size: 13px; }
+        }
+    }
+}
+
+export component WrapShareWindow inherits Window {
+    no-frame: true;
+    width: 420px;
+    height: 748px;
+    in property <WrapData> w;
+    WrapCard { w: root.w; capture: true; }
+}

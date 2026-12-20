@@ -16,7 +16,7 @@ pub fn fav_champs() -> Vec<i64> {
     store::load("rw-fav-champs").unwrap_or_default()
 }
 
-fn toggle_fav(id: i64) {
+pub fn toggle_fav(id: i64) {
     let mut f = fav_champs();
     if f.contains(&id) {
         f.retain(|x| *x != id);
@@ -35,10 +35,19 @@ pub struct TierState {
     pub fav_only: bool,
     pub sort: String,
     pub desc: bool,
+    pub tab: String,
+    pub trick: i64,
+    pub region: String,
+}
+
+pub fn rerender_tier(a: &mut App) {
+    if a.data().get_view() == "tierlist" {
+        render_tier(a);
+    }
 }
 
 pub fn open_tier(a: &mut App) {
-    a.tier = TierState { pos: "all".into(), sort: "tier".into(), ..Default::default() };
+    a.tier = TierState { pos: "all".into(), sort: "tier".into(), tab: "champions".into(), region: "euw".into(), ..Default::default() };
     a.data().set_tier_q(ss(""));
     a.data().set_tier(TierData { loading: true, ..Default::default() });
     let gen = a.gen;
@@ -76,6 +85,33 @@ fn render_tier(a: &mut App) {
     let Some(d) = a.d.clone() else { return };
     let st = &a.tier;
     let Some(rows) = &st.rows else { return };
+    let tabs: Vec<Opt> = crate::meta_tabs::TABS.iter().map(|(k, l)| opt(format!("ttab:{k}"), l, st.tab == *k)).collect();
+    let mut roles: Vec<Opt> = vec![opt("tpos:all", "Tous", st.pos == "all")];
+    for (k, l) in POS_LABEL {
+        let mut o = opt(format!("tpos:{k}"), l, st.pos == k);
+        o.icon = ss(img_role(k));
+        roles.push(o);
+    }
+    if st.tab != "champions" {
+        let o = crate::meta_tabs::render(a, &st.tab, rows, &st.pos, st.trick, &st.region);
+        let empty = !o.loading && o.rows.is_empty();
+        a.data().set_tier(TierData {
+            tabs: ms(tabs),
+            tab: ss(&a.tier.tab),
+            roles: ms(roles),
+            busy: o.loading,
+            note: ss(o.note),
+            cols: ms(o.cols),
+            rows: ms(o.rows),
+            champ_opts: ms(o.champ_opts),
+            champ_label: ss(o.champ_label),
+            region_opts: ms(o.region_opts),
+            empty_title: ss(if empty { "Rien à montrer" } else { "" }),
+            empty_text: ss(if empty { "OP.GG n'a pas renvoyé de données pour ce choix." } else { "" }),
+            ..Default::default()
+        });
+        return;
+    }
     let favs = fav_champs();
     let q = fold(st.q.trim());
     let mut list: Vec<&MetaRow> = rows.iter().filter(|r| (!st.fav_only || favs.contains(&r.champ)) && (st.pos == "all" || r.position == st.pos) && fold(&r.name).contains(&q)).collect();
@@ -129,12 +165,6 @@ fn render_tier(a: &mut App) {
         })
         .collect();
     cols.insert(3, col("", 42.0));
-    let mut roles: Vec<Opt> = vec![opt("tpos:all", "Tous", st.pos == "all")];
-    for (k, l) in POS_LABEL {
-        let mut o = opt(format!("tpos:{k}"), l, st.pos == k);
-        o.icon = ss(img_role(k));
-        roles.push(o);
-    }
     let empty_title = if !list.is_empty() {
         ""
     } else if st.fav_only && favs.is_empty() {
@@ -154,6 +184,9 @@ fn render_tier(a: &mut App) {
         rows: ms(out),
         empty_title: ss(empty_title),
         empty_text: ss(empty_text),
+        tabs: ms(tabs),
+        tab: ss("champions"),
+        ..Default::default()
     });
 }
 
@@ -580,7 +613,15 @@ pub fn render_builds(a: &mut App) {
     if !aram && st.role == "jungle" {
         data.jungle = jungle_data(a, &d);
     }
+    let fav = (a.page() == "champion" && !data.name.is_empty()).then(|| crate::favs::Fav {
+        kind: "build".into(),
+        route: data.route.to_string(),
+        title: data.name.to_string(),
+        sub: if aram { "Build ARAM".into() } else { format!("Build {}", pos_label(&a.builds.role)) },
+        icon: data.champ.to_string(),
+    });
     a.data().set_builds(data);
+    crate::favs::offer(a, fav);
 }
 
 fn apply_click(a: &mut App) {
@@ -846,6 +887,13 @@ pub fn on_phase(a: &mut App, p: Option<String>) {
     if p.as_deref() == Some("ChampSelect") && old.as_deref() != Some("ChampSelect") && cfg.auto_open_live && a.game == "lol" {
         a.go("partie");
     }
+    if p.as_deref() == Some("ChampSelect") && old.as_deref() != Some("ChampSelect") {
+        crate::page_profile::record_lp();
+    }
+    if p.as_deref() == Some("EndOfGame") && old.as_deref() != Some("EndOfGame") {
+        crate::page_profile::record_lp();
+        slint::Timer::single_shot(std::time::Duration::from_secs(20), crate::page_profile::record_lp);
+    }
     if p.as_deref() == Some("EndOfGame") && old.as_deref() != Some("EndOfGame") && cfg.auto_open_recap {
         {
             spawn(async move {
@@ -934,6 +982,15 @@ pub fn action(a: &mut App, key: &str) -> bool {
         render_tier(a);
     } else if key == "tfav" {
         a.tier.fav_only = !a.tier.fav_only;
+        render_tier(a);
+    } else if let Some(k) = key.strip_prefix("ttab:") {
+        a.tier.tab = k.into();
+        render_tier(a);
+    } else if let Some(k) = key.strip_prefix("ttrick:") {
+        a.tier.trick = k.parse().unwrap_or(0);
+        render_tier(a);
+    } else if let Some(k) = key.strip_prefix("tregion:") {
+        a.tier.region = k.into();
         render_tier(a);
     } else if let Some(k) = key.strip_prefix("tpos:") {
         a.tier.pos = k.into();

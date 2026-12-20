@@ -1,0 +1,217 @@
+use crate::history::Game;
+use crate::lol::*;
+use crate::opgg::{call, main_position, pos_label, POS_LABEL};
+use crate::page_profile::{col, iconed, row, toned, txt};
+use crate::text::pct0;
+use crate::{good, ms, on_ui, opt, spawn, ss, App, MatchupsData, MuChamp};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+const DEFAULT_CHAMP: i64 = 103;
+const LANES: usize = 6;
+const GAP: f64 = 0.045;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Foe {
+    pub champ: i64,
+    pub play: i64,
+    pub win: i64,
+}
+
+impl Foe {
+    fn rate(&self) -> f64 {
+        self.win as f64 / self.play.max(1) as f64
+    }
+}
+
+fn parse_foes(v: &Value) -> Vec<Foe> {
+    let i = |x: &Value| x.as_i64().unwrap_or(0);
+    v.as_array().into_iter().flatten().map(|x| Foe { champ: i(&x["champion_id"]), play: i(&x["play"]), win: i(&x["win"]) }).filter(|f| f.play > 0).collect()
+}
+
+fn ints(v: &Value) -> Vec<i64> {
+    v.as_array().into_iter().flatten().filter_map(|x| x.as_i64()).collect()
+}
+
+fn verdict(rate: f64) -> i32 {
+    if rate >= 0.52 {
+        1
+    } else if rate <= 0.48 {
+        2
+    } else {
+        0
+    }
+}
+
+pub fn cloud(foes: &[Foe]) -> Vec<(i64, f64, usize)> {
+    let span = foes.iter().map(|f| (f.rate() - 0.5).abs()).fold(0.03, f64::max);
+    let mut sorted: Vec<&Foe> = foes.iter().collect();
+    sorted.sort_by(|a, b| a.rate().total_cmp(&b.rate()));
+    let mut last = [f64::MIN; LANES];
+    sorted
+        .into_iter()
+        .map(|f| {
+            let x = (0.5 + (f.rate() - 0.5) / (2.0 * span)).clamp(0.0, 1.0);
+            let lane = (0..LANES).find(|&l| x - last[l] >= GAP).unwrap_or_else(|| (0..LANES).min_by(|&a, &b| last[a].total_cmp(&last[b])).unwrap_or(0));
+            last[lane] = x;
+            (f.champ, x, lane)
+        })
+        .collect()
+}
+
+fn my_main() -> Option<i64> {
+    let games: Vec<Game> = crate::store::keys_with("rw-games-").iter().filter_map(|k| crate::store::load::<Vec<Game>>(k)).max_by_key(|l| l.len())?;
+    let mut count: HashMap<i64, usize> = HashMap::new();
+    for g in &games {
+        *count.entry(g.me().champion_id).or_default() += 1;
+    }
+    count.into_iter().max_by_key(|x| x.1).map(|x| x.0)
+}
+
+pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i64>) {
+    a.data().set_matchups(MatchupsData { loading: true, ..Default::default() });
+    let gen = a.gen;
+    spawn(async move {
+        let r: Result<_, String> = async {
+            let d = ddragon().await?;
+            let champ = champ.filter(|c| d.champs.contains_key(c)).or_else(my_main).unwrap_or(DEFAULT_CHAMP);
+            let pos = match pos.filter(|p| !pos_label(p).is_empty()) {
+                Some(p) => p,
+                None => main_position(&d, champ).await?,
+            };
+            let key = |id: i64| d.champs.get(&id).map(|c| c.id.to_uppercase()).unwrap_or_default();
+            let ask = |o: i64| call("lol_get_lane_matchup_guide", json!({"my_champion": key(champ), "opponent_champion": key(o), "position": pos, "lang": "fr_FR"}));
+            let first = ask(opp.unwrap_or(champ)).await?;
+            let foes = parse_foes(&first["data"]["counters"]);
+            let (opp, guide) = match opp {
+                Some(o) => (Some(o), first),
+                None => match foes.iter().max_by_key(|f| f.play) {
+                    Some(f) => (Some(f.champ), ask(f.champ).await?),
+                    None => (None, first),
+                },
+            };
+            Ok((d, champ, pos, foes, opp, guide))
+        }
+        .await;
+        on_ui(move |a| {
+            if a.gen != gen {
+                return;
+            }
+            match r {
+                Ok((d, champ, pos, foes, opp, guide)) => {
+                    let data = render(&d, champ, &pos, &foes, opp, &guide["data"]);
+                    let fav = opp.map(|o| crate::favs::Fav {
+                        kind: "matchup".into(),
+                        route: format!("matchups/{champ}/{pos}/{o}"),
+                        title: format!("{} contre {}", data.champ_name, data.opp.name),
+                        sub: format!("Matchup {}", data.pos_name),
+                        icon: data.champ_icon.to_string(),
+                    });
+                    a.data().set_matchups(data);
+                    a.d = Some(d);
+                    crate::favs::offer(a, fav);
+                }
+                Err(e) => a.data().set_matchups(MatchupsData { error: ss(crate::text::friendly_error(&e)), ..Default::default() }),
+            }
+        });
+    });
+}
+
+fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Value) -> MatchupsData {
+    let name = |id: i64| d.champs.get(&id).map(|c| c.name.clone()).unwrap_or_default();
+    let route = |o: i64| format!("matchups/{champ}/{pos}/{o}");
+    let total: i64 = foes.iter().map(|f| f.play).sum::<i64>().max(1);
+    let chip = |f: &Foe| MuChamp {
+        icon: ss(img_champ(d, f.champ)),
+        name: ss(name(f.champ)),
+        win: ss(pct0(f.rate())),
+        sub: ss(format!("{} parties", crate::text::fr(f.play))),
+        tone: verdict(f.rate()),
+        route: ss(route(f.champ)),
+        on: Some(f.champ) == opp,
+        ..Default::default()
+    };
+    let by_id: HashMap<i64, &Foe> = foes.iter().map(|f| (f.champ, f)).collect();
+    let cloud = cloud(foes)
+        .into_iter()
+        .filter_map(|(c, x, lane)| by_id.get(&c).map(|f| MuChamp { x: x as f32, lane: lane as i32, ..chip(f) }))
+        .collect::<Vec<_>>();
+    let lanes = cloud.iter().map(|c| c.lane + 1).max().unwrap_or(1);
+    let count = |t: i32| foes.iter().filter(|f| verdict(f.rate()) == t).count().to_string();
+    let hardest = foes.iter().min_by(|a, b| a.rate().total_cmp(&b.rate()));
+    let easiest = foes.iter().max_by(|a, b| a.rate().total_cmp(&b.rate()));
+    let mut ranked: Vec<&Foe> = foes.iter().collect();
+    ranked.sort_by(|a, b| b.rate().total_cmp(&a.rate()));
+    let rows = ranked
+        .iter()
+        .map(|f| {
+            let mut r = row(vec![iconed(name(f.champ), img_champ(d, f.champ)), toned(pct0(f.rate()), good(f.rate() >= 0.5)), txt(crate::text::fr(f.play)), txt(pct0(f.play as f64 / total as f64))], route(f.champ));
+            r.me = Some(f.champ) == opp;
+            r
+        })
+        .collect();
+    let mut champs: Vec<(i64, String)> = d.champs.iter().map(|(id, c)| (*id, c.name.clone())).collect();
+    champs.sort_by_key(|c| crate::text::fold(&c.1));
+    let s = |k: &str| g[k].as_str().unwrap_or_default().to_string();
+    let first = |k: &str| ints(&g[k][0]["ids"]);
+    let runes = &g["runes"][0];
+    let rune = |id: i64| if d.runes.contains_key(&id) { img_rune(d, id) } else { String::new() };
+    let mut perks: Vec<i64> = ints(&runes["primary_rune_ids"]);
+    perks.extend(ints(&runes["secondary_rune_ids"]));
+    let games: i64 = g["starter_items"].as_array().into_iter().flatten().map(|x| x["play"].as_i64().unwrap_or(0)).sum();
+    let opp_foe = opp.and_then(|o| by_id.get(&o).copied().cloned()).or_else(|| opp.map(|o| Foe { champ: o, ..Default::default() }));
+    MatchupsData {
+        loading: false,
+        error: ss(""),
+        champ_icon: ss(img_champ(d, champ)),
+        champ_name: ss(name(champ)),
+        pos_name: ss(pos_label(pos)),
+        champ_opts: ms(champs.iter().map(|(id, n)| opt(format!("go:matchups/{id}"), n, *id == champ)).collect()),
+        positions: ms(POS_LABEL.iter().map(|(k, l)| opt(format!("go:matchups/{champ}/{k}"), l, *k == pos)).collect()),
+        lanes,
+        cloud: ms(cloud),
+        good: ss(count(1)),
+        even: ss(count(0)),
+        hard: ss(count(2)),
+        hardest: hardest.map(chip).unwrap_or_default(),
+        easiest: easiest.map(chip).unwrap_or_default(),
+        cols: ms(vec![col("Adversaire", 0.0), col("Victoire", 100.0), col("Parties", 100.0), col("Sélection", 100.0)]),
+        rows: ms(rows),
+        has_opp: opp_foe.is_some(),
+        opp: opp_foe.as_ref().map(|f| MuChamp { sub: ss(format!("{} parties", crate::text::fr(games.max(f.play)))), ..chip(f) }).unwrap_or_default(),
+        advantage: ss(s("lane_advantage_champion")),
+        solo: ss(s("lane_solo_kill_advantage_champion")),
+        style: ss(match s("recommended_play_style").as_str() {
+            "even" => "Jeu équilibré".to_string(),
+            "aggressive" => "Jeu agressif".to_string(),
+            "passive" | "defensive" => "Jeu prudent".to_string(),
+            x => x.to_string(),
+        }),
+        tip: ss(s("opponent_champion_tip")),
+        keystone: ss(perks.first().map(|p| rune(*p)).unwrap_or_default()),
+        runes: ms(perks.iter().skip(1).map(|p| ss(rune(*p))).collect()),
+        spells: ms(first("summoner_spells").iter().map(|x| ss(img_spell(d, *x))).collect()),
+        start: ms(first("starter_items").iter().map(|x| ss(img_item(d, *x))).collect()),
+        core: ms(first("core_items").iter().chain(first("boots").iter()).map(|x| ss(img_item(d, *x))).collect()),
+        skills: ss(g["skill_masteries"][0]["ids"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" > ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn foes_and_cloud() {
+        let v = json!([{"champion_id": 1, "play": 100, "win": 40}, {"champion_id": 2, "play": 100, "win": 60}, {"champion_id": 3, "play": 0, "win": 0}, {"champion_id": 4, "play": 100, "win": 40}]);
+        let foes = parse_foes(&v);
+        assert_eq!(foes.len(), 3);
+        assert_eq!(verdict(foes[0].rate()), 2);
+        assert_eq!(verdict(foes[1].rate()), 1);
+        let c = cloud(&foes);
+        assert_eq!(c[0], (1, 0.0, 0));
+        assert_eq!(c[1].0, 4);
+        assert_eq!(c[1].2, 1);
+        assert_eq!(c[2], (2, 1.0, 0));
+    }
+}

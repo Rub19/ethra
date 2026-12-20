@@ -80,7 +80,7 @@ pub fn render_games(a: &App) {
 }
 
 pub fn rerender_current(a: &mut App) {
-    if a.page() == "profil" && a.profile.ready {
+    if (a.page() == "profil" || a.page() == "accueil") && a.profile.ready {
         crate::page_profile::render(a, true);
     }
 }
@@ -212,7 +212,7 @@ pub fn render_overlays(a: &mut App) {
     a.data().set_overlays(OverlaysData { enabled: s.ov_enabled, cards: ms(vec![c, al, sk, be, de, ni, go, ju, st]) });
 }
 
-fn toggle_setting(s: &mut Settings, key: &str) {
+pub fn toggle_setting(s: &mut Settings, key: &str) {
     let f: &mut bool = match key {
         "ovTimers" => &mut s.ov_timers,
         "ovAlerts" => &mut s.ov_alerts,
@@ -327,6 +327,7 @@ pub fn render_settings(a: &mut App) {
         seen: setrow("Joueurs croisés".into(), format!("{seen} joueurs mémorisés pour la recherche. Ils restent sur ce PC."), "Oublier", "clear:seen", seen > 0),
         keys: ms([("Ctrl K", "Rechercher un joueur ou un champion"), ("Ctrl 1, 2, 3", "Passer sur League, VALORANT ou TFT"), ("Alt ← et Alt →", "Page précédente et suivante"), ("Boutons latéraux", "Page précédente et suivante"), ("Ctrl Maj O", "Montrer ou cacher les overlays, même en jeu"), ("F5", "Recharger la page")].iter().map(|(k, t)| KeyLine { key: ss(k), text: ss(t) }).collect()),
         data_rows: ms(vec![
+            setrow("Écran de bienvenue".into(), "Revoir le premier lancement : compte, runes, overlays et clips.".into(), "Revoir", "onboard", true),
             setrow("Cache TFT".into(), "Noms et icônes du set en cours, rechargés une fois par jour.".into(), "Vider", "clear:tft", true),
             setrow("Images".into(), format!("{} d'images gardées sur ce PC pour aller plus vite.", human(crate::images::disk_cache_size())), "Vider", "clear:images", true),
             setrow("Parties conservées".into(), format!("{games} parties League gardées sur ce PC, au-delà des 20 du client."), "Effacer", "clear:games", games > 0),
@@ -835,7 +836,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         }
         render_picker(a, false);
         a.render_shell();
-        if a.page() == "profil" && a.profile.ready {
+        if (a.page() == "profil" || a.page() == "accueil") && a.profile.ready {
             crate::page_profile::render(a, false);
         }
     } else if key == "picker-file" {

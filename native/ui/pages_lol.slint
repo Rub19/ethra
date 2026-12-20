@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, Notice, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
-import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard } from "data.slint";
+import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard, MuChamp, FavItem, CollCard } from "data.slint";
 
 component PlayerName {
     in property <PlayerChip> p;
@@ -73,6 +73,7 @@ export component MatchLine inherits Rectangle {
                         color: root.m.result == 0 ? Theme.teal : root.m.result == 1 ? Theme.loss : Theme.muted;
                     }
                     Small { text: root.m.queue; font-size: 11px; }
+                    if root.m.lp != "": Text { text: root.m.lp; font-size: 11.5px; font-weight: 700; color: root.m.lp-good ? Theme.teal : Theme.loss; }
                     Small { text: root.m.when; font-size: 11px; }
                 }
                 VerticalLayout {
@@ -284,7 +285,7 @@ export component ProfilePage inherits Rectangle {
                     width: parent.width * 0.7;
                 }
                 Rectangle {
-                    background: @linear-gradient(90deg, #0e1220 22%, #0e1220cc 55%, #0e122055 100%);
+                    background: @linear-gradient(90deg, #0d0c10 22%, #0d0c10cc 55%, #0d0c1055 100%);
                 }
                 HorizontalLayout {
                     padding-left: 28px;
@@ -431,6 +432,7 @@ export component ProfilePage inherits Rectangle {
                             padding: 16px;
                             spacing: 8px;
                             HorizontalLayout {
+                                spacing: 10px;
                                 CardTitle { text: "Session du jour"; }
                                 LinkBtn {
                                     label: "Mini fenêtre";
@@ -594,6 +596,769 @@ export component ProfilePage inherits Rectangle {
     }
 }
 
+component ClipFeat inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    border-radius: 14px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        T { text: root.title; font-weight: 600; font-size: 14.5px; }
+        Small { text: root.text; wrap: word-wrap; font-size: 13px; }
+    }
+}
+
+export component ClipsView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        VerticalLayout {
+            spacing: 16px;
+            Text {
+                text: "Clips";
+                font-size: 26px;
+                font-weight: 800;
+                color: Theme.text;
+            }
+            Rectangle {
+                border-radius: 18px;
+                border-width: 1px;
+                border-color: Theme.line-soft;
+                background: @linear-gradient(120deg, #2a1608 0%, Theme.panel 55%);
+                HorizontalLayout {
+                    padding: 24px;
+                    spacing: 20px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 64px;
+                            height: 64px;
+                            border-radius: 18px;
+                            background: Theme.accent.transparentize(0.85);
+                            Path {
+                                width: 32px;
+                                height: 32px;
+                                viewbox-width: 16;
+                                viewbox-height: 16;
+                                commands: "M2 4.5h8.5v7H2zM10.5 7l3.5-2v6l-3.5-2";
+                                stroke: Theme.accent;
+                                stroke-width: 1.4px;
+                                stroke-line-join: round;
+                                fill: transparent;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        horizontal-stretch: 1;
+                        T { text: "Tes clips passent par Ethone Clip"; font-weight: 700; font-size: 18px; }
+                        Small {
+                            text: "Kairo n'enregistre rien lui-même. Ethone Clip garde tes temps forts ou ta partie entière, avec tous les réglages : modes, moments, qualité, son, raccourcis.";
+                            wrap: word-wrap;
+                            font-size: 13.5px;
+                        }
+                        if !Data.clips.loading: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 8px;
+                                    height: 8px;
+                                    border-radius: 4px;
+                                    background: Data.clips.running ? Theme.teal : Data.clips.installed ? Theme.accent : Theme.loss;
+                                }
+                            }
+                            T { text: Data.clips.state; font-size: 13.5px; }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Primary {
+                            label: Data.clips.running ? "Voir mes clips" : "Ouvrir Ethone Clip";
+                            enabled: Data.clips.installed;
+                            clicked => { Act.act("clip-open"); }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                ClipFeat { title: "Temps forts ou partie entière"; text: "Kills, multi-kills, objectifs : Clip garde les moments choisis, la partie complète, ou les deux."; }
+                ClipFeat { title: "Modes de LoL"; text: "Tu choisis où les clips partent seuls : Faille, ARAM, Arena, autres modes."; }
+                ClipFeat { title: "Secondes avant et après"; text: "Chaque moment garde le temps que tu veux autour de l'action."; }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                ClipFeat { title: "Image"; text: "Résolution, images par seconde, qualité, H.264 ou HEVC, curseur affiché ou non."; }
+                ClipFeat { title: "Son"; text: "Jeu, micro et autres sons du PC, chacun sur sa piste avec son volume."; }
+                ClipFeat { title: "Enregistrer l'écran"; text: "Alt+F10 lance une vidéo de l'écran, en jeu ou non, un second appui l'arrête."; }
+            }
+            Small {
+                text: "Les réglages, le lecteur, le dossier et le partage sont dans Ethone Clip.";
+                font-size: 12.5px;
+            }
+        }
+    }
+}
+
+component FavRow inherits Rectangle {
+    in property <FavItem> f;
+    height: 52px;
+    border-radius: 10px;
+    background: p.hover ? Theme.panel2 : transparent;
+    animate background { duration: Motion.xfast; }
+    p := Press {
+        ring-radius: 10px;
+        clicked => { Act.act("go:" + root.f.route); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.panel2;
+                if root.f.icon != "": Pic {
+                    url: root.f.icon;
+                    radius: 18px;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            T { text: root.f.title; font-weight: 600; font-size: 14px; }
+            Small { text: root.f.sub; font-size: 12.5px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            LinkBtn {
+                label: "Retirer";
+                clicked => { Act.act(root.f.remove); }
+            }
+        }
+    }
+}
+
+export component FavsView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        VerticalLayout {
+            spacing: 16px;
+            Text {
+                text: "Favoris";
+                font-size: 26px;
+                font-weight: 800;
+                color: Theme.text;
+            }
+            if Data.favs.empty: Empty {
+                title: "Aucun favori";
+                text: "Clique sur l'étoile en haut d'une page de champion, d'un matchup ou d'une partie pour la retrouver ici. Les champions en favori dans la méta et les joueurs épinglés y sont aussi.";
+            }
+            for s in Data.favs.sections: Card {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-bottom: 4px;
+                        spacing: 8px;
+                        CardTitle { text: s.title; horizontal-stretch: 0; }
+                        Small { text: s.items.length; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    for f in s.items: FavRow { f: f; }
+                }
+            }
+        }
+    }
+}
+
+component MuFace inherits Rectangle {
+    in property <MuChamp> c;
+    in property <length> size: 40px;
+    in property <string> label;
+    HorizontalLayout {
+        spacing: 10px;
+        Pic {
+            url: root.c.icon;
+            width: root.size;
+            height: root.size;
+            radius: root.size / 2;
+            back: Theme.panel2;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            if root.label != "": Small { text: root.label; font-size: 12px; }
+            T { text: root.c.name; font-weight: 600; font-size: 14px; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Num { text: root.c.win; font-size: 14px; color: Theme.tone(root.c.tone); }
+                Small { text: root.c.sub; font-size: 12px; }
+            }
+        }
+    }
+}
+
+component MuIcons inherits Rectangle {
+    in property <string> label;
+    in property <[string]> icons;
+    in property <length> size: 30px;
+    HorizontalLayout {
+        spacing: 10px;
+        Small { text: root.label; width: 82px; vertical-alignment: center; }
+        HorizontalLayout {
+            spacing: 4px;
+            alignment: start;
+            for i in root.icons: Pic {
+                url: i;
+                width: root.size;
+                height: root.size;
+                radius: 6px;
+                back: Theme.panel2;
+            }
+        }
+    }
+}
+
+export component MatchupsView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        if Data.matchups.error != "": Empty {
+            title: "Matchups indisponibles";
+            text: Data.matchups.error;
+        }
+        if Data.matchups.loading && Data.matchups.error == "": Skeleton { rows: 7; }
+        if !Data.matchups.loading && Data.matchups.error == "": VerticalLayout {
+            spacing: 16px;
+            HorizontalLayout {
+                spacing: 14px;
+                Pic {
+                    url: Data.matchups.champ-icon;
+                    width: 46px;
+                    height: 46px;
+                    radius: 12px;
+                    back: Theme.panel2;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    Text {
+                        text: "Matchups";
+                        font-size: 26px;
+                        font-weight: 800;
+                        color: Theme.text;
+                    }
+                    Small { text: Data.matchups.champ-name + ", " + Data.matchups.pos-name; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    Select {
+                        width: 200px;
+                        label: Data.matchups.champ-name;
+                        options: Data.matchups.champ-opts;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Seg {
+                        options: Data.matchups.positions;
+                        fsize: 13px;
+                        pad: 10px;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: stretch;
+                VerticalLayout {
+                    spacing: 16px;
+                    alignment: start;
+                    horizontal-stretch: 1;
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 14px;
+                            CardTitle { text: "Répartition des matchups"; }
+                            HorizontalLayout {
+                                spacing: 30px;
+                                alignment: start;
+                                StatBox { s: { value: Data.matchups.good, label: "Favorables", tone: 1 }; }
+                                StatBox { s: { value: Data.matchups.even, label: "Équilibrés", tone: 0 }; }
+                                StatBox { s: { value: Data.matchups.hard, label: "Difficiles", tone: 2 }; }
+                                Rectangle { horizontal-stretch: 1; }
+                                MuFace { c: Data.matchups.hardest; label: "Le plus dur"; size: 36px; }
+                                MuFace { c: Data.matchups.easiest; label: "Le plus facile"; size: 36px; }
+                            }
+                            cl := Rectangle {
+                                height: Data.matchups.lanes * 40px;
+                                for c in Data.matchups.cloud: Rectangle {
+                                    x: c.x * (cl.width - 36px);
+                                    y: c.lane * 40px;
+                                    width: 36px;
+                                    height: 36px;
+                                    z: fp.hover ? 2 : 1;
+                                    fp := Press {
+                                        ring-radius: 18px;
+                                        clicked => { Act.act("go:" + c.route); }
+                                    }
+                                    Pic {
+                                        url: c.icon;
+                                        radius: 18px;
+                                        back: Theme.panel2;
+                                    }
+                                    Rectangle {
+                                        border-radius: 18px;
+                                        border-width: c.on ? 2px : 1.5px;
+                                        border-color: c.on ? Theme.text : c.tone == 1 ? Theme.teal : c.tone == 2 ? Theme.loss : #ffffff30;
+                                    }
+                                    if fp.hover: Rectangle {
+                                        y: -30px;
+                                        x: (parent.width - self.width) / 2;
+                                        width: tip.preferred-width + 16px;
+                                        height: 24px;
+                                        border-radius: 8px;
+                                        background: Theme.panel2;
+                                        tip := Text {
+                                            text: c.name + "  " + c.win;
+                                            font-size: 12px;
+                                            color: Theme.text;
+                                        }
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 4px;
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: 2px;
+                                    background: @linear-gradient(90deg, Theme.loss 0%, #ffffff30 50%, Theme.teal 100%);
+                                }
+                                HorizontalLayout {
+                                    Small { text: "Difficile"; font-size: 12px; horizontal-stretch: 1; }
+                                    Small { text: "Favorable"; font-size: 12px; }
+                                }
+                            }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 8px;
+                            CardTitle { text: "Fort contre, faible contre"; }
+                            Table {
+                                cols: Data.matchups.cols;
+                                rows: Data.matchups.rows;
+                                row-height: 44px;
+                            }
+                        }
+                    }
+                }
+                if Data.matchups.has-opp: VerticalLayout {
+                    width: 340px;
+                    spacing: 16px;
+                    alignment: start;
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 14px;
+                            CardTitle { text: "Contre " + Data.matchups.opp.name; }
+                            MuFace { c: Data.matchups.opp; size: 52px; }
+                            VerticalLayout {
+                                spacing: 6px;
+                                if Data.matchups.advantage != "": HorizontalLayout {
+                                    Small { text: "Avantage en lane"; horizontal-stretch: 1; }
+                                    T { text: Data.matchups.advantage; font-size: 13.5px; font-weight: 600; }
+                                }
+                                if Data.matchups.solo != "": HorizontalLayout {
+                                    Small { text: "Plus de solo kills"; horizontal-stretch: 1; }
+                                    T { text: Data.matchups.solo; font-size: 13.5px; font-weight: 600; }
+                                }
+                                if Data.matchups.style != "": HorizontalLayout {
+                                    Small { text: "Conseil"; horizontal-stretch: 1; }
+                                    T { text: Data.matchups.style; font-size: 13.5px; font-weight: 600; }
+                                }
+                            }
+                            if Data.matchups.tip != "": Small {
+                                text: Data.matchups.tip;
+                                wrap: word-wrap;
+                                font-size: 13px;
+                                color: Theme.text;
+                            }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 12px;
+                            CardTitle { text: "Build pour ce duel"; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Small { text: "Runes"; width: 82px; vertical-alignment: center; }
+                                Pic {
+                                    url: Data.matchups.keystone;
+                                    width: 40px;
+                                    height: 40px;
+                                    fit: contain;
+                                }
+                                HorizontalLayout {
+                                    spacing: 3px;
+                                    alignment: start;
+                                    for r in Data.matchups.runes: VerticalLayout {
+                                        alignment: center;
+                                        Pic {
+                                            url: r;
+                                            width: 24px;
+                                            height: 24px;
+                                            fit: contain;
+                                        }
+                                    }
+                                }
+                            }
+                            MuIcons { label: "Sorts"; icons: Data.matchups.spells; }
+                            MuIcons { label: "Départ"; icons: Data.matchups.start; }
+                            MuIcons { label: "Objets"; icons: Data.matchups.core; }
+                            if Data.matchups.skills != "": HorizontalLayout {
+                                spacing: 10px;
+                                Small { text: "Montée"; width: 82px; }
+                                T { text: Data.matchups.skills; font-size: 14px; font-weight: 600; }
+                            }
+                            Small { text: "Données OP.GG, ce patch."; font-size: 12px; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ScoreRing inherits Rectangle {
+    in property <string> score;
+    in property <string> arc;
+    width: 84px;
+    height: 84px;
+    Path {
+        width: 84px;
+        height: 84px;
+        viewbox-width: 80;
+        viewbox-height: 80;
+        commands: "M40 6A34 34 0 1 1 39.99 6";
+        stroke: #ffffff12;
+        stroke-width: 7px;
+        fill: transparent;
+    }
+    Path {
+        width: 84px;
+        height: 84px;
+        viewbox-width: 80;
+        viewbox-height: 80;
+        commands: root.arc;
+        stroke: @linear-gradient(135deg, #ffc061 0%, #ff6a3d 100%);
+        stroke-width: 7px;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+    Num {
+        text: root.score;
+        font-size: 28px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component MetricRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> delta;
+    in property <int> tone;
+    in property <string> path;
+    VerticalLayout {
+        spacing: 4px;
+        padding-top: 10px;
+        padding-bottom: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Small { text: root.label; font-size: 13.5px; horizontal-stretch: 1; vertical-alignment: center; }
+            Num { text: root.value; font-size: 17px; font-weight: 700; vertical-alignment: center; }
+            Small {
+                text: root.delta;
+                width: 52px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                font-size: 12.5px;
+                color: root.tone == 1 ? Theme.teal : root.tone == 2 ? Theme.loss : Theme.muted;
+            }
+        }
+        Rectangle {
+            height: 36px;
+            Path {
+                x: 0px;
+                width: 304px;
+                height: 36px;
+                viewbox-width: 304;
+                viewbox-height: 36;
+                commands: root.path;
+                stroke: Theme.accent;
+                stroke-width: 1.8px;
+                stroke-line-join: round;
+                fill: transparent;
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line-soft;
+    }
+}
+
+export component HomeView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        if Data.profile.error != "": Empty {
+            title: "Accueil indisponible";
+            text: Data.profile.error;
+            button: "Réessayer";
+            key: "retry";
+        }
+        if Data.profile.loading && Data.profile.error == "": Skeleton { rows: 7; }
+        if !Data.profile.loading && Data.profile.error == "": VerticalLayout {
+            spacing: 16px;
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: "Accueil";
+                    font-size: 26px;
+                    font-weight: 800;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                Small { text: Data.home.count; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Seg {
+                    options: Data.home.queues;
+                    fsize: 13px;
+                    pad: 10px;
+                }
+            }
+            if Data.wrap-year != "": Rectangle {
+                height: 96px;
+                border-radius: 16px;
+                clip: true;
+                background: @linear-gradient(100deg, Theme.accent 0%, #c2410c 60%, #2a1206 100%);
+                wp := Press { ring-radius: 16px; clicked => { Act.act("wrapped"); } }
+                Text {
+                    x: parent.width - 330px;
+                    y: -18px;
+                    text: Data.wrap-year;
+                    font-family: Theme.num;
+                    font-weight: 800;
+                    font-size: 118px;
+                    color: #1a0d0699;
+                }
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 22px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text { text: "Kairo Wrapped"; color: #1a0d06; font-size: 12.5px; font-weight: 700; }
+                        Text { text: "Ton Wrapped " + Data.wrap-year + " est prêt"; color: #fff; font-size: 22px; font-weight: 800; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 116px;
+                            height: 38px;
+                            border-radius: 19px;
+                            background: wp.hover ? #000 : #1a0d06;
+                            animate background { duration: Motion.fast; }
+                            Text { text: "Regarder"; color: #fff; font-weight: 700; font-size: 14px; }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: stretch;
+                VerticalLayout {
+                    spacing: 16px;
+                    alignment: start;
+                    horizontal-stretch: 1;
+                    Card {
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 14px;
+                            HorizontalLayout {
+                                spacing: 22px;
+                                Rectangle {
+                                    width: 84px;
+                                    height: 84px;
+                                    if Data.profile.ranks[0].has: Pic {
+                                        url: Data.profile.ranks[0].emblem;
+                                        fit: contain;
+                                    }
+                                    if !Data.profile.ranks[0].has: Rectangle {
+                                        width: 64px;
+                                        height: 64px;
+                                        border-radius: 32px;
+                                        background: Theme.panel2;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 4px;
+                                    horizontal-stretch: 0;
+                                    min-width: 170px;
+                                    Small { text: Data.profile.ranks[0].label; }
+                                    Text {
+                                        text: Data.profile.ranks[0].value;
+                                        font-size: 28px;
+                                        font-weight: 800;
+                                        color: Data.profile.ranks[0].has ? Data.profile.ranks[0].color : Theme.text;
+                                    }
+                                    Small { text: Data.profile.ranks[0].sub; }
+                                }
+                                if Data.profile.has-lp && Theme.win-w > 1100px: VerticalLayout {
+                                    alignment: center;
+                                    width: 260px;
+                                    LpChart { lp: Data.profile.lp; }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                if Data.profile.show-session: VerticalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    min-width: 200px;
+                                    horizontal-stretch: 0;
+                                    Small { text: "Aujourd'hui"; }
+                                    if Data.profile.session-empty: T { text: "Aucune partie"; font-weight: 600; }
+                                    if !Data.profile.session-empty: HorizontalLayout {
+                                        spacing: 14px;
+                                        for s in Data.profile.session: StatBox { s: s; size: 18px; }
+                                    }
+                                    if !Data.profile.session-empty: Strip {
+                                        items: Data.profile.session-strip;
+                                        item-width: 14px;
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.line-soft;
+                            }
+                            HorizontalLayout {
+                                spacing: 28px;
+                                alignment: start;
+                                for r[i] in Data.profile.ranks: HorizontalLayout {
+                                    if i > 0: RankView { r: r; }
+                                }
+                            }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                CardTitle { text: "Historique des parties"; }
+                                LinkBtn {
+                                    label: "Tout voir";
+                                    clicked => { Act.act("go:profil"); }
+                                }
+                            }
+                            if Data.profile.games-loading: Skeleton { rows: 4; }
+                            if !Data.profile.games-loading && Data.profile.empty-title != "": Small { text: Data.profile.empty-title; }
+                            for m[i] in Data.matches: VerticalLayout {
+                                if i < 6: MatchLine {
+                                    m: m;
+                                    index: i;
+                                    avail: Theme.win-w - 470px;
+                                }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    width: 340px;
+                    spacing: 16px;
+                    alignment: start;
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 10px;
+                            CardTitle { text: "Performance"; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                ScoreRing {
+                                    score: Data.home.score;
+                                    arc: Data.home.score-arc;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 3px;
+                                    Small { text: "Score Kairo"; }
+                                    T { text: Data.home.score-title; font-weight: 700; font-size: 16px; }
+                                    Small { text: Data.home.score-sub; }
+                                }
+                            }
+                            for mt in Data.home.metrics: MetricRow {
+                                label: mt.label;
+                                value: mt.value;
+                                delta: mt.delta;
+                                tone: mt.tone;
+                                path: mt.path;
+                            }
+                            Small {
+                                text: "Écart : tes 5 dernières parties comparées aux précédentes.";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    if Data.profile.perfs.length > 0: Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                CardTitle { text: "Champions"; }
+                                LinkBtn {
+                                    label: "Tout voir";
+                                    clicked => { Act.act("go:profil"); }
+                                }
+                            }
+                            for f[i] in Data.profile.perfs: VerticalLayout {
+                                if i < 4: PerfRow { f: f; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component MatchChart inherits Rectangle {
     in property <ChartData> c;
     property <int> hover: -1;
@@ -661,7 +1426,7 @@ export component MatchChart inherits Rectangle {
             y: root.t;
             width: 1px;
             height: root.ph;
-            background: #8b93ab66;
+            background: #9d95a366;
         }
         for s in root.c.series: Path {
             x: root.l;
@@ -779,7 +1544,7 @@ export component ShareCard inherits Rectangle {
             width: parent.width * 0.7;
         }
         Rectangle {
-            background: @linear-gradient(90deg, #0b0f17 30%, #0b0f17cc 55%, #0b0f1733 100%);
+            background: @linear-gradient(90deg, #0a090d 30%, #0a090dcc 55%, #0a090d33 100%);
         }
         VerticalLayout {
             padding-left: 30px;
@@ -822,7 +1587,7 @@ export component ShareCard inherits Rectangle {
                     width: 40px;
                     height: 40px;
                     radius: 20px;
-                    back: #0e1220aa;
+                    back: #0d0c10aa;
                 }
                 Rectangle { width: 14px; }
                 for u in root.s.items: Pic {
@@ -917,6 +1682,12 @@ export component MatchPageView inherits Rectangle {
                     }
                 }
             }
+            HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.match.tabs; }
+            }
+            if Data.match.tab == "resume": VerticalLayout {
+                spacing: 16px;
             Reveal {
                 index: 1;
                 min-height: 340px;
@@ -1039,6 +1810,50 @@ export component MatchPageView inherits Rectangle {
                     }
                 }
             }
+            }
+            if Data.match.tab != "resume": VerticalLayout {
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    if Data.match.x-filters.length > 0: Seg { options: Data.match.x-filters; }
+                    Small { text: Data.match.x-note; vertical-alignment: center; font-size: 12.5px; }
+                    Rectangle { }
+                }
+                if Data.match.x-good.length > 0 || Data.match.x-work.length > 0: HorizontalLayout {
+                    spacing: 16px;
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 8px;
+                            alignment: start;
+                            CardTitle { text: "Points forts"; }
+                            for l in Data.match.x-good: HorizontalLayout { spacing: 8px; Rectangle { width: 6px; height: 6px; y: 7px; border-radius: 3px; background: Theme.teal; } Small { text: l; wrap: word-wrap; color: Theme.text; } }
+                            if Data.match.x-good.length == 0: Small { text: "Rien qui ressorte vraiment cette fois."; }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 8px;
+                            alignment: start;
+                            CardTitle { text: Data.match.tab == "apres" ? "Objectif pour la suite" : "À travailler"; }
+                            for l in Data.match.x-work: HorizontalLayout { spacing: 8px; Rectangle { width: 6px; height: 6px; y: 7px; border-radius: 3px; background: Theme.accent; } Small { text: l; wrap: word-wrap; color: Theme.text; } }
+                            if Data.match.x-work.length == 0: Small { text: "Rien en dessous de ton niveau habituel."; }
+                        }
+                    }
+                }
+                if Data.match.x-rows.length > 0: Card {
+                    VerticalLayout {
+                        padding: 12px;
+                        Table {
+                            framed: false;
+                            cols: Data.match.x-cols;
+                            rows: Data.match.x-rows;
+                            row-height: 48px;
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1053,7 +1868,7 @@ export component TierListView inherits Rectangle {
             Notice { title: Data.notice-title; text: Data.notice-text; }
         }
         PageHead {
-            title: "Tier list";
+            title: "Méta";
             sub: "Classé Solo/Duo";
             text: "Statistiques mondiales du patch en cours, fournies par OP.GG. Clique sur un champion pour son build.";
         }
@@ -1062,19 +1877,27 @@ export component TierListView inherits Rectangle {
         if !Data.tier.loading && Data.tier.error == "": VerticalLayout {
             spacing: 16px;
             HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.tier.tabs; }
+            }
+            HorizontalLayout {
                 spacing: 10px;
                 alignment: start;
-                SearchBox {
+                if Data.tier.tab == "champions": SearchBox {
                     width: 240px;
                     placeholder: "Rechercher un champion";
                     key: "tier-q:";
                     value <=> Data.tier-q;
                 }
-                Seg { options: Data.tier.fav; }
-                Seg { options: Data.tier.roles; }
+                if Data.tier.tab == "champions": Seg { options: Data.tier.fav; }
+                if Data.tier.tab != "duos" && Data.tier.tab != "tricks": Seg { options: Data.tier.roles; }
+                if Data.tier.tab == "tricks": Select { options: Data.tier.champ-opts; label: Data.tier.champ-label; list-width: 220px; }
+                if Data.tier.tab == "tricks": Seg { options: Data.tier.region-opts; }
             }
-            if Data.tier.empty-title != "": Empty { title: Data.tier.empty-title; text: Data.tier.empty-text; }
-            if Data.tier.empty-title == "": Table {
+            if Data.tier.note != "": Small { text: Data.tier.note; font-size: 12.5px; }
+            if Data.tier.busy: Skeleton { rows: 8; row-height: 56px; }
+            if !Data.tier.busy && Data.tier.empty-title != "": Empty { title: Data.tier.empty-title; text: Data.tier.empty-text; }
+            if !Data.tier.busy && Data.tier.empty-title == "": Table {
                 cols: Data.tier.cols;
                 rows: Data.tier.rows;
             }
@@ -1210,10 +2033,10 @@ component JunglePathView inherits Rectangle {
                         border-radius: 12px;
                         background: s.crab ? #5fe0c8 : Theme.accent;
                         border-width: 2px;
-                        border-color: #0e1220;
+                        border-color: #0d0c10;
                         Text {
                             text: s.n;
-                            color: #1a1405;
+                            color: #2a1000;
                             font-family: Theme.num;
                             font-weight: 700;
                             font-size: 13px;
@@ -1270,7 +2093,7 @@ component JunglePathView inherits Rectangle {
 }
 
 export component BuildsBody inherits Rectangle {
-    property <bool> two-rows: Data.builds.compact || Theme.win-w < 1360px;
+    property <bool> two-rows: Data.builds.compact || Theme.win-w < 1480px;
     VerticalLayout {
         spacing: 16px;
         if !Data.builds.compact: Rectangle {
@@ -1281,7 +2104,7 @@ export component BuildsBody inherits Rectangle {
             background: Theme.panel;
             clip: true;
             Pic { url: Data.builds.splash; }
-            Rectangle { background: @linear-gradient(90deg, #0e1220 25%, #0e1220aa 60%, #0e122066 100%); }
+            Rectangle { background: @linear-gradient(90deg, #0d0c10 25%, #0d0c10aa 60%, #0d0c1066 100%); }
             HorizontalLayout {
                 padding-left: 24px;
                 padding-right: 24px;
@@ -1505,7 +2328,7 @@ export component BuildsBody inherits Rectangle {
                                 padding-bottom: 4px;
                                 Text {
                                     text: row.label;
-                                    width: 100px;
+                                    width: 118px;
                                     font-weight: 600;
                                     font-size: 14px;
                                     color: Theme.text;
@@ -1704,7 +2527,7 @@ component PCard inherits Rectangle {
         clip: true;
         animate border-color { duration: Motion.fast; }
         Pic { url: root.c.art; }
-        Rectangle { background: @linear-gradient(180deg, #0b0f17 0%, #0b0f17aa 45%, #0b0f17ee 100%); }
+        Rectangle { background: @linear-gradient(180deg, #0a090d 0%, #0a090daa 45%, #0a090dee 100%); }
         if root.c.party-color.alpha > 0: Rectangle {
             x: 0px;
             y: 0px;
@@ -1770,7 +2593,7 @@ component DmgView {
             Rectangle {
                 x: 0px;
                 width: parent.width * root.b.ad;
-                background: #f0506e33;
+                background: #ff547033;
                 animate width { duration: Motion.slow; easing: cubic-bezier(0.23, 1, 0.32, 1); }
                 Text { text: root.b.ad-text; color: #ff7d8d; font-weight: 700; font-size: 13px; }
             }
@@ -1976,7 +2799,7 @@ global Ov {
     out property <color> label: #9aa3b5;
     out property <color> faint: #6b7385;
     out property <color> up: #3ddc97;
-    out property <color> down: #ff6b7d;
+    out property <color> down: #ff7a8e;
 }
 
 export component OvRowView inherits Rectangle {
@@ -2259,7 +3082,7 @@ component OvCardView inherits Rectangle {
                 Rectangle {
                     height: 40px;
                     border-radius: 10px;
-                    background: root.c.on ? #2fd3b533 : Theme.panel2;
+                    background: root.c.on ? #5fd4a833 : Theme.panel2;
                     animate background { duration: Motion.fast; }
                     Press {
                         ring-radius: 10px;
@@ -2296,7 +3119,7 @@ export component OverlaysView inherits Rectangle {
                     border-radius: 10px;
                     border-width: 1px;
                     border-color: Data.overlays.enabled ? Theme.teal : Theme.line;
-                    background: Data.overlays.enabled ? #2fd3b526 : Theme.panel2;
+                    background: Data.overlays.enabled ? #5fd4a826 : Theme.panel2;
                     animate background, border-color { duration: Motion.fast; }
                     Press {
                         ring-radius: 10px;
@@ -2324,6 +3147,295 @@ export component OverlaysView inherits Rectangle {
                 width: grid.cw;
                 height: grid.ch;
                 OvCardView { c: c; }
+            }
+        }
+    }
+}
+
+component CollTile inherits Rectangle {
+    in property <CollCard> c;
+    in property <bool> wards;
+    in property <bool> wide;
+    in property <length> pic-h;
+    p := Press {
+        ring-radius: 12px;
+        clicked => { Act.act("coll-open:" + root.c.idx); }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            height: root.pic-h;
+            border-radius: 12px;
+            background: Theme.panel2;
+            clip: true;
+            border-width: 1px;
+            border-color: p.hover ? Theme.accent.transparentize(0.4) : Theme.line-soft;
+            animate border-color { duration: Motion.fast; }
+            Pic {
+                url: root.c.pic;
+                radius: 12px;
+                fit: root.wards ? ImageFit.contain : ImageFit.cover;
+                dim: root.c.owned ? 1 : 0.55;
+                transform-scale: p.hover && !Motion.reduced ? 1.04 : 1;
+                animate transform-scale { duration: Motion.fast; easing: ease-out; }
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.c.title;
+                color: Theme.text;
+                font-size: root.wide ? 14.5px : 13px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if root.c.gem-on: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        transform-rotation: 45deg;
+                        background: root.c.gem;
+                    }
+                }
+                Small {
+                    text: root.c.sub;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
+component CollGrid inherits Rectangle {
+    in property <[CollCard]> items;
+    in property <bool> wards;
+    in property <int> size;
+    property <length> target: root.size == 0 ? 120px : root.size == 1 ? 165px : 230px;
+    property <int> cols: max(1, floor((self.width + 14px) / (root.target + 14px)));
+    property <length> cw: (self.width - (cols - 1) * 14px) / cols;
+    property <length> ph: root.wards ? root.cw * 0.9 : root.cw * 1.45;
+    height: ceil(root.items.length / cols) * (root.ph + 62px);
+    for c[i] in root.items: CollTile {
+        x: mod(i, root.cols) * (root.cw + 14px);
+        y: floor(i / root.cols) * (root.ph + 62px);
+        width: root.cw;
+        height: root.ph + 48px;
+        c: c;
+        wards: root.wards;
+        pic-h: root.ph;
+    }
+}
+
+export component CollectionView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        VerticalLayout {
+            spacing: 16px;
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: "Collection";
+                    font-size: 26px;
+                    font-weight: 800;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                if !Data.coll.loading && Data.coll.error == "": HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Small { text: Data.coll.head; vertical-alignment: center; font-size: 13.5px; }
+                    Small { text: Data.coll.pct; vertical-alignment: center; font-size: 13.5px; color: Theme.accent; }
+                    for r in Data.coll.counts: HorizontalLayout {
+                        spacing: 5px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                transform-rotation: 45deg;
+                                background: r.color;
+                            }
+                        }
+                        T { text: r.n; font-size: 13px; vertical-alignment: center; }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if !Data.coll.loading && Data.coll.error == "": Select { options: Data.coll.group-opts; label: Data.coll.group-label; min-width: 170px; }
+                if !Data.coll.loading && Data.coll.error == "": Select { options: Data.coll.sort-opts; label: Data.coll.sort-label; min-width: 170px; }
+                if Data.coll.error == "": Seg { options: Data.coll.tabs; fsize: 13px; }
+            }
+            if Data.coll.loading: Skeleton { rows: 6; row-height: 120px; }
+            if Data.coll.error != "": Empty {
+                title: Data.coll.error;
+                text: "Kairo lit tes skins et tes balises dans le client. Rien n'y est modifié.";
+                button: "Réessayer";
+                key: "coll-retry";
+            }
+            if !Data.coll.loading && Data.coll.error == "": VerticalLayout {
+                spacing: 18px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Seg { options: Data.coll.own; fsize: 13px; }
+                    SearchBox {
+                        min-width: 150px;
+                        max-width: 170px;
+                        placeholder: Data.coll.wards ? "Rechercher une balise" : "Rechercher des skins";
+                        key: "coll-q:";
+                        value <=> Data.coll-q;
+                    }
+                    if !Data.coll.wards: Select { options: Data.coll.champ-opts; label: Data.coll.champ-label; min-width: 128px; }
+                    if !Data.coll.wards: Select { options: Data.coll.line-opts; label: Data.coll.line-label; list-width: 300px; min-width: 128px; }
+                    if !Data.coll.wards: Select { options: Data.coll.rarity-opts; label: Data.coll.rarity-label; min-width: 128px; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Seg { options: Data.coll.sizes; fsize: 12.5px; pad: 9px; }
+                }
+                if Data.coll.empty: Empty {
+                    title: "Rien ici";
+                    text: "Aucun élément ne correspond à ces filtres.";
+                }
+                if Data.coll.recent.length > 0: VerticalLayout {
+                    spacing: 12px;
+                    T { text: "Récents"; font-size: 17px; font-weight: 700; }
+                    rw := Rectangle {
+                        property <length> cw: (self.width - 3 * 14px) / 4;
+                        height: rw.cw * 0.56 + 52px;
+                        for c[i] in Data.coll.recent: CollTile {
+                            x: i * (rw.cw + 14px);
+                            width: rw.cw;
+                            height: parent.height;
+                            c: c;
+                            wide: true;
+                            pic-h: rw.cw * 0.56;
+                        }
+                    }
+                }
+                for g in Data.coll.groups: VerticalLayout {
+                    spacing: 12px;
+                    if !Data.coll.flat: HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        Text {
+                            text: g.title;
+                            font-family: Theme.num;
+                            font-size: 24px;
+                            font-weight: 800;
+                            color: Theme.text;
+                        }
+                        Small { text: g.count; vertical-alignment: center; font-size: 13px; }
+                    }
+                    CollGrid {
+                        items: g.items;
+                        wards: Data.coll.wards;
+                        size: Data.coll.size;
+                    }
+                }
+                if Data.coll.more != "": Small { text: Data.coll.more; horizontal-alignment: center; }
+            }
+        }
+    }
+    if Data.coll.detail: Rectangle {
+        background: #07050af0;
+        TouchArea { }
+        fs := FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if e.text == Key.Escape { Act.act("coll-close"); return accept; }
+                if e.text == Key.LeftArrow { Act.act("coll-step:-1"); return accept; }
+                if e.text == Key.RightArrow { Act.act("coll-step:1"); return accept; }
+                reject
+            }
+        }
+        Small { x: 22px; y: 18px; text: Data.coll.d-pos; font-size: 12.5px; }
+        Rectangle {
+            x: parent.width - 52px;
+            y: 12px;
+            width: 36px;
+            height: 36px;
+            border-radius: 18px;
+            background: cp.hover ? Theme.panel2 : transparent;
+            cp := Press { ring-radius: 18px; clicked => { Act.act("coll-close"); } }
+            Path {
+                width: 14px;
+                height: 14px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: "M3 3l10 10M13 3 3 13";
+                stroke: Theme.text;
+                stroke-width: 1.6px;
+                fill: transparent;
+            }
+        }
+        property <length> pw: min(parent.width - 200px, (parent.height - 230px) / 0.5625);
+        Rectangle {
+            x: (parent.width - parent.pw) / 2;
+            y: 60px;
+            width: parent.pw;
+            height: parent.pw * 0.5625;
+            border-radius: 14px;
+            background: Theme.panel;
+            clip: true;
+            Pic {
+                url: Data.coll.d.pic;
+                radius: 14px;
+                fit: Data.coll.wards ? ImageFit.contain : ImageFit.cover;
+            }
+        }
+        for s[i] in [-1, 1]: Rectangle {
+            x: s < 0 ? (parent.width - parent.pw) / 2 - 56px : (parent.width + parent.pw) / 2 + 16px;
+            y: 60px + parent.pw * 0.5625 / 2 - 20px;
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: ap.hover ? Theme.panel2 : transparent;
+            ap := Press { ring-radius: 20px; clicked => { Act.act("coll-step:" + s); } }
+            Path {
+                width: 14px;
+                height: 14px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: s < 0 ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5";
+                stroke: Theme.text;
+                stroke-width: 1.6px;
+                fill: transparent;
+            }
+        }
+        HorizontalLayout {
+            x: (parent.width - parent.pw) / 2;
+            y: 60px + parent.pw * 0.5625 + 22px;
+            width: parent.pw;
+            height: 120px;
+            spacing: 32px;
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                alignment: start;
+                T { text: Data.coll.d.title; font-size: 22px; font-weight: 800; }
+                Small { text: Data.coll.wards ? Data.coll.d-text : Data.coll.d-champ + (Data.coll.d-line != "" ? ", " + Data.coll.d-line : ""); font-size: 13px; wrap: word-wrap; }
+            }
+            if Data.coll.d-rarity != "": VerticalLayout {
+                spacing: 4px;
+                alignment: start;
+                Small { text: "Rareté"; font-size: 12px; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle { width: 8px; height: 8px; transform-rotation: 45deg; background: Data.coll.d-color; }
+                    }
+                    T { text: Data.coll.d-rarity; font-size: 14px; font-weight: 600; }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                alignment: start;
+                Small { text: "Acheté"; font-size: 12px; }
+                T { text: Data.coll.d-bought; font-size: 14px; font-weight: 600; }
             }
         }
     }
