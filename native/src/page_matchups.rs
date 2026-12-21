@@ -79,7 +79,7 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
                 Some(p) => p,
                 None => main_position(&d, champ).await?,
             };
-            let key = |id: i64| d.champs.get(&id).map(|c| c.id.to_uppercase()).unwrap_or_default();
+            let key = |id: i64| d.champs.get(&id).map(|c| crate::meta_tabs::board_key(&c.id)).unwrap_or_default();
             let ask = |o: i64| call("lol_get_lane_matchup_guide", json!({"my_champion": key(champ), "opponent_champion": key(o), "position": pos, "lang": "fr_FR"}));
             let first = ask(opp.unwrap_or(champ)).await?;
             let foes = parse_foes(&first["data"]["counters"]);

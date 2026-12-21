@@ -25,9 +25,9 @@ expect Onglet Champions
 mclick Ahri
 waitfor Onglet Ahri|5000
 expect Onglet Champions
-mclick Réglages
+mclick Paramètres
 wait 500
-absent Onglet Réglages
+absent Onglet Paramètres
 click Discord
 expect Mode lecture seule : le Discord
 click Signaler un bug

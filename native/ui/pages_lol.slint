@@ -2177,8 +2177,8 @@ component SkillOrderCard inherits Rectangle {
                     height: 40px;
                     border-radius: 12px;
                     border-width: 1px;
-                    border-color: v.on ? Theme.accent : #ffffff12;
-                    background: v.on ? Theme.accent.transparentize(0.91) : #ffffff08;
+                    border-color: v.on ? Theme.accent : Theme.ink.with-alpha(0.071);
+                    background: v.on ? Theme.accent.transparentize(0.91) : Theme.ink.with-alpha(0.031);
                     animate background, border-color { duration: Motion.fast; }
                     Press {
                         clicked => { Act.act(v.key); }
@@ -2912,7 +2912,7 @@ component PickTile inherits Rectangle {
     min-width: 150px;
     height: 108px;
     border-radius: 12px;
-    background: root.p.on ? Theme.accent.transparentize(0.88) : pp.hover ? Theme.panel2 : #ffffff06;
+    background: root.p.on ? Theme.accent.transparentize(0.88) : pp.hover ? Theme.panel2 : Theme.ink.with-alpha(0.024);
     border-width: 1px;
     border-color: root.p.on ? Theme.accent.transparentize(0.4) : Theme.line-soft;
     animate background, border-color { duration: Motion.fast; easing: ease-out; }
@@ -2962,7 +2962,7 @@ component RadarView inherits Rectangle {
         viewbox-width: 200;
         viewbox-height: 200;
         commands: root.s.grid;
-        stroke: #ffffff1c;
+        stroke: Theme.ink.with-alpha(0.11);
         stroke-width: 1px;
         fill: transparent;
     }

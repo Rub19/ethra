@@ -1,45 +1,54 @@
+import "../../assets/fonts/Sora-Regular.ttf";
+import "../../assets/fonts/Sora-SemiBold.ttf";
+import "../../assets/fonts/Sora-Bold.ttf";
+import "../../assets/fonts/Sora-ExtraBold.ttf";
+
 global Look {
     out property <color> bg: #0d0c10;
-        out property <color> line: #ffffff1a;
+    out property <color> panel: #1a1720;
+    out property <color> line: #ffffff1a;
     out property <color> fg: #f3eee8;
     out property <color> muted: #9d95a3;
-    out property <color> accent: #e8692a;
-    out property <color> accent-hover: #ff8a3d;
-    out property <color> glow-a: #ff8a3d;
-    out property <color> glow-b: #ffc061;
-    out property <color> ok: #30d158;
-    out property <color> bad: #ff453a;
-}
-
-component Glow inherits Rectangle {
-    in property <color> ink;
-    in property <float> strength;
-    background: @radial-gradient(circle, ink.with-alpha(strength) 0%, ink.with-alpha(0) 70%);
+    out property <color> accent: #ff8a3d;
+    out property <color> accent-hover: #ffa15f;
+    out property <color> on-accent: #2a1000;
+    out property <color> amber: #ffc061;
+    out property <color> ok: #5fd4a8;
+    out property <color> bad: #ff5470;
 }
 
 component Action inherits Rectangle {
     in property <string> text;
     in property <bool> primary;
-    in property <bool> enabled: true;
     callback clicked();
-    height: 40px;
-    min-width: 120px;
-    border-radius: 10px;
-    background: !root.enabled ? Look.line : root.primary ? (touch.has-hover ? Look.accent-hover : Look.accent) : (touch.has-hover ? #ffffff26 : #ffffff14);
+    height: 42px;
+    min-width: label.preferred-width + 40px;
+    border-radius: 12px;
+    background: root.primary ? (touch.has-hover ? Look.accent-hover : Look.accent) : (touch.has-hover ? #ffffff1f : #ffffff12);
     animate background { duration: 120ms; }
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: root.primary ? Look.fg : Look.accent;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
-    Text {
+    label := Text {
         text: root.text;
-        color: root.enabled ? Look.fg : Look.muted;
-        font-size: 14px;
+        color: root.primary ? Look.on-accent : Look.fg;
+        font-size: 13px;
         font-weight: 600;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
     touch := TouchArea {
-        enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
@@ -48,43 +57,94 @@ component Action inherits Rectangle {
 component Check inherits Rectangle {
     in property <string> text;
     in-out property <bool> checked;
-    height: 30px;
+    height: 34px;
+    accessible-role: switch;
+    accessible-checked: root.checked;
+    accessible-label: root.text;
+    accessible-action-default => { root.checked = !root.checked; }
     HorizontalLayout {
         spacing: 10px;
-        alignment: start;
+        Text {
+            text: root.text;
+            color: Look.fg;
+            font-size: 12.5px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
         VerticalLayout {
             alignment: center;
             Rectangle {
                 width: 36px;
-                height: 22px;
-                border-radius: 11px;
-                background: root.checked ? Look.ok : #ffffff26;
+                height: 20px;
+                border-radius: 10px;
+                background: root.checked ? Look.accent : #ffffff26;
+                border-width: focus.has-focus ? 2px : 0px;
+                border-color: Look.fg;
                 animate background { duration: 150ms; }
                 Rectangle {
                     x: root.checked ? parent.width - self.width - 3px : 3px;
                     y: 3px;
-                    width: 16px;
-                    height: 16px;
-                    border-radius: 8px;
+                    width: 14px;
+                    height: 14px;
+                    border-radius: 7px;
                     background: white;
                     animate x { duration: 180ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
                 }
             }
         }
-        Text {
-            text: root.text;
-            color: Look.fg;
-            font-size: 13px;
-            vertical-alignment: center;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.checked = !root.checked;
+                return accept;
+            }
+            return reject;
         }
     }
     TouchArea {
         mouse-cursor: pointer;
         clicked => { root.checked = !root.checked; }
     }
-    accessible-role: checkbox;
-    accessible-checked: root.checked;
-    accessible-label: root.text;
+}
+
+component Tick inherits Rectangle {
+    in property <bool> done;
+    in property <bool> active;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    background: root.done ? Look.ok.with-alpha(0.2) : root.active ? Look.accent.with-alpha(0.2) : #ffffff0f;
+    if root.done: Path {
+        width: 8px;
+        height: 6px;
+        viewbox-width: 8;
+        viewbox-height: 6;
+        commands: "M 0.5 3 L 3 5.5 L 7.5 0.5";
+        stroke: Look.ok;
+        stroke-width: 1.6px;
+    }
+    if root.active && !root.done: Rectangle {
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Look.accent;
+    }
+}
+
+component Ember inherits Rectangle {
+    in property <int> index;
+    in property <bool> reduced;
+    in property <length> area-w;
+    in property <length> area-h;
+    property <float> t: root.reduced ? 0.35 + mod(index * 0.17, 0.5) : mod(animation-tick() / 1ms + index * 1370, 7000 + index * 430) / (7000 + index * 430);
+    x: area-w * mod(index * 0.37 + 0.08, 1) + 10px * sin(root.t * 540deg + index * 50deg);
+    y: area-h * (1.02 - root.t * 1.05);
+    width: 2px + mod(index, 3) * 1px;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: mod(index, 2) == 0 ? Look.accent : Look.amber;
+    opacity: min(1, root.t * 5) * (1 - root.t) * 0.9;
 }
 
 component Screen inherits Rectangle {
@@ -95,15 +155,28 @@ component Screen inherits Rectangle {
     animate opacity { duration: root.reduced ? 0ms : 240ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
 }
 
+component Heading inherits Text {
+    color: Look.fg;
+    font-size: 23px;
+    font-weight: 800;
+    wrap: word-wrap;
+}
+
+component Detail inherits Text {
+    color: Look.muted;
+    font-size: 12.5px;
+    wrap: word-wrap;
+}
+
 export component SetupWindow inherits Window {
     title: root.window-title;
     icon: @image-url("../../assets/logo-256.png");
     no-frame: true;
-    width: 520px;
-    height: 440px;
+    width: 740px;
+    height: 460px;
     background: Look.bg;
     default-font-size: 13px;
-    default-font-family: "Segoe UI Variable Text";
+    default-font-family: "Sora";
 
     in property <string> window-title;
     in property <string> screen: "welcome";
@@ -132,6 +205,8 @@ export component SetupWindow inherits Window {
     in property <string> error-text;
     in property <string> retry-label: "Réessayer";
     in property <string> version-label;
+    in property <[string]> features;
+    in property <[string]> steps;
 
     callback primary();
     
@@ -141,27 +216,60 @@ export component SetupWindow inherits Window {
     callback drag();
     callback retry();
 
-    Glow {
-        x: parent.width * 0.35;
-        y: -parent.height * 0.45;
-        width: parent.width;
-        height: parent.width;
-        ink: Look.glow-a;
-        strength: 0.30;
-    }
-    Glow {
-        x: -parent.width * 0.45;
-        y: parent.height * 0.45;
-        width: parent.width;
-        height: parent.width;
-        ink: Look.glow-b;
-        strength: 0.26;
+    side := Rectangle {
+        x: 0;
+        width: 270px;
+        height: parent.height;
+        clip: true;
+        background: @linear-gradient(165deg, #1a1720 0%, #1c1319 45%, #43200f 100%);
+        Rectangle {
+            x: -90px;
+            y: parent.height - 250px;
+            width: 450px;
+            height: 450px;
+            background: @radial-gradient(circle, Look.accent.with-alpha(0.55) 0%, Look.accent.with-alpha(0.16) 38%, Look.accent.with-alpha(0) 70%);
+        }
+        for i in 16: Ember {
+            index: i;
+            reduced: root.reduced;
+            area-w: side.width;
+            area-h: side.height;
+        }
+        VerticalLayout {
+            padding: 30px;
+            HorizontalLayout {
+                alignment: start;
+                Image {
+                    width: 88px;
+                    height: 88px;
+                    source: @image-url("../../assets/logo-256.png");
+                    image-fit: contain;
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+            Text {
+                text: "Kairo";
+                color: Look.fg;
+                font-size: 38px;
+                font-weight: 800;
+            }
+            Text {
+                text: "League of Legends, VALORANT et TFT, au bon moment.";
+                color: Look.fg.with-alpha(0.78);
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 16px; }
+            Text {
+                text: root.version-label;
+                color: Look.fg.with-alpha(0.6);
+                font-size: 11px;
+            }
+        }
     }
     Rectangle {
-        border-width: 1.5px;
-        border-radius: 8px;
-        property <angle> turn: root.reduced ? 45deg : mod(animation-tick(), 9s) / 9s * 360deg;
-        border-color: @linear-gradient(self.turn, root.screen == "done" ? Look.ok : Look.glow-a 0%, #ffffff00 45%, #ffffff00 55%, root.screen == "done" ? Look.ok : Look.glow-b 100%);
+        border-width: 1px;
+        border-color: Look.line;
     }
     TouchArea {
         y: 0;
@@ -179,8 +287,10 @@ export component SetupWindow inherits Window {
         padding-right: 6px;
         for item[index] in ["min", "close"]: Rectangle {
             width: 40px;
-            border-radius: 6px;
+            border-radius: 8px;
             background: control.has-hover ? (item == "close" ? #e81123 : #ffffff1a) : transparent;
+            accessible-role: button;
+            accessible-label: item == "close" ? "Fermer la fenêtre" : "Réduire";
             Path {
                 width: 10px;
                 height: 10px;
@@ -203,96 +313,48 @@ export component SetupWindow inherits Window {
     }
 
     VerticalLayout {
-        padding: 32px;
-        padding-top: 40px;
+        x: side.width;
+        width: parent.width - side.width;
+        padding: 30px;
+        padding-top: 46px;
         spacing: 14px;
-        HorizontalLayout {
-            alignment: center;
-            logo := Rectangle {
-                width: 72px;
-                height: 72px;
-                property <float> pulse: root.reduced || root.screen != "progress" ? 0 : (1 + sin(mod(animation-tick(), 1600ms) / 1600ms * 360deg)) / 2;
-                drop-shadow-blur: 24px + 14px * self.pulse;
-                drop-shadow-color: Look.glow-a.with-alpha(0.45);
-                border-radius: 20px;
-                Image {
-                    width: 100%;
-                    height: 100%;
-                    source: @image-url("../../assets/logo-256.png");
-                    image-fit: contain;
-                }
-                Rectangle {
-                    visible: root.screen == "done";
-                    x: parent.width - 22px;
-                    y: parent.height - 22px;
-                    width: 28px;
-                    height: 28px;
-                    border-radius: 14px;
-                    background: Look.ok;
-                    border-width: 3px;
-                    border-color: Look.bg;
-                    transform-scale: root.screen == "done" ? 1 : 0.4;
-                    animate transform-scale { duration: root.reduced ? 0ms : 320ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
-                    Text {
-                        text: "✓";
-                        color: white;
-                        font-size: 14px;
-                        font-weight: 800;
-                    }
-                }
-            }
-        }
         Rectangle {
             vertical-stretch: 1;
             Screen {
                 shown: root.screen == "welcome" || root.screen == "uninstall";
                 reduced: root.reduced;
                 VerticalLayout {
-                    spacing: 10px;
-                    Text {
-                        text: root.heading;
-                        color: Look.fg;
-                        font-size: 22px;
-                        font-weight: 700;
-                        horizontal-alignment: center;
-                    }
-                    Text {
-                        text: root.detail;
-                        color: Look.muted;
-                        font-size: 13px;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                    }
-                    Rectangle { height: 4px; }
-                    Rectangle {
-                        border-radius: 10px;
-                        background: #ffffff0d;
-                        border-width: 1px;
-                        border-color: Look.line;
-                        height: 48px;
-                        VerticalLayout {
-                            padding-left: 14px;
-                            padding-right: 14px;
-                            alignment: center;
-                            Text {
-                                text: root.path-label;
-                                color: Look.muted;
-                                font-size: 11px;
+                    spacing: 9px;
+                    Heading { text: root.heading; }
+                    Detail { text: root.detail; }
+                    Rectangle { height: 2px; }
+                    if root.screen == "welcome": VerticalLayout {
+                        spacing: 9px;
+                        for f in root.features: HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 6px;
+                                    height: 6px;
+                                    border-radius: 3px;
+                                    background: Look.accent;
+                                }
                             }
                             Text {
-                                text: root.path;
+                                text: f;
                                 color: Look.fg;
-                                font-size: 12px;
-                                overflow: elide;
+                                font-size: 12.5px;
+                                horizontal-stretch: 1;
                             }
                         }
                     }
+                    Rectangle { vertical-stretch: 1; }
                     if root.show-purge: Check {
                         text: root.purge-label;
                         checked <=> root.purge;
                     }
                     if root.show-options: VerticalLayout {
-                        spacing: 2px;
                         Check {
                             text: root.desktop-label;
                             checked <=> root.desktop;
@@ -302,21 +364,39 @@ export component SetupWindow inherits Window {
                             checked <=> root.autostart;
                         }
                     }
-                    Rectangle { vertical-stretch: 1; }
+                    Text {
+                        text: root.path-label + " : " + root.path;
+                        color: Look.muted;
+                        font-size: 11px;
+                        overflow: elide;
+                    }
                 }
             }
             Screen {
                 shown: root.screen == "progress";
                 reduced: root.reduced;
                 VerticalLayout {
-                    spacing: 14px;
+                    spacing: 16px;
                     alignment: center;
-                    Text {
-                        text: root.heading;
-                        color: Look.fg;
-                        font-size: 20px;
-                        font-weight: 700;
-                        horizontal-alignment: center;
+                    Heading { text: root.heading; }
+                    VerticalLayout {
+                        spacing: 10px;
+                        for label[i] in root.steps: HorizontalLayout {
+                            property <float> from: i == 0 ? 0 : i == 1 ? 0.05 : 0.81;
+                            property <float> to: i == 0 ? 0.045 : i == 1 ? 0.805 : 0.999;
+                            spacing: 10px;
+                            Tick {
+                                done: root.progress > to;
+                                active: root.progress >= from;
+                            }
+                            Text {
+                                text: label;
+                                color: root.progress >= from ? Look.fg : Look.muted;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
                     }
                     Rectangle {
                         height: 8px;
@@ -327,7 +407,7 @@ export component SetupWindow inherits Window {
                             x: 0;
                             width: parent.width * clamp(root.progress, 0, 1);
                             border-radius: 4px;
-                            background: @linear-gradient(90deg, Look.glow-a 0%, Look.glow-b 100%);
+                            background: @linear-gradient(90deg, Look.accent 0%, Look.amber 100%);
                             animate width { duration: root.reduced ? 0ms : 200ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
                         }
                     }
@@ -340,8 +420,9 @@ export component SetupWindow inherits Window {
                         }
                         Text {
                             text: round(clamp(root.progress, 0, 1) * 100) + " %";
-                            color: Look.muted;
+                            color: Look.fg;
                             font-size: 12px;
+                            font-weight: 600;
                         }
                     }
                 }
@@ -350,56 +431,48 @@ export component SetupWindow inherits Window {
                 shown: root.screen == "done";
                 reduced: root.reduced;
                 VerticalLayout {
-                    spacing: 10px;
+                    spacing: 12px;
                     alignment: center;
-                    Text {
-                        text: root.done-heading;
-                        color: Look.fg;
-                        font-size: 22px;
-                        font-weight: 700;
-                        horizontal-alignment: center;
+                    HorizontalLayout {
+                        alignment: start;
+                        Rectangle {
+                            width: 52px;
+                            height: 52px;
+                            border-radius: 26px;
+                            background: Look.ok.with-alpha(0.16);
+                            Path {
+                                width: 22px;
+                                height: 16px;
+                                viewbox-width: 22;
+                                viewbox-height: 16;
+                                commands: "M 1.5 8.5 L 8 14.5 L 20.5 1.5";
+                                stroke: Look.ok;
+                                stroke-width: 3px;
+                            }
+                        }
                     }
-                    Text {
-                        text: root.done-detail;
-                        color: Look.muted;
-                        font-size: 13px;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                    }
+                    Heading { text: root.done-heading; }
+                    Detail { text: root.done-detail; }
                 }
             }
             Screen {
                 shown: root.screen == "error";
                 reduced: root.reduced;
                 VerticalLayout {
-                    spacing: 10px;
+                    spacing: 12px;
                     alignment: center;
-                    Text {
+                    Heading {
                         text: root.heading;
                         color: Look.bad;
-                        font-size: 20px;
-                        font-weight: 700;
-                        horizontal-alignment: center;
                     }
-                    Text {
-                        text: root.error-text;
-                        color: Look.muted;
-                        font-size: 13px;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                    }
+                    Detail { text: root.error-text; }
                 }
             }
         }
         HorizontalLayout {
             spacing: 10px;
-            Text {
-                text: root.version-label;
-                color: Look.muted;
-                font-size: 11px;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
+            alignment: end;
+            height: 42px;
             if root.screen == "welcome" || root.screen == "uninstall": Action {
                 text: root.secondary-label;
                 clicked => { root.close-window(); }
@@ -411,6 +484,7 @@ export component SetupWindow inherits Window {
             }
             if root.screen == "done" || root.screen == "error": Action {
                 text: root.close-label;
+                primary: root.screen == "done" && !root.can-open;
                 clicked => { root.close-window(); }
             }
             if root.screen == "done" && root.can-open: Action {

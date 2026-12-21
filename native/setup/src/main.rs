@@ -125,6 +125,10 @@ fn write_png(path: &std::path::Path, width: u32, height: u32, rgba: &[u8]) -> st
     std::fs::write(path, out)
 }
 
+fn list(items: &[&str]) -> slint::ModelRc<slint::SharedString> {
+    slint::ModelRc::new(slint::VecModel::from(items.iter().map(|item| slint::SharedString::from(*item)).collect::<Vec<_>>()))
+}
+
 fn fill_texts(ui: &SetupWindow, mode: Mode, target: &Target) {
     let installed = target.installed_version();
     let update = installed.is_some() && mode == Mode::Install;
@@ -136,13 +140,20 @@ fn fill_texts(ui: &SetupWindow, mode: Mode, target: &Target) {
         Mode::Install => {
             ui.set_screen("welcome".into());
             let (heading, detail, primary) = match &installed {
-                Some(version) => ("Mettre à jour Kairo".to_string(), format!("{} sera remplacée par la version {}, plus légère et sans WebView. Tes profils, tes builds et tes réglages restent en place.", if version.is_empty() { "La version installée".to_string() } else { format!("La version {version}") }, engine::VERSION), "Mettre à jour"),
+                Some(version) if version == engine::VERSION => ("Réinstaller Kairo".to_string(), format!("La version {} est déjà installée. Tes profils, tes parties et tes réglages restent en place.", engine::VERSION), "Réinstaller"),
+                Some(version) => ("Mettre à jour Kairo".to_string(), format!("{} laisse la place à la version {}. Tes profils, tes parties et tes réglages restent en place.", if version.is_empty() { "Ta version".to_string() } else { format!("La version {version}") }, engine::VERSION), "Mettre à jour"),
                 None => ("Installer Kairo".to_string(), "Tes profils League of Legends, VALORANT et TFT, tes parties et tes builds, au même endroit.".to_string(), "Installer"),
             };
             ui.set_heading(heading.into());
             ui.set_detail(detail.into());
             ui.set_primary_label(primary.into());
             ui.set_show_options(true);
+            let features: [&str; 4] = if update {
+                ["Une nouvelle interface, en sombre ou en clair", "Picks conseillés et scouting en direct", "Écran de chargement, Tab et ARAM en overlay", "Méta, collection et bilan de ton année"]
+            } else {
+                ["Ton profil, tes parties et tes LP", "Picks conseillés et scouting en direct", "Des overlays à placer où tu veux", "Méta, builds et matchups à jour"]
+            };
+            ui.set_features(list(&features));
             ui.set_desktop(target.desktop_link() || installed.is_none());
             ui.set_autostart(target.autostart());
             ui.set_done_heading(if update { "Kairo est à jour" } else { "Kairo est installé" }.into());
@@ -168,6 +179,7 @@ fn start_work(ui: &SetupWindow, args: &Args, target: Rc<Target>, auto_close: boo
     let mode = args.mode;
     ui.set_screen("progress".into());
     ui.set_progress(0.0);
+    ui.set_steps(list(if mode == Mode::Uninstall { &[] } else { &["Fermer l'ancien Kairo", "Copier l'application", "Raccourcis et Windows"] }));
     ui.set_heading(if mode == Mode::Uninstall { "Désinstallation…" } else { "Installation…" }.into());
     let choices = Choices { desktop: ui.get_desktop(), autostart: if ui.get_show_options() { Some(ui.get_autostart()) } else { None } };
     let weak = ui.as_weak();
