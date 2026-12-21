@@ -1,0 +1,43 @@
+# Accueil (cartes Clips et Favoris), liens de l'en-tête, onglets épinglés et ouverts au clic du milieu ou Ctrl + clic
+wait 3000
+key Ctrl+1
+waitfor Testeur|20000
+click Champions
+waitfor Ahri|20000
+wait 1500
+cclick Ahri
+waitfor Onglet Ahri|5000
+expect Onglet Champions
+click Onglet Ahri
+wait 2500
+rclick Onglet Ahri
+waitfor Onglet épinglé Ahri|5000
+key Ctrl+w
+expect clic droit dessus pour le détacher
+expect Onglet épinglé Ahri
+snap 01-onglets
+rclick Onglet épinglé Ahri
+waitfor Onglet détaché|5000
+key Ctrl+w
+wait 1500
+absent Onglet Ahri
+expect Onglet Champions
+mclick Ahri
+waitfor Onglet Ahri|5000
+expect Onglet Champions
+mclick Réglages
+wait 500
+absent Onglet Réglages
+click Discord
+expect Mode lecture seule : le Discord
+click Signaler un bug
+expect Mode lecture seule : le formulaire de bug
+click Accueil
+waitfor Score Kairo|20000
+wait 1500
+scrollto Ajoute un champion|1000,600
+snap 02-cartes
+click Favoris
+wait 800
+expect Aucun favori
+snap 03-mascotte

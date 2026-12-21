@@ -1,4 +1,5 @@
 use crate::{on_ui, ss, App, ClipsData};
+use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -14,6 +15,29 @@ fn running() -> bool {
     TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)), Duration::from_millis(250)).is_ok()
 }
 
+fn agent() -> Option<serde_json::Value> {
+    let mut t = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)), Duration::from_millis(250)).ok()?;
+    t.set_read_timeout(Some(Duration::from_millis(600))).ok()?;
+    t.write_all(b"STATUS\n").ok()?;
+    let mut line = String::new();
+    BufReader::new(t).read_line(&mut line).ok()?;
+    serde_json::from_str(&line).ok()
+}
+
+pub fn last_clip(v: &serde_json::Value) -> String {
+    v["last_clip"].as_str().and_then(|p| std::path::Path::new(p).file_stem()).map(|x| x.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+fn sentence(installed: bool, on: bool, mode: &str) -> &'static str {
+    match (installed, on, mode) {
+        (_, true, "erreur") => "Ethone Clip est lancé, mais son enregistreur est en erreur : ouvre-le pour voir pourquoi.",
+        (_, true, "pause") => "Ethone Clip est en pause : rien n'est enregistré pour l'instant.",
+        (_, true, _) => "Ethone Clip est lancé : tes parties sont enregistrées.",
+        (true, false, _) => "Ethone Clip est installé mais fermé : rien n'est enregistré pour l'instant.",
+        _ => "Ethone Clip n'est pas installé sur ce PC.",
+    }
+}
+
 pub fn status() -> (bool, bool) {
     (exe().is_some(), running())
 }
@@ -22,18 +46,21 @@ pub fn open(a: &mut App) {
     a.data().set_clips(ClipsData { loading: true, ..Default::default() });
     let gen = a.gen;
     std::thread::spawn(move || {
-        let (installed, on) = (exe().is_some(), running());
+        let (installed, st) = (exe().is_some(), agent());
+        let on = st.is_some() || running();
+        let mode = st.as_ref().and_then(|v| v["state"].as_str()).unwrap_or_default().to_string();
+        let last = st.as_ref().map(last_clip).unwrap_or_default();
+        let session = st.as_ref().and_then(|v| v["clips_session"].as_i64()).unwrap_or(0) as i32;
         on_ui(move |a| {
             if a.gen == gen {
                 a.data().set_clips(ClipsData {
                     loading: false,
                     installed,
                     running: on,
-                    state: ss(match (installed, on) {
-                        (_, true) => "Ethone Clip est lancé : tes parties sont enregistrées.",
-                        (true, false) => "Ethone Clip est installé mais fermé : rien n'est enregistré pour l'instant.",
-                        _ => "Ethone Clip n'est pas installé sur ce PC.",
-                    }),
+                    last: ss(last),
+                    session,
+                    state: ss(sentence(installed, on, &mode)),
+                    alert: ["erreur", "pause"].contains(&mode.as_str()),
                 });
             }
         });
@@ -66,4 +93,16 @@ pub fn action(a: &mut App, key: &str) -> bool {
         None => a.toast("Ethone Clip n'est pas installé sur ce PC"),
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn last_clip_is_the_file_name() {
+        let v = serde_json::json!({ "last_clip": "C:\\Videos\\Ethone Clip\\Ranked 2026-12-20 Kill.mp4" });
+        assert_eq!(super::last_clip(&v), "Ranked 2026-12-20 Kill");
+        assert_eq!(super::last_clip(&serde_json::json!({ "last_clip": null })), "");
+        assert!(super::sentence(true, true, "erreur").contains("en erreur"));
+        assert!(super::sentence(true, true, "veille").contains("sont enregistrées"));
+    }
 }

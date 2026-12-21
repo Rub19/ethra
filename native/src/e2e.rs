@@ -138,11 +138,21 @@ async fn step<T: ComponentHandle>(ui: &T, verb: &str, arg: &str, snap: &Snap<T>)
             sleep(arg.parse().unwrap_or(500)).await;
             Ok(String::new())
         }
-        "click" | "dclick" | "rclick" => {
+        "click" | "dclick" | "rclick" | "mclick" | "cclick" => {
             let element = find(ui, left).ok_or("introuvable à l'écran")?;
-            let button = if verb == "rclick" { PointerEventButton::Right } else { PointerEventButton::Left };
+            let button = match verb {
+                "rclick" => PointerEventButton::Right,
+                "mclick" => PointerEventButton::Middle,
+                _ => PointerEventButton::Left,
+            };
             let label = element.accessible_label().unwrap_or_default();
+            if verb == "cclick" {
+                ui.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Control.into() });
+            }
             click_on(ui, &element, button, if verb == "dclick" { 2 } else { 1 }).await;
+            if verb == "cclick" {
+                ui.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Control.into() });
+            }
             Ok(format!("« {label} »"))
         }
         "invoke" => {

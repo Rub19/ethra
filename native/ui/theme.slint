@@ -13,6 +13,8 @@ export global Api {
 }
 
 export global Act {
+    in-out property <bool> newtab;
+    in-out property <bool> middle;
     callback act(string);
 }
 
@@ -104,6 +106,10 @@ export component Press inherits Rectangle {
     in property <MouseCursor> cursor: pointer;
     in property <length> ring-radius: 8px;
     callback clicked;
+    callback right-clicked;
+    property <bool> ctrl;
+    property <bool> armed-right;
+    property <bool> armed-middle;
     out property <bool> hover: ta.has-hover && enabled;
     out property <bool> down: ta.pressed && enabled;
     out property <bool> focused: fs.has-focus;
@@ -119,9 +125,30 @@ export component Press inherits Rectangle {
         ta := TouchArea {
             enabled: root.enabled;
             mouse-cursor: root.enabled ? root.cursor : default;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    root.ctrl = e.modifiers.control;
+                    root.armed-right = e.button == PointerEventButton.right;
+                    root.armed-middle = e.button == PointerEventButton.middle;
+                }
+                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right && root.armed-right && self.has-hover) {
+                    root.armed-right = false;
+                    root.right-clicked();
+                }
+                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle && root.armed-middle && self.has-hover) {
+                    root.armed-middle = false;
+                    Act.newtab = true;
+                    Act.middle = true;
+                    root.clicked();
+                    Act.middle = false;
+                    Act.newtab = false;
+                }
+            }
             clicked => {
                 fs.focus();
+                Act.newtab = root.ctrl;
                 root.clicked();
+                Act.newtab = false;
             }
         }
     }
@@ -971,6 +998,65 @@ export component Skeleton inherits Rectangle {
     }
 }
 
+export component Mascot {
+    in property <length> size: 76px;
+    width: size;
+    height: size;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M32 59C20 59 13 51 13 40C13 31 18 26 22 21C22.5 26 25 29 28 29.5C26 20 29 11 34 5C36 13 42 17 46 23C49.5 28 51 33 51 40C51 51 44 59 32 59Z";
+        fill: @linear-gradient(180deg, #ffb35c 0%, #ff8a3d 45%, #c2410c 100%);
+        stroke: #2a1000;
+        stroke-width: 1.5px;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M32 55C25 55 21 50 21 44C21 39 24 36 26.5 33.5C28 37 30 38 32 38C31 33 33 29 36 26C38 31 43 35 43 44C43 50 39 55 32 55Z";
+        fill: #ffd29a55;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M23.5 41a3.2 3.8 0 1 0 6.4 0a3.2 3.8 0 1 0-6.4 0ZM34.1 41a3.2 3.8 0 1 0 6.4 0a3.2 3.8 0 1 0-6.4 0Z";
+        fill: #2a1000;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M25.6 39.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0ZM36.2 39.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0Z";
+        fill: #fff3e6;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M28.5 48.2Q32 51 35.5 48.2";
+        stroke: #2a1000;
+        stroke-width: 1.6px;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M52 12l1.2 2.8 2.8 1.2-2.8 1.2L52 20l-1.2-2.8-2.8-1.2 2.8-1.2ZM12 14.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0Z";
+        fill: #ffb35c;
+    }
+}
+
 export component Empty inherits Rectangle {
     in property <string> title;
     in property <string> text;
@@ -980,6 +1066,11 @@ export component Empty inherits Rectangle {
         padding: 60px;
         spacing: 8px;
         alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            padding-bottom: 6px;
+            Mascot { }
+        }
         if root.title != "": Text {
             text: root.title;
             font-family: Theme.num;

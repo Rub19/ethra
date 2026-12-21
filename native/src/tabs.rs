@@ -8,16 +8,45 @@ pub const MAX: usize = 8;
 pub struct Slot {
     pub stack: Vec<String>,
     pub at: usize,
+    pub pinned: bool,
 }
 
 fn save(a: &mut App) {
-    let cur = Slot { stack: a.stack.clone(), at: a.at };
     if a.tabs.is_empty() {
-        a.tabs.push(cur);
+        a.tabs.push(Slot { stack: a.stack.clone(), at: a.at, pinned: false });
         a.tab = 0;
     } else {
-        a.tabs[a.tab] = cur;
+        a.tabs[a.tab].stack = a.stack.clone();
+        a.tabs[a.tab].at = a.at;
     }
+}
+
+pub fn openable(route: &str) -> bool {
+    ["champion/", "profil/", "v-profil/"].iter().any(|p| route.strip_prefix(p).is_some_and(|x| !x.is_empty()))
+}
+
+pub fn open_at(pinned: &[bool], active: usize) -> usize {
+    (active + 1).max(pinned.iter().filter(|p| **p).count())
+}
+
+pub fn pin_to(pinned: &[bool], i: usize) -> usize {
+    let before = pinned.iter().enumerate().filter(|(j, p)| **p && *j != i).count();
+    before.min(pinned.len().saturating_sub(1))
+}
+
+fn flags(a: &App) -> Vec<bool> {
+    a.tabs.iter().map(|t| t.pinned).collect()
+}
+
+pub fn open_new(a: &mut App, route: &str) {
+    save(a);
+    if a.tabs.len() >= MAX {
+        a.toast(format!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre"));
+        return;
+    }
+    let i = open_at(&flags(a), a.tab);
+    a.tabs.insert(i, Slot { stack: vec![route.to_string()], at: 0, pinned: false });
+    render(a);
 }
 
 fn home(game: &str) -> &'static str {
@@ -61,7 +90,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             a.toast(format!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre"));
             return true;
         }
-        a.tabs.push(Slot { stack: vec![home(&a.game).to_string()], at: 0 });
+        a.tabs.push(Slot { stack: vec![home(&a.game).to_string()], at: 0, pinned: false });
         load(a, a.tabs.len() - 1);
     } else if key == "tab-next" || key == "tab-prev" {
         save(a);
@@ -78,8 +107,12 @@ pub fn action(a: &mut App, key: &str) -> bool {
         if i >= a.tabs.len() {
             return true;
         }
+        if a.tabs[i].pinned {
+            a.toast("Onglet épinglé : clic droit dessus pour le détacher, puis ferme-le");
+            return true;
+        }
         if a.tabs.len() == 1 {
-            a.tabs[0] = Slot { stack: vec![home(&a.game).to_string()], at: 0 };
+            a.tabs[0] = Slot { stack: vec![home(&a.game).to_string()], at: 0, pinned: false };
             load(a, 0);
             return true;
         }
@@ -92,6 +125,28 @@ pub fn action(a: &mut App, key: &str) -> bool {
             a.tab = next;
             render(a);
         }
+    } else if let Some(i) = key.strip_prefix("tab-pin:").and_then(|x| x.parse::<usize>().ok()) {
+        save(a);
+        if i >= a.tabs.len() {
+            return true;
+        }
+        let active = a.tab;
+        let to = pin_to(&flags(a), i);
+        let mut t = a.tabs.remove(i);
+        t.pinned = !t.pinned;
+        let on = t.pinned;
+        let to = if on { to } else { flags(a).iter().filter(|p| **p).count() };
+        a.tabs.insert(to, t);
+        a.tab = if active == i {
+            to
+        } else {
+            let a0 = if active > i { active - 1 } else { active };
+            if a0 >= to { a0 + 1 } else { a0 }
+        };
+        a.toast(if on { "Onglet épinglé : il reste à gauche et ne se ferme plus par erreur" } else { "Onglet détaché" });
+        render(a);
+    } else if let Some(r) = key.strip_prefix("tab-open:") {
+        open_new(a, r);
     } else if let Some(i) = key.strip_prefix("tab:").and_then(|x| x.parse::<usize>().ok()) {
         save(a);
         if i < a.tabs.len() && i != a.tab {
@@ -132,12 +187,13 @@ pub fn render(a: &App) {
         a.tabs.iter().enumerate().map(|(i, t)| if i == a.tab { a.route() } else { t.stack[t.at].clone() }).collect()
     };
     let tab = if a.tabs.is_empty() { 0 } else { a.tab };
+    let pins = flags(a);
     a.data().set_top_tabs(ms(routes
         .iter()
         .enumerate()
         .map(|(i, r)| {
             let (title, pic, path) = label(a, r);
-            TopTab { title: ss(title), pic: ss(pic), path: ss(path), on: i == tab }
+            TopTab { title: ss(title), pic: ss(pic), path: ss(path), on: i == tab, pinned: pins.get(i).copied().unwrap_or(false) }
         })
         .collect()));
 }
@@ -153,5 +209,17 @@ mod tests {
         assert_eq!(close_index(3, 2, 2), 1);
         assert_eq!(close_index(3, 0, 2), 0);
         assert_eq!(close_index(2, 0, 0), 0);
+    }
+
+    #[test]
+    fn new_tabs_open_after_the_pinned_ones() {
+        assert_eq!(open_at(&[false, false], 0), 1);
+        assert_eq!(open_at(&[true, true, false], 0), 2);
+        assert_eq!(open_at(&[true, false, false], 2), 3);
+        assert_eq!(pin_to(&[true, false, false], 2), 1);
+        assert_eq!(pin_to(&[false, false], 1), 0);
+        assert_eq!(pin_to(&[true, true], 0), 1);
+        assert!(openable("champion/103/mid") && openable("profil/abc"));
+        assert!(!openable("accueil") && !openable("profil/") && !openable("champions"));
     }
 }

@@ -121,6 +121,7 @@ export struct FavSection { title: string, items: [FavItem] }
 export struct FavData { empty: bool, sections: [FavSection] }
 
 export struct CollCard { title: string, sub: string, pic: string, gem: color, gem-on: bool, idx: int, owned: bool }
+export struct CollChroma { name: string, pic: string, owned: bool }
 export struct CollGroup { title: string, count: string, items: [CollCard] }
 export struct CollCount { label: string, n: string, color: color }
 export struct CollData {
@@ -128,7 +129,7 @@ export struct CollData {
     tabs: [Opt], own: [Opt], rarity-opts: [Opt], rarity-label: string, champ-opts: [Opt], champ-label: string, line-opts: [Opt], line-label: string,
     group-opts: [Opt], group-label: string, sort-opts: [Opt], sort-label: string, sizes: [Opt], size: int,
     recent: [CollCard], flat: bool, groups: [CollGroup], more: string, empty: bool,
-    detail: bool, d: CollCard, d-rarity: string, d-color: color, d-champ: string, d-line: string, d-bought: string, d-text: string, d-pos: string,
+    detail: bool, d: CollCard, d-rarity: string, d-color: color, d-champ: string, d-line: string, d-bought: string, d-text: string, d-pos: string, d-price: string, d-release: string, d-chromas: [CollChroma],
 }
 
 export struct OnboardData { show: bool, step: int, steps: int, detected: bool, name: string, tag: string, icon: string, riot: string, riot-ok: bool, runes: [Opt], overlays: [Opt], clip-installed: bool, clip-state: string }
@@ -145,11 +146,11 @@ export struct WrapData {
     final-splash: string, final-champs: [WBar], final-best: [WBar], winrate: string, hours-played: string, share-msg: string,
 }
 
-export struct ClipsData { loading: bool, installed: bool, running: bool, state: string }
+export struct ClipsData { loading: bool, installed: bool, running: bool, state: string, last: string, session: int, alert: bool }
 
 export struct WelcomeData { show: bool, splash: string, icon: string, name: string, tag: string, ranked: bool, emblem: string, rank: string, lp: string, color: color, champ: string, points: string }
 
-export struct TopTab { title: string, pic: string, path: string, on: bool }
+export struct TopTab { title: string, pic: string, path: string, on: bool, pinned: bool }
 
 export global Data {
     in property <string> view: "boot";
@@ -189,6 +190,7 @@ export global Data {
     in property <HomeData> home;
     in property <MatchupsData> matchups;
     in property <FavData> favs;
+    in property <[FavItem]> home-favs;
     in property <ClipsData> clips;
     in property <CollData> coll;
     in property <WrapData> wrap;

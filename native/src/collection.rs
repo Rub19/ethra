@@ -1,5 +1,5 @@
 use crate::net::{get, json_url};
-use crate::{ms, on_ui, opt, spawn, ss, App, CollCard, CollCount, CollData, CollGroup};
+use crate::{ms, on_ui, opt, spawn, ss, App, CollCard, CollChroma, CollCount, CollData, CollGroup};
 use serde_json::Value;
 use slint::Color;
 use std::collections::{BTreeMap, HashMap};
@@ -30,6 +30,7 @@ pub struct Item {
     pub pic: String,
     pub wide: String,
     pub sub: String,
+    pub chromas: Vec<(i64, String, String)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -45,6 +46,7 @@ pub struct St {
     pub cat: std::sync::Arc<Catalog>,
     pub owned: HashMap<i64, i64>,
     pub owned_wards: HashMap<i64, i64>,
+    pub shop: HashMap<i64, (i64, i64)>,
     pub wards: bool,
     pub own: u8,
     pub q: String,
@@ -60,7 +62,7 @@ pub struct St {
 
 impl St {
     fn new(cat: std::sync::Arc<Catalog>) -> St {
-        St { cat, owned: HashMap::new(), owned_wards: HashMap::new(), wards: false, own: 0, q: String::new(), rarity: String::new(), champ: 0, line: 0, group: "year".into(), sort: "date".into(), size: 1, shown: vec![], open: None }
+        St { cat, owned: HashMap::new(), owned_wards: HashMap::new(), shop: HashMap::new(), wards: false, own: 0, q: String::new(), rarity: String::new(), champ: 0, line: 0, group: "year".into(), sort: "date".into(), size: 1, shown: vec![], open: None }
     }
     fn items(&self) -> &[Item] {
         if self.wards {
@@ -126,6 +128,7 @@ fn parse_skins(v: &Value) -> Vec<Item> {
                 pic: cd(s["loadScreenPath"].as_str().unwrap_or("")),
                 wide: cd(s["splashPath"].as_str().unwrap_or("")),
                 sub: s["description"].as_str().unwrap_or("").to_string(),
+                chromas: s["chromas"].as_array().into_iter().flatten().filter_map(|c| Some((c["id"].as_i64()?, c["name"].as_str().unwrap_or("").trim().to_string(), cd(c["chromaPath"].as_str().unwrap_or(""))))).collect(),
             }
         })
         .collect();
@@ -141,6 +144,23 @@ fn parse_wards(v: &Value) -> Vec<Item> {
         .map(|w| {
             let pic = cd(w["wardImagePath"].as_str().unwrap_or(""));
             Item { id: w["id"].as_i64().unwrap_or(0), name: w["name"].as_str().unwrap_or("").trim().to_string(), rarity: "kNoRarity".into(), wide: pic.clone(), pic, sub: w["description"].as_str().unwrap_or("").to_string(), ..Default::default() }
+        })
+        .collect()
+}
+
+pub fn shop(v: &Value) -> HashMap<i64, (i64, i64)> {
+    use chrono::TimeZone;
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| {
+            let rp = x["prices"].as_array().into_iter().flatten().find(|p| p["currency"] == "RP").and_then(|p| p["cost"].as_i64()).unwrap_or(0);
+            let rel = match &x["releaseDate"] {
+                Value::Number(n) => n.as_i64().and_then(|ms| chrono::Utc.timestamp_millis_opt(ms).single()).map(|d| d.format("%Y%m%d").to_string().parse().unwrap_or(0)).unwrap_or(0),
+                Value::String(t) => date(&t.replace('-', "")),
+                _ => 0,
+            };
+            Some((x["itemId"].as_i64()?, (rp, if rel > 20000101 { rel } else { 0 })))
         })
         .collect()
 }
@@ -168,8 +188,8 @@ pub fn open(a: &mut App) {
     let gen = a.gen;
     spawn(async move {
         let r: Result<_, String> = async {
-            let (cat, skins, wards) = tokio::join!(catalog(), get("/lol-inventory/v2/inventory/CHAMPION_SKIN"), get("/lol-inventory/v2/inventory/WARD_SKIN"));
-            Ok((cat?, owned(&skins?), owned(&wards.unwrap_or(Value::Null))))
+            let (cat, skins, wards, store) = tokio::join!(catalog(), get("/lol-inventory/v2/inventory/CHAMPION_SKIN"), get("/lol-inventory/v2/inventory/WARD_SKIN"), get("/lol-catalog/v1/items/CHAMPION_SKIN"));
+            Ok((cat?, owned(&skins?), owned(&wards.unwrap_or(Value::Null)), shop(&store.unwrap_or(Value::Null))))
         }
         .await;
         on_ui(move |a| {
@@ -177,12 +197,13 @@ pub fn open(a: &mut App) {
                 return;
             }
             match r {
-                Ok((cat, o, ow)) => {
+                Ok((cat, o, ow, sh)) => {
                     let mut g = ST.lock().unwrap();
                     let st = g.get_or_insert_with(|| St::new(cat.clone()));
                     st.cat = cat;
                     st.owned = o;
                     st.owned_wards = ow;
+                    st.shop = sh;
                     st.open = None;
                     a.data().set_coll(view(st));
                 }
@@ -337,6 +358,15 @@ pub fn view(st: &mut St) -> CollData {
         d_line: ss(d_item.lines.iter().filter_map(|l| st.cat.lines.get(l)).cloned().collect::<Vec<_>>().join(", ")),
         d_bought: ss(st.bought(d_item.id).map(|b| day(b, true)).unwrap_or_else(|| "Pas encore".into())),
         d_text: ss(&d_item.sub),
+        d_price: ss(match st.shop.get(&d_item.id) {
+            _ if st.wards => String::new(),
+            Some((rp, _)) if *rp > 0 => format!("{} RP", crate::text::fr(*rp)),
+            Some(_) => "Hors boutique".into(),
+            None if st.shop.is_empty() => String::new(),
+            None => "Hors boutique".into(),
+        }),
+        d_release: ss(st.shop.get(&d_item.id).map(|x| day(x.1, true)).unwrap_or_default()),
+        d_chromas: ms(d_item.chromas.iter().map(|(id, name, pic)| CollChroma { name: ss(name), pic: ss(pic), owned: st.owned.contains_key(id) }).collect()),
         d_pos: ss(open.map(|(p, _)| format!("{} sur {}", p + 1, shown.len())).unwrap_or_default()),
     };
     st.shown = shown;
@@ -421,5 +451,20 @@ mod tests {
         st.rarity = "kEpic".into();
         assert_eq!(filtered(&st).len(), 1);
         assert_eq!(day(20261130, false), "30 nov.");
+    }
+
+    #[test]
+    fn shop_prices_dates_and_chromas() {
+        let s = shop(&json!([
+            {"itemId": 1001, "prices": [{"currency": "IP", "cost": 9}, {"currency": "RP", "cost": 1350}], "releaseDate": 1588118400000i64},
+            {"itemId": 1002, "prices": [], "releaseDate": "2019-11-20T00:00:00Z"},
+            {"itemId": 1003, "releaseDate": 0}
+        ]));
+        assert_eq!(s[&1001], (1350, 20200429));
+        assert_eq!(s[&1002], (0, 20191120));
+        assert_eq!(s[&1003], (0, 0));
+        let sk = parse_skins(&json!({"1001": {"id": 1001, "isBase": false, "name": "A", "chromas": [{"id": 1005, "name": "Rubis", "chromaPath": "/lol-game-data/assets/v1/Chromas/1005.png"}]}}));
+        assert_eq!(sk[0].chromas[0].1, "Rubis");
+        assert!(sk[0].chromas[0].2.ends_with("v1/chromas/1005.png"));
     }
 }

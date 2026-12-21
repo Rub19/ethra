@@ -256,7 +256,11 @@ impl App {
         let arg = |i: usize| parts.get(i).filter(|_| parts[0] == view).map(|s| s.to_string());
         match view {
             "profil" => page_profile::open_profile(self, arg(1)),
-            "accueil" => page_profile::open_profile(self, None),
+            "accueil" => {
+                page_profile::open_profile(self, None);
+                favs::home(self);
+                clips::open(self);
+            }
             "match" => page_profile::open_match(self, arg(1).and_then(|x| x.parse().ok()).unwrap_or(0), arg(2).unwrap_or_default()),
             "tierlist" => page_builds::open_tier(self),
             "favoris" => favs::open(self),
@@ -411,6 +415,11 @@ pub fn normalize_route(raw: &str) -> String {
     out
 }
 
+const LINK_INFO: &str = "";
+const LINK_DISCORD: &str = "";
+const LINK_X: &str = "";
+const LINK_BUG: &str = "";
+
 fn act(key: &str) {
     let key = key.to_string();
     let run = move || {
@@ -424,6 +433,17 @@ pub fn dispatch_pub(a: &mut App, key: &str) {
 }
 
 fn dispatch(a: &mut App, key: &str) {
+    let (newtab, middle) = {
+        let g = a.ui.global::<Act>();
+        (g.get_newtab(), g.get_middle())
+    };
+    if let Some(r) = key.strip_prefix("go:").filter(|r| newtab && tabs::openable(r)) {
+        tabs::open_new(a, r);
+        return;
+    }
+    if middle && !key.starts_with("search-pick:") {
+        return;
+    }
     if let Some(r) = key.strip_prefix("go:") {
         if (r == "profil" || r == "accueil") && a.game != "lol" {
             a.switch_game("lol");
@@ -472,6 +492,21 @@ fn dispatch(a: &mut App, key: &str) {
             a.go(r);
         }
         "toast-close" => a.data().set_toast_show(false),
+        "link:info" | "link:discord" | "link:x" | "link:bug" => {
+            let (name, url) = match key {
+                "link:info" => ("la page Kairo", LINK_INFO),
+                "link:discord" => ("le Discord", LINK_DISCORD),
+                "link:x" => ("le compte X", LINK_X),
+                _ => ("le formulaire de bug", LINK_BUG),
+            };
+            if std::env::var("KAIRO_READONLY").is_ok() {
+                a.toast(format!("Mode lecture seule : {name} ne s'ouvre pas"));
+            } else if url.is_empty() {
+                a.toast(format!("Le lien vers {name} arrive bientôt"));
+            } else if let Err(e) = net::open_url(url) {
+                a.toast(format!("Impossible d'ouvrir {name} : {e}"));
+            }
+        }
         "retry" => a.reload(),
         _ => {
             if let Some(dir) = key.strip_prefix("resize:") {
