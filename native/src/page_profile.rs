@@ -33,6 +33,52 @@ pub struct ProfileState {
     pub ready: bool,
     pub session_copy: String,
     pub mastery: Vec<(i64, i64, i64)>,
+    pub pool_sort: String,
+    pub pool_desc: bool,
+    pub mates_loading: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Mate {
+    pub puuid: String,
+    pub name: String,
+    pub games: usize,
+    pub wins: usize,
+    pub ally: usize,
+}
+
+pub fn played_with<'a>(games: impl IntoIterator<Item = &'a Game>, puuid: &str) -> Vec<Mate> {
+    let mut out: Vec<Mate> = vec![];
+    for g in games {
+        let Some(me) = g.find(puuid) else { continue };
+        let won = win(me);
+        for x in &g.participants {
+            let Some(w) = g.who(x.participant_id).filter(|w| !w.puuid.is_empty() && w.puuid != puuid) else { continue };
+            let i = match out.iter().position(|m| m.puuid == w.puuid) {
+                Some(i) => i,
+                None => {
+                    let base = if w.game_name.is_empty() { w.summoner_name.clone() } else { w.game_name.clone() };
+                    let name = if w.tag_line.is_empty() { base } else { format!("{base}#{}", w.tag_line) };
+                    out.push(Mate { puuid: w.puuid.clone(), name, games: 0, wins: 0, ally: 0 });
+                    out.len() - 1
+                }
+            };
+            let m = &mut out[i];
+            m.games += 1;
+            m.wins += won as usize;
+            m.ally += (x.team_id == me.team_id) as usize;
+        }
+    }
+    out.sort_by(|a, b| b.games.cmp(&a.games).then(b.wins.cmp(&a.wins)).then(a.name.cmp(&b.name)));
+    out
+}
+
+fn side(m: &Mate) -> String {
+    match (m.ally, m.games - m.ally) {
+        (_, 0) => "Allié".into(),
+        (0, _) => "Adversaire".into(),
+        (a, e) => format!("Allié {a}, adv. {e}"),
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
@@ -430,13 +476,14 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     let Some(games) = &st.games else { return };
     let shown = filter_games(games, &st.filter);
     let played = counted(&shown);
-    let mut pool: Vec<(i64, [f64; 4])> = vec![];
+    let mut pool: Vec<(i64, [f64; 7])> = vec![];
     for g in &played {
         let p = g.me();
-        let v = [1.0, if win(p) { 1.0 } else { 0.0 }, kda(&p.stats), cs(&p.stats) / (g.game_duration as f64 / 60.0)];
+        let lp = lp_delta(&st.sum.puuid, g, games);
+        let v = [1.0, if win(p) { 1.0 } else { 0.0 }, kda(&p.stats), cs(&p.stats) / (g.game_duration as f64 / 60.0), n(&p.stats, "totalDamageDealtToChampions"), lp.unwrap_or(0) as f64, lp.is_some() as i32 as f64];
         match pool.iter_mut().find(|x| x.0 == p.champion_id) {
             Some(x) => {
-                for i in 0..4 {
+                for i in 0..7 {
                     x.1[i] += v[i];
                 }
             }
@@ -530,10 +577,41 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
             route: ss(format!("champion/{c}")),
         })
         .collect();
-    let pool_rows = pool
-        .iter()
-        .map(|(c, x)| row(vec![iconed(cname(*c), img_champ(&dd, *c)), txt(x[0].to_string()), toned(pct0(x[1] / x[0]), good(x[1] / x[0] >= 0.5)), txt(format!("{:.2}", x[2] / x[0])), txt(format!("{:.1}", x[3] / x[0]))], format!("champion/{c}")))
-        .collect();
+    let psort = if st.pool_sort.is_empty() { "games" } else { st.pool_sort.as_str() };
+    let pdesc = st.pool_sort.is_empty() || st.pool_desc;
+    let (pool_cols, pool_rows, mates_empty): (Vec<Col>, Vec<TRow>, bool) = if st.sub == "mates" {
+        let full: Vec<&Game> = shown.iter().filter(|g| !is_remake(g)).filter_map(|g| st.details.get(&g.game_id).map(|x| &**x)).collect();
+        let mates: Vec<Mate> = played_with(full, &st.sum.puuid).into_iter().filter(|m| m.games >= 2).take(50).collect();
+        let rows: Vec<TRow> = mates
+            .iter()
+            .map(|m| {
+                let wr = m.wins as f64 / m.games as f64;
+                row(vec![txt(&m.name), txt(m.games.to_string()), toned(pct0(wr), good(wr >= 0.5)), txt(side(m))], format!("profil/{}", m.puuid))
+            })
+            .collect();
+        let empty = rows.is_empty();
+        (vec![col("Joueur", 0.0), col("Parties ensemble", 140.0), col("Victoire", 100.0), col("Côté", 150.0)], rows, empty)
+    } else {
+        let key = |x: &[f64; 7]| match psort {
+            "wr" => x[1] / x[0],
+            "kda" => x[2] / x[0],
+            "cs" => x[3] / x[0],
+            "dmg" => x[4] / x[0],
+            "lp" => if x[6] > 0.0 { x[5] } else { f64::MIN },
+            _ => x[0],
+        };
+        let mut sorted = pool.clone();
+        sorted.sort_by(|a, b| if pdesc { key(&b.1).total_cmp(&key(&a.1)) } else { key(&a.1).total_cmp(&key(&b.1)) });
+        let th = |k: &str, l: &str, px: f32| sort_col(l, px, format!("psort:{k}"), psort == k, pdesc);
+        let rows = sorted
+            .iter()
+            .map(|(c, x)| {
+                let lp = if x[6] > 0.0 { toned(format!("{} LP", signed(x[5] as i64)), good(x[5] >= 0.0)) } else { txt("-") };
+                row(vec![iconed(cname(*c), img_champ(&dd, *c)), txt(x[0].to_string()), toned(pct0(x[1] / x[0]), good(x[1] / x[0] >= 0.5)), txt(format!("{:.2}", x[2] / x[0])), txt(format!("{:.1}", x[3] / x[0])), txt(k1(x[4] / x[0])), lp], format!("champion/{c}"))
+            })
+            .collect();
+        (vec![col("Champion", 0.0), th("games", "Parties", 80.0), th("wr", "Victoire", 90.0), th("kda", "KDA", 70.0), th("cs", "CS/min", 80.0), th("dmg", "Dégâts", 80.0), th("lp", "LP", 80.0)], rows, false)
+    };
     let filtered = st.filter != HistoryFilter::default();
     let (name, tag, level) = (st.sum.game_name.clone(), st.sum.tag_line.clone(), st.sum.summoner_level);
     let data = ProfileData {
@@ -546,7 +624,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         tag: ss(tag),
         quick: ms(quick),
         sub: ss(&st.sub),
-        tabs: ms(vec![opt("sub:apercu", "Aperçu", st.sub == "apercu"), opt("sub:pool", "Champions", st.sub == "pool")]),
+        tabs: ms(vec![opt("sub:apercu", "Aperçu", st.sub == "apercu"), opt("sub:pool", "Champions", st.sub == "pool"), opt("sub:mates", "À joué avec", st.sub == "mates")]),
         show_filters: !games.is_empty(),
         queue_label: ss(if st.filter.queue == 0 { "Tous les modes".to_string() } else { queue_label(st.filter.queue) }),
         queue_opts: ms(queue_opts),
@@ -606,8 +684,8 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
             _ => String::new(),
         }),
         perfs: ms(perfs),
-        games_loading: false,
-        empty_title: ss(if !shown.is_empty() { "" } else if games.is_empty() { "Aucune partie" } else { "Aucune partie avec ces filtres" }),
+        games_loading: st.sub == "mates" && st.mates_loading,
+        empty_title: ss(if mates_empty && !shown.is_empty() { "Aucun joueur croisé dans au moins deux parties" } else if !shown.is_empty() { "" } else if games.is_empty() { "Aucune partie" } else { "Aucune partie avec ces filtres" }),
         empty_filtered: filtered && !games.is_empty(),
         more: st.sub == "apercu" && shown.len() > st.visible,
         queues: ms(by_queue(&shown)
@@ -623,7 +701,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
             .take(5)
             .map(|(c, level, points)| Perf { icon: ss(img_champ(&dd, *c)), title: ss(cname(*c)), sub: ss(format!("Niveau {level}")), right: ss(fr(*points)), right_sub: ss("points"), tone: 0, route: ss(format!("champion/{c}")) })
             .collect()),
-        pool_cols: ms(vec![col("Champion", 0.0), col("Parties", 90.0), col("Winrate", 90.0), col("KDA", 90.0), col("CS/min", 90.0)]),
+        pool_cols: ms(pool_cols),
         pool_rows: ms(pool_rows),
     };
     if own {
@@ -644,6 +722,43 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         a.profile.shown = vis.iter().map(|g| g.game_id).collect();
         fetch_details(a, vis);
     }
+}
+
+fn fetch_all_details(a: &mut App) {
+    let Some(games) = &a.profile.games else { return };
+    let missing: Vec<i64> = games.iter().filter(|g| !is_remake(g)).map(|g| g.game_id).filter(|id| !a.profile.details.contains_key(id)).collect();
+    if missing.is_empty() || a.profile.mates_loading {
+        return;
+    }
+    a.profile.mates_loading = true;
+    let gen = a.gen;
+    spawn(async move {
+        let gate = Arc::new(tokio::sync::Semaphore::new(6));
+        let mut set = tokio::task::JoinSet::new();
+        for id in missing {
+            let gate = gate.clone();
+            set.spawn(async move {
+                let _p = gate.acquire().await.ok()?;
+                game_details(id).await.ok().map(|g| (id, g))
+            });
+        }
+        let mut got = vec![];
+        while let Some(r) = set.join_next().await {
+            if let Ok(Some(x)) = r {
+                got.push(x);
+            }
+        }
+        on_ui(move |a| {
+            if a.gen != gen {
+                return;
+            }
+            a.profile.mates_loading = false;
+            a.profile.details.extend(got);
+            if a.profile.sub == "mates" {
+                render(a, false);
+            }
+        });
+    });
 }
 
 fn fetch_details(a: &App, vis: Vec<Game>) {
@@ -1113,7 +1228,15 @@ pub fn copy_text(a: &mut App, text: &str, label: &str) {
 pub fn action(a: &mut App, key: &str) -> bool {
     if let Some(k) = key.strip_prefix("sub:") {
         a.profile.sub = k.into();
+        if k == "mates" {
+            fetch_all_details(a);
+        }
         render(a, true);
+    } else if let Some(k) = key.strip_prefix("psort:") {
+        let same = a.profile.pool_sort == k || (a.profile.pool_sort.is_empty() && k == "games");
+        a.profile.pool_desc = if same { !(a.profile.pool_sort.is_empty() || a.profile.pool_desc) } else { true };
+        a.profile.pool_sort = k.into();
+        render(a, false);
     } else if let Some(k) = key.strip_prefix("q:") {
         a.profile.filter.queue = k.parse().unwrap_or(0);
         a.profile.visible = PAGE;
@@ -1271,6 +1394,29 @@ mod tests {
         let j = g.find("c").unwrap();
         assert_eq!(lane_opponent(&g, j, &frames).unwrap().participant_id, 4);
         assert_eq!(score(&g, p, &|x| n(&x.stats, "kills")), 100);
+    }
+
+    #[test]
+    fn mates() {
+        let g1 = game();
+        let mut g2 = game();
+        g2.game_id = 2;
+        for p in &mut g2.participants {
+            p.stats.insert("win".into(), json!(p.team_id == 200));
+        }
+        g2.participant_identities[1].player.puuid = "c".into();
+        g2.participant_identities[2].player.puuid = "b".into();
+        g2.participant_identities[3].player.puuid = String::new();
+        let solo = Game { participants: vec![g1.participants[0].clone()], ..Default::default() };
+        let list = played_with([&g1, &g2, &solo], "a");
+        assert_eq!(list.len(), 3);
+        let get = |id: &str| list.iter().find(|m| m.puuid == id).unwrap();
+        assert_eq!((get("b").games, get("b").wins, get("b").ally), (2, 1, 1));
+        assert_eq!((get("c").games, get("c").wins, get("c").ally), (2, 1, 1));
+        assert_eq!((list[2].puuid.as_str(), list[2].games, list[2].ally), ("d", 1, 0));
+        assert_eq!(side(get("b")), "Allié 1, adv. 1");
+        assert_eq!(side(&list[2]), "Adversaire");
+        assert!(played_with([&g1], "zz").is_empty());
     }
 
     #[test]
