@@ -57,7 +57,11 @@ export struct BuildsData {
 }
 export struct PlayerCard { party-color: color, art: string, tags: [string], rank: string, rank-color: color, record: string, name: string, sub: string, wr: string, wr-tone: int, champ-line: string, route: string, me: bool }
 export struct DmgBar { label: string, ad: float, ap: float, ad-text: string, ap-text: string, show: bool }
-export struct LiveData { waiting: bool, title: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard] }
+export struct RadarAxis { label: string, value: string, x: float, y: float }
+export struct PickAxis { label: string, mine: string, other: string, tone: int }
+export struct LivePick { key: string, icon: string, name: string, win: string, tags: [Chip], on: bool }
+export struct PickSheet { name: string, icon: string, win: string, sub: string, grid: string, shape: string, other-shape: string, other-name: string, other-icon: string, axes: [RadarAxis], compare: [PickAxis], reasons: [string] }
+export struct LiveData { waiting: bool, title: string, tabs: [Opt], tab: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard], show-picks: bool, picks-title: string, picks-note: string, picks: [LivePick], sheet: PickSheet, scout-cols: [Col], scout-rows: [TRow] }
 export struct OvRow { icon: string, label: string, value: string, tone: int, bar: float }
 export struct OvWidget { kind: string, title: string, rows: [OvRow] }
 export struct OvAlert { icon: string, name: string, secs: string }
