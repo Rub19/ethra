@@ -1,42 +1,83 @@
-# Kairo
+<!-- ░░ HEADER ░░ -->
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:38BDF8,100:0d1117&height=110&section=header" width="100%" />
 
-Tracker de jeux gratuit et open source, inspiré de Blitz / tracker.gg. App desktop Windows (Tauri). Jeux supportés : League of Legends, VALORANT et Teamfight Tactics.
+  <h1>Kairo</h1>
+  <p><strong>Tracker de jeux gratuit et open source pour Windows — League of Legends, VALORANT &amp; TFT</strong></p>
 
-## Télécharger
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=14&pause=1400&color=38BDF8&center=true&vCenter=true&width=480&lines=League+of+Legends+%7C+VALORANT+%7C+TFT;Builds+auto%2C+overlays+en+jeu+%26+tier+lists;Aucune+cle+API+Riot+requise+%E2%80%94+Tauri+%26+Rust" alt="Kairo" />
 
-**[⬇ Kairo 0.3.4 pour Windows (installeur)](https://github.com/Rub19/ethra/releases/latest/download/Kairo_0.3.4_x64-setup.exe)**
+  <br/><br/>
 
-Toutes les versions : [Releases](https://github.com/Rub19/ethra/releases). L'installeur n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».
+  <p>
+    <a href="https://github.com/Rub19/ethra/releases/latest/download/Kairo_0.3.4_x64-setup.exe">
+      <img src="https://img.shields.io/badge/Télécharger-Kairo%200.3.4-0d1117?style=for-the-badge&logo=windows&logoColor=38BDF8&labelColor=161b22" alt="Télécharger Kairo" />
+    </a>
+    <a href="https://github.com/Rub19/ethra/releases">
+      <img src="https://img.shields.io/badge/GitHub-Releases-0d1117?style=for-the-badge&logo=github&logoColor=38BDF8&labelColor=161b22" alt="Releases" />
+    </a>
+    <img src="https://img.shields.io/badge/Tauri-Rust%20%2B%20TS-0d1117?style=for-the-badge&logo=tauri&logoColor=38BDF8&labelColor=161b22" alt="Tauri" />
+  </p>
+
+  <p>
+    <img src="https://skillicons.dev/icons?i=tauri,rust,ts,vite,html,css" alt="Stack" />
+  </p>
+</div>
+
+<br/>
+
+## Téléchargement
+
+- **[Kairo 0.3.4 pour Windows (installeur x64)](https://github.com/Rub19/ethra/releases/latest/download/Kairo_0.3.4_x64-setup.exe)** · [Toutes les versions](https://github.com/Rub19/ethra/releases)
+
+> L'installeur n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Clique sur **Informations complémentaires → Exécuter quand même**.
+
+<br/>
 
 ## Fonctionnalités
 
-- **Profil** : rangs, historique détaillé avec badges, page de chaque partie (notes, courbe CS / or / XP, carte de partage), champions joués.
-- **Tier list** et **builds méta** (runes, objets, ordre des compétences, counters) via OP.GG, Faille et ARAM.
-- **Partie en cours** : rang, winrate et mains de chaque joueur dès la sélection des champions.
-- **Import auto** des runes, sorts et item set en sélection.
-- **Overlays en jeu** : timers et alertes d'objectifs, ordre des compétences, benchmark de lane, valeur des objets, stats.
-- **VALORANT** : rang de l'acte et meilleur rang, historique avec ACS / ADR / HS% / first kills, page de match avec manches et tableau des scores, rangs de tous les joueurs dès la sélection des agents (les joueurs masqués restent masqués).
-- **Avatar** au choix parmi la bibliothèque ETHONE ou ta propre photo.
+| Domaine | Détails |
+| :--- | :--- |
+| **Profil &amp; Historique** | Rangs, historique détaillé avec badges, page dédiée par partie (notes, courbe CS / or / XP, carte de partage) et champions joués |
+| **Tier list &amp; Builds méta** | Runes, objets, ordre des compétences et counters via OP.GG (Faille de l'invocateur et ARAM) |
+| **Partie en cours &amp; Import** | Rang, winrate et mains dès la sélection des champions ; import automatique des runes, sorts et item set |
+| **Overlays en jeu** | Timers et alertes d'objectifs, ordre des compétences, benchmark de lane, valeur des objets et stats *(mode fenêtré sans bordure requis)* |
+| **VALORANT** | Rang d'acte et peak rank, historique (ACS, ADR, HS%, first kills), page de match par manche, rangs en sélection d'agents *(les profils masqués restent masqués)* |
+| **Personnalisation** | Avatar au choix parmi la bibliothèque ETHONE ou image locale |
+
+<br/>
 
 ## Comment ça marche
 
-Aucune clé API Riot nécessaire : comme Blitz, l'app parle au client League installé sur ton PC.
+Aucune clé API Riot n'est nécessaire : l'application communique directement avec les clients locaux installés sur ton PC.
 
-- **Client LoL (LCU)** : profils, historique, rangs, champ select, import runes / sorts / item sets.
-- **Live Client Data API** (`127.0.0.1:2999`) : overlays en jeu.
-- **OP.GG** : tier list et builds méta.
+- **Client LoL (LCU)** : profils, historique, rangs, sélection des champions, import des runes / sorts / item sets.
+- **Live Client Data API (`127.0.0.1:2999`)** : overlays temps réel en partie.
+- **OP.GG** : tier lists et builds méta.
 - **Data Dragon / CommunityDragon** : images et données statiques.
-- **Client Riot (VALORANT)** : profil, rangs, historique et partie en cours via le client Riot local ; images et données via valorant-api.com.
+- **Client Riot local (VALORANT)** : profil, rangs, historique et partie en cours ; assets via `valorant-api.com`.
 
-Overlays : mets le jeu en **mode fenêtré sans bordure**.
+<br/>
 
-## Développer
+## Développement
 
 ```bash
 npm install
 npm run tauri dev
 ```
 
-Installeur et mise à jour signée : `npm run release -- "Notes de version"` (sortie dans `release/`). Il faut la clé de signature dans `~/.tauri/kairo-updater.key`.
+Générer un installeur et une mise à jour signée dans `release/` *(nécessite la clé `~/.tauri/kairo-updater.key`)* :
 
-Kairo n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc.
+```bash
+npm run release -- "Notes de version"
+```
+
+---
+
+*Kairo n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc.*
+
+<!-- ░░ FOOTER ░░ -->
+<div align="center">
+  <br/>
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:38BDF8,100:0d1117&height=80&section=footer" width="100%" />
+</div>
