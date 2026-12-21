@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod champ_tabs;
 mod clips;
 mod collection;
 mod wrapped;

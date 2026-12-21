@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, Notice, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
-import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard, OvPlayer, OvBox, MuChamp, FavItem, CollCard } from "data.slint";
+import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard, OvPlayer, OvBox, MuChamp, FavItem, CollCard, Ability } from "data.slint";
 
 component PlayerName {
     in property <PlayerChip> p;
@@ -2157,8 +2157,129 @@ component JunglePathView inherits Rectangle {
     }
 }
 
+component SkillOrderCard inherits Rectangle {
+    min-height: sc.preferred-height;
+    Card {
+        sc := VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                CardTitle { text: "Ordre des compétences"; }
+                Small { text: Data.builds.max-line; }
+            }
+            if Data.builds.variants.length > 1: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for v in Data.builds.variants: Rectangle {
+                    min-width: vr.preferred-width;
+                    height: 40px;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: v.on ? Theme.accent : #ffffff12;
+                    background: v.on ? Theme.accent.transparentize(0.91) : #ffffff08;
+                    animate background, border-color { duration: Motion.fast; }
+                    Press {
+                        clicked => { Act.act(v.key); }
+                    }
+                    vr := HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 12px;
+                        Num { text: v.first; font-size: 15px; }
+                        Small { text: v.max; font-size: 12.5px; }
+                        Num { text: v.win; font-size: 15px; font-weight: 700; color: Theme.tone(v.tone); }
+                        Small { text: v.pick; font-family: Theme.num; }
+                    }
+                }
+            }
+            for r in Data.builds.skills: HorizontalLayout {
+                spacing: 4px;
+                height: 28px;
+                Pic {
+                    url: r.icon;
+                    width: 28px;
+                    height: 28px;
+                    radius: 6px;
+                }
+                for c in r.cells: Rectangle {
+                    height: 24px;
+                    y: 2px;
+                    border-radius: 4px;
+                    background: c.on ? Theme.accent.transparentize(0.81) : Theme.panel2;
+                    Text {
+                        text: c.key;
+                        font-family: Theme.num;
+                        font-weight: 700;
+                        font-size: 12px;
+                        color: Theme.accent;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                height: 20px;
+                Rectangle { width: 28px; }
+                for l in Data.builds.levels: Text {
+                    text: l;
+                    font-family: Theme.num;
+                    font-size: 12px;
+                    color: Theme.muted;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+component AbilityCard inherits Rectangle {
+    in property <Ability> a;
+    min-height: al.preferred-height;
+    Card {
+        al := HorizontalLayout {
+            padding: 14px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: start;
+                if root.a.icon != "": Pic {
+                    url: root.a.icon;
+                    width: 48px;
+                    height: 48px;
+                    radius: 10px;
+                    back: Theme.panel2;
+                }
+                if root.a.icon == "": Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 10px;
+                    background: Theme.accent.transparentize(0.88);
+                    Num { text: root.a.key; color: Theme.accent; font-weight: 700; font-size: 14px; }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    if root.a.icon != "": Num { text: root.a.key; color: Theme.accent; font-weight: 700; font-size: 14px; }
+                    T { text: root.a.name; font-weight: 700; }
+                }
+                if root.a.meta != "": Small { text: root.a.meta; font-family: Theme.num; }
+                Text {
+                    text: root.a.text;
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Theme.text.transparentize(0.2);
+                }
+            }
+        }
+    }
+}
+
 export component BuildsBody inherits Rectangle {
     property <bool> two-rows: Data.builds.compact || Theme.win-w < 1480px;
+    property <bool> show-build: Data.builds.compact || Data.builds.ctab == "build" || Data.builds.ctab == "aram";
     VerticalLayout {
         spacing: 16px;
         if !Data.builds.compact: Rectangle {
@@ -2238,7 +2359,11 @@ export component BuildsBody inherits Rectangle {
                 }
             }
         }
-        HorizontalLayout {
+        if !Data.builds.compact: HorizontalLayout {
+            alignment: start;
+            Seg { options: Data.builds.ctabs; }
+        }
+        if root.show-build: HorizontalLayout {
             spacing: 12px;
             if Data.builds.compact: Rectangle {
                 width: cr.preferred-width;
@@ -2260,7 +2385,7 @@ export component BuildsBody inherits Rectangle {
                 }
             }
             Seg { options: Data.builds.sources; fsize: 13px; pad: 9px; }
-            Seg { options: Data.builds.modes; fsize: 13px; pad: 9px; }
+            if Data.builds.compact: Seg { options: Data.builds.modes; fsize: 13px; pad: 9px; }
             if !root.two-rows && Data.builds.roles.length > 0: Seg { options: Data.builds.roles; fsize: 13px; pad: 7px; }
             if !root.two-rows && Data.builds.ranks.length > 0: Seg { options: Data.builds.ranks; fsize: 13px; pad: 7px; }
             Rectangle { horizontal-stretch: 1; }
@@ -2271,15 +2396,15 @@ export component BuildsBody inherits Rectangle {
                 clicked => { Act.act("apply-build"); }
             }
         }
-        if root.two-rows: HorizontalLayout {
+        if root.two-rows && root.show-build: HorizontalLayout {
             spacing: 12px;
             alignment: start;
             if Data.builds.roles.length > 0: Seg { options: Data.builds.roles; fsize: 13px; pad: 7px; }
             if Data.builds.ranks.length > 0: Seg { options: Data.builds.ranks; fsize: 13px; pad: 7px; }
         }
-        if Data.builds.loading: Skeleton { rows: 2; row-height: 220px; }
-        if !Data.builds.loading && Data.builds.none: Empty { text: "Aucun build disponible pour ce champion."; }
-        if !Data.builds.loading && !Data.builds.none: VerticalLayout {
+        if root.show-build && Data.builds.loading: Skeleton { rows: 2; row-height: 220px; }
+        if root.show-build && !Data.builds.loading && Data.builds.none: Empty { text: "Aucun build disponible pour ce champion."; }
+        if root.show-build && !Data.builds.loading && !Data.builds.none: VerticalLayout {
             spacing: 16px;
             HorizontalLayout {
                 spacing: 16px;
@@ -2441,79 +2566,8 @@ export component BuildsBody inherits Rectangle {
             }
             if Data.builds.has-skills: Reveal {
                 index: 2;
-                min-height: sc.preferred-height;
-                Card {
-                    sc := VerticalLayout {
-                        padding: 16px;
-                        spacing: 8px;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            alignment: start;
-                            CardTitle { text: "Ordre des compétences"; }
-                            Small { text: Data.builds.max-line; }
-                        }
-                        if Data.builds.variants.length > 1: HorizontalLayout {
-                            spacing: 8px;
-                            alignment: start;
-                            for v in Data.builds.variants: Rectangle {
-                                min-width: vr.preferred-width;
-                                height: 40px;
-                                border-radius: 12px;
-                                border-width: 1px;
-                                border-color: v.on ? Theme.accent : #ffffff12;
-                                background: v.on ? Theme.accent.transparentize(0.91) : #ffffff08;
-                                animate background, border-color { duration: Motion.fast; }
-                                Press {
-                                    clicked => { Act.act(v.key); }
-                                }
-                                vr := HorizontalLayout {
-                                    padding-left: 12px;
-                                    padding-right: 12px;
-                                    spacing: 12px;
-                                    Num { text: v.first; font-size: 15px; }
-                                    Small { text: v.max; font-size: 12.5px; }
-                                    Num { text: v.win; font-size: 15px; font-weight: 700; color: Theme.tone(v.tone); }
-                                    Small { text: v.pick; font-family: Theme.num; }
-                                }
-                            }
-                        }
-                        for r in Data.builds.skills: HorizontalLayout {
-                            spacing: 4px;
-                            height: 28px;
-                            Pic {
-                                url: r.icon;
-                                width: 28px;
-                                height: 28px;
-                                radius: 6px;
-                            }
-                            for c in r.cells: Rectangle {
-                                height: 24px;
-                                y: 2px;
-                                border-radius: 4px;
-                                background: c.on ? Theme.accent.transparentize(0.81) : Theme.panel2;
-                                Text {
-                                    text: c.key;
-                                    font-family: Theme.num;
-                                    font-weight: 700;
-                                    font-size: 12px;
-                                    color: Theme.accent;
-                                }
-                            }
-                        }
-                        HorizontalLayout {
-                            spacing: 4px;
-                            height: 20px;
-                            Rectangle { width: 28px; }
-                            for l in Data.builds.levels: Text {
-                                text: l;
-                                font-family: Theme.num;
-                                font-size: 12px;
-                                color: Theme.muted;
-                                horizontal-alignment: center;
-                            }
-                        }
-                    }
-                }
+                min-height: so.min-height;
+                so := SkillOrderCard { }
             }
             if Data.builds.jungle.show: JunglePathView {
                 j: Data.builds.jungle;
@@ -2566,6 +2620,50 @@ export component BuildsBody inherits Rectangle {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+        if !Data.builds.compact && Data.builds.ctab != "build": VerticalLayout {
+            spacing: 14px;
+            if Data.builds.ctab == "aram": CardTitle { text: "Augments de l'ARAM du chaos"; }
+            if Data.builds.ctab == "tricks": HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.builds.region-opts; }
+            }
+            if Data.builds.cnote != "": Small { text: Data.builds.cnote; font-size: 12.5px; }
+            if Data.builds.cloading: Skeleton { rows: 6; row-height: 56px; }
+            if !Data.builds.cloading && Data.builds.cempty != "": Empty { text: Data.builds.cempty; }
+            if !Data.builds.cloading && Data.builds.rows.length > 0: Table {
+                cols: Data.builds.cols;
+                rows: Data.builds.rows;
+            }
+            if Data.builds.base-stats.length > 0: Card {
+                min-height: bs.preferred-height;
+                bs := VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    CardTitle { text: "Statistiques de base"; }
+                    HorizontalLayout {
+                        spacing: 26px;
+                        alignment: start;
+                        for s in Data.builds.base-stats: StatBox { s: s; size: 15px; }
+                    }
+                }
+            }
+            if Data.builds.ctab == "skills" && Data.builds.has-skills: SkillOrderCard { }
+            for x in Data.builds.abilities: AbilityCard { a: x; }
+            if Data.builds.tips.length > 0: Card {
+                min-height: tl.preferred-height;
+                tl := VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    CardTitle { text: "Conseils"; }
+                    for t in Data.builds.tips: Text {
+                        text: "• " + t;
+                        wrap: word-wrap;
+                        font-size: 13px;
+                        color: Theme.text.transparentize(0.2);
                     }
                 }
             }

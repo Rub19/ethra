@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 pub const TABS: [(&str, &str); 7] = [("champions", "Champions"), ("items", "Objets"), ("runes", "Runes"), ("duos", "Duos"), ("tricks", "One-tricks"), ("stats", "Stats"), ("patch", "Patch")];
-const REGIONS: [(&str, &str); 5] = [("euw", "EUW"), ("eune", "EUNE"), ("na", "NA"), ("kr", "KR"), ("br", "BR")];
+pub const REGIONS: [(&str, &str); 5] = [("euw", "EUW"), ("eune", "EUNE"), ("na", "NA"), ("kr", "KR"), ("br", "BR")];
 const SAMPLE: usize = 6;
 
 #[derive(Clone, Default)]
@@ -56,7 +56,7 @@ pub struct Out {
     pub region_opts: Vec<Opt>,
 }
 
-fn icons(list: Vec<String>) -> Cell {
+pub fn icons(list: Vec<String>) -> Cell {
     let mut c = txt("");
     c.kind = 2;
     c.icons = ms(list.into_iter().map(ss).collect());
@@ -112,7 +112,7 @@ fn fetch(a: &App, what: &str, rows: &[MetaRow], champ: i64, region: &str) {
                 let mut out: Vec<Duo> = vec![];
                 for r in &adcs {
                     let Some(c) = d.champs.get(&r.champ) else { continue };
-                    let Ok(v) = call("lol_get_champion_synergies", json!({"champion": c.id.to_uppercase(), "my_position": "adc", "synergy_position": "support"})).await else { continue };
+                    let Ok(v) = call("lol_get_champion_synergies", json!({"champion": board_key(&c.id), "my_position": "adc", "synergy_position": "support"})).await else { continue };
                     for s in v["data"]["synergies"].as_array().into_iter().flatten() {
                         let duo = Duo { adc: r.champ, sup: s["synergy_champion_id"].as_i64().unwrap_or(0), play: s["play"].as_i64().unwrap_or(0), win: s["win_rate"].as_f64().unwrap_or(0.0), tier: s["synergy_tier_data"]["tier"].as_i64().unwrap_or(0) };
                         if duo.sup != 0 && duo.play >= 300 {
@@ -124,7 +124,7 @@ fn fetch(a: &App, what: &str, rows: &[MetaRow], champ: i64, region: &str) {
             }
             _ => {
                 let Some(c) = d.champs.get(&champ) else { return };
-                let v = call("lol_list_champion_leaderboard", json!({"champion": c.id.to_uppercase(), "region": region})).await.unwrap_or(Value::Null);
+                let v = call("lol_list_champion_leaderboard", json!({"champion": board_key(&c.id), "region": region})).await.unwrap_or(Value::Null);
                 let list = parse_tricks(&v);
                 with(|c| {
                     c.tricks.insert(format!("{champ}:{region}"), list);
@@ -138,6 +138,26 @@ fn fetch(a: &App, what: &str, rows: &[MetaRow], champ: i64, region: &str) {
 
 fn what_key(k: &str) -> &str {
     k.split(':').next().unwrap_or("")
+}
+
+pub fn board_key(id: &str) -> String {
+    match id {
+        "MonkeyKing" => return "WUKONG".into(),
+        "Nunu" => return "NUNU_WILLUMP".into(),
+        "Renata" => return "RENATA_GLASC".into(),
+        "KogMaw" | "RekSai" => return id.to_uppercase(),
+        _ => {}
+    }
+    let mut out = String::new();
+    let mut low = false;
+    for ch in id.chars() {
+        if low && ch.is_ascii_uppercase() {
+            out.push('_');
+        }
+        low = ch.is_ascii_lowercase();
+        out.push(ch.to_ascii_uppercase());
+    }
+    out
 }
 
 pub fn parse_tricks(v: &Value) -> Vec<Trick> {
@@ -165,6 +185,18 @@ pub fn parse_tricks(v: &Value) -> Vec<Trick> {
         })
         .filter(|t| !t.name.is_empty())
         .collect()
+}
+
+pub fn trick_table(d: &DD, champ: i64, list: &[Trick]) -> (Vec<Col>, Vec<TRow>) {
+    let cols = vec![col("#", 44.0), col("Joueur", 0.0), col("Rang", 150.0), col("Parties", 90.0), col("Winrate", 90.0), col("KDA", 70.0)];
+    let rows = list
+        .iter()
+        .map(|t| {
+            let rate = t.win as f64 / t.play.max(1) as f64;
+            row(vec![toned(t.rank.to_string(), 4), iconed(format!("{}#{}", t.name, t.tag), img_champ(d, champ)), iconed(format!("{} {} LP", title_tier(&t.tier), t.lp), img_emblem(&t.tier)), txt(t.play.to_string()), toned(pct1(rate), good(rate >= 0.5)), txt(format!("{:.2}", t.kda))], "")
+        })
+        .collect();
+    (cols, rows)
 }
 
 pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, region: &str) -> Out {
@@ -267,11 +299,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 fetch(a, "tricks", rows, champ, region);
                 return out;
             };
-            out.cols = vec![col("#", 44.0), col("Joueur", 0.0), col("Rang", 150.0), col("Parties", 90.0), col("Winrate", 90.0), col("KDA", 70.0)];
-            out.rows = list.iter().map(|t| {
-                let rate = t.win as f64 / t.play.max(1) as f64;
-                row(vec![toned(t.rank.to_string(), 4), iconed(format!("{}#{}", t.name, t.tag), img_champ(&d, champ)), iconed(format!("{} {} LP", title_tier(&t.tier), t.lp), img_emblem(&t.tier)), txt(t.play.to_string()), toned(pct1(rate), good(rate >= 0.5)), txt(format!("{:.2}", t.kda))], "")
-            }).collect();
+            (out.cols, out.rows) = trick_table(&d, champ, &list);
             out.note = format!("Les meilleurs joueurs {} de {} sur ce champion, d'après OP.GG.", REGIONS.iter().find(|r| r.0 == region).map(|r| r.1).unwrap_or(""), name(champ));
         }
         "stats" => {
@@ -323,6 +351,13 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn leaderboard_names() {
+        for (id, key) in [("Ahri", "AHRI"), ("MissFortune", "MISS_FORTUNE"), ("JarvanIV", "JARVAN_IV"), ("KSante", "KSANTE"), ("KogMaw", "KOGMAW"), ("MonkeyKing", "WUKONG"), ("Nunu", "NUNU_WILLUMP")] {
+            assert_eq!(super::board_key(id), key);
+        }
+    }
+
     #[test]
     fn tricks_from_leaderboard() {
         let v = serde_json::json!({"leaderboard": [{"rank": 1, "summoner": {"game_name": "Pro", "tagline": "EUW", "league_stats": [{"game_type": "SOLORANKED", "tier_info": {"tier": "CHALLENGER", "lp": 1200}}]}, "most_champion_stat": {"play": 100, "win": 60, "kill": 500, "death": 250, "assist": 500}}]});

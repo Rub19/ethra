@@ -333,6 +333,8 @@ pub struct BuildsState {
     pub jteam: String,
     pub jstart: String,
     pub gen: u64,
+    pub tab: String,
+    pub region: String,
 }
 
 pub fn open_builds(a: &mut App, champ: i64, role: String, compact: bool, mode: &str) {
@@ -612,6 +614,9 @@ pub fn render_builds(a: &mut App) {
     }
     if !aram && st.role == "jungle" {
         data.jungle = jungle_data(a, &d);
+    }
+    if !st.compact {
+        crate::champ_tabs::fill(a, &d, &mut data);
     }
     let fav = (a.page() == "champion" && !data.name.is_empty()).then(|| crate::favs::Fav {
         kind: "build".into(),
@@ -977,6 +982,9 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
 
 pub fn action(a: &mut App, key: &str) -> bool {
     let cfg = settings;
+    if crate::champ_tabs::action(a, key) {
+        return true;
+    }
     if let Some(k) = key.strip_prefix("tier-q:") {
         a.tier.q = k.into();
         render_tier(a);
