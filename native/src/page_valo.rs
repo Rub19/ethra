@@ -423,7 +423,7 @@ fn tier_rank(d: &VD, tier: i64, rr: Option<i64>, label: &str, sub: String) -> Ra
             Some(x) => format!("{}{}", x.name, rr.map(|r| format!(", {r} RR")).unwrap_or_default()),
             None => "Non classé".to_string(),
         }),
-        color: t.map(|x| hex_color(&x.color)).unwrap_or(Color::from_rgb_u8(0xee, 0xf0, 0xf7)),
+        color: t.map(|x| hex_color(&x.color)).unwrap_or(crate::lol::plain_color()),
         sub: ss(sub),
     }
 }
@@ -1143,7 +1143,7 @@ pub fn render_live(a: &mut App) {
                             (Some(t), Some(r)) => format!("{}, {} RR", t.name, r.rr),
                             _ => "Non classé".to_string(),
                         }),
-                        rank_color: tier.map(|t| hex_color(&t.color)).unwrap_or(Color::from_rgb_u8(0xee, 0xf0, 0xf7)),
+                        rank_color: tier.map(|t| hex_color(&t.color)).unwrap_or(crate::lol::plain_color()),
                         peak: ss(r.filter(|r| r.peak > 2).and_then(|r| d.tiers.get(&r.peak)).map(|t| format!("Max {}", t.name)).unwrap_or_else(|| "Pas de rang max".into())),
                         wr: ss(r.filter(|r| r.games > 0).map(|r| pct(r.wins as f64 / r.games as f64)).unwrap_or_else(|| "–".into())),
                         wr_tone: r.map(|r| good(r.games > 0 && r.wins as f64 / r.games.max(1) as f64 >= 0.5)).unwrap_or(4),

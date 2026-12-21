@@ -425,7 +425,7 @@ pub fn row(cells: Vec<Cell>, route: impl AsRef<str>) -> TRow {
 
 pub fn render(a: &mut App, rebuild_rows: bool) {
     let Some(dd) = a.d.clone() else { return };
-    let dark = Color::from_rgb_u8(0xee, 0xf0, 0xf7);
+    let dark = crate::lol::plain_color();
     let st = &a.profile;
     let Some(games) = &st.games else { return };
     let shown = filter_games(games, &st.filter);
@@ -1073,6 +1073,7 @@ fn share_image(a: &mut App) {
     };
     win.global::<crate::Api>().on_img(|u, _| crate::images::img(&u));
     win.global::<crate::Theme>().set_game(ss(&a.game));
+    win.global::<crate::Theme>().set_light(crate::store::settings().theme == "light");
     win.set_share(share);
     crate::OVERLAY_NEXT.store(true, std::sync::atomic::Ordering::SeqCst);
     win.window().set_position(slint::PhysicalPosition::new(-20000, -20000));

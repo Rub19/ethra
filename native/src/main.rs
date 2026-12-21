@@ -109,6 +109,17 @@ pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] 
     }
 }
 
+pub const SETTINGS_NAV: &[(&str, &str, &str)] = &[
+    ("general", "Général", GEAR),
+    ("apparence", "Apparence", "M8 2.5a5.5 5.5 0 1 0 0 11zM8 2.5a5.5 5.5 0 0 1 0 11"),
+    ("compte", "Compte", PROFIL),
+    ("enregistrement", "Enregistrement", "M8 13.5a5.5 5.5 0 1 0 0-11a5.5 5.5 0 1 0 0 11M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4"),
+    ("video", "Vidéo et audio", CLIP),
+    ("ia", "Apps d'IA", "M8 2c.6 3 2 4.4 5 5c-3 .6-4.4 2-5 5c-.6-3-2-4.4-5-5c3-.6 4.4-2 5-5z"),
+    ("discord", "Discord", "M3 3h10v7.5H7.5L4.5 13v-2.5H3z"),
+    ("donnees", "Données", "M3 4c0-1 2.2-1.6 5-1.6s5 .6 5 1.6-2.2 1.6-5 1.6S3 5 3 4zM3 4v8c0 1 2.2 1.6 5 1.6s5-.6 5-1.6V4M3 8c0 1 2.2 1.6 5 1.6s5-.6 5-1.6"),
+];
+
 pub struct App {
     pub ui: AppWindow,
     pub stack: Vec<String>,
@@ -253,6 +264,7 @@ impl App {
     fn start_view(&mut self, view: &str, route: &str) {
         let parts: Vec<&str> = route.split('/').collect();
         let arg = |i: usize| parts.get(i).filter(|_| parts[0] == view).map(|s| s.to_string());
+        self.data().set_set_open(view == "reglages");
         match view {
             "profil" => page_profile::open_profile(self, arg(1)),
             "accueil" => page_profile::open_profile(self, None),
@@ -266,7 +278,7 @@ impl App {
             "champion" => page_builds::open_builds(self, arg(1).and_then(|x| x.parse().ok()).unwrap_or(0), arg(2).unwrap_or_default(), false, "ranked"),
             "partie" => page_builds::open_live(self),
             "overlays" => page_misc::render_overlays(self),
-            "reglages" => page_misc::open_settings(self),
+            "reglages" => page_misc::open_settings(self, arg(1)),
             "t-profil" => page_misc::open_tft_profile(self),
             "t-decks" => page_misc::open_tft_decks(self),
             "v-profil" => page_valo::open_profile(self, arg(1)),
@@ -312,6 +324,16 @@ impl App {
             })
             .collect();
         self.data().set_tabs(ms(list));
+        let sub = if page_is(&route, "reglages") { route.split('/').nth(1).unwrap_or("general").to_string() } else { String::new() };
+        let subs = SETTINGS_NAV
+            .iter()
+            .map(|(k, l, icon)| {
+                let mut o = opt(format!("go:reglages/{k}"), l, sub == *k);
+                o.icon = ss(icon);
+                o
+            })
+            .collect();
+        self.data().set_settings_nav(ms(subs));
         tabs::render(self);
     }
 
@@ -372,6 +394,26 @@ impl App {
             d.set_banner_text(ss(if valo { "Voir les rangs des joueurs" } else { "Voir les équipes, rangs et builds" }));
         }
     }
+}
+
+fn page_is(route: &str, page: &str) -> bool {
+    route.split('/').next() == Some(page)
+}
+
+pub fn apply_look(ui: &AppWindow) {
+    let s = store::settings();
+    ui.global::<Theme>().set_light(s.theme == "light");
+    ui.global::<Motion>().set_reduced(s.reduced_motion || reduced_motion() || std::env::var("KAIRO_REDUCED").is_ok());
+    let zoom = s.ui_scale.clamp(80, 150) as f32 / 100.0;
+    let win = ui.window();
+    win.with_winit_window(|w: &winit::window::Window| {
+        let scale_factor = w.scale_factor() as f32 * zoom;
+        if (win.scale_factor() - scale_factor).abs() > 0.001 {
+            win.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
+            let size = w.inner_size().to_logical::<f32>(scale_factor as f64);
+            win.dispatch_event(slint::platform::WindowEvent::Resized { size: slint::LogicalSize::new(size.width, size.height) });
+        }
+    });
 }
 
 fn owner_of(page: &str) -> Option<String> {
@@ -555,7 +597,7 @@ fn main() {
         .unwrap();
     let ui = AppWindow::new().unwrap();
     install_img(&ui);
-    ui.global::<Motion>().set_reduced(reduced_motion() || std::env::var("KAIRO_REDUCED").is_ok());
+    apply_look(&ui);
     let game = store::get("rw-game").filter(|g| g == "valo" || g == "tft").unwrap_or_else(|| "lol".to_string());
     ui.global::<Theme>().set_game(ss(&game));
     ui.global::<Data>().set_game(ss(&game));
@@ -651,6 +693,11 @@ fn main() {
                         });
                     }
                 }
+                WindowEvent::ScaleFactorChanged { .. } => {
+                    slint::Timer::single_shot(Duration::ZERO, || {
+                        with_app(|a| apply_look(&a.ui));
+                    });
+                }
                 WindowEvent::Resized(_) => {
                     with_app(|a| {
                         let m = a.ui.window().is_maximized();
@@ -665,6 +712,7 @@ fn main() {
             use winit::platform::windows::WindowExtWindows;
             w.set_undecorated_shadow(true);
         });
+        apply_look(&ui);
     });
     page_misc::start_script();
     if offscreen() {

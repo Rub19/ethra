@@ -56,7 +56,7 @@ pub fn render(a: &mut App) {
     a.data().set_onboard(d);
 }
 
-fn valid(id: &str) -> bool {
+pub fn valid(id: &str) -> bool {
     id.split_once('#').is_some_and(|(n, t)| (3..=16).contains(&n.trim().chars().count()) && (2..=5).contains(&t.trim().chars().count()))
 }
 

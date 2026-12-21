@@ -322,6 +322,14 @@ pub fn rank_label(q: Option<&Queue>) -> String {
     }
 }
 
+pub fn plain_color() -> slint::Color {
+    if crate::store::settings().theme == "light" {
+        slint::Color::from_rgb_u8(0x1d, 0x18, 0x20)
+    } else {
+        slint::Color::from_rgb_u8(0xee, 0xf0, 0xf7)
+    }
+}
+
 pub fn tier_color(t: &str) -> slint::Color {
     let hex = match t.to_lowercase().as_str() {
         "iron" | "bronze" => 0xc98b62,
@@ -331,7 +339,7 @@ pub fn tier_color(t: &str) -> slint::Color {
         "emerald" => 0x3ddc84,
         "diamond" => 0x7aa7ff,
         "master" | "grandmaster" | "challenger" => 0xc77dff,
-        _ => 0xeef0f7,
+        _ => return plain_color(),
     };
     slint::Color::from_argb_encoded(0xff000000 | hex)
 }

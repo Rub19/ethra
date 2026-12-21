@@ -179,6 +179,46 @@ pub fn games_csv(games: &[Game], champ: impl Fn(i64) -> String, queue: impl Fn(i
     out
 }
 
+pub fn games_ai(games: &[Game], champ: impl Fn(i64) -> String, queue: impl Fn(i64) -> String, date: impl Fn(i64) -> String) -> String {
+    let list = counted(games);
+    let wins = list.iter().filter(|g| win(g.me())).count();
+    let mut out = format!("Parties analysées : {} ({} victoires, {} défaites", list.len(), wins, list.len() - wins);
+    if !list.is_empty() {
+        out += &format!(", {} de victoires", crate::text::pct0(wins as f64 / list.len() as f64));
+    }
+    out += ")\n";
+    let mut per: Vec<(i64, usize, usize, f64, f64, f64)> = vec![];
+    for g in &list {
+        let p = g.me();
+        let i = per.iter().position(|x| x.0 == p.champion_id).unwrap_or_else(|| {
+            per.push((p.champion_id, 0, 0, 0.0, 0.0, 0.0));
+            per.len() - 1
+        });
+        let e = &mut per[i];
+        e.1 += 1;
+        e.2 += win(p) as usize;
+        e.3 += n(&p.stats, "kills") + n(&p.stats, "assists");
+        e.4 += n(&p.stats, "deaths");
+        e.5 += cs(&p.stats) / (g.game_duration.max(60) as f64 / 60.0);
+    }
+    per.sort_by(|a, b| b.1.cmp(&a.1));
+    if !per.is_empty() {
+        out += "\nChampions les plus joués :\n";
+    }
+    for (c, games, wins, ka, d, csm) in per.iter().take(5) {
+        out += &format!("- {} : {} parties, {} de victoires, KDA {:.1}, {:.1} CS/min\n", champ(*c), games, crate::text::pct0(*wins as f64 / *games as f64), ka / d.max(1.0), csm / *games as f64);
+    }
+    if !list.is_empty() {
+        out += "\nDernières parties :\n";
+    }
+    for g in list.iter().take(20) {
+        let p = g.me();
+        let s = &p.stats;
+        out += &format!("- {}, {}, {}, {} : {}/{}/{}, {} CS, {} dégâts, vision {}, {}\n", date(g.game_creation), queue(g.queue_id), champ(p.champion_id), if win(p) { "victoire" } else { "défaite" }, n(s, "kills"), n(s, "deaths"), n(s, "assists"), cs(s), n(s, "totalDamageDealtToChampions"), n(s, "visionScore"), crate::text::mmss(g.game_duration as f64));
+    }
+    out
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tally {
     pub games: usize,
@@ -708,6 +748,11 @@ mod tests {
         let csv = games_csv(&g[..1], |_| "Kai;Sa".into(), |_| "Solo".into(), |_| "1 nov".into());
         assert!(csv.contains("\"Kai;Sa\""));
         assert!(csv.contains("Victoire"));
+        let ai = games_ai(&g, |c| format!("C{c}"), |_| "Solo".into(), |_| "1 nov".into());
+        assert!(ai.starts_with("Parties analysées : 3 (1 victoires, 2 défaites, 33% de victoires)"));
+        assert!(ai.contains("- C7 : 2 parties, 50% de victoires"));
+        assert_eq!(ai.matches("\n- 1 nov").count(), 3);
+        assert!(games_ai(&[], |_| String::new(), |_| String::new(), |_| String::new()).starts_with("Parties analysées : 0 (0 victoires"));
         let t = vec![TftGame { placement: 1, traits: vec![TftTrait { name: "A".into(), num_units: 2, style: 1 }], ..Default::default() }, TftGame { placement: 5, traits: vec![TftTrait { name: "A".into(), num_units: 2, style: 1 }], ..Default::default() }];
         let top = tft_top(&t, |g| g.traits.iter().map(|x| x.name.clone()).collect());
         assert_eq!(top, vec![("A".to_string(), 2, 3.0)]);

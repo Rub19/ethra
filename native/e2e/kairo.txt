@@ -75,7 +75,7 @@ snap 03-tierlist
 click Overlays
 wait 1500
 snap 04-overlays
-click Réglages
+click Paramètres
 wait 1500
 snap 05-reglages
 key Alt+Left
@@ -101,14 +101,17 @@ waitfor Manches|20000
 snap 07-valo-match
 scrollto Valo1|900,700
 snap 07b-valo-groupes
-click Réglages
+click Paramètres
 wait 1500
+click Données
 scrollto Exporter : Exporter mes parties VALORANT|900,500
 invoke Exporter : Exporter mes parties VALORANT
 wait 800
 expect parties VALORANT exportées
 invoke Exporter : Exporter mes parties
 wait 800
+key Alt+Left
+expect Accepter la partie automatiquement
 key Alt+Left
 wait 800
 key Alt+Left

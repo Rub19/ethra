@@ -8,7 +8,7 @@ component PlayerName {
     height: icon + 2px;
     Rectangle {
         border-radius: 5px;
-        background: pr.hover ? #ffffff0c : transparent;
+        background: pr.hover ? Theme.ink.with-alpha(0.047) : transparent;
         pr := Press {
             enabled: root.p.route != "";
             clicked => { Act.act("go:" + root.p.route); }
@@ -46,7 +46,7 @@ export component MatchLine inherits Rectangle {
             background: Theme.panel;
             border-radius: 12px;
             border-width: 1px;
-            border-color: p.hover ? #ffffff2a : Theme.line-soft;
+            border-color: p.hover ? Theme.ink.with-alpha(0.165) : Theme.line-soft;
             clip: true;
             opacity: root.m.result == 2 ? 0.75 : 1;
             animate border-color { duration: Motion.fast; }
@@ -285,7 +285,7 @@ export component ProfilePage inherits Rectangle {
                     width: parent.width * 0.7;
                 }
                 Rectangle {
-                    background: @linear-gradient(90deg, #0d0c10 22%, #0d0c10cc 55%, #0d0c1055 100%);
+                    background: @linear-gradient(90deg, Theme.bg 22%, Theme.bg.with-alpha(0.800) 55%, Theme.bg.with-alpha(0.333) 100%);
                 }
                 HorizontalLayout {
                     padding-left: 28px;
@@ -629,7 +629,7 @@ export component ClipsView inherits Rectangle {
                 border-radius: 18px;
                 border-width: 1px;
                 border-color: Theme.line-soft;
-                background: @linear-gradient(120deg, #2a1608 0%, Theme.panel 55%);
+                background: @linear-gradient(120deg, Theme.light ? #ffe3cc : #2a1608 0%, Theme.panel 55%);
                 HorizontalLayout {
                     padding: 24px;
                     spacing: 20px;
@@ -928,7 +928,7 @@ export component MatchupsView inherits Rectangle {
                                     Rectangle {
                                         border-radius: 18px;
                                         border-width: c.on ? 2px : 1.5px;
-                                        border-color: c.on ? Theme.text : c.tone == 1 ? Theme.teal : c.tone == 2 ? Theme.loss : #ffffff30;
+                                        border-color: c.on ? Theme.text : c.tone == 1 ? Theme.teal : c.tone == 2 ? Theme.loss : Theme.ink.with-alpha(0.188);
                                     }
                                     if fp.hover: Rectangle {
                                         y: -30px;
@@ -950,7 +950,7 @@ export component MatchupsView inherits Rectangle {
                                 Rectangle {
                                     height: 4px;
                                     border-radius: 2px;
-                                    background: @linear-gradient(90deg, Theme.loss 0%, #ffffff30 50%, Theme.teal 100%);
+                                    background: @linear-gradient(90deg, Theme.loss 0%, Theme.ink.with-alpha(0.188) 50%, Theme.teal 100%);
                                 }
                                 HorizontalLayout {
                                     Small { text: "Difficile"; font-size: 12px; horizontal-stretch: 1; }
@@ -1061,7 +1061,7 @@ component ScoreRing inherits Rectangle {
         viewbox-width: 80;
         viewbox-height: 80;
         commands: "M40 6A34 34 0 1 1 39.99 6";
-        stroke: #ffffff12;
+        stroke: Theme.ink.with-alpha(0.071);
         stroke-width: 7px;
         fill: transparent;
     }
@@ -1544,7 +1544,7 @@ export component ShareCard inherits Rectangle {
             width: parent.width * 0.7;
         }
         Rectangle {
-            background: @linear-gradient(90deg, #0a090d 30%, #0a090dcc 55%, #0a090d33 100%);
+            background: @linear-gradient(90deg, Theme.side 30%, Theme.side.with-alpha(0.800) 55%, Theme.side.with-alpha(0.200) 100%);
         }
         VerticalLayout {
             padding-left: 30px;
@@ -1587,7 +1587,7 @@ export component ShareCard inherits Rectangle {
                     width: 40px;
                     height: 40px;
                     radius: 20px;
-                    back: #0d0c10aa;
+                    back: Theme.bg.with-alpha(0.667);
                 }
                 Rectangle { width: 14px; }
                 for u in root.s.items: Pic {
@@ -2033,7 +2033,7 @@ component JunglePathView inherits Rectangle {
                         border-radius: 12px;
                         background: s.crab ? #5fe0c8 : Theme.accent;
                         border-width: 2px;
-                        border-color: #0d0c10;
+                        border-color: Theme.bg;
                         Text {
                             text: s.n;
                             color: #2a1000;
@@ -2049,7 +2049,7 @@ component JunglePathView inherits Rectangle {
                     for s in root.j.steps: Rectangle {
                         height: 40px;
                         border-radius: 10px;
-                        background: #ffffff08;
+                        background: Theme.ink.with-alpha(0.031);
                         HorizontalLayout {
                             padding-left: 10px;
                             padding-right: 10px;
@@ -2104,7 +2104,7 @@ export component BuildsBody inherits Rectangle {
             background: Theme.panel;
             clip: true;
             Pic { url: Data.builds.splash; }
-            Rectangle { background: @linear-gradient(90deg, #0d0c10 25%, #0d0c10aa 60%, #0d0c1066 100%); }
+            Rectangle { background: @linear-gradient(90deg, Theme.bg 25%, Theme.bg.with-alpha(0.667) 60%, Theme.bg.with-alpha(0.400) 100%); }
             HorizontalLayout {
                 padding-left: 24px;
                 padding-right: 24px;
@@ -2343,7 +2343,7 @@ export component BuildsBody inherits Rectangle {
                                             min-width: oh.preferred-width;
                                             min-height: oh.preferred-height;
                                             border-radius: 12px;
-                                            background: o.best ? Theme.accent.transparentize(0.93) : #ffffff08;
+                                            background: o.best ? Theme.accent.transparentize(0.93) : Theme.ink.with-alpha(0.031);
                                             border-width: 1px;
                                             border-color: o.best ? Theme.accent.transparentize(0.6) : transparent;
                                             oh := HorizontalLayout {
@@ -2395,8 +2395,8 @@ export component BuildsBody inherits Rectangle {
                                 height: 40px;
                                 border-radius: 12px;
                                 border-width: 1px;
-                                border-color: v.on ? Theme.accent : #ffffff12;
-                                background: v.on ? Theme.accent.transparentize(0.91) : #ffffff08;
+                                border-color: v.on ? Theme.accent : Theme.ink.with-alpha(0.071);
+                                background: v.on ? Theme.accent.transparentize(0.91) : Theme.ink.with-alpha(0.031);
                                 animate background, border-color { duration: Motion.fast; }
                                 Press {
                                     clicked => { Act.act(v.key); }
@@ -2527,7 +2527,7 @@ component PCard inherits Rectangle {
         clip: true;
         animate border-color { duration: Motion.fast; }
         Pic { url: root.c.art; }
-        Rectangle { background: @linear-gradient(180deg, #0a090d 0%, #0a090daa 45%, #0a090dee 100%); }
+        Rectangle { background: @linear-gradient(180deg, Theme.side 0%, Theme.side.with-alpha(0.667) 45%, Theme.side.with-alpha(0.933) 100%); }
         if root.c.party-color.alpha > 0: Rectangle {
             x: 0px;
             y: 0px;
@@ -2794,8 +2794,8 @@ export component LiveView inherits Rectangle {
 
 global Ov {
     out property <color> glass: #070a11c4;
-    out property <color> edge: #ffffff14;
-    out property <color> hair: #ffffff0f;
+    out property <color> edge: #ffffff.with-alpha(0.078);
+    out property <color> hair: #ffffff.with-alpha(0.059);
     out property <color> label: #9aa3b5;
     out property <color> faint: #6b7385;
     out property <color> up: #3ddc97;
@@ -2835,14 +2835,14 @@ export component OvRowView inherits Rectangle {
                 font-size: 12px;
                 font-weight: 700;
                 horizontal-stretch: 0;
-                color: root.tone == 3 ? Theme.accent : root.tone == 1 ? Ov.up : root.tone == 2 ? Ov.down : Theme.text;
+                color: root.tone == 3 ? Theme.accent : root.tone == 1 ? Ov.up : root.tone == 2 ? Ov.down : Theme.on-dark;
                 vertical-alignment: center;
             }
         }
         if root.bar >= 0: Rectangle {
             height: 2px;
             border-radius: 1px;
-            background: #ffffff12;
+            background: #ffffff.with-alpha(0.071);
             Rectangle {
                 x: 0px;
                 width: parent.width * clamp(root.bar, 0, 1);
@@ -2883,7 +2883,7 @@ component OvSection inherits Rectangle {
                     text: r.value;
                     font-size: 10.5px;
                     font-weight: 700;
-                    color: Theme.text;
+                    color: Theme.on-dark;
                     horizontal-alignment: center;
                 }
             }
@@ -2896,7 +2896,7 @@ component OvSection inherits Rectangle {
                     text: r.value;
                     font-size: 13px;
                     font-weight: 700;
-                    color: r.tone == 1 ? Ov.up : r.tone == 2 ? Ov.down : Theme.text;
+                    color: r.tone == 1 ? Ov.up : r.tone == 2 ? Ov.down : Theme.on-dark;
                     overflow: elide;
                 }
                 Text {
@@ -2973,7 +2973,7 @@ export component OvAlertView inherits Rectangle {
                 text: root.a.name + " dans";
                 font-size: 12.5px;
                 font-weight: 600;
-                color: Theme.text;
+                color: Theme.on-dark;
                 vertical-alignment: center;
             }
             Text {
@@ -3021,7 +3021,7 @@ export component OvSkillView inherits Rectangle {
                 text: "Monte " + root.key-name;
                 font-size: 12.5px;
                 font-weight: 700;
-                color: Theme.text;
+                color: Theme.on-dark;
                 vertical-alignment: center;
             }
             Text {
@@ -3091,7 +3091,7 @@ component OvCardView inherits Rectangle {
                     Text {
                         text: root.c.on ? "Activé" : "Désactivé";
                         font-weight: 700;
-                        color: root.c.on ? #3ddc84 : Theme.muted;
+                        color: root.c.on ? (Theme.light ? Theme.teal : #3ddc84) : Theme.muted;
                     }
                 }
             }

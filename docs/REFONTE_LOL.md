@@ -8,7 +8,7 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 
 ## Cadre de l'app
 
-- [~] Barre latérale (reste Paramètres dépliables) : Accueil, Profil, Partie en direct (pastille quand une partie tourne), Collection, Méta, Matchups, Favoris, Clips, Overlays, Paramètres dépliables, compte en bas (avatar, Riot ID, rang).
+- [~] Barre latérale : Accueil, Profil, Partie en direct (pastille quand une partie tourne), Collection, Méta, Matchups, Favoris, Clips, Overlays, Paramètres dépliables, compte en bas (avatar, Riot ID, rang).
 - [~] Onglets en haut comme un navigateur (fait : historique par onglet, +, fermer, Ctrl+T, Ctrl+W, Ctrl+Tab ; reste : épingler, ouvrir un lien dans un nouvel onglet) : champions, joueurs et clips s'ouvrent dans un onglet, précédent et suivant, bouton +, épingler et fermer.
 - [x] Recherche globale Ctrl+K : joueurs, champions, pages.
 - [~] Icônes d'en-tête (fait : favori, thème de Noël) : infos, Discord, X, signaler un bug, thème clair ou sombre.
@@ -112,15 +112,16 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 
 ## Paramètres
 
-- [~] Général : langue, lancer à l'ouverture de session, ouvrir la fenêtre ou rester en arrière-plan, ce que Kairo lit et envoie, revoir l'écran d'accueil, mises à jour, diagnostic.
-- [ ] Apparence : thèmes de région (sombres et clairs) et thème perso, thème de saison, taille de l'interface, onglets, sons des onglets.
-- [ ] Compte.
-- [ ] Enregistrement : parties auto, contenu à garder, modes, moments, objectifs, secondes avant et après, raccourcis.
-- [ ] Vidéo et audio : résolution, images par seconde, qualité, codec H.264 ou HEVC, curseur, son du jeu, son du PC, micro, pistes séparées.
+- [x] Paramètres en sous-pages, ouverts depuis « Paramètres » dépliable dans la barre latérale (routes `reglages/<sous-page>`).
+- [~] Général (fait : démarrage, zone de notification, League, premier lancement, raccourcis, version ; reste : langue, diagnostic) : langue, lancer à l'ouverture de session, ouvrir la fenêtre ou rester en arrière-plan, ce que Kairo lit et envoie, revoir l'écran d'accueil, mises à jour, diagnostic.
+- [~] Apparence (fait : sombre ou clair, zoom de 90 à 125 %, animations réduites, thème de saison ; reste : thèmes de région, thème perso, sons) : thèmes de région (sombres et clairs) et thème perso, thème de saison, taille de l'interface, onglets, sons des onglets.
+- [x] Compte : compte League ouvert dans le client, Riot ID enregistré (modifier, oublier).
+- [x] Enregistrement (état d'Ethone Clip et bouton, les réglages sont dans Ethone Clip) : parties auto, contenu à garder, modes, moments, objectifs, secondes avant et après, raccourcis.
+- [x] Vidéo et audio (idem, ouvre la page Capture d'Ethone Clip) : résolution, images par seconde, qualité, codec H.264 ou HEVC, curseur, son du jeu, son du PC, micro, pistes séparées.
 - [~] En jeu : cartes de chaque overlay avec interrupteur et réglages.
-- [ ] Apps d'IA : serveur MCP local pour Claude et autres apps, ce qu'elles peuvent lire, activité.
+- [~] Apps d'IA (fait : résumé des stats à copier pour une IA ; reste : serveur MCP) : serveur MCP local pour Claude et autres apps, ce qu'elles peuvent lire, activité.
 - [~] Données : ce qui est gardé sur l'ordinateur, base, vider les autres joueurs, statistiques anonymes, rapports de plantage.
-- [ ] Discord Rich Presence : inactif, draft, en jeu, résultat.
+- [~] Discord Rich Presence (réglage enregistré seulement, aucune connexion à Discord : pas de bibliothèque dans le projet) : inactif, draft, en jeu, résultat.
 
 ## Données (ce qu'Invade garde)
 

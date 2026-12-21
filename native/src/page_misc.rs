@@ -26,6 +26,8 @@ pub struct SearchState {
 
 #[derive(Default)]
 pub struct SettingsState {
+    pub sub: String,
+    pub riot: String,
     pub checked: bool,
     pub armed: String,
     pub migrated: bool,
@@ -232,14 +234,45 @@ pub fn toggle_setting(s: &mut Settings, key: &str) {
         "autoItems" => &mut s.auto_items,
         "closeToTray" => &mut s.close_to_tray,
         "tiltAdvice" => &mut s.tilt_advice,
+        "reducedMotion" => &mut s.reduced_motion,
+        "discordRpc" => &mut s.discord_rpc,
         _ => return,
     };
     *f = !*f;
 }
 
-pub fn open_settings(a: &mut App) {
+pub fn open_settings(a: &mut App, sub: Option<String>) {
     a.settings.armed.clear();
+    a.settings.sub = sub.filter(|k| crate::SETTINGS_NAV.iter().any(|x| x.0 == k)).unwrap_or_else(|| "general".into());
+    a.settings.riot = store::get("rw-riot-id").unwrap_or_default();
+    if a.settings.sub == "enregistrement" || a.settings.sub == "video" {
+        crate::clips::open(a);
+    }
     render_settings(a);
+}
+
+fn ai_text(a: &App) -> Option<String> {
+    let mine = a.self_.as_ref().filter(|me| a.profile.sum.puuid == me.puuid);
+    let mut games: Vec<Game> = match (mine, &a.profile.games) {
+        (Some(_), Some(g)) => g.clone(),
+        _ => a.self_.as_ref().and_then(|me| store::load::<Vec<Game>>(&format!("rw-games-{}", me.puuid))).unwrap_or_default(),
+    };
+    if games.is_empty() {
+        return None;
+    }
+    games.sort_by_key(|g| std::cmp::Reverse(g.game_creation));
+    let mut out = String::from("Voici mes stats League of Legends, exportées par Kairo. Analyse-les et donne-moi trois conseils concrets pour progresser.\n\n");
+    if let Some(me) = &a.self_ {
+        out += &format!("Compte : {}#{}, niveau {}\n", me.game_name, me.tag_line, me.summoner_level);
+    }
+    if mine.is_some() {
+        out += &format!("Classé Solo/Duo : {}\n", rank_label(a.profile.ranks.get("RANKED_SOLO_5x5")));
+        out += &format!("Classé Flex : {}\n", rank_label(a.profile.ranks.get("RANKED_FLEX_SR")));
+    }
+    let d = a.d.clone();
+    let queues = a.profile.queues.clone();
+    out += &crate::history::games_ai(&games, |c| d.as_ref().and_then(|d| d.champs.get(&c)).map(|x| x.name.clone()).unwrap_or_else(|| format!("Champion {c}")), |q| queues.get(&q).cloned().unwrap_or_else(|| format!("File {q}")), date_short);
+    Some(out)
 }
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -298,7 +331,7 @@ pub fn render_settings(a: &mut App) {
         "riot" => "Toujours la recommandation Riot",
         _ => "Auto",
     };
-    let rank_label = RANK_FILTERS.iter().find(|x| x.0 == s.rank_filter).map(|x| x.1).unwrap_or("");
+    let rank_lbl = RANK_FILTERS.iter().find(|x| x.0 == s.rank_filter).map(|x| x.1).unwrap_or("");
     let games = kept_games();
     let lp = store::keys_with("rw-lp-").len();
     let recent = store::load::<Vec<Value>>("rw-recent").map(|l| l.len()).unwrap_or(0);
@@ -306,6 +339,8 @@ pub fn render_settings(a: &mut App) {
     let armed = a.settings.armed.clone();
     let setrow = |title: String, help: String, btn: &str, key: &str, enabled: bool| SetRow { title: ss(title), help: ss(help), btn: ss(if armed == key { "Confirmer" } else { btn }), key: ss(key), enabled, armed: armed == key };
     let up = update::latest_info(a);
+    let acc = a.self_.as_ref();
+    let solo = acc.filter(|m| a.profile.sum.puuid == m.puuid).and_then(|_| a.profile.ranks.get("RANKED_SOLO_5x5")).map(|q| rank_label(Some(q)));
     let d = SettingsData {
         general: ms(vec![
             gopt("autoOpenLive", "Ouvrir la partie en cours automatiquement", "Kairo passe sur la page de la partie dès la sélection des champions ou des agents.", s.auto_open_live),
@@ -314,6 +349,21 @@ pub fn render_settings(a: &mut App) {
             gopt("startup", "Lancer Kairo avec Windows", "Kairo démarre à l'ouverture de ta session.", startup_enabled()),
             gopt("closeToTray", "Réduire dans la zone de notification", "Fermer la fenêtre garde Kairo actif près de l'horloge, pour les overlays et l'import auto.", s.close_to_tray),
         ]),
+        sub: ss(&a.settings.sub),
+        onboard: setrow("Écran de bienvenue".into(), "Revoir le premier lancement : compte, runes, overlays et clips.".into(), "Revoir", "onboard", true),
+        theme_opts: ms([("dark", "Sombre"), ("light", "Clair")].iter().map(|(k, l)| opt(format!("settheme:{k}"), l, s.theme == *k)).collect()),
+        scale_opts: ms([90, 100, 110, 125].iter().map(|k| opt(format!("setscale:{k}"), format!("{k} %"), s.ui_scale == *k)).collect()),
+        look: ms(vec![gopt("reducedMotion", "Animations réduites", "Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", s.reduced_motion)]),
+        acc_on: acc.is_some(),
+        acc_name: ss(acc.map(|m| m.game_name.clone()).unwrap_or_default()),
+        acc_tag: ss(acc.map(|m| format!("#{}", m.tag_line)).unwrap_or_default()),
+        acc_sub: ss(acc.map(|m| format!("Niveau {}{}", m.summoner_level, solo.map(|r| format!(", {r}")).unwrap_or_default())).unwrap_or_default()),
+        acc_avatar: ss(acc.zip(a.d.as_ref()).map(|(m, d)| img_icon(d, m.profile_icon_id)).unwrap_or_default()),
+        riot: ss(&a.settings.riot),
+        riot_ok: crate::onboard::valid(&a.settings.riot),
+        riot_saved: ss(store::get("rw-riot-id").unwrap_or_default()),
+        ai: setrow("Exporter mes stats pour une IA".into(), "Copie dans le presse-papier un texte avec ton rang, tes champions et tes 20 dernières parties. Colle-le dans Claude, ChatGPT ou une autre IA.".into(), "Copier", "ai-copy", true),
+        discord: ms(vec![gopt("discordRpc", "Rich Presence", "Montrer sur ton profil Discord ce que tu fais : dans le salon, en sélection, en partie, avec ton champion.", s.discord_rpc)]),
         lol: ms(vec![
             gopt("tiltAdvice", "Conseil de pause", "Après 3 défaites d'affilée, la session du jour propose une pause.", s.tilt_advice),
             gopt("autoRunes", "Importer les runes", "Crée une page « Kairo : Champion Rôle » dès que tu verrouilles ton champion.", s.auto_runes),
@@ -322,12 +372,11 @@ pub fn render_settings(a: &mut App) {
         ]),
         source_label: ss(source_label),
         source_opts: ms([("auto", "Auto"), ("opgg", "Toujours la méta OP.GG"), ("toi", "Toujours tes parties"), ("riot", "Toujours la recommandation Riot")].iter().map(|(k, l)| opt(format!("setsrc:{k}"), l, s.source == *k)).collect()),
-        rank_label: ss(rank_label),
+        rank_label: ss(rank_lbl),
         rank_opts: ms(RANK_FILTERS.iter().map(|(k, l)| opt(format!("setrank:{k}"), l, s.rank_filter == *k)).collect()),
         seen: setrow("Joueurs croisés".into(), format!("{seen} joueurs mémorisés pour la recherche. Ils restent sur ce PC."), "Oublier", "clear:seen", seen > 0),
         keys: ms([("Ctrl K", "Rechercher un joueur ou un champion"), ("Ctrl 1, 2, 3", "Passer sur League, VALORANT ou TFT"), ("Alt ← et Alt →", "Page précédente et suivante"), ("Boutons latéraux", "Page précédente et suivante"), ("Ctrl Maj O", "Montrer ou cacher les overlays, même en jeu"), ("F5", "Recharger la page")].iter().map(|(k, t)| KeyLine { key: ss(k), text: ss(t) }).collect()),
         data_rows: ms(vec![
-            setrow("Écran de bienvenue".into(), "Revoir le premier lancement : compte, runes, overlays et clips.".into(), "Revoir", "onboard", true),
             setrow("Cache TFT".into(), "Noms et icônes du set en cours, rechargés une fois par jour.".into(), "Vider", "clear:tft", true),
             setrow("Images".into(), format!("{} d'images gardées sur ce PC pour aller plus vite.", human(crate::images::disk_cache_size())), "Vider", "clear:images", true),
             setrow("Parties conservées".into(), format!("{games} parties League gardées sur ce PC, au-delà des 20 du client."), "Effacer", "clear:games", games > 0),
@@ -594,7 +643,7 @@ fn render_tft_profile(a: &mut App) {
             has: placed,
             label: ss("Classé TFT"),
             value: ss(rank_label(q)),
-            color: if placed { tier_color(&q.unwrap().tier) } else { Color::from_rgb_u8(0xee, 0xf0, 0xf7) },
+            color: if placed { tier_color(&q.unwrap().tier) } else { crate::lol::plain_color() },
             sub: ss(q.filter(|x| x.wins + x.losses > 0).map(|x| format!("{} top 1, {} parties", x.wins, x.wins + x.losses)).unwrap_or_default()),
         },
         top_traits: ms(tft_top(games, |g| g.traits.iter().map(|x| x.name.clone()).collect())
@@ -763,12 +812,48 @@ pub fn action(a: &mut App, key: &str) -> bool {
         let mut s = settings();
         toggle_setting(&mut s, k);
         save_settings(&s);
+        crate::apply_look(&a.ui);
         render_settings(a);
     } else if let Some(k) = key.strip_prefix("setsrc:") {
         let mut s = settings();
         s.source = k.into();
         save_settings(&s);
         render_settings(a);
+    } else if let Some(k) = key.strip_prefix("settheme:") {
+        let mut s = settings();
+        s.theme = k.into();
+        save_settings(&s);
+        crate::apply_look(&a.ui);
+        render_settings(a);
+    } else if let Some(k) = key.strip_prefix("setscale:") {
+        let mut s = settings();
+        s.ui_scale = k.parse().unwrap_or(100);
+        save_settings(&s);
+        crate::apply_look(&a.ui);
+        render_settings(a);
+    } else if let Some(k) = key.strip_prefix("set-riot:") {
+        a.settings.riot = k.into();
+        render_settings(a);
+    } else if key == "riot-save" {
+        let id = a.settings.riot.trim().to_string();
+        if crate::onboard::valid(&id) {
+            store::set("rw-riot-id", id);
+            a.toast("Riot ID enregistré");
+        }
+        render_settings(a);
+    } else if key == "riot-forget" {
+        store::remove(&["rw-riot-id".to_string()]);
+        a.settings.riot.clear();
+        a.toast("Riot ID oublié");
+        render_settings(a);
+    } else if key == "ai-copy" {
+        match (ai_text(a), std::env::var("KAIRO_SNAP")) {
+            (None, _) => a.toast("Aucune partie à exporter : ouvre d'abord ton profil"),
+            (Some(text), Ok(dir)) => {
+                let _ = std::fs::write(format!("{dir}/ia.txt"), text);
+            }
+            (Some(text), _) => copy_text(a, &text, "Texte pour l'IA"),
+        }
     } else if let Some(k) = key.strip_prefix("setrank:") {
         let mut s = settings();
         s.rank_filter = k.into();
