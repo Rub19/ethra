@@ -32,17 +32,21 @@ export global Motion {
 export global Theme {
     in property <string> game: "lol";
     in-out property <length> win-w: 1360px;
-    out property <color> bg: #0d0c10;
-    out property <color> panel: #1a1720;
-    out property <color> panel2: #221e29;
-    out property <color> line: #2b2633;
-    out property <color> line-soft: #ffffff0e;
-    out property <color> text: #f3eee8;
-    out property <color> muted: #9d95a3;
-    out property <color> teal: #5fd4a8;
-    out property <color> loss: #ff5470;
-    out property <color> bad-soft: #ff7a8e;
-    out property <color> accent: game == "valo" ? #ff4655 : game == "tft" ? #b48cff : #ff8a3d;
+    in property <bool> light;
+    out property <color> bg: light ? #f6f1ec : #0d0c10;
+    out property <color> side: light ? #ede5de : #0a090d;
+    out property <color> ink: light ? #1d1820 : #ffffff;
+    out property <color> panel: light ? #ffffff : #1a1720;
+    out property <color> panel2: light ? #f2ece6 : #221e29;
+    out property <color> line: light ? #ddd3ca : #2b2633;
+    out property <color> line-soft: light ? #1d18201a : Theme.ink.with-alpha(0.055);
+    out property <color> text: light ? #1d1820 : #f3eee8;
+    out property <color> on-dark: #f3eee8;
+    out property <color> muted: light ? #6c6370 : #9d95a3;
+    out property <color> teal: light ? #12996a : #5fd4a8;
+    out property <color> loss: light ? #e0294a : #ff5470;
+    out property <color> bad-soft: light ? #d0435a : #ff7a8e;
+    out property <color> accent: game == "valo" ? #ff4655 : game == "tft" ? (light ? #8a5cf0 : #b48cff) : (light ? #e8711f : #ff8a3d);
     out property <color> on-accent: game == "valo" ? #ffffff : game == "tft" ? #170c2b : #2a1000;
     out property <string> num: "Barlow Semi Condensed";
     pure public function tone(t: int) -> color {
@@ -250,7 +254,7 @@ export component Ghost {
         border-radius: 10px;
         border-width: 1px;
         border-color: root.armed ? Theme.loss : p.hover ? Theme.accent : Theme.line;
-        background: #0d0c10aa;
+        background: Theme.bg.with-alpha(0.667);
         opacity: root.enabled ? 1 : 0.45;
         animate border-color { duration: Motion.fast; }
         transform-scale: p.down && !Motion.reduced ? 0.97 : 1;
@@ -325,7 +329,7 @@ component SegItem {
     min-width: row.preferred-width + 2 * pad;
     Rectangle {
         border-radius: 9px;
-        background: root.o.on ? Theme.text : p.hover ? #ffffff0f : transparent;
+        background: root.o.on ? Theme.text : p.hover ? Theme.ink.with-alpha(0.059) : transparent;
         animate background { duration: Motion.fast; easing: ease-out; }
         transform-scale: p.down && !Motion.reduced ? 0.97 : 1;
         animate transform-scale { duration: Motion.xfast; }
@@ -364,7 +368,7 @@ export component Seg {
     max-height: 36px;
     horizontal-stretch: 0;
     Rectangle {
-        background: #ffffff0a;
+        background: Theme.ink.with-alpha(0.039);
         border-width: 1px;
         border-color: Theme.line-soft;
         border-radius: 12px;
@@ -543,7 +547,7 @@ export component AutoSwitch {
                 text: root.label;
                 font-size: 12px;
                 font-weight: 600;
-                color: root.on ? #3ddc97 : Theme.muted;
+                color: root.on ? (Theme.light ? Theme.teal : #3ddc97) : Theme.muted;
                 vertical-alignment: center;
             }
             Rectangle {
@@ -551,7 +555,7 @@ export component AutoSwitch {
                 height: 16px;
                 y: 5px;
                 border-radius: 8px;
-                background: root.on ? #3ddc9733 : #ffffff1a;
+                background: root.on ? #3ddc9733 : Theme.ink.with-alpha(0.102);
                 animate background { duration: Motion.fast; }
                 Rectangle {
                     x: root.on ? 16px : 2px;
@@ -570,7 +574,7 @@ export component AutoSwitch {
 export component Bar {
     in property <float> value;
     in property <color> fill: Theme.accent;
-    in property <color> track: #ffffff12;
+    in property <color> track: Theme.ink.with-alpha(0.071);
     in property <length> thick: 5px;
     property <bool> shown;
     init => { shown = true; }
@@ -834,7 +838,7 @@ component CellView inherits Rectangle {
                 width: 26px;
                 height: 26px;
                 border-radius: 7px;
-                background: sp.hover ? #ffffff0f : transparent;
+                background: sp.hover ? Theme.ink.with-alpha(0.059) : transparent;
                 sp := Press {
                     clicked => { Act.act(root.c.key); }
                 }

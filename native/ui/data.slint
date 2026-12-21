@@ -77,6 +77,9 @@ export struct SetRow { title: string, help: string, btn: string, key: string, en
 export struct SettingsData {
     general: [Opt], lol: [Opt], source-label: string, source-opts: [Opt], rank-label: string, rank-opts: [Opt],
     seen: SetRow, keys: [KeyLine], data-rows: [SetRow], version: string, update-note: string, update-tone: int, update-url: string, update-label: string, migrated: string,
+    sub: string, onboard: SetRow, theme-opts: [Opt], scale-opts: [Opt], look: [Opt],
+    acc-on: bool, acc-name: string, acc-tag: string, acc-sub: string, acc-avatar: string, riot: string, riot-ok: bool, riot-saved: string,
+    ai: SetRow, discord: [Opt],
 }
 export struct TftUnitV { icon: string, name: string, stars: string, color: color, core: bool, items: [string] }
 export struct TftTraitV { icon: string, n: string, name: string, style: int }
@@ -214,6 +217,8 @@ export global Data {
     in property <LiveData> live;
     in property <OverlaysData> overlays;
     in property <SettingsData> settings;
+    in property <[Opt]> settings-nav;
+    in-out property <bool> set-open;
     in property <TftDecksData> tft-decks;
     in property <TftProfileData> tft-profile;
     in property <VProfileData> vprofile;

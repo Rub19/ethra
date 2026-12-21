@@ -149,6 +149,10 @@ pub struct Settings {
     pub close_to_tray: bool,
     pub tilt_advice: bool,
     pub session_goal: i64,
+    pub theme: String,
+    pub ui_scale: i64,
+    pub reduced_motion: bool,
+    pub discord_rpc: bool,
 }
 
 impl Default for Settings {
@@ -179,6 +183,10 @@ impl Default for Settings {
             close_to_tray: false,
             tilt_advice: true,
             session_goal: 0,
+            theme: "dark".into(),
+            ui_scale: 100,
+            reduced_motion: false,
+            discord_rpc: false,
         }
     }
 }

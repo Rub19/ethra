@@ -17,7 +17,7 @@ component WinBtn {
     width: 46px;
     height: 40px;
     Rectangle {
-        background: p.hover ? (root.close ? #c42b1c : #ffffff14) : transparent;
+        background: p.hover ? (root.close ? #c42b1c : Theme.ink.with-alpha(0.078)) : transparent;
         animate background { duration: Motion.xfast; }
         p := Press {
             clicked => { Act.act(root.key); }
@@ -82,7 +82,7 @@ component GameMark {
         border-radius: root.size * 0.26;
         background: #0d111c;
         border-width: 1px;
-        border-color: #ffffff1a;
+        border-color: Theme.ink.with-alpha(0.102);
         if root.ico != "": Pic {
             url: root.ico;
             width: root.size * 0.84;
@@ -132,7 +132,7 @@ component Header {
         ti.clear-focus();
     }
     Rectangle {
-        background: #0a090d;
+        background: Theme.side;
         TouchArea {
             pointer-event(e) => {
                 if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
@@ -151,7 +151,7 @@ component Header {
                     width: 54px;
                     height: 38px;
                     border-radius: 12px;
-                    background: gp.hover || root.gmenu ? #ffffff0f : transparent;
+                    background: gp.hover || root.gmenu ? Theme.ink.with-alpha(0.059) : transparent;
                     animate background { duration: Motion.xfast; }
                     gp := Press {
                         ring-radius: 12px;
@@ -175,9 +175,9 @@ component Header {
                 Rectangle {
                     height: 34px;
                     border-radius: 10px;
-                    background: #ffffff08;
+                    background: Theme.ink.with-alpha(0.031);
                     border-width: 1px;
-                    border-color: #ffffff10;
+                    border-color: Theme.ink.with-alpha(0.063);
                     HorizontalLayout {
                         padding-left: 2px;
                         padding-right: 2px;
@@ -187,7 +187,7 @@ component Header {
                                 width: 30px;
                                 height: 30px;
                                 border-radius: 9px;
-                                background: hb.hover ? #ffffff0f : transparent;
+                                background: hb.hover ? Theme.ink.with-alpha(0.059) : transparent;
                                 opacity: b.en ? 1 : 0.3;
                                 transform-scale: hb.down && !Motion.reduced ? 0.94 : 1;
                                 animate transform-scale { duration: Motion.xfast; }
@@ -229,9 +229,9 @@ component Header {
                         width: t.pinned ? 44px : strip.tab-w;
                         height: 34px;
                         border-radius: 10px;
-                        background: t.on ? Theme.bg : tp.hover ? #ffffff0a : transparent;
+                        background: t.on ? Theme.bg : tp.hover ? Theme.ink.with-alpha(0.039) : transparent;
                         border-width: t.on ? 1px : 0px;
-                        border-color: #ffffff12;
+                        border-color: Theme.ink.with-alpha(0.071);
                         animate background { duration: Motion.xfast; }
                         tp := Press {
                             ring-radius: 10px;
@@ -290,7 +290,7 @@ component Header {
                                     height: 22px;
                                     border-radius: 6px;
                                     opacity: t.on || tp.hover || cx.hover ? 1 : 0;
-                                    background: cx.hover ? #ffffff14 : transparent;
+                                    background: cx.hover ? Theme.ink.with-alpha(0.078) : transparent;
                                     animate opacity, background { duration: Motion.xfast; }
                                     cx := Press {
                                         ring-radius: 6px;
@@ -319,7 +319,7 @@ component Header {
                         width: 30px;
                         height: 30px;
                         border-radius: 9px;
-                        background: np.hover ? #ffffff0f : transparent;
+                        background: np.hover ? Theme.ink.with-alpha(0.059) : transparent;
                         animate background { duration: Motion.xfast; }
                         np := Press {
                             ring-radius: 9px;
@@ -358,9 +358,9 @@ component Header {
                 visible: Data.searchable;
                 Rectangle {
                     height: 38px;
-                    background: ti.has-focus ? #ffffff12 : #ffffff0d;
+                    background: ti.has-focus ? Theme.ink.with-alpha(0.071) : Theme.ink.with-alpha(0.051);
                     border-width: 1px;
-                    border-color: ti.has-focus ? Theme.accent.transparentize(0.4) : #ffffff12;
+                    border-color: ti.has-focus ? Theme.accent.transparentize(0.4) : Theme.ink.with-alpha(0.071);
                     border-radius: 11px;
                     animate background, border-color { duration: Motion.fast; }
                     HorizontalLayout {
@@ -418,9 +418,9 @@ component Header {
                                     width: kt.preferred-width + 10px;
                                     height: 19px;
                                     border-radius: 5px;
-                                    background: #ffffff0d;
+                                    background: Theme.ink.with-alpha(0.051);
                                     border-width: 1px;
-                                    border-color: #ffffff1a;
+                                    border-color: Theme.ink.with-alpha(0.102);
                                     kt := Text {
                                         text: k;
                                         font-family: Theme.num;
@@ -442,7 +442,7 @@ component Header {
                         width: 30px;
                         height: 30px;
                         border-radius: 9px;
-                        background: fb.hover ? #ffffff0f : transparent;
+                        background: fb.hover ? Theme.ink.with-alpha(0.059) : transparent;
                         animate background { duration: Motion.xfast; }
                         fb := Press {
                             ring-radius: 9px;
@@ -472,7 +472,7 @@ component Header {
                         width: 30px;
                         height: 30px;
                         border-radius: 9px;
-                        background: xb.hover ? #ffffff0f : transparent;
+                        background: xb.hover ? Theme.ink.with-alpha(0.059) : transparent;
                         animate background { duration: Motion.xfast; }
                         xb := Press {
                             ring-radius: 9px;
@@ -530,7 +530,7 @@ component GameMenu inherits Rectangle {
         animate y { duration: Motion.normal; easing: cubic-bezier(0.23, 1, 0.32, 1); }
         background: Theme.panel;
         border-width: 1px;
-        border-color: #ffffff14;
+        border-color: Theme.ink.with-alpha(0.078);
         border-radius: 18px;
         @children
         VerticalLayout {
@@ -564,13 +564,13 @@ component GameMenu inherits Rectangle {
                             size: 34px;
                         }
                         Rectangle { height: 7px; }
-                        Text { text: g.name; font-family: Theme.num; font-weight: 700; font-size: 19px; color: Theme.text; overflow: elide; }
+                        Text { text: g.name; font-family: Theme.num; font-weight: 700; font-size: 19px; color: Theme.on-dark; overflow: elide; }
                         Text { text: g.sub; font-size: 12.5px; color: #c3c8d6; wrap: word-wrap; }
                     }
                     Rectangle {
                         border-radius: 12px;
                         border-width: 2px;
-                        border-color: g.on ? Theme.accent : cp.hover ? #ffffff40 : transparent;
+                        border-color: g.on ? Theme.accent : cp.hover ? Theme.ink.with-alpha(0.251) : transparent;
                         animate border-color { duration: Motion.fast; }
                     }
                 }
@@ -686,7 +686,7 @@ component AccountMenu inherits Rectangle {
                         Small { text: "#" + Data.acc-tag + ", niveau " + Data.acc-level; }
                     }
                 }
-                for it in [{ l: "Mon profil", k: "go:profil" }, { l: "Changer d'avatar", k: "picker-open" }, { l: "", k: "" }, { l: "Overlays", k: "go:overlays" }, { l: "Réglages", k: "go:reglages" }, { l: "", k: "" }]: Rectangle {
+                for it in [{ l: "Mon profil", k: "go:profil" }, { l: "Changer d'avatar", k: "picker-open" }, { l: "", k: "" }, { l: "Overlays", k: "go:overlays" }, { l: "Paramètres", k: "go:reglages" }, { l: "", k: "" }]: Rectangle {
                     height: it.l == "" ? 9px : 38px;
                     border-radius: 8px;
                     background: ip.hover && it.l != "" ? Theme.panel2 : transparent;
@@ -730,7 +730,7 @@ component AvatarPicker inherits Rectangle {
             width: min(900px, root.width - 48px);
             height: min(root.height * 0.82, 780px);
             Rectangle {
-                background: #0d121c;
+                background: Theme.panel;
                 border-width: 1px;
                 border-color: Theme.line;
                 border-radius: 20px;
@@ -873,17 +873,30 @@ component NavItem inherits Rectangle {
     in property <bool> on;
     in property <bool> live;
     in property <bool> slim;
-    height: 38px;
+    in property <bool> sub;
+    in property <bool> fold;
+    in property <bool> open;
+    callback tap;
+    height: root.sub ? 29px : 38px;
     border-radius: 10px;
-    background: root.on ? Theme.accent.transparentize(0.86) : np.hover ? #ffffff0a : transparent;
+    background: root.on ? Theme.accent.transparentize(0.86) : np.hover ? Theme.ink.with-alpha(0.039) : transparent;
     animate background { duration: Motion.xfast; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { np.clicked(); }
     np := Press {
         ring-radius: 10px;
-        clicked => { Act.act(root.key); }
+        clicked => {
+            if (root.key != "") {
+                Act.act(root.key);
+            } else {
+                root.tap();
+            }
+        }
     }
     Rectangle {
         x: -10px;
-        y: 9px;
+        y: (root.height - 20px) / 2;
         width: 3px;
         height: 20px;
         border-radius: 2px;
@@ -892,15 +905,15 @@ component NavItem inherits Rectangle {
         animate opacity { duration: Motion.fast; }
     }
     HorizontalLayout {
-        padding-left: root.slim ? 0px : 12px;
+        padding-left: root.slim ? 0px : root.sub ? 30px : 12px;
         padding-right: 10px;
-        spacing: 12px;
+        spacing: root.sub ? 10px : 12px;
         alignment: root.slim ? center : start;
         VerticalLayout {
             alignment: center;
             Path {
-                width: 17px;
-                height: 17px;
+                width: root.sub ? 15px : 17px;
+                height: root.sub ? 15px : 17px;
                 viewbox-width: 16;
                 viewbox-height: 16;
                 commands: root.icon;
@@ -915,12 +928,19 @@ component NavItem inherits Rectangle {
         if !root.slim: Text {
             text: root.label;
             font-weight: 600;
-            font-size: 14px;
+            font-size: root.sub ? 13.5px : 14px;
             color: root.on || np.hover ? Theme.text : Theme.muted;
             vertical-alignment: center;
             horizontal-stretch: 1;
             overflow: elide;
             animate color { duration: Motion.fast; }
+        }
+        if root.fold && !root.slim: VerticalLayout {
+            alignment: center;
+            Chevron {
+                transform-rotation: root.open ? 0deg : -90deg;
+                animate transform-rotation { duration: Motion.fast; easing: ease-out; }
+            }
         }
         if root.live: VerticalLayout {
             alignment: center;
@@ -945,7 +965,7 @@ component NavItem inherits Rectangle {
 component Sidebar inherits Rectangle {
     in property <bool> slim;
     in-out property <bool> account;
-    background: #0a090d;
+    background: Theme.side;
     TouchArea {
         pointer-event(e) => {
             if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
@@ -978,45 +998,85 @@ component Sidebar inherits Rectangle {
                 vertical-alignment: center;
             }
         }
-        for t in Data.tabs: VerticalLayout {
-            if t.key == "sep": Rectangle {
-                height: 17px;
+        fl := Flickable {
+            vertical-stretch: 1;
+            interactive: false;
+            content-height: max(self.height, col.preferred-height);
+            changed content-height => { self.content-y = Data.set-open ? min(0px, self.height - self.content-height) : 0px; }
+            col := VerticalLayout {
+                width: fl.width;
+                height: fl.content-height;
+                spacing: 2px;
+                for t in Data.tabs: VerticalLayout {
+                    if t.key == "sep": Rectangle {
+                        height: 17px;
+                        Rectangle {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            height: 1px;
+                            background: Theme.ink.with-alpha(0.051);
+                        }
+                    }
+                    if t.key != "sep": NavItem {
+                        key: t.key;
+                        label: t.label;
+                        icon: t.icon;
+                        on: t.on;
+                        live: t.sub != "";
+                        slim: root.slim;
+                    }
+                }
                 Rectangle {
-                    x: 10px;
-                    width: parent.width - 20px;
-                    height: 1px;
-                    background: #ffffff0d;
+                    vertical-stretch: 1;
+                    min-height: 4px;
+                    TouchArea {
+                        pointer-event(e) => {
+                            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                                Act.act("drag");
+                            }
+                        }
+                    }
+                }
+                NavItem {
+                    label: "Paramètres";
+                    icon: "M8 10.2a2.2 2.2 0 1 0 0-4.4a2.2 2.2 0 1 0 0 4.4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
+                    on: Data.view == "reglages" && !Data.set-open;
+                    slim: root.slim;
+                    fold: true;
+                    open: Data.set-open;
+                    tap => {
+                        if (Data.view != "reglages") {
+                            Act.act("go:reglages");
+                        } else {
+                            Data.set-open = !Data.set-open;
+                        }
+                    }
+                }
+                if Data.set-open: VerticalLayout {
+                    spacing: 0px;
+                    for o in Data.settings-nav: NavItem {
+                        key: o.key;
+                        label: o.label;
+                        icon: o.icon;
+                        on: o.on;
+                        slim: root.slim;
+                        sub: true;
+                    }
                 }
             }
-            if t.key != "sep": NavItem {
-                key: t.key;
-                label: t.label;
-                icon: t.icon;
-                on: t.on;
-                live: t.sub != "";
-                slim: root.slim;
-            }
-        }
-        Rectangle { vertical-stretch: 1; }
-        NavItem {
-            key: "go:reglages";
-            label: "Réglages";
-            icon: "M8 10.2a2.2 2.2 0 1 0 0-4.4a2.2 2.2 0 1 0 0 4.4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
-            on: Data.view == "reglages";
-            slim: root.slim;
         }
         Rectangle {
             height: 13px;
             Rectangle {
                 y: 6px;
                 height: 1px;
-                background: #ffffff0d;
+                background: Theme.ink.with-alpha(0.051);
             }
         }
         if Data.has-account: Rectangle {
             height: 50px;
             border-radius: 12px;
-            background: ap.hover || root.account ? #ffffff0a : transparent;
+            background: ap.hover || root.account ? Theme.ink.with-alpha(0.039) : transparent;
             animate background { duration: Motion.xfast; }
             ap := Press {
                 ring-radius: 12px;
@@ -1055,7 +1115,7 @@ component Bar2 {
     in property <float> value;
     height: 6px;
     Rectangle {
-        background: #ffffff14;
+        background: Theme.ink.with-alpha(0.078);
         border-radius: 3px;
         Rectangle {
             x: 0px;
@@ -1072,7 +1132,7 @@ component UpdateCorner inherits Rectangle {
         Rectangle {
             background: Theme.panel;
             border-width: 1px;
-            border-color: #ffffff14;
+            border-color: Theme.ink.with-alpha(0.078);
             border-radius: 12px;
             TouchArea { }
             VerticalLayout {
@@ -1402,7 +1462,7 @@ export component AppWindow inherits Window {
             }
             return reject;
         }
-        Rectangle { background: #0a090d; }
+        Rectangle { background: Theme.side; }
         side := Sidebar {
             x: 0px;
             y: 0px;
@@ -1418,7 +1478,7 @@ export component AppWindow inherits Window {
             height: root.height - 70px;
             border-radius: 16px;
             border-width: 1px;
-            border-color: #ffffff0f;
+            border-color: Theme.ink.with-alpha(0.059);
             background: Theme.bg;
             clip: true;
             main := Rectangle {

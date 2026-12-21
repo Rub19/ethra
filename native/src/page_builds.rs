@@ -832,7 +832,7 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(usize, usize)>) -> Pla
     let cw = on.iter().filter(|x| win(x.me())).count();
     let q = info.and_then(|i| i.q.as_ref());
     let tier = q.filter(|q| TIERS.contains(&q.tier.as_str()));
-    let plain = Color::from_rgb_u8(0xee, 0xf0, 0xf7);
+    let plain = crate::lol::plain_color();
     let wr = if g.is_empty() { 0.0 } else { wins as f64 / g.len() as f64 };
     PlayerCard {
         art: ss(c.map(|x| img_loading(&x.id)).unwrap_or_default()),

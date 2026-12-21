@@ -1,5 +1,5 @@
 import { AboutSlint } from "std-widgets.slint";
-import { Theme, Motion, Act, Stars, PerfRow, Press, Pic, T, Small, Num, Card, CardTitle, Ghost, Primary, LinkBtn, Select, Toggle, Bar, StatBox, RankView, Skeleton, Empty, Notice, PageHead, Page, Reveal } from "theme.slint";
+import { Theme, Motion, Act, Stars, PerfRow, Press, Pic, T, Small, Num, Card, CardTitle, Ghost, Primary, LinkBtn, Select, Seg, SearchBox, Toggle, Bar, StatBox, RankView, Skeleton, Empty, Notice, PageHead, Page, Reveal } from "theme.slint";
 import { Data, SetRow, TftDeckV, TftUnitV, TftTraitV, TftRow } from "data.slint";
 
 component SetLine {
@@ -30,192 +30,383 @@ component SetLine {
     }
 }
 
+component Sec inherits Rectangle {
+    in property <string> title;
+    in property <int> index;
+    min-height: lay.preferred-height;
+    Reveal {
+        index: root.index;
+        Card {
+            lay := VerticalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 18px;
+                padding-bottom: 12px;
+                spacing: 2px;
+                CardTitle { text: root.title; }
+                @children
+            }
+        }
+    }
+}
+
+component Para inherits Small {
+    font-size: 13px;
+    wrap: word-wrap;
+    overflow: clip;
+    vertical-alignment: top;
+}
+
+component Field inherits VerticalLayout {
+    in property <string> title;
+    in property <string> help;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    spacing: 8px;
+    VerticalLayout {
+        spacing: 2px;
+        Text { text: root.title; color: Theme.text; font-weight: 600; }
+        if root.help != "": Small { text: root.help; wrap: word-wrap; overflow: clip; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        @children
+    }
+}
+
+component ClipState inherits Sec {
+    in property <string> page;
+    title: "Ethone Clip";
+    Para { text: "Kairo n'enregistre pas lui-même tes parties : c'est Ethone Clip, l'app d'enregistrement d'Ethone Studio, qui s'en charge. Les réglages sont dans Ethone Clip."; }
+    HorizontalLayout {
+        padding-top: 14px;
+        padding-bottom: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 9px;
+                height: 9px;
+                border-radius: 5px;
+                background: Data.clips.loading ? Theme.muted : Data.clips.running ? Theme.teal : Data.clips.installed ? Theme.accent : Theme.loss;
+            }
+        }
+        T { text: Data.clips.loading ? "Recherche d'Ethone Clip…" : Data.clips.state; font-size: 13.5px; font-weight: 600; wrap: word-wrap; overflow: clip; }
+    }
+    HorizontalLayout {
+        padding-top: 6px;
+        padding-bottom: 8px;
+        alignment: start;
+        if Data.clips.installed: Primary {
+            label: "Ouvrir Ethone Clip";
+            clicked => { Act.act("clip-open:" + root.page); }
+        }
+        if !Data.clips.installed && !Data.clips.loading: Ghost {
+            label: "Découvrir Ethone Clip";
+            clicked => { Act.act("open:https://ethone.dev"); }
+        }
+    }
+}
+
+component Line inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> text;
+    padding-top: 9px;
+    padding-bottom: 9px;
+    spacing: 16px;
+    Text { text: root.label; color: Theme.text; font-weight: 600; font-size: 13.5px; width: 190px; vertical-alignment: top; }
+    Small { text: root.text; font-size: 13px; wrap: word-wrap; overflow: clip; vertical-alignment: top; }
+}
+
 export component SettingsView inherits Rectangle {
+    property <string> sub: Data.settings.sub;
     Page {
         width: 100%;
         height: 100%;
-        max-w: 1180px;
+        max-w: 860px;
         PageHead {
-            title: "Réglages";
-            text: "Kairo est gratuit. Il lit tes clients Riot sur ce PC, la méta sur OP.GG et les images sur Data Dragon, CommunityDragon et valorant-api.com.";
+            title: sub == "apparence" ? "Apparence" : sub == "compte" ? "Compte" : sub == "enregistrement" ? "Enregistrement" : sub == "video" ? "Vidéo et audio" : sub == "ia" ? "Apps d'IA" : sub == "discord" ? "Discord" : sub == "donnees" ? "Données" : "Général";
+            text: sub == "apparence" ? "Le thème, la taille de l'interface et les animations." : sub == "compte" ? "Le compte League que Kairo lit, et le Riot ID gardé sur ce PC." : sub == "enregistrement" ? "Les clips de tes parties, avec Ethone Clip." : sub == "video" ? "La qualité vidéo et le son des enregistrements, avec Ethone Clip." : sub == "ia" ? "Donne tes stats à une IA pour qu'elle t'aide à progresser." : sub == "discord" ? "Ce que Discord montre de tes parties." : sub == "donnees" ? "Ce que Kairo garde sur ce PC, et comment l'effacer." : "Kairo est gratuit. Il lit tes clients Riot sur ce PC, la méta sur OP.GG et les images sur Data Dragon, CommunityDragon et valorant-api.com.";
         }
-        HorizontalLayout {
+        if sub == "general": VerticalLayout {
             spacing: 16px;
-            VerticalLayout {
-                spacing: 16px;
-                alignment: start;
-                Reveal {
-                    min-height: gc.preferred-height;
-                    Card {
-                        gc := VerticalLayout {
-                            padding-left: 20px;
-                            padding-right: 20px;
-                            padding-top: 18px;
-                            padding-bottom: 6px;
-                            CardTitle { text: "Général"; }
-                            for o[i] in Data.settings.general: Toggle {
-                                title: o.label;
-                                help: o.sub;
-                                key: o.key;
-                                on: o.on;
-                                sep: i < Data.settings.general.length - 1;
-                            }
-                        }
+            Sec {
+                title: "Général";
+                for o[i] in Data.settings.general: Toggle {
+                    title: o.label;
+                    help: o.sub;
+                    key: o.key;
+                    on: o.on;
+                    sep: i < Data.settings.general.length - 1;
+                }
+            }
+            Sec {
+                index: 1;
+                title: "League of Legends";
+                for o in Data.settings.lol: Toggle {
+                    title: o.label;
+                    help: o.sub;
+                    key: o.key;
+                    on: o.on;
+                }
+                Field {
+                    title: "Source des builds";
+                    help: "« Auto » prend la méta OP.GG, sinon tes parties, sinon la recommandation Riot.";
+                    Select {
+                        label: Data.settings.source-label;
+                        options: Data.settings.source-opts;
+                        list-width: 300px;
                     }
                 }
-                Reveal {
-                    index: 1;
-                    min-height: lc.preferred-height;
-                    Card {
-                        lc := VerticalLayout {
-                            padding-left: 20px;
-                            padding-right: 20px;
-                            padding-top: 18px;
-                            padding-bottom: 14px;
-                            spacing: 2px;
-                            CardTitle { text: "League of Legends"; }
-                            for o in Data.settings.lol: Toggle {
-                                title: o.label;
-                                help: o.sub;
-                                key: o.key;
-                                on: o.on;
-                            }
-                            VerticalLayout {
-                                padding-top: 12px;
-                                spacing: 6px;
-                                Text { text: "Source des builds"; color: Theme.text; font-weight: 600; }
-                                Small { text: "« Auto » prend la méta OP.GG, sinon tes parties, sinon la recommandation Riot."; wrap: word-wrap; overflow: clip; }
-                                Select {
-                                    label: Data.settings.source-label;
-                                    options: Data.settings.source-opts;
-                                    list-width: 300px;
-                                }
-                            }
-                            VerticalLayout {
-                                padding-top: 12px;
-                                spacing: 6px;
-                                Text { text: "Rang des builds"; color: Theme.text; font-weight: 600; }
-                                Small { text: "Les builds OP.GG viennent des parties de ce niveau, aussi pour l'import automatique."; wrap: word-wrap; overflow: clip; }
-                                Select {
-                                    label: Data.settings.rank-label;
-                                    options: Data.settings.rank-opts;
-                                    list-width: 300px;
-                                }
-                            }
-                        }
+                Field {
+                    title: "Rang des builds";
+                    help: "Les builds OP.GG viennent des parties de ce niveau, aussi pour l'import automatique.";
+                    Select {
+                        label: Data.settings.rank-label;
+                        options: Data.settings.rank-opts;
+                        list-width: 300px;
                     }
                 }
             }
-            VerticalLayout {
-                spacing: 16px;
-                alignment: start;
-                Reveal {
-                    index: 2;
-                    min-height: vc.preferred-height;
-                    Card {
-                        vc := VerticalLayout {
-                            padding-left: 20px;
-                            padding-right: 20px;
-                            padding-top: 18px;
-                            padding-bottom: 6px;
-                            CardTitle { text: "VALORANT"; }
-                            SetLine { r: Data.settings.seen; }
-                        }
-                    }
-                }
-                Reveal {
-                    index: 3;
-                    min-height: kc.preferred-height;
-                    Card {
-                        kc := VerticalLayout {
-                            padding: 18px;
-                            padding-left: 20px;
-                            padding-right: 20px;
-                            spacing: 2px;
-                            CardTitle { text: "Raccourcis"; }
-                            for k in Data.settings.keys: HorizontalLayout {
-                                height: 38px;
-                                spacing: 12px;
-                                HorizontalLayout {
-                                    width: 210px;
-                                    alignment: start;
-                                    VerticalLayout {
-                                        alignment: center;
-                                        Rectangle {
-                                            min-width: kt.preferred-width + 12px;
-                                            height: 20px;
-                                            border-radius: 6px;
-                                            border-width: 1px;
-                                            border-color: #ffffff1a;
-                                            kt := Text {
-                                                text: k.key;
-                                                font-family: Theme.num;
-                                                font-size: 11.5px;
-                                                color: Theme.muted;
-                                            }
-                                        }
-                                    }
-                                }
-                                Small { text: k.text; font-size: 14px; }
-                            }
-                        }
-                    }
-                }
-                Reveal {
-                    index: 4;
-                    min-height: dc.preferred-height;
-                    Card {
-                        dc := VerticalLayout {
-                            padding-left: 20px;
-                            padding-right: 20px;
-                            padding-top: 18px;
-                            padding-bottom: 6px;
-                            CardTitle { text: "Données"; }
-                            for r in Data.settings.data-rows: SetLine { r: r; }
-                            if Data.settings.migrated != "": Small {
-                                text: Data.settings.migrated;
-                                wrap: word-wrap;
-                                overflow: clip;
-                            }
-                        }
-                    }
-                }
-                Reveal {
-                    index: 5;
-                    min-height: ac.preferred-height;
-                    Card {
-                        ac := VerticalLayout {
-                            padding: 18px;
-                            padding-left: 20px;
-                            padding-right: 20px;
-                            spacing: 10px;
-                            CardTitle { text: "À propos"; }
-                            HorizontalLayout {
-                                Small { text: "Version"; font-size: 13px; }
-                                Text { text: Data.settings.version; font-weight: 700; font-size: 13px; color: Theme.text; horizontal-stretch: 0; }
-                                Rectangle { width: 6px; horizontal-stretch: 0; }
-                                Text { text: Data.settings.update-note; font-size: 12px; color: Theme.tone(Data.settings.update-tone); horizontal-stretch: 0; }
-                            }
-                            if Data.settings.update-label != "": HorizontalLayout {
-                                alignment: start;
-                                Primary {
-                                    label: Data.settings.update-label;
-                                    clicked => { Act.act("open:" + Data.settings.update-url); }
+            Sec {
+                index: 2;
+                title: "Premier lancement";
+                SetLine { r: Data.settings.onboard; }
+            }
+            Sec {
+                index: 3;
+                title: "Raccourcis";
+                for k in Data.settings.keys: HorizontalLayout {
+                    height: 38px;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        width: 210px;
+                        alignment: start;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                min-width: kt.preferred-width + 12px;
+                                height: 20px;
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Theme.ink.with-alpha(0.102);
+                                kt := Text {
+                                    text: k.key;
+                                    font-family: Theme.num;
+                                    font-size: 11.5px;
+                                    color: Theme.muted;
                                 }
                             }
-                            HorizontalLayout {
-                                Small { text: "Code source"; font-size: 13px; }
-                                LinkBtn {
-                                    label: "github.com/Rub19/ethra";
-                                    clicked => { Act.act("open:https://github.com/Rub19/ethra"); }
-                                }
-                            }
-                            Small { text: "Kairo n'est pas approuvé par Riot Games."; }
-                            AboutSlint { height: 110px; }
-                            Small { text: "Polices Barlow et Barlow Semi Condensed sous licence SIL OFL."; font-size: 11px; }
+                        }
+                    }
+                    Small { text: k.text; font-size: 14px; }
+                }
+            }
+            Sec {
+                index: 4;
+                title: "À propos";
+                VerticalLayout {
+                    padding-top: 8px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        Small { text: "Version"; font-size: 13px; }
+                        Text { text: Data.settings.version; font-weight: 700; font-size: 13px; color: Theme.text; horizontal-stretch: 0; }
+                        Rectangle { width: 6px; horizontal-stretch: 0; }
+                        Text { text: Data.settings.update-note; font-size: 12px; color: Theme.tone(Data.settings.update-tone); horizontal-stretch: 0; }
+                    }
+                    if Data.settings.update-label != "": HorizontalLayout {
+                        alignment: start;
+                        Primary {
+                            label: Data.settings.update-label;
+                            clicked => { Act.act("open:" + Data.settings.update-url); }
+                        }
+                    }
+                    HorizontalLayout {
+                        Small { text: "Code source"; font-size: 13px; }
+                        LinkBtn {
+                            label: "github.com/Rub19/ethra";
+                            clicked => { Act.act("open:https://github.com/Rub19/ethra"); }
+                        }
+                    }
+                    Small { text: "Kairo n'est pas approuvé par Riot Games."; }
+                    AboutSlint { height: 110px; }
+                    Small { text: "Polices Barlow et Barlow Semi Condensed sous licence SIL OFL."; font-size: 11px; }
+                }
+            }
+        }
+        if sub == "apparence": VerticalLayout {
+            spacing: 16px;
+            Sec {
+                title: "Thème";
+                Field {
+                    title: "Couleurs";
+                    help: "Sombre pour jouer le soir, clair en plein jour. Les overlays en jeu restent sombres.";
+                    Seg { options: Data.settings.theme-opts; }
+                }
+                Toggle {
+                    title: "Thème de saison";
+                    help: "Neige, guirlande et poro en décembre.";
+                    key: "xmas-toggle";
+                    on: Data.xmas;
+                    sep: false;
+                }
+            }
+            Sec {
+                index: 1;
+                title: "Taille de l'interface";
+                Field {
+                    title: "Zoom";
+                    help: "Agrandit ou réduit tout Kairo, en plus de la mise à l'échelle de Windows.";
+                    Seg { options: Data.settings.scale-opts; }
+                }
+            }
+            Sec {
+                index: 2;
+                title: "Animations";
+                for o in Data.settings.look: Toggle {
+                    title: o.label;
+                    help: o.sub;
+                    key: o.key;
+                    on: o.on;
+                    sep: false;
+                }
+            }
+        }
+        if sub == "compte": VerticalLayout {
+            spacing: 16px;
+            Sec {
+                title: "Compte League connecté";
+                if Data.settings.acc-on: HorizontalLayout {
+                    padding-top: 12px;
+                    padding-bottom: 10px;
+                    spacing: 14px;
+                    Pic {
+                        url: Data.settings.acc-avatar;
+                        width: 52px;
+                        height: 52px;
+                        radius: 26px;
+                        back: Theme.panel2;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            T { text: Data.settings.acc-name; font-weight: 700; font-size: 17px; horizontal-stretch: 0; }
+                            Small { text: Data.settings.acc-tag; font-size: 14px; horizontal-stretch: 0; }
+                        }
+                        Small { text: Data.settings.acc-sub; font-size: 13px; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Ghost {
+                            label: "Mon profil";
+                            clicked => { Act.act("go:profil"); }
                         }
                     }
                 }
+                if !Data.settings.acc-on: Para {
+                    text: "Le client League est fermé. Kairo trouve ton compte tout seul dès que le client est ouvert : il n'y a pas de mot de passe à donner.";
+                }
+                Rectangle { height: 8px; }
+            }
+            Sec {
+                index: 1;
+                title: "Riot ID enregistré";
+                Para { text: "Celui que tu as donné au premier lancement. Il reste sur ce PC. Tes parties viennent toujours du compte ouvert dans le client League."; }
+                HorizontalLayout {
+                    padding-top: 12px;
+                    padding-bottom: 6px;
+                    spacing: 10px;
+                    SearchBox {
+                        placeholder: "Pseudo#TAG, par exemple Rub19#EUW";
+                        key: "set-riot:";
+                        value: Data.settings.riot;
+                    }
+                    Primary {
+                        label: "Enregistrer";
+                        enabled: Data.settings.riot-ok && Data.settings.riot != Data.settings.riot-saved;
+                        clicked => { Act.act("riot-save"); }
+                    }
+                    Ghost {
+                        label: "Oublier";
+                        enabled: Data.settings.riot-saved != "";
+                        clicked => { Act.act("riot-forget"); }
+                    }
+                }
+                Small {
+                    text: Data.settings.riot == "" ? "Aucun Riot ID enregistré." : Data.settings.riot-ok ? (Data.settings.riot == Data.settings.riot-saved ? "Enregistré." : "Riot ID valide.") : "Il faut le pseudo, un #, puis le tag.";
+                    color: Data.settings.riot-ok ? Theme.teal : Theme.muted;
+                    font-size: 12px;
+                }
+                Rectangle { height: 8px; }
+            }
+        }
+        if sub == "enregistrement": VerticalLayout {
+            spacing: 16px;
+            ClipState { page: "jeux"; }
+            Sec {
+                index: 1;
+                title: "Ce qui se règle dans Ethone Clip";
+                Line { label: "Parties"; text: "Enregistrer tes parties tout seul, et pour quels modes : Faille, ARAM, Arena et les autres."; }
+                Line { label: "Moments gardés"; text: "Kills, morts, assists, objectifs, vols et tourelles. Tu peux aussi garder la partie entière."; }
+                Line { label: "Avant et après"; text: "Combien de secondes garder autour de chaque moment."; }
+                Line { label: "Raccourcis"; text: "Clip court, clip long, et enregistrer l'écran avec Alt+F10."; }
+                Line { label: "Stockage"; text: "Le dossier des clips et la place qu'ils peuvent prendre."; }
+            }
+        }
+        if sub == "video": VerticalLayout {
+            spacing: 16px;
+            ClipState { page: "capture"; }
+            Sec {
+                index: 1;
+                title: "Ce qui se règle dans Ethone Clip";
+                Line { label: "Vidéo"; text: "Résolution, images par seconde, qualité, codec H.264 ou HEVC, et le curseur affiché ou non."; }
+                Line { label: "Audio"; text: "Son du jeu, son du PC et micro, avec des pistes séparées pour le montage."; }
+            }
+        }
+        if sub == "ia": VerticalLayout {
+            spacing: 16px;
+            Sec {
+                title: "Apps d'IA";
+                Para { text: "Une IA comme Claude ou ChatGPT peut lire tes stats et te dire quoi travailler. Kairo prépare un texte clair avec ton rang, tes champions et tes 20 dernières parties : tu le colles dans la conversation. Rien n'est envoyé par Kairo."; }
+                SetLine { r: Data.settings.ai; }
+            }
+        }
+        if sub == "discord": VerticalLayout {
+            spacing: 16px;
+            Sec {
+                title: "Discord";
+                for o in Data.settings.discord: Toggle {
+                    title: o.label;
+                    help: o.sub;
+                    key: o.key;
+                    on: o.on;
+                    sep: false;
+                }
+                Para { text: "Kairo garde ton choix. L'affichage sur Discord arrive dans une prochaine version : pour l'instant, rien n'est envoyé à Discord."; }
+                Rectangle { height: 8px; }
+            }
+        }
+        if sub == "donnees": VerticalLayout {
+            spacing: 16px;
+            Sec {
+                title: "Sur ce PC";
+                for r in Data.settings.data-rows: SetLine { r: r; }
+                if Data.settings.migrated != "": Small {
+                    text: Data.settings.migrated;
+                    wrap: word-wrap;
+                    overflow: clip;
+                }
+            }
+            Sec {
+                index: 1;
+                title: "VALORANT";
+                SetLine { r: Data.settings.seen; }
             }
         }
     }
@@ -280,7 +471,7 @@ component TTrait {
     horizontal-stretch: 0;
     Rectangle {
         border-radius: 5px;
-        background: root.t.style == 1 ? #b0744633 : root.t.style == 2 ? #aab4c42e : root.t.style == 3 ? #e6b43c33 : root.t.style >= 4 ? @linear-gradient(90deg, #6ec8ff38, #e678ff38) : #ffffff0d;
+        background: root.t.style == 1 ? #b0744633 : root.t.style == 2 ? #aab4c42e : root.t.style == 3 ? #e6b43c33 : root.t.style >= 4 ? @linear-gradient(90deg, #6ec8ff38, #e678ff38) : Theme.ink.with-alpha(0.051);
         tr := HorizontalLayout {
             padding-left: 4px;
             padding-right: 9px;
@@ -344,7 +535,7 @@ component DeckCard inherits Rectangle {
                         min-width: tg.preferred-width + 18px;
                         height: 22px;
                         border-radius: 5px;
-                        background: #ffffff0d;
+                        background: Theme.ink.with-alpha(0.051);
                         tg := Text { text: t; font-size: 12px; color: Theme.muted; }
                     }
                 }

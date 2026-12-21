@@ -68,17 +68,17 @@ pub fn open(a: &mut App) {
 }
 
 pub fn action(a: &mut App, key: &str) -> bool {
-    if key != "clip-open" {
+    let Some(page) = key.strip_prefix("clip-open").map(|p| p.strip_prefix(':').unwrap_or("clips")) else {
         return false;
-    }
+    };
     if std::env::var("KAIRO_READONLY").is_ok() {
         a.toast("Mode lecture seule : Ethone Clip n'est pas lancé");
         return true;
     }
     match exe() {
-        Some(p) => match std::process::Command::new(p).args(["--page", "clips"]).spawn() {
+        Some(p) => match std::process::Command::new(p).args(["--page", page]).spawn() {
             Ok(_) => {
-                a.toast("Ethone Clip s'ouvre sur tes clips");
+                a.toast("Ethone Clip s'ouvre");
                 let gen = a.gen;
                 slint::Timer::single_shot(Duration::from_secs(3), move || {
                     crate::with_app(|a| {

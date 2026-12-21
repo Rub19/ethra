@@ -170,7 +170,10 @@ fn label(a: &App, route: &str) -> (String, String, String) {
             (name, String::new(), PROFIL.into())
         }
         "match" | "v-match" => ("Partie".into(), String::new(), crate::LIVE.into()),
-        "reglages" => ("Réglages".into(), String::new(), GEAR.into()),
+        "reglages" => {
+            let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
+            (sub.map(|x| x.1).unwrap_or("Paramètres").into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
+        }
         _ => ["lol", "valo", "tft"]
             .iter()
             .flat_map(|g| nav(g).iter())
