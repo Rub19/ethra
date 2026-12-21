@@ -58,9 +58,9 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 ## Partie en direct
 
 - [~] Sélection des champions : deux équipes en grandes illustrations, chrono, « À vous de choisir ».
-- [ ] Picks conseillés par le modèle (rôle, joueur typique ou moi), % de victoire, étiquettes Contre, Synergie, Lane, Scaling.
-- [ ] Fiche du pick conseillé : radar Contre, Lane, Scaling, Méta, Synergie, comparaison avec le 2e, raisons.
-- [ ] Onglet Scouting : chaque joueur, rang, champion, nombre de parties, one-trick, autofill, première fois, profil privé.
+- [x] Picks conseillés (rôle du joueur, bannis exclus, % de victoire estimé, étiquettes Contre, Synergie, Lane, Scaling), calculés avec OP.GG et tes 20 dernières parties. OP.GG ne donne que quelques contres par champion : « – » quand il n'y a pas de donnée. Scaling estimé selon la classe du champion.
+- [x] Fiche du pick conseillé : radar Contre, Lane, Scaling, Méta, Synergie, comparaison avec le 2e, raisons.
+- [x] Onglet Scouting : chaque joueur, rang, forme récente, champions favoris, parties sur le champion, one-trick, autofill, première fois, profil masqué.
 - [~] En jeu : tableau des scores en direct (équipe, kills, temps, or d'équipe, objectifs, prochains dragon et Nashor), KDA, CS, objets, or, écart avec le vis-à-vis.
 
 ## Méta

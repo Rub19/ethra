@@ -664,6 +664,7 @@ pub struct PlayerInfo {
     pub name: String,
     pub q: Option<Queue>,
     pub games: Vec<Game>,
+    pub mastered: Option<std::collections::HashSet<i64>>,
 }
 
 #[derive(Default)]
@@ -672,6 +673,7 @@ pub struct LiveState {
     pub info: HashMap<String, PlayerInfo>,
     pub asked: std::collections::HashSet<String>,
     pub aram: bool,
+    pub bans: Vec<i64>,
     pub mine: (i64, String),
     pub running: bool,
 }
@@ -705,12 +707,14 @@ fn load_live(a: &App) {
     let gen = a.gen;
     spawn(async move {
         let mut aram = false;
+        let mut bans = vec![];
         let mut teams: [Vec<Slot>; 2] = Default::default();
         if phase == "ChampSelect" {
             let Ok(s) = net::get("/lol-champ-select/v1/session").await else { return };
             if let Ok(f) = net::get("/lol-gameflow/v1/session").await {
                 aram = f["map"]["id"].as_i64().or(f["gameData"]["queue"]["mapId"].as_i64()) == Some(12);
             }
+            bans = crate::live_draft::bans(&s);
             let cell = s["localPlayerCellId"].as_i64();
             let slot = |m: &serde_json::Value| Slot {
                 puuid: m["puuid"].as_str().unwrap_or_default().into(),
@@ -739,6 +743,7 @@ fn load_live(a: &App) {
             }
             let was_cs = a.live.mine.clone();
             a.live.aram = aram;
+            a.live.bans = bans;
             if let Some(me_) = teams[0].iter().find(|x| x.me).filter(|x| x.champion != 0) {
                 a.live.mine = (me_.champion, position_key(&me_.position).to_string());
             }
@@ -757,6 +762,7 @@ fn load_live(a: &App) {
                 let mode = if aram { "aram" } else { "ranked" };
                 open_builds(a, c, r, true, mode);
             }
+            crate::live_draft::maybe_fetch(a);
             render_live(a);
         });
     });
@@ -764,12 +770,14 @@ fn load_live(a: &App) {
 
 fn fetch_player(gen: u64, puuid: String) {
     spawn(async move {
-        let (s, r, h) = tokio::join!(summoner(&puuid), ranked(&puuid), history(&puuid, 20));
+        let mastery = format!("/lol-champion-mastery/v1/{puuid}/champion-mastery");
+        let (s, r, h, m) = tokio::join!(summoner(&puuid), ranked(&puuid), history(&puuid, 20), net::get(&mastery));
         let Ok(s) = s else { return };
-        let info = PlayerInfo { name: s.game_name, q: r.ok().and_then(|mut m| m.remove("RANKED_SOLO_5x5")), games: h.unwrap_or_default() };
+        let info = PlayerInfo { name: s.game_name, q: r.ok().and_then(|mut m| m.remove("RANKED_SOLO_5x5")), games: h.unwrap_or_default(), mastered: m.ok().and_then(|v| v.as_array().map(|l| l.iter().filter_map(|x| x["championId"].as_i64()).collect())) };
         on_ui(move |a| {
             a.live.info.insert(puuid, info);
             if a.gen == gen {
+                crate::live_draft::maybe_fetch(a);
                 render_live(a);
             }
         });
@@ -789,7 +797,8 @@ pub fn player_tags(info: &PlayerInfo, champ: i64) -> Vec<String> {
         tags.push(if first == Some(true) { format!("{streak} wins") } else { format!("{streak} défaites") });
     }
     if champ != 0 && !g.is_empty() && on_champ == 0 {
-        tags.push("1re sur ce champ".to_string());
+        let first = info.mastered.as_ref().is_some_and(|m| !m.contains(&champ));
+        tags.push(if first { "1re sur ce champ" } else { "Pas joué récemment" }.to_string());
     }
     tags
 }
@@ -866,21 +875,31 @@ pub fn render_live(a: &mut App) {
     let Some(d) = a.d.clone() else { return };
     let cs_phase = phase == "ChampSelect";
     let t = &a.live.teams;
+    let cards: [Vec<PlayerCard>; 2] = [0, 1].map(|i| {
+        let p = team_parties(a, &t[i]);
+        t[i].iter().map(|s| player_card(s, a, &d, p.get(&s.puuid))).collect()
+    });
+    let scout_rows = [0, 1].iter().flat_map(|i| t[*i].iter().zip(cards[*i].iter()).map(|(s, c)| crate::live_draft::scout_row(s, a.live.info.get(&s.puuid), &d, *i == 0, &c.name))).collect();
+    let show_picks = cs_phase && !a.live.aram && t[0].iter().any(|s| s.me);
+    let (picks_note, picks, sheet) = if show_picks { crate::live_draft::picks_view(a, &d) } else { Default::default() };
     let data = LiveData {
         waiting: false,
         title: ss(if cs_phase { "Sélection des champions" } else { "Partie en cours" }),
+        tabs: ms(crate::live_draft::tabs(a, cs_phase)),
+        tab: ss(if a.draft.tab.is_empty() { "draft" } else { a.draft.tab.as_str() }),
         show_build: cs_phase && a.live.mine.0 != 0,
         build_hint: cs_phase && a.live.mine.0 == 0,
         dmg1: damage(&t[0], &d, "Dégâts de ton équipe (estimés)"),
         dmg2: if t[1].iter().any(|x| x.champion != 0) { damage(&t[1], &d, "Dégâts adverses (estimés)") } else { DmgBar::default() },
-        team1: {
-            let p = team_parties(a, &t[0]);
-            ms(t[0].iter().map(|s| player_card(s, a, &d, p.get(&s.puuid))).collect())
-        },
-        team2: {
-            let p = team_parties(a, &t[1]);
-            ms(t[1].iter().map(|s| player_card(s, a, &d, p.get(&s.puuid))).collect())
-        },
+        show_picks,
+        picks_title: ss(format!("Picks conseillés · {}", pos_label(&a.draft.pos))),
+        picks_note: ss(picks_note),
+        picks: ms(picks),
+        sheet,
+        scout_cols: ms(crate::live_draft::scout_cols()),
+        scout_rows: ms(scout_rows),
+        team1: ms(cards[0].clone()),
+        team2: ms(cards[1].clone()),
     };
     a.data().set_live(data);
 }
@@ -1082,11 +1101,13 @@ mod tests {
     fn tags() {
         let mut games: Vec<Game> = (0..12).map(|_| g(7, true)).collect();
         games.push(g(8, false));
-        let info = PlayerInfo { games, ..Default::default() };
+        let mut info = PlayerInfo { games, mastered: Some([7, 8].into()), ..Default::default() };
         let t = player_tags(&info, 7);
         assert!(t.contains(&"OTP".to_string()));
         assert!(t.contains(&"12 wins".to_string()));
         assert_eq!(player_tags(&info, 99).iter().filter(|x| *x == "1re sur ce champ").count(), 1);
+        info.mastered = None;
+        assert!(player_tags(&info, 99).contains(&"Pas joué récemment".to_string()));
         assert_eq!(player_tags(&PlayerInfo::default(), 7), Vec::<String>::new());
     }
 

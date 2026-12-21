@@ -18,6 +18,7 @@ mod history;
 mod hotkey;
 mod images;
 mod jungle;
+mod live_draft;
 mod lol;
 mod net;
 mod opgg;
@@ -133,6 +134,7 @@ pub struct App {
     pub champs: page_builds::ChampsState,
     pub builds: page_builds::BuildsState,
     pub live: page_builds::LiveState,
+    pub draft: live_draft::DraftState,
     pub settings: page_misc::SettingsState,
     pub tft: page_misc::TftState,
     pub picker: page_misc::PickerState,
@@ -525,7 +527,7 @@ fn dispatch(a: &mut App, key: &str) {
                 });
                 return;
             }
-            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || page_valo::action(a, key) || update::action(a, key);
+            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || update::action(a, key);
         }
     }
 }
@@ -625,6 +627,7 @@ fn main() {
         champs: Default::default(),
         builds: Default::default(),
         live: Default::default(),
+        draft: Default::default(),
         settings: Default::default(),
         tft: Default::default(),
         picker: Default::default(),

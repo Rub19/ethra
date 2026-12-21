@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, Notice, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
-import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard, OvPlayer, OvBox, MuChamp, FavItem, CollCard, Ability } from "data.slint";
+import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard, OvPlayer, OvBox, MuChamp, FavItem, CollCard, Ability, LivePick, PickSheet } from "data.slint";
 
 component PlayerName {
     in property <PlayerChip> p;
@@ -2907,6 +2907,178 @@ component WaitingLol inherits Rectangle {
     }
 }
 
+component PickTile inherits Rectangle {
+    in property <LivePick> p;
+    min-width: 150px;
+    height: 108px;
+    border-radius: 12px;
+    background: root.p.on ? Theme.accent.transparentize(0.88) : pp.hover ? Theme.panel2 : #ffffff06;
+    border-width: 1px;
+    border-color: root.p.on ? Theme.accent.transparentize(0.4) : Theme.line-soft;
+    animate background, border-color { duration: Motion.fast; easing: ease-out; }
+    transform-scale: pp.down && !Motion.reduced ? 0.97 : 1;
+    animate transform-scale { duration: Motion.xfast; }
+    pp := Press {
+        ring-radius: 12px;
+        clicked => { Act.act(root.p.key); }
+    }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Pic {
+                url: root.p.icon;
+                width: 40px;
+                height: 40px;
+                radius: 9px;
+                back: Theme.panel2;
+            }
+            VerticalLayout {
+                alignment: center;
+                T { text: root.p.name; font-weight: 600; font-size: 14px; }
+                Num { text: root.p.win + " estimé"; font-size: 15px; color: root.p.on ? Theme.accent : Theme.muted; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            alignment: start;
+            for c in root.p.tags: ChipView { c: c; }
+        }
+    }
+}
+
+component RadarView inherits Rectangle {
+    in property <PickSheet> s;
+    width: 280px;
+    height: 270px;
+    property <length> ox: 40px;
+    property <length> oy: 35px;
+    Path {
+        x: root.ox;
+        y: root.oy;
+        width: 200px;
+        height: 200px;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: root.s.grid;
+        stroke: #ffffff1c;
+        stroke-width: 1px;
+        fill: transparent;
+    }
+    if root.s.other-shape != "": Path {
+        x: root.ox;
+        y: root.oy;
+        width: 200px;
+        height: 200px;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: root.s.other-shape;
+        stroke: Theme.muted;
+        stroke-width: 1.5px;
+        fill: #9d95a314;
+    }
+    Path {
+        x: root.ox;
+        y: root.oy;
+        width: 200px;
+        height: 200px;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: root.s.shape;
+        stroke: Theme.accent;
+        stroke-width: 2px;
+        fill: Theme.accent.transparentize(0.75);
+    }
+    for a in root.s.axes: VerticalLayout {
+        x: root.ox + a.x * 1px - 36px;
+        y: root.oy + a.y * 1px - 17px;
+        width: 72px;
+        height: 34px;
+        alignment: center;
+        Text { text: a.label; color: Theme.muted; font-size: 12px; horizontal-alignment: center; }
+        Text { text: a.value; color: Theme.text; font-family: Theme.num; font-weight: 700; font-size: 15px; horizontal-alignment: center; }
+    }
+}
+
+component PicksCard inherits Card {
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        CardTitle { text: Data.live.picks-title; }
+        if Data.live.picks-note != "": Small { text: Data.live.picks-note; font-size: 13px; }
+        if Data.live.picks.length > 0: HorizontalLayout {
+            spacing: 8px;
+            for p in Data.live.picks: PickTile { p: p; }
+        }
+        if Data.live.picks.length > 0: HorizontalLayout {
+            spacing: 20px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Pic { url: Data.live.sheet.icon; width: 44px; height: 44px; radius: 10px; back: Theme.panel2; }
+                    VerticalLayout {
+                        alignment: center;
+                        T { text: Data.live.sheet.name; font-weight: 700; font-size: 17px; }
+                        Small { text: Data.live.sheet.sub; font-size: 13px; }
+                    }
+                }
+                RadarView { s: Data.live.sheet; }
+            }
+            if Data.live.sheet.compare.length > 0: VerticalLayout {
+                alignment: start;
+                spacing: 0px;
+                width: 260px;
+                Text { text: "Comparé à " + Data.live.sheet.other-name; color: Theme.text; font-weight: 600; font-size: 14px; wrap: word-wrap; }
+                Rectangle { height: 10px; }
+                HorizontalLayout {
+                    height: 30px;
+                    Small { text: ""; horizontal-stretch: 1; }
+                    Pic { url: Data.live.sheet.icon; width: 22px; height: 22px; radius: 5px; y: 4px; }
+                    Rectangle { width: 40px; }
+                    Pic { url: Data.live.sheet.other-icon; width: 22px; height: 22px; radius: 5px; y: 4px; }
+                    Rectangle { width: 9px; }
+                }
+                for c in Data.live.sheet.compare: Rectangle {
+                    height: 34px;
+                    Rectangle { y: 0px; height: 1px; background: Theme.line-soft; }
+                    HorizontalLayout {
+                        Small { text: c.label; font-size: 13.5px; horizontal-stretch: 1; }
+                        Num { text: c.mine; width: 40px; horizontal-alignment: center; font-size: 16px; color: Theme.tone(c.tone); }
+                        Rectangle { width: 22px; }
+                        Num { text: c.other; width: 40px; horizontal-alignment: center; font-size: 16px; color: Theme.muted; }
+                    }
+                }
+                Rectangle { height: 8px; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: start;
+                    HorizontalLayout { spacing: 5px; Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 2px; background: Theme.accent; } Small { text: "Ce pick"; } }
+                    HorizontalLayout { spacing: 5px; Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 2px; background: Theme.muted; } Small { text: "L'autre"; } }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                horizontal-stretch: 1;
+                Text { text: "Pourquoi ce pick"; color: Theme.text; font-weight: 600; font-size: 14px; }
+                for r in Data.live.sheet.reasons: HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: start;
+                        padding-top: 7px;
+                        Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.accent; }
+                    }
+                    Text { text: r; color: Theme.text; font-size: 14px; wrap: word-wrap; horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+}
+
 export component LiveView inherits Rectangle {
     Page {
         width: 100%;
@@ -2915,13 +3087,23 @@ export component LiveView inherits Rectangle {
         if !Data.live.waiting: VerticalLayout {
             spacing: 12px;
             PageHead { title: Data.live.title; }
-            if Data.live.show-build: Card {
+            HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.live.tabs; }
+            }
+            if Data.live.tab == "scout": Table {
+                cols: Data.live.scout-cols;
+                rows: Data.live.scout-rows;
+                row-height: 60px;
+            }
+            if Data.live.tab != "scout" && Data.live.show-picks: PicksCard { }
+            if Data.live.tab != "scout" && Data.live.show-build: Card {
                 VerticalLayout {
                     padding: 16px;
                     BuildsBody { }
                 }
             }
-            if Data.live.build-hint: Card {
+            if Data.live.tab != "scout" && Data.live.build-hint: Card {
                 min-height: 54px;
                 Small {
                     x: 16px;
@@ -2929,25 +3111,28 @@ export component LiveView inherits Rectangle {
                     font-size: 14px;
                 }
             }
-            HorizontalLayout {
+            if Data.live.tab != "scout": HorizontalLayout {
                 spacing: 16px;
                 if Data.live.dmg1.show: DmgView { b: Data.live.dmg1; }
                 if Data.live.dmg2.show: DmgView { b: Data.live.dmg2; }
             }
-            for team[ti] in [Data.live.team1, Data.live.team2]: VerticalLayout {
-                spacing: 8px;
-                if team.length > 0: Text {
-                    text: ti == 0 ? "Ton équipe" : "Équipe adverse";
-                    color: ti == 0 ? Theme.teal : Theme.loss;
-                    font-weight: 700;
-                    font-size: 14px;
-                }
-                HorizontalLayout {
-                    spacing: 10px;
-                    for c[i] in team: Reveal {
-                        index: i;
-                        min-height: 236px;
-                        PCard { c: c; }
+            if Data.live.tab != "scout": VerticalLayout {
+                spacing: 12px;
+                for team[ti] in [Data.live.team1, Data.live.team2]: VerticalLayout {
+                    spacing: 8px;
+                    if team.length > 0: Text {
+                        text: ti == 0 ? "Ton équipe" : "Équipe adverse";
+                        color: ti == 0 ? Theme.teal : Theme.loss;
+                        font-weight: 700;
+                        font-size: 14px;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        for c[i] in team: Reveal {
+                            index: i;
+                            min-height: 236px;
+                            PCard { c: c; }
+                        }
                     }
                 }
             }
