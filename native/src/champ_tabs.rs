@@ -171,6 +171,13 @@ fn base_stats(s: &Value, partype: &str) -> Vec<crate::Stat> {
     v
 }
 
+fn best_augments(v: &Value) -> Vec<&Value> {
+    let f = |x: &Value, k: &str| x[k].as_f64().unwrap_or(0.0);
+    let mut list: Vec<&Value> = v.as_array().into_iter().flatten().filter(|x| f(x, "popular") >= 0.05).collect();
+    list.sort_by(|a, b| f(a, "tier").total_cmp(&f(b, "tier")).then(f(b, "performance").total_cmp(&f(a, "performance"))));
+    list
+}
+
 pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
     let st = &a.builds;
     let tab = if st.tab.is_empty() { "build" } else { st.tab.as_str() };
@@ -246,15 +253,13 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                 data.cloading = true;
                 return fetch(d, format!("augs:{champ}"));
             };
-            data.abilities = ms(v
-                .as_array()
+            data.abilities = ms(best_augments(&v)
                 .into_iter()
-                .flatten()
                 .take(24)
                 .enumerate()
-                .map(|(i, x)| ability(String::new(), &format!("{}", i + 1), x["name"].as_str().unwrap_or_default(), format!("Performance {:.1} · Popularité {:.2}", x["performance"].as_f64().unwrap_or(0.0), x["popular"].as_f64().unwrap_or(0.0)), x["desc"].as_str().unwrap_or_default()))
+                .map(|(i, x)| ability(String::new(), &format!("{}", i + 1), x["name"].as_str().unwrap_or_default(), format!("Palier {} · Performance {:.1} · Popularité {:.2}", x["tier"].as_i64().unwrap_or(0), x["performance"].as_f64().unwrap_or(0.0), x["popular"].as_f64().unwrap_or(0.0)), x["desc"].as_str().unwrap_or_default()))
                 .collect());
-            data.cnote = ss(if data.abilities.row_count() == 0 { "OP.GG n'a renvoyé aucun augment pour ce champion. Clique de nouveau sur ARAM pour réessayer.".to_string() } else { format!("Les augments les plus populaires sur {name}. Performance et popularité sont des scores OP.GG, pas des pourcentages.") });
+            data.cnote = ss(if data.abilities.row_count() == 0 { "OP.GG n'a renvoyé aucun augment pour ce champion. Clique de nouveau sur ARAM pour réessayer.".to_string() } else { format!("Les meilleurs augments sur {name}, du palier 3 (le meilleur) au palier 5, sans ceux trop peu joués. Performance et popularité sont des notes OP.GG, pas des pourcentages.") });
         }
         _ => {}
     }
@@ -291,6 +296,12 @@ mod tests {
 
     fn game(champ: i64, win: bool, keystone: i64, spells: (i64, i64), items: [i64; 3], k: i64) -> Game {
         serde_json::from_value(json!({"gameDuration": 1800, "participants": [{"championId": champ, "spell1Id": spells.0, "spell2Id": spells.1, "stats": {"win": win, "perk0": keystone, "perkSubStyle": 8300, "item0": items[0], "item1": items[1], "item2": items[2], "item3": 2003, "kills": k, "deaths": 2, "assists": 4}}]})).unwrap()
+    }
+
+    #[test]
+    fn sorts_augments() {
+        let v = json!([{"id": 1, "tier": 4, "performance": 95.0, "popular": 0.13}, {"id": 2, "tier": 3, "performance": 80.0, "popular": 0.21}, {"id": 3, "tier": 3, "performance": 93.0, "popular": 0.16}, {"id": 4, "tier": 3, "performance": 170.0, "popular": 0.01}]);
+        assert_eq!(best_augments(&v).iter().map(|x| x["id"].as_i64().unwrap()).collect::<Vec<_>>(), vec![3, 2, 1]);
     }
 
     #[test]
