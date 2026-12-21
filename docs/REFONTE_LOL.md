@@ -100,11 +100,11 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 ## Overlays en jeu
 
 - [~] Sélection des champions : runes et build, conseil de draft.
-- [ ] Écran de chargement : rang et forme pour chaque carte de joueur.
+- [x] Écran de chargement : rang, victoires récentes et expérience sur le champion pour les 10 joueurs.
 - [~] En jeu : Objectifs (timers, dragons), Performances (CSM, CS, GPM, KP, KDA, niveau comparés à une cible, tendance ou flèche), Ordre d'achat, Prochaine compétence (couleur), Timers de la minicarte, Scouting sur Alt+X.
-- [ ] Tab : or du tableau des scores.
-- [ ] ARAM du chaos : augments, optimisations.
-- [ ] Éditeur : aperçu sur fond de jeu, placer à l'écran, aimantation, position par défaut, échelle, quand il s'affiche (toujours, sur Tab, sur une touche), opacité, tout cacher (Alt+H), tout réinitialiser.
+- [~] Tab : rang et forme des 10 joueurs tant que Tab est appuyé. Reste : or du tableau des scores.
+- [~] ARAM du chaos : les 6 augments les mieux classés d'OP.GG pour ton champion. Mode de jeu détecté : carte 12 et mode autre que ARAM, à confirmer dans une vraie partie. Reste : optimisations.
+- [~] Éditeur : aperçu de l'écran, blocs à glisser, position enregistrée, « Remettre par défaut ». Reste : aimantation, échelle, opacité, quand chaque bloc s'affiche.
 
 ## Wrapped
 

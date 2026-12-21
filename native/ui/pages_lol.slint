@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, Notice, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
-import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard, MuChamp, FavItem, CollCard } from "data.slint";
+import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, OvWidget, OvAlert, OvCard, OvPlayer, OvBox, MuChamp, FavItem, CollCard } from "data.slint";
 
 component PlayerName {
     in property <PlayerChip> p;
@@ -2920,6 +2920,108 @@ component OvSection inherits Rectangle {
     }
 }
 
+component OvPlayerCard inherits Rectangle {
+    in property <OvPlayer> p;
+    height: 118px;
+    border-radius: 10px;
+    background: Ov.glass;
+    border-width: 1px;
+    border-color: p.me ? Theme.accent : Ov.edge;
+    VerticalLayout {
+        padding: 9px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 7px;
+            Pic { url: p.champ; width: 30px; height: 30px; radius: 7px; }
+            VerticalLayout {
+                alignment: center;
+                Text { text: p.name; color: #fff; font-size: 12px; font-weight: 700; overflow: elide; }
+                Text { text: p.hot ? "En série de victoires" : ""; color: Ov.up; font-size: 10px; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 5px;
+            if p.emblem != "": Pic { url: p.emblem; width: 18px; height: 18px; fit: contain; }
+            Text { text: p.rank; color: p.color; font-size: 11.5px; font-weight: 700; overflow: elide; vertical-alignment: center; }
+        }
+        Text { text: p.wr; color: Ov.label; font-size: 11px; }
+        Text { text: p.sub; color: Ov.faint; font-size: 10.5px; overflow: elide; }
+    }
+}
+
+export component OvTeams inherits VerticalLayout {
+    in property <[OvPlayer]> a;
+    in property <[OvPlayer]> b;
+    in property <string> title;
+    spacing: 6px;
+    alignment: end;
+    if root.title != "": Text { text: root.title; color: #fff; font-size: 12px; font-weight: 700; horizontal-alignment: center; }
+    HorizontalLayout {
+        spacing: 6px;
+        for p in root.a: OvPlayerCard { p: p; width: (root.width - 24px) / 5; }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        for p in root.b: OvPlayerCard { p: p; width: (root.width - 24px) / 5; }
+    }
+}
+
+component OvDrag inherits Rectangle {
+    in property <OvBox> b;
+    in property <length> pw;
+    in property <length> ph;
+    property <length> ox;
+    property <length> oy;
+    property <bool> drag;
+    width: 96px;
+    height: 26px;
+    x: drag ? ox : b.x * pw - self.width / 2;
+    y: drag ? oy : b.y * ph - self.height / 2;
+    border-radius: 7px;
+    background: drag ? Theme.accent : Theme.accent.transparentize(0.25);
+    Text { text: b.label; color: Theme.on-accent; font-size: 11.5px; font-weight: 700; }
+    TouchArea {
+        mouse-cursor: move;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.ox = root.x;
+                root.oy = root.y;
+                root.drag = true;
+            }
+            if e.kind == PointerEventKind.up && root.drag {
+                root.drag = false;
+                Act.act("ovpos:" + root.b.key + ":" + ((root.ox + root.width / 2) / root.pw) + ":" + ((root.oy + root.height / 2) / root.ph));
+            }
+        }
+        moved => {
+            root.ox = clamp(root.ox + self.mouse-x - self.pressed-x, 0px, root.pw - root.width);
+            root.oy = clamp(root.oy + self.mouse-y - self.pressed-y, 0px, root.ph - root.height);
+        }
+    }
+}
+
+export component OvEditor inherits VerticalLayout {
+    in property <[OvBox]> boxes;
+    spacing: 10px;
+    HorizontalLayout {
+        CardTitle { text: "Placer les overlays"; }
+        Rectangle { }
+        Ghost { label: "Remettre par défaut"; clicked => { Act.act("ovpos-reset"); } }
+    }
+    Small { text: "Fais glisser chaque bloc là où tu veux le voir sur ton écran de jeu."; }
+    screen := Rectangle {
+        height: self.width * 9 / 16;
+        border-radius: 10px;
+        clip: true;
+        background: @linear-gradient(160deg, #1d2a1c 0%, #0f1a14 60%, #18150e 100%);
+        border-width: 1px;
+        border-color: Theme.line;
+        Rectangle { x: parent.width - parent.height * 0.24 - 6px; y: parent.height * 0.76 - 6px; width: parent.height * 0.24; height: parent.height * 0.24; border-radius: 4px; background: #00000066; }
+        Rectangle { x: parent.width * 0.3; y: parent.height - 34px; width: parent.width * 0.4; height: 30px; border-radius: 6px; background: #00000066; }
+        for b in root.boxes: OvDrag { b: b; pw: screen.width; ph: screen.height; }
+    }
+}
+
 export component OvPanel inherits Rectangle {
     in property <[OvWidget]> widgets;
     background: Ov.glass;
@@ -3131,6 +3233,12 @@ export component OverlaysView inherits Rectangle {
                         color: Data.overlays.enabled ? Theme.teal : Theme.muted;
                     }
                 }
+            }
+        }
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                OvEditor { boxes: Data.overlays.boxes; }
             }
         }
         grid := Rectangle {

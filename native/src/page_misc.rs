@@ -10,7 +10,7 @@ use crate::tft_api::*;
 use crate::update;
 use crate::valo_api::seen_players;
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, with_app, App};
-use crate::{AvatarItem, AvatarSection, GameCard, KeyLine, Opt, Perf, OvAlert, OvCard, OverlaysData, PickerData, RankRow, SearchOpt, SetRow, SettingsData, TftDeckV, TftDecksData, TftProfileData, TftRow, TftTraitV, TftUnitV};
+use crate::{AvatarItem, AvatarSection, GameCard, KeyLine, Opt, Perf, OvAlert, OvBox, OvCard, OverlaysData, PickerData, RankRow, SearchOpt, SetRow, SettingsData, TftDeckV, TftDecksData, TftProfileData, TftRow, TftTraitV, TftUnitV};
 use serde_json::Value;
 use slint::{Color, ComponentHandle};
 use std::sync::Arc;
@@ -209,7 +209,17 @@ pub fn render_overlays(a: &mut App) {
     ju.widget = widget("jungle", "Jungle, fin côté top", vec![ov_row("", "1. Buff rouge", "", 0, -1.0), ov_row("", "2. Krugs", "", 0, -1.0), ov_row("", "3. Raptors", "", 0, -1.0), ov_row("", "C. Crabe", "1:12", 0, -1.0)]);
     let mut st = card("ovStats", "Tes stats", "KDA, CS par minute et or disponible, toujours visibles.", s.ov_stats, 0);
     st.widget = widget("trio", "Toi", vec![ov_row("", "KDA", "4 / 1 / 6", 0, -1.0), ov_row("", "CS/min", "7.8", 0, -1.0), ov_row("", "Or", "1 240", 0, -1.0)]);
-    a.data().set_overlays(OverlaysData { enabled: s.ov_enabled, cards: ms(vec![c, al, sk, be, de, ni, go, ju, st]) });
+    let mut lo = card("ovLoading", "Écran de chargement", "Pendant le chargement, le rang, la forme récente et l'expérience sur le champion des 10 joueurs.", s.ov_loading, 0);
+    lo.widget = widget("rows", "Chargement", vec![ov_row(ch("Yasuo"), "Joueur5 · Émeraude II", "58 %", 1, -1.0), ov_row(ch("Thresh"), "Pas joué récemment", "", 2, -1.0)]);
+    let mut tb = card("ovTab", "Infos au Tab", "Quand tu gardes Tab appuyé, le rang et la forme de chaque joueur s'affichent au-dessus du tableau des scores.", s.ov_tab, 0);
+    tb.widget = widget("rows", "Tab", vec![ov_row(ch("Ahri"), "Diamant IV 12 LP", "64 %", 1, -1.0), ov_row(ch("Zed"), "Or I 80 LP", "41 %", 2, -1.0)]);
+    let mut ar = card("ovAram", "ARAM du chaos", "Les augments les mieux classés pour ton champion, avec leur note OP.GG.", s.ov_aram, 0);
+    ar.widget = widget("rows", "Augments conseillés", vec![ov_row("", "Immobilisations en puissance", "85", 1, 0.85), ov_row("", "Cruauté", "83", 1, 0.83)]);
+    let boxes = crate::ov_extra::BOXES.iter().map(|(k, l, _, _)| {
+        let p = crate::ov_extra::pos(k);
+        OvBox { key: ss(*k), label: ss(*l), x: p.x, y: p.y }
+    }).collect();
+    a.data().set_overlays(OverlaysData { enabled: s.ov_enabled, cards: ms(vec![c, al, sk, lo, tb, ar, be, de, ni, go, ju, st]), boxes: ms(boxes) });
 }
 
 pub fn toggle_setting(s: &mut Settings, key: &str) {
@@ -223,6 +233,9 @@ pub fn toggle_setting(s: &mut Settings, key: &str) {
         "ovGold" => &mut s.ov_gold,
         "ovJungle" => &mut s.ov_jungle,
         "ovStats" => &mut s.ov_stats,
+        "ovLoading" => &mut s.ov_loading,
+        "ovTab" => &mut s.ov_tab,
+        "ovAram" => &mut s.ov_aram,
         "ovEnabled" => &mut s.ov_enabled,
         "autoOpenLive" => &mut s.auto_open_live,
         "autoOpenRecap" => &mut s.auto_open_recap,
@@ -745,6 +758,19 @@ pub fn action(a: &mut App, key: &str) -> bool {
         search_pick(a, a.search.sel);
     } else if let Some(k) = key.strip_prefix("search-pick:") {
         search_pick(a, k.parse().unwrap_or(0));
+    } else if let Some(k) = key.strip_prefix("ovpos:") {
+        let v: Vec<&str> = k.split(':').collect();
+        if let [name, x, y] = v[..] {
+            crate::ov_extra::set_pos(name, x.parse().unwrap_or(0.5), y.parse().unwrap_or(0.5));
+        }
+        render_overlays(a);
+        crate::overlay::refresh_pos();
+    } else if key == "ov-tab" && std::env::var("KAIRO_SNAP").is_ok() {
+        crate::overlay::set_tab(true);
+    } else if key == "ovpos-reset" {
+        crate::ov_extra::reset_pos();
+        render_overlays(a);
+        crate::overlay::refresh_pos();
     } else if let Some(k) = key.strip_prefix("ov:") {
         let mut s = settings();
         toggle_setting(&mut s, k);
@@ -797,14 +823,19 @@ pub fn action(a: &mut App, key: &str) -> bool {
         }
     } else if let Some(xy) = key.strip_prefix("click:").filter(|_| std::env::var("KAIRO_SNAP").is_ok()) {
         use slint::platform::{PointerEventButton, WindowEvent};
-        let (x, y) = xy.split_once(',').unwrap_or(("0", "0"));
-        let position = slint::LogicalPosition::new(x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0));
+        let at = |xy: &str| {
+            let (x, y) = xy.split_once(',').unwrap_or(("0", "0"));
+            slint::LogicalPosition::new(x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))
+        };
+        let (from, to) = xy.split_once('>').unwrap_or((xy, xy));
+        let (position, end) = (at(from), at(to));
         let win = a.ui.as_weak();
         slint::Timer::single_shot(Duration::from_millis(1), move || {
             if let Some(ui) = win.upgrade() {
                 ui.window().dispatch_event(WindowEvent::PointerMoved { position });
                 ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
-                ui.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+                ui.window().dispatch_event(WindowEvent::PointerMoved { position: end });
+                ui.window().dispatch_event(WindowEvent::PointerReleased { position: end, button: PointerEventButton::Left });
             }
         });
     } else if key == "tmore" {

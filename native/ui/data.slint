@@ -62,7 +62,10 @@ export struct OvRow { icon: string, label: string, value: string, tone: int, bar
 export struct OvWidget { kind: string, title: string, rows: [OvRow] }
 export struct OvAlert { icon: string, name: string, secs: string }
 export struct OvCard { key: string, title: string, desc: string, on: bool, kind: int, widget: OvWidget, alert: OvAlert, skill-icon: string }
-export struct OverlaysData { enabled: bool, cards: [OvCard] }
+export struct OvPos { x: float, y: float }
+export struct OvBox { key: string, label: string, x: float, y: float }
+export struct OvPlayer { name: string, champ: string, rank: string, emblem: string, wr: string, sub: string, me: bool, hot: bool, color: color }
+export struct OverlaysData { enabled: bool, cards: [OvCard], boxes: [OvBox] }
 export struct KeyLine { key: string, text: string }
 export struct SetRow { title: string, help: string, btn: string, key: string, enabled: bool, armed: bool }
 export struct SettingsData {

@@ -6,6 +6,7 @@ mod wrapped;
 mod onboard;
 mod meta_tabs;
 mod match_tabs;
+mod ov_extra;
 #[cfg(feature = "e2e")]
 mod e2e;
 mod favs;
@@ -618,6 +619,7 @@ fn main() {
     poll_lcu();
     page_valo::poll();
     overlay::start();
+    ov_extra::watch_tab();
     if !offscreen() {
         hotkey::start();
     }

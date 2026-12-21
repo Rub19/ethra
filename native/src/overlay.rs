@@ -121,6 +121,11 @@ pub fn objectives(g: &Value, t: f64) -> (Vec<(String, f64)>, Vec<(String, f64)>)
     (timers, inhibs)
 }
 
+fn my_champ(g: &Value) -> Option<String> {
+    let id = g["activePlayer"]["riotId"].as_str()?;
+    g["allPlayers"].as_array()?.iter().find(|p| p["riotId"] == id)?["championName"].as_str().map(String::from)
+}
+
 pub fn wants_of(g: &Value) -> Option<(String, String, i64)> {
     let cfg = settings();
     if !(cfg.ov_skill || cfg.ov_item) {
@@ -265,6 +270,7 @@ fn ensure_window() {
             make_click_through(&win);
         });
         *w.borrow_mut() = Some(win);
+        crate::ov_extra::OPEN.store(true, Ordering::SeqCst);
     });
 }
 
@@ -317,6 +323,7 @@ pub fn show_frame(f: Option<Frame>) {
             ensure_window();
             WIN.with(|w| {
                 if let Some(win) = w.borrow().as_ref() {
+                    apply_pos(win);
                     win.set_visible_all(true);
                     win.set_widgets(ms(f.widgets));
                     win.set_alerts(ms(f.alerts));
@@ -332,9 +339,69 @@ pub fn show_frame(f: Option<Frame>) {
     }
 }
 
+pub fn set_tab(down: bool) {
+    WIN.with(|w| {
+        if let Some(win) = w.borrow().as_ref() {
+            win.set_tab_held(down && settings().ov_tab);
+        }
+    });
+}
+
+pub fn refresh_pos() {
+    WIN.with(|w| {
+        if let Some(win) = w.borrow().as_ref() {
+            apply_pos(win);
+        }
+    });
+}
+
+fn apply_pos(win: &OverlayWindow) {
+    use crate::ov_extra::pos;
+    let p = |k: &str| {
+        let p = pos(k);
+        crate::OvPos { x: p.x, y: p.y }
+    };
+    win.set_pos_alerts(p("alerts"));
+    win.set_pos_skill(p("skill"));
+    win.set_pos_panel(p("panel"));
+    win.set_pos_loading(p("loading"));
+    win.set_pos_tab(p("tab"));
+    win.set_pos_aram(p("aram"));
+}
+
+pub fn show_loading(d: Option<&DD>, list: &[crate::ov_extra::Pl]) {
+    if !settings().ov_enabled || !settings().ov_loading || list.is_empty() {
+        return close_window();
+    }
+    ensure_window();
+    WIN.with(|w| {
+        if let Some(win) = w.borrow().as_ref() {
+            apply_pos(win);
+            win.set_visible_all(false);
+            win.set_loading_show(true);
+            win.set_team_a(ms(crate::ov_extra::to_ov(d, list, true)));
+            win.set_team_b(ms(crate::ov_extra::to_ov(d, list, false)));
+        }
+    });
+}
+
+pub fn set_game_extra(d: Option<&DD>, list: &[crate::ov_extra::Pl], augs: Vec<OvRow>) {
+    WIN.with(|w| {
+        if let Some(win) = w.borrow().as_ref() {
+            win.set_loading_show(false);
+            if !list.is_empty() {
+                win.set_team_a(ms(crate::ov_extra::to_ov(d, list, true)));
+                win.set_team_b(ms(crate::ov_extra::to_ov(d, list, false)));
+            }
+            win.set_augments(ms(augs));
+        }
+    });
+}
+
 pub fn close_window() {
     WIN.with(|w| {
         if let Some(win) = w.borrow_mut().take() {
+            crate::ov_extra::OPEN.store(false, Ordering::SeqCst);
             let _ = win.hide();
         }
     });
@@ -381,8 +448,28 @@ pub fn start() {
                             });
                         }
                     }
+                    let cfg = settings();
+                    let mayhem = g["gameData"]["mapNumber"].as_i64() == Some(12) && g["gameData"]["gameMode"].as_str().is_some_and(|m| m != "ARAM");
+                    let augs = match (&d, mayhem && cfg.ov_aram, my_champ(&g)) {
+                        (Some(dd), true, Some(name)) => crate::ov_extra::aug_rows(&crate::ov_extra::augments(champ_id(dd, &name)).await),
+                        _ => vec![],
+                    };
+                    let players = if cfg.ov_tab { crate::ov_extra::load_players().await.map(|x| x.1).unwrap_or_default() } else { vec![] };
                     let (dd, sk) = (d.clone(), skills.clone());
-                    let _ = slint::invoke_from_event_loop(move || show_frame(build_frame(&g, dd.as_deref(), sk.as_ref())));
+                    let _ = slint::invoke_from_event_loop(move || {
+                        show_frame(build_frame(&g, dd.as_deref(), sk.as_ref()));
+                        set_game_extra(dd.as_deref(), &players, augs);
+                    });
+                }
+                None if crate::net::get("/lol-gameflow/v1/gameflow-phase").await.ok().and_then(|v| v.as_str().map(String::from)).as_deref() == Some("InProgress") => {
+                    idle = 0;
+                    if d.is_none() {
+                        d = ddragon().await.ok();
+                    }
+                    if let Some((_, list)) = crate::ov_extra::load_players().await {
+                        let dd = d.clone();
+                        let _ = slint::invoke_from_event_loop(move || show_loading(dd.as_deref(), &list));
+                    }
                 }
                 None => {
                     idle += 1;
