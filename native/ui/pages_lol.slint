@@ -672,7 +672,7 @@ export component ClipsView inherits Rectangle {
                                     width: 8px;
                                     height: 8px;
                                     border-radius: 4px;
-                                    background: Data.clips.running ? Theme.teal : Data.clips.installed ? Theme.accent : Theme.loss;
+                                    background: Data.clips.alert ? Theme.loss : Data.clips.running ? Theme.teal : Data.clips.installed ? Theme.accent : Theme.loss;
                                 }
                             }
                             T { text: Data.clips.state; font-size: 13.5px; }
@@ -710,6 +710,7 @@ export component ClipsView inherits Rectangle {
 
 component FavRow inherits Rectangle {
     in property <FavItem> f;
+    in property <bool> compact;
     height: 52px;
     border-radius: 10px;
     background: p.hover ? Theme.panel2 : transparent;
@@ -742,7 +743,7 @@ component FavRow inherits Rectangle {
             T { text: root.f.title; font-weight: 600; font-size: 14px; }
             Small { text: root.f.sub; font-size: 12.5px; }
         }
-        VerticalLayout {
+        if !root.compact: VerticalLayout {
             alignment: center;
             horizontal-stretch: 0;
             LinkBtn {
@@ -1351,6 +1352,70 @@ export component HomeView inherits Rectangle {
                             for f[i] in Data.profile.perfs: VerticalLayout {
                                 if i < 4: PerfRow { f: f; }
                             }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                CardTitle { text: "Clips"; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 8px;
+                                        height: 8px;
+                                        border-radius: 4px;
+                                        background: Data.clips.alert ? Theme.loss : Data.clips.running ? Theme.teal : Data.clips.installed ? Theme.muted : Theme.loss;
+                                    }
+                                }
+                                LinkBtn {
+                                    label: "Tout voir";
+                                    clicked => { Act.act("go:clips"); }
+                                }
+                            }
+                            if Data.clips.loading: Skeleton { rows: 1; }
+                            if !Data.clips.loading && Data.clips.last != "": VerticalLayout {
+                                spacing: 2px;
+                                Small { text: Data.clips.session > 0 ? "Dernier clip, " + Data.clips.session + " depuis le lancement" : "Dernier clip"; font-size: 12px; }
+                                T { text: Data.clips.last; font-weight: 600; font-size: 14px; overflow: elide; }
+                            }
+                            if !Data.clips.loading: Small {
+                                text: Data.clips.state;
+                                font-size: 12.5px;
+                                wrap: word-wrap;
+                            }
+                            if !Data.clips.loading: HorizontalLayout {
+                                alignment: start;
+                                if Data.clips.installed: Ghost {
+                                    label: Data.clips.running ? "Ouvrir mes clips" : "Activer";
+                                    clicked => { Act.act("clip-open"); }
+                                }
+                                if !Data.clips.installed: Ghost {
+                                    label: "Découvrir Ethone Clip";
+                                    clicked => { Act.act("go:clips"); }
+                                }
+                            }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 4px;
+                            HorizontalLayout {
+                                CardTitle { text: "Favoris"; }
+                                LinkBtn {
+                                    label: "Tout voir";
+                                    clicked => { Act.act("go:favoris"); }
+                                }
+                            }
+                            if Data.home-favs.length == 0: Small {
+                                text: "Ajoute un champion, un build ou une partie avec l'étoile en haut à droite.";
+                                font-size: 12.5px;
+                                wrap: word-wrap;
+                            }
+                            for f in Data.home-favs: FavRow { f: f; compact: true; }
                         }
                     }
                 }
@@ -3371,7 +3436,7 @@ export component CollectionView inherits Rectangle {
                 fill: transparent;
             }
         }
-        property <length> pw: min(parent.width - 200px, (parent.height - 230px) / 0.5625);
+        property <length> pw: min(parent.width - 200px, (parent.height - (Data.coll.d-chromas.length == 0 ? 190px : Data.coll.d-chromas.length > 13 ? 288px : 236px)) / 0.5625);
         Rectangle {
             x: (parent.width - parent.pw) / 2;
             y: 60px;
@@ -3409,14 +3474,26 @@ export component CollectionView inherits Rectangle {
             x: (parent.width - parent.pw) / 2;
             y: 60px + parent.pw * 0.5625 + 22px;
             width: parent.pw;
-            height: 120px;
+            height: 60px;
             spacing: 32px;
             VerticalLayout {
                 spacing: 4px;
                 horizontal-stretch: 1;
                 alignment: start;
                 T { text: Data.coll.d.title; font-size: 22px; font-weight: 800; }
-                Small { text: Data.coll.wards ? Data.coll.d-text : Data.coll.d-champ + (Data.coll.d-line != "" ? ", " + Data.coll.d-line : ""); font-size: 13px; wrap: word-wrap; }
+                Small { text: Data.coll.wards ? Data.coll.d-text : Data.coll.d-champ + (Data.coll.d-line != "" ? ", " + Data.coll.d-line : "") + (Data.coll.d-chromas.length > 0 ? ", " + Data.coll.d-chromas.length + (Data.coll.d-chromas.length > 1 ? " chromas" : " chroma") : ""); font-size: 13px; wrap: word-wrap; }
+            }
+            if Data.coll.d-price != "": VerticalLayout {
+                spacing: 4px;
+                alignment: start;
+                Small { text: "Prix"; font-size: 12px; }
+                T { text: Data.coll.d-price; font-size: 14px; font-weight: 600; }
+            }
+            if Data.coll.d-release != "": VerticalLayout {
+                spacing: 4px;
+                alignment: start;
+                Small { text: "Sortie"; font-size: 12px; }
+                T { text: Data.coll.d-release; font-size: 14px; font-weight: 600; }
             }
             if Data.coll.d-rarity != "": VerticalLayout {
                 spacing: 4px;
@@ -3436,6 +3513,30 @@ export component CollectionView inherits Rectangle {
                 alignment: start;
                 Small { text: "Acheté"; font-size: 12px; }
                 T { text: Data.coll.d-bought; font-size: 14px; font-weight: 600; }
+            }
+        }
+        property <int> rows: Data.coll.d-chromas.length > 13 ? 2 : 1;
+        property <int> per: ceil(Data.coll.d-chromas.length / rows);
+        property <length> tile: min(46px, (pw - (per - 1) * 6px) / max(1, per));
+        for c[i] in Data.coll.d-chromas: Rectangle {
+            x: (parent.width - parent.pw) / 2 + mod(i, per) * (tile + 6px);
+            y: 60px + parent.pw * 0.5625 + 86px + floor(i / per) * (tile + 6px);
+            width: tile;
+            height: tile;
+            border-radius: 10px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: c.owned ? Theme.accent : Theme.line-soft;
+            accessible-role: image;
+            accessible-label: c.name + (c.owned ? ", possédé" : "");
+            Pic {
+                x: 3px;
+                y: 3px;
+                width: parent.width - 6px;
+                height: parent.height - 6px;
+                url: c.pic;
+                fit: contain;
+                dim: c.owned ? 1 : 0.7;
             }
         }
     }

@@ -629,6 +629,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     if own {
         let home = home_data(&played, games, &st.filter, wins);
         a.data().set_home(home);
+        crate::favs::home(a);
     }
     a.data().set_profile(data);
     crate::tabs::render(a);

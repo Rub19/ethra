@@ -9,11 +9,11 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 ## Cadre de l'app
 
 - [~] Barre latérale (reste Paramètres dépliables) : Accueil, Profil, Partie en direct (pastille quand une partie tourne), Collection, Méta, Matchups, Favoris, Clips, Overlays, Paramètres dépliables, compte en bas (avatar, Riot ID, rang).
-- [~] Onglets en haut comme un navigateur (fait : historique par onglet, +, fermer, Ctrl+T, Ctrl+W, Ctrl+Tab ; reste : épingler, ouvrir un lien dans un nouvel onglet) : champions, joueurs et clips s'ouvrent dans un onglet, précédent et suivant, bouton +, épingler et fermer.
+- [x] Onglets en haut comme un navigateur : historique par onglet, +, fermer, Ctrl+T, Ctrl+W, Ctrl+Tab. Clic droit sur un onglet : épinglé (petit, à gauche, ne se ferme plus par erreur), clic droit encore pour le détacher. Clic du milieu ou Ctrl + clic sur un champion ou un joueur : il s'ouvre dans un nouvel onglet en arrière-plan (parcours e2e/details.txt, 42 étapes). Reste : les clips dans un onglet.
 - [x] Recherche globale Ctrl+K : joueurs, champions, pages.
-- [~] Icônes d'en-tête (fait : favori, thème de Noël) : infos, Discord, X, signaler un bug, thème clair ou sombre.
+- [~] Icônes d'en-tête (fait : favori, thème de Noël, infos, Discord, X, signaler un bug ; en `KAIRO_READONLY` elles affichent un message). Reste : les adresses des liens (vides dans `main.rs`, `LINK_*`, à donner par Rub19), thème clair ou sombre.
 - [x] Thème de saison (Noël : neige, guirlande, poro jusqu'au 31 décembre), désactivable.
-- [ ] Mascotte dans les états vides (chez nous, une mascotte Kairo à nous, pas le poro d'Invade).
+- [x] Mascotte dans les états vides : petite braise Kairo dessinée en Path (`Mascot` dans `theme.slint`), affichée par `Empty`.
 
 ## Premier lancement
 
@@ -32,8 +32,8 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [~] Session du jour (ou dernière session) : V, D, LP gagnés, nombre de parties, temps.
 - [~] Performances : score Kairo sur 100 en jauge, V/D et % comparés à un rang et un rôle, courbes CS/min, KP, vision/min, KDA, or/min avec l'écart à la cible.
 - [~] Historique court avec score de partie en jauge et place (MVP, 4e…).
-- [ ] Carte Clips (dernier clip ou « Activer »).
-- [ ] Carte Favoris.
+- [x] Carte Clips : état d'Ethone Clip (lancé, fermé, absent), dernier clip et nombre de clips lus sur l'agent (`STATUS`), bouton « Ouvrir mes clips » ou « Activer ».
+- [x] Carte Favoris : les 5 premiers favoris (champions, joueurs épinglés, builds, matchups, parties).
 - [x] Carte Champions (3 plus joués, % et KDA).
 - Reste pour l'Accueil : temps de jeu et dernière session quand rien aujourd'hui, comparaison du score à un rang ou un rôle, KP dans les courbes (il faut le détail de chaque partie), score de chaque partie dans l'historique.
 
@@ -92,8 +92,8 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 
 ## Favoris, Collection, Clips
 
-- [~] Favoris : champion, build, matchup, partie (étoile dans l'en-tête, page Favoris avec joueurs épinglés). Reste : clip, et une carte Favoris sur l'Accueil.
-- [x] Collection : skins et balises lus dans le client (inventaire) et le catalogue CommunityDragon. Compte façon Invade (76 sur 1 971, skins « Classic » exclus), raretés, Possédés / Manquants / Tout, recherche, champion, gamme, rareté, groupes (année d'achat, rareté, champion, gamme, aucun), tri, 3 tailles, Récents, fiche agrandie avec flèches et clavier. Reste : prix, date de sortie et chromas dans la fiche, filtre Disponibilité des balises, onglet League Classic.
+- [~] Favoris : champion, build, matchup, partie (étoile dans l'en-tête, page Favoris avec joueurs épinglés, carte sur l'Accueil). Reste : clip.
+- [x] Collection : skins et balises lus dans le client (inventaire) et le catalogue CommunityDragon. Compte façon Invade (76 sur 1 971, skins « Classic » exclus), raretés, Possédés / Manquants / Tout, recherche, champion, gamme, rareté, groupes (année d'achat, rareté, champion, gamme, aucun), tri, 3 tailles, Récents, fiche agrandie avec flèches et clavier. Fiche : prix en RP et date de sortie (catalogue de la boutique du client, lu seulement), chromas de CommunityDragon (ceux possédés entourés). Vu avec un catalogue de test seulement. Reste : vérifier prix et date avec le vrai client, filtre Disponibilité des balises, onglet League Classic.
 - [x] Wrapped de l'année : voir la section Wrapped.
 - [x] Clips : page Clips qui renvoie vers Ethone Clip (installé, lancé, bouton pour l'ouvrir). L'enregistrement, les réglages, le lecteur et le partage sont dans Ethone Clip, complété pour faire tout ce que fait Invade.
 

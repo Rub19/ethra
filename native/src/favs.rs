@@ -57,6 +57,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         list.retain(|x| x.route != r);
         store::save(KEY, &list);
         render(a);
+        home(a);
     } else if let Some(id) = key.strip_prefix("unfav-c:") {
         crate::page_builds::toggle_fav(id.parse().unwrap_or(0));
         render(a);
@@ -90,10 +91,7 @@ fn item(icon: String, title: String, sub: String, route: String, remove: String)
     FavItem { icon: ss(icon), title: ss(title), sub: ss(sub), route: ss(route), remove: ss(remove) }
 }
 
-pub fn render(a: &mut App) {
-    if a.page() != "favoris" {
-        return;
-    }
+fn sections(a: &App) -> Vec<(&'static str, Vec<FavItem>)> {
     let favs = all();
     let mut sections = vec![];
     if let Some(d) = a.d.as_ref() {
@@ -114,6 +112,18 @@ pub fn render(a: &mut App) {
     for (kind, title) in [("build", "Builds"), ("matchup", "Matchups"), ("match", "Parties")] {
         sections.push((title, favs.iter().filter(|f| f.kind == kind).map(|f| item(f.icon.clone(), f.title.clone(), f.sub.clone(), f.route.clone(), format!("unfav:{}", f.route))).collect()));
     }
+    sections
+}
+
+pub fn home(a: &App) {
+    a.data().set_home_favs(ms(sections(a).into_iter().flat_map(|s| s.1).take(5).collect()));
+}
+
+pub fn render(a: &mut App) {
+    if a.page() != "favoris" {
+        return;
+    }
+    let sections = sections(a);
     let empty = sections.iter().all(|s| s.1.is_empty());
     a.data().set_favs(FavData { empty, sections: ms(sections.into_iter().filter(|s| !s.1.is_empty()).map(|(t, items)| FavSection { title: ss(t), items: ms(items) }).collect()) });
 }
