@@ -47,6 +47,7 @@ export struct SkillVariant { first: string, max: string, win: string, tone: int,
 export struct CounterCell { icon: string, win: string, good: bool, name: string, route: string }
 export struct JungleStep { n: string, name: string, note: string, x: float, y: float, crab: bool }
 export struct JungleData { show: bool, teams: [Opt], starts: [Opt], map: string, path: string, steps: [JungleStep], text: string }
+export struct Ability { icon: string, key: string, name: string, meta: string, text: string }
 export struct BuildsData {
     loading: bool, none: bool, compact: bool, champ: string, name: string, tags: string, splash: string, has-stats: bool, tier: string, tier-tone: int, stats: [Stat], route: string,
     sources: [Opt], modes: [Opt], roles: [Opt], ranks: [Opt], msg: string, can-apply: bool,
@@ -54,6 +55,7 @@ export struct BuildsData {
     spells: [string], spell-chips: [Chip], opts: [IOptRow], plain: [ItemsPlain], riot-note: bool,
     has-skills: bool, max-line: string, variants: [SkillVariant], skills: [SkillRow], levels: [string], jungle: JungleData,
     has-counters: bool, weak: [CounterCell], strong: [CounterCell],
+    ctabs: [Opt], ctab: string, cloading: bool, cempty: string, cnote: string, cols: [Col], rows: [TRow], region-opts: [Opt], abilities: [Ability], base-stats: [Stat], tips: [string],
 }
 export struct PlayerCard { party-color: color, art: string, tags: [string], rank: string, rank-color: color, record: string, name: string, sub: string, wr: string, wr-tone: int, champ-line: string, route: string, me: bool }
 export struct DmgBar { label: string, ad: float, ap: float, ad-text: string, ap-text: string, show: bool }

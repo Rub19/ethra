@@ -78,10 +78,10 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [~] En-tête : illustration, tier, rang par rôle, victoire, sélection, bannissement, parties, rôle, rang, favori.
 - [~] Build : le plus joué ou patch précédent, runes, sorts, ordre des compétences, départ, bottes, core, 4e objet, « Utiliser à la prochaine partie », Personnaliser.
 - [~] Fort contre, Faible contre, Meilleurs avec.
-- [ ] Mes builds : nouveau build, importer un lien.
-- [ ] One-tricks du champion.
-- [ ] Compétences : sorts avec délais, coûts, portées, stats de base par niveau, conseils.
-- [ ] ARAM : build et optimisations ARAM.
+- [x] Mes builds : tes runes, sorts et objets sur ce champion, tirés de tes parties gardées, avec parties, victoire et KDA de chaque build. Reste : nouveau build, importer un lien.
+- [x] One-tricks du champion : classement OP.GG par région (EUW, EUNE, NA, KR, BR).
+- [x] Compétences : passif et sorts avec délais, coûts, portées et description, stats de base par niveau, ordre de montée conseillé, conseils (Data Dragon).
+- [x] ARAM : build ARAM OP.GG et augments de l'ARAM du chaos (scores de performance et de popularité).
 
 ## Matchups
 
