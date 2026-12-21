@@ -483,6 +483,7 @@ component TTrait {
                     width: 18px;
                     height: 18px;
                     fit: ImageFit.contain;
+                    tint: Theme.light ? Theme.text : transparent;
                 }
             }
             Num { text: root.t.n; font-size: 12.5px; }
@@ -631,7 +632,7 @@ component TftGameLine inherits Rectangle {
                         alignment: start;
                         for u in root.g.units: VerticalLayout {
                             width: 36px;
-                            Stars { height: 11px; count: u.stars.character-count; size: 8px; color: #ffcf5c; }
+                            Stars { height: 11px; count: u.stars.character-count; size: 8px; color: Theme.legible(#ffcf5c); }
                             Rectangle {
                                 width: 34px;
                                 height: 34px;

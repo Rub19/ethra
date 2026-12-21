@@ -1345,7 +1345,7 @@ component Welcome inherits Rectangle {
                 text: Data.welcome.rank;
                 font-size: 26px;
                 font-weight: 800;
-                color: Data.welcome.color;
+                color: Data.welcome.color.alpha == 0 ? Theme.on-dark : Data.welcome.color;
                 vertical-alignment: center;
             }
             if Data.welcome.lp != "": Text {

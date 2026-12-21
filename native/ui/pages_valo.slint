@@ -139,7 +139,7 @@ export component VLine inherits Rectangle {
                         Small { text: root.r.when; font-size: 14px; }
                         Small { text: root.r.duration; font-size: 14px; }
                         if root.r.mvp != "": VerticalLayout { alignment: center; Em { text: root.r.mvp; } }
-                        if root.r.multi != "": VerticalLayout { alignment: center; Em { text: root.r.multi; fg: #f6c867; } }
+                        if root.r.multi != "": VerticalLayout { alignment: center; Em { text: root.r.multi; fg: Theme.legible(#f6c867); } }
                         if root.r.rr != "": VerticalLayout { alignment: center; Em { text: root.r.rr; fg: root.r.rr-up ? Theme.teal : Theme.loss; } }
                         if root.r.promo != "": VerticalLayout { alignment: center; Em { text: root.r.promo; fg: root.r.promo-up ? Theme.teal : Theme.loss; } }
                     }
@@ -280,7 +280,7 @@ export component VProfileView inherits Rectangle {
                                 fit: ImageFit.contain;
                             }
                         }
-                        Num { text: Data.vprofile.rank-name; font-size: 20px; color: Data.vprofile.rank-color; horizontal-alignment: center; }
+                        Num { text: Data.vprofile.rank-name; font-size: 20px; color: Theme.legible(Data.vprofile.rank-color); horizontal-alignment: center; }
                         Small { text: Data.vprofile.rank-rr; horizontal-alignment: center; }
                     }
                 }
@@ -684,7 +684,7 @@ component VLiveRowView inherits Rectangle {
                 }
                 if root.p.loaded: VerticalLayout {
                     alignment: center;
-                    Num { text: root.p.rank; font-size: 14.5px; color: root.p.rank-color; }
+                    Num { text: root.p.rank; font-size: 14.5px; color: Theme.legible(root.p.rank-color); }
                     Small { text: root.p.peak; }
                 }
             }

@@ -323,11 +323,7 @@ pub fn rank_label(q: Option<&Queue>) -> String {
 }
 
 pub fn plain_color() -> slint::Color {
-    if crate::store::settings().theme == "light" {
-        slint::Color::from_rgb_u8(0x1d, 0x18, 0x20)
-    } else {
-        slint::Color::from_rgb_u8(0xee, 0xf0, 0xf7)
-    }
+    slint::Color::from_argb_encoded(0)
 }
 
 pub fn tier_color(t: &str) -> slint::Color {

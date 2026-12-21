@@ -285,7 +285,7 @@ export component ProfilePage inherits Rectangle {
                     width: parent.width * 0.7;
                 }
                 Rectangle {
-                    background: @linear-gradient(90deg, Theme.bg 22%, Theme.bg.with-alpha(0.800) 55%, Theme.bg.with-alpha(0.333) 100%);
+                    background: @linear-gradient(90deg, Theme.bg 31%, Theme.bg.with-alpha(0.800) 55%, Theme.bg.with-alpha(0.333) 100%);
                 }
                 HorizontalLayout {
                     padding-left: 28px;
@@ -399,17 +399,17 @@ export component ProfilePage inherits Rectangle {
                         }
                     }
                     Select {
-                        width: 180px;
+                        width: Data.profile.pin-label != "" ? 135px : 155px;
                         label: Data.profile.queue-label;
                         options: Data.profile.queue-opts;
                     }
                     Select {
-                        width: 180px;
+                        width: Data.profile.pin-label != "" ? 170px : 182px;
                         label: Data.profile.champ-label;
                         options: Data.profile.champ-opts;
                     }
                     Select {
-                        width: 150px;
+                        width: Data.profile.pin-label != "" ? 125px : 140px;
                         label: Data.profile.period-label;
                         options: Data.profile.periods;
                     }
@@ -1238,7 +1238,7 @@ export component HomeView inherits Rectangle {
                                         text: Data.profile.ranks[0].value;
                                         font-size: 28px;
                                         font-weight: 800;
-                                        color: Data.profile.ranks[0].has ? Data.profile.ranks[0].color : Theme.text;
+                                        color: Data.profile.ranks[0].has ? Theme.legible(Data.profile.ranks[0].color) : Theme.text;
                                     }
                                     Small { text: Data.profile.ranks[0].sub; }
                                 }
@@ -1763,7 +1763,7 @@ export component MatchPageView inherits Rectangle {
             }
             Reveal {
                 index: 2;
-                min-height: 136px;
+                min-height: 176px;
                 Card {
                     HorizontalLayout {
                         padding: 16px;
@@ -1797,7 +1797,7 @@ export component MatchPageView inherits Rectangle {
                                         text: x.grade;
                                         font-size: 12px;
                                         font-weight: 600;
-                                        color: x.color;
+                                        color: Theme.legible(x.color);
                                     }
                                 }
                             }
@@ -2686,11 +2686,11 @@ component PCard inherits Rectangle {
         border-radius: 12px;
         border-width: root.c.me ? 2px : 1px;
         border-color: root.c.me || pp.hover ? Theme.accent : Theme.line;
-        background: Theme.panel;
+        background: #1a1720;
         clip: true;
         animate border-color { duration: Motion.fast; }
         Pic { url: root.c.art; }
-        Rectangle { background: @linear-gradient(180deg, Theme.side 0%, Theme.side.with-alpha(0.667) 45%, Theme.side.with-alpha(0.933) 100%); }
+        Rectangle { background: @linear-gradient(180deg, #0a090d 0%, #0a090daa 45%, #0a090dee 100%); }
         if root.c.party-color.alpha > 0: Rectangle {
             x: 0px;
             y: 0px;
@@ -2717,23 +2717,24 @@ component PCard inherits Rectangle {
                     text: root.c.rank;
                     font-size: 15px;
                     font-weight: 700;
-                    color: root.c.rank-color;
+                    color: root.c.rank-color.alpha == 0 ? Theme.on-dark : root.c.rank-color;
                     horizontal-alignment: center;
                 }
-                if root.c.record != "": Small { text: root.c.record; horizontal-alignment: center; }
+                if root.c.record != "": Small { color: #b5adba; text: root.c.record; horizontal-alignment: center; }
             }
             Rectangle { vertical-stretch: 1; }
             VerticalLayout {
                 spacing: 2px;
-                T { text: root.c.name; font-weight: 700; horizontal-alignment: center; }
-                Small { text: root.c.sub; horizontal-alignment: center; }
+                T { color: Theme.on-dark; text: root.c.name; font-weight: 700; horizontal-alignment: center; }
+                Small { color: #b5adba; text: root.c.sub; horizontal-alignment: center; }
                 if root.c.wr != "": Text {
                     text: root.c.wr;
                     font-size: 11px;
-                    color: Theme.tone(root.c.wr-tone);
+                    color: root.c.wr-tone == 1 ? #5fd4a8 : root.c.wr-tone == 2 ? #ff5470 : #b5adba;
                     horizontal-alignment: center;
                 }
                 if root.c.champ-line != "": Small {
+                    color: #b5adba;
                     text: root.c.champ-line;
                     font-size: 11px;
                     horizontal-alignment: center;
@@ -2758,14 +2759,14 @@ component DmgView {
                 width: parent.width * root.b.ad;
                 background: #ff547033;
                 animate width { duration: Motion.slow; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                Text { text: root.b.ad-text; color: #ff7d8d; font-weight: 700; font-size: 13px; }
+                Text { text: root.b.ad-text; color: Theme.legible(#ff7d8d); font-weight: 700; font-size: 13px; }
             }
             Rectangle {
                 x: parent.width * root.b.ad;
                 width: parent.width * root.b.ap;
                 background: #4c6fff33;
                 animate x, width { duration: Motion.slow; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                Text { text: root.b.ap-text; color: #8fa6ff; font-weight: 700; font-size: 13px; }
+                Text { text: root.b.ap-text; color: Theme.legible(#8fa6ff); font-weight: 700; font-size: 13px; }
             }
         }
     }

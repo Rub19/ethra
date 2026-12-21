@@ -484,7 +484,7 @@ fn parse_iso_date(s: &str) -> Option<i64> {
 }
 
 pub fn deck_view(k: &Value, t: &TftData) -> TftDeckV {
-    let s = &k["stat"]["deck"];
+    let s = &k["stat"]["label"];
     let f = |x: &str| s[x].as_f64().unwrap_or(0.0);
     let mut units: Vec<&Value> = k["units"].as_array().map(|l| l.iter().collect()).unwrap_or_default();
     units.sort_by_key(|u| t.units.get(u["key"].as_str().unwrap_or_default()).map(|x| x.cost).unwrap_or(0));
@@ -495,7 +495,7 @@ pub fn deck_view(k: &Value, t: &TftData) -> TftDeckV {
             let info = t.units.get(key);
             TftUnitV {
                 icon: ss(info.map(|x| x.icon.clone()).unwrap_or_default()),
-                name: ss(info.map(|x| x.name.clone()).unwrap_or_else(|| key.replace("DA_", "").replace("18", ""))),
+                name: ss(info.map(|x| x.name.clone()).unwrap_or_else(|| key.replace("DA_", "").trim_end_matches(|c: char| c.is_ascii_digit()).to_string())),
                 stars: ss("★".repeat(u["tier"].as_i64().unwrap_or(1).max(1) as usize)),
                 color: tft_color(info.map(|x| x.cost).unwrap_or(0)),
                 core: u["isCore"] == true,
@@ -503,14 +503,13 @@ pub fn deck_view(k: &Value, t: &TftData) -> TftDeckV {
             }
         })
         .collect();
-    let mut traits: Vec<&Value> = k["traits"].as_array().map(|l| l.iter().filter(|x| x["style"].as_i64().unwrap_or(0) > 0).collect()).unwrap_or_default();
-    traits.sort_by_key(|x| (std::cmp::Reverse(x["style"].as_i64().unwrap_or(0)), std::cmp::Reverse(x["numUnits"].as_i64().unwrap_or(0))));
+    let mut traits: Vec<(&str, i64)> = k["traits"].as_object().map(|l| l.iter().map(|(key, n)| (key.as_str(), n.as_i64().unwrap_or(0))).filter(|x| x.1 > 0).collect()).unwrap_or_default();
+    traits.sort_by_key(|x| std::cmp::Reverse(x.1));
     let tv: Vec<TftTraitV> = traits
         .iter()
-        .map(|x| {
-            let key = x["key"].as_str().unwrap_or_default();
+        .map(|&(key, n)| {
             let info = t.traits.get(key);
-            TftTraitV { icon: ss(info.map(|i| i.icon.clone()).unwrap_or_default()), n: ss(x["numUnits"].as_i64().unwrap_or(0).to_string()), name: ss(info.map(|i| i.name.clone()).unwrap_or_else(|| key.to_string())), style: x["style"].as_i64().unwrap_or(0) as i32 }
+            TftTraitV { icon: ss(info.map(|i| i.icon.clone()).unwrap_or_default()), n: ss(n.to_string()), name: ss(info.map(|i| i.name.clone()).unwrap_or_else(|| key.to_string())), style: 0 }
         })
         .collect();
     let badge = |key: &str| k["badge"].as_array().into_iter().flatten().find(|b| b["key"] == key).and_then(|b| b["value"].as_i64()).unwrap_or(0);
@@ -545,7 +544,7 @@ fn render_decks(a: &mut App) {
         loading: false,
         error: ss(""),
         sub: ss(format!("Set {}", t.set)),
-        text: ss(format!("Les meilleures compositions du moment d'après OP.GG, sur {} parties classées{date}. Les unités encadrées sont les carrys à équiper en priorité.", fr(r.games))),
+        text: ss(format!("Les meilleures compositions du moment d'après OP.GG, sur {} compositions jouées en classé{date}. Les unités encadrées sont les carrys à équiper en priorité.", fr(r.games))),
         decks: ms(r.decks.iter().map(|k| deck_view(k, &t)).collect()),
     });
 }
@@ -999,6 +998,7 @@ fn run_script(dir: String, steps: Vec<String>, i: usize) {
 mod tests {
     use super::*;
     use serde_json::json;
+    use slint::Model;
 
     #[test]
     fn avatars_catalog_loads() {
@@ -1019,10 +1019,12 @@ mod tests {
     #[test]
     fn deck() {
         let t = TftData::default();
-        let k = json!({"name": {"fr_FR": "Deck"}, "stat": {"opTier": "S", "deck": {"avgPlacement": 3.5, "top4Rate": 0.6, "winRate": 0.2, "pickRate": 0.1}}, "units": [{"key": "A", "tier": 2, "items": [], "isCore": true}], "traits": [{"key": "T", "style": 1, "numUnits": 3}, {"key": "Z", "style": 0, "numUnits": 1}], "badge": [{"key": "difficulty", "value": 3}]});
+        let k = json!({"name": {"fr_FR": "Deck"}, "stat": {"opTier": "S", "label": {"avgPlacement": 3.5, "top4Rate": 0.6, "winRate": 0.2, "pickRate": 0.1}}, "units": [{"key": "A", "tier": 2, "items": [], "isCore": true}], "traits": {"T": 3, "Z": 0}, "badge": [{"key": "difficulty", "value": 3}]});
         let v = deck_view(&k, &t);
         assert_eq!(v.tier_tone, 2);
         assert_eq!(v.name.as_str(), "Deck");
+        assert_eq!(v.stats.row_data(0).unwrap().value.as_str(), "3.50");
+        assert_eq!(v.traits.row_data(0).unwrap().row_count(), 1);
     }
 
     #[test]
