@@ -41,8 +41,8 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 
 - [~] En-tête : icône, Riot ID, copier, Mettre à jour, Mon profil, Partager le profil.
 - [~] Onglet Parties : filtres (Tout, Solo/Duo, Normale, Autre, par rôle), tous les champions, tri par date, regroupement par jour avec bilan du jour.
-- [ ] Onglet Champions : 3 grandes cartes avec illustration, tableau (parties, % avec barre, KDA, CS/min, dégâts/min, temps de jeu).
-- [ ] Onglet À joué avec : avec les amis contre seul, cartes d'amis (illustration, duo, %, écart de score, champions).
+- [~] Onglet Champions : tableau par champion (parties, victoire, KDA, CS/min, dégâts, LP gagnés) trié au clic sur les colonnes. Reste : 3 grandes cartes avec illustration, barre de %, temps de jeu.
+- [~] Onglet À joué avec : joueurs croisés au moins deux fois dans les parties gardées, parties ensemble, victoire, allié ou adversaire, clic vers leur profil. Reste : avec les amis contre seul, cartes d'amis (illustration, écart de score, champions).
 - [~] Colonne de droite : rang Solo/Duo et Flex, rôles favoris, champions récents ou maîtrise, rôles en barres, coéquipiers récents.
 
 ## Détail d'une partie

@@ -577,7 +577,7 @@ export component ProfilePage inherits Rectangle {
                             avail: Theme.win-w - 372px;
                         }
                     }
-                    if !Data.profile.games-loading && Data.profile.empty-title == "" && Data.profile.sub == "pool": Table {
+                    if !Data.profile.games-loading && Data.profile.empty-title == "" && (Data.profile.sub == "pool" || Data.profile.sub == "mates"): Table {
                         cols: Data.profile.pool-cols;
                         rows: Data.profile.pool-rows;
                         row-height: 48px;
