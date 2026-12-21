@@ -71,9 +71,9 @@ pub fn avatar_or(fallback: &str) -> String {
 
 pub fn render_games(a: &App) {
     let list = [
-        ("lol", "League of Legends", "Profil, builds, tier list, overlays", "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/Jinx_0.jpg"),
-        ("valo", "VALORANT", "Profil, matchs, rangs en direct", "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/fullportrait.png"),
-        ("tft", "Teamfight Tactics", "Decks méta du set en cours", "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/Teemo_0.jpg"),
+        ("lol", "League of Legends", "Profil, builds, tier list, overlays", "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/characters/yone/skins/base/images/yone_splash_centered_0.jpg"),
+        ("valo", "VALORANT", "Profil, matchs, rangs en direct", "https://media.valorant-api.com/playercards/3432dc3d-47da-4675-67ae-53adb1fdad5e/largeart.png"),
+        ("tft", "Teamfight Tactics", "Decks méta du set en cours", "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/characters/tristana/skins/skin33/images/tristana_splash_centered_33.jpg"),
     ];
     let d = a.data();
     d.set_games(ms(list.iter().map(|(k, n, s, u)| GameCard { key: ss(k), name: ss(n), sub: ss(s), art: ss(u), on: a.game == *k }).collect::<Vec<_>>()));

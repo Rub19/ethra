@@ -21,6 +21,7 @@ export global Act {
 export global Motion {
     in property <bool> reduced;
     in property <bool> keyboard;
+    in property <bool> awake: true;
     out property <bool> still: reduced || keyboard;
     out property <duration> xfast: still ? 0ms : 120ms;
     out property <duration> fast: still ? 0ms : 160ms;
@@ -32,6 +33,7 @@ export global Motion {
 export global Theme {
     in property <string> game: "lol";
     in-out property <length> win-w: 1360px;
+    in-out property <length> win-h: 860px;
     in property <bool> light;
     out property <color> bg: light ? #f6f1ec : #0d0c10;
     out property <color> side: light ? #ede5de : #0a090d;
@@ -175,15 +177,21 @@ export component Pic inherits Rectangle {
     in property <color> back: transparent;
     in property <float> dim: 1;
     in property <color> tint: transparent;
+    in property <bool> crop-top;
+    property <bool> small: root.radius > 0px && root.fit == ImageFit.cover && root.width > 0px && root.width <= 96px && root.height > 0px && root.height <= 96px;
+    property <string> source: root.small && root.url != "" ? "r:" + round(root.width / 1px) + ":" + round(root.height / 1px) + ":" + round(root.radius / 1px) + ":" + root.url : root.url;
     Rectangle {
         background: root.back;
         border-radius: root.radius;
-        clip: root.radius > 0px;
+        clip: root.radius > 0px && !root.small;
         im := Image {
+            preferred-width: 0px;
+            preferred-height: 0px;
             width: 100%;
             height: 100%;
-            source: root.url == "" ? @image-url("") : Api.img(root.url, Api.rev);
+            source: root.source == "" ? @image-url("") : Api.img(root.source, Api.rev);
             image-fit: root.fit;
+            vertical-alignment: root.crop-top ? ImageVerticalAlignment.top : ImageVerticalAlignment.center;
             colorize: root.tint;
             opacity: self.source.width > 0 ? root.dim : 0;
             animate opacity { duration: Motion.fast; easing: ease-out; }
@@ -923,7 +931,6 @@ export component Table inherits Rectangle {
         border-width: root.framed ? 1px : 0px;
         border-color: Theme.line-soft;
         border-radius: root.framed ? 16px : 0px;
-        clip: root.framed;
         VerticalLayout {
             if root.cols.length > 0: HorizontalLayout {
                 height: 40px;
@@ -957,7 +964,9 @@ export component Table inherits Rectangle {
                 }
             }
             for r[ri] in root.rows: Rectangle {
+                property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
                 height: r.header ? 40px : root.row-height;
+                border-radius: root.framed && ri == root.rows.length - 1 ? 16px : 0px;
                 background: r.me ? Theme.accent.transparentize(0.92) : rp.hover && r.route != "" ? Theme.panel2 : transparent;
                 animate background { duration: Motion.xfast; }
                 Rectangle {
@@ -966,10 +975,11 @@ export component Table inherits Rectangle {
                     background: Theme.line-soft;
                 }
                 rp := Press {
+                    ring-radius: 0px;
                     enabled: r.route != "";
                     clicked => { Act.act("go:" + r.route); }
                 }
-                HorizontalLayout {
+                if near: HorizontalLayout {
                     padding-left: 6px;
                     padding-right: 6px;
                     for c[i] in r.cells: CellView {

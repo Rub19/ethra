@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use tokio::sync::Semaphore;
 
 const MAX_DIM: u32 = 1280;
-const MAX_BYTES: usize = 220 * 1024 * 1024;
+const MAX_BYTES: usize = 96 * 1024 * 1024;
 const MAX_AGE_DAYS: u64 = 30;
 
 enum Decoded {
@@ -70,7 +70,34 @@ fn grayscale(b: &SharedPixelBuffer<Rgba8Pixel>) -> SharedPixelBuffer<Rgba8Pixel>
     out
 }
 
-async fn fetch(full: String) -> Option<Decoded> {
+fn parse_round(url: &str) -> Option<([u32; 3], &str)> {
+    let mut it = url.strip_prefix("r:")?.splitn(4, ':');
+    let mut n = || it.next()?.parse::<u32>().ok().filter(|x| (1..=96).contains(x));
+    let dims = [n()?, n()?, n()?];
+    Some((dims, it.next()?))
+}
+
+fn rounded(bytes: &[u8], [w, h, r]: [u32; 3]) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let im = image::load_from_memory(bytes).ok()?;
+    let k = 2;
+    let mut out = im.resize_to_fill(w * k, h * k, image::imageops::FilterType::Triangle).to_rgba8();
+    let (fw, fh) = (out.width() as f32, out.height() as f32);
+    let rad = ((r * k) as f32).min(fw / 2.0).min(fh / 2.0);
+    for (x, y, p) in out.enumerate_pixels_mut() {
+        let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+        let dx = (rad - cx).max(cx - (fw - rad)).max(0.0);
+        let dy = (rad - cy).max(cy - (fh - rad)).max(0.0);
+        let cover = (rad - (dx * dx + dy * dy).sqrt() + 0.5).clamp(0.0, 1.0);
+        p.0[3] = (p.0[3] as f32 * cover) as u8;
+    }
+    Some(SharedPixelBuffer::clone_from_slice(out.as_raw(), out.width(), out.height()))
+}
+
+async fn fetch(asked: String) -> Option<Decoded> {
+    let (dims, full) = match parse_round(&asked) {
+        Some((d, u)) => (Some(d), u.to_string()),
+        None => (None, asked),
+    };
     static GATE: OnceLock<Semaphore> = OnceLock::new();
     let _permit = GATE.get_or_init(|| Semaphore::new(8)).acquire().await.ok()?;
     let (gray, url) = match full.strip_prefix("gray:") {
@@ -102,7 +129,7 @@ async fn fetch(full: String) -> Option<Decoded> {
     if looks_svg(&bytes) {
         return Some(Decoded::Svg(bytes));
     }
-    tokio::task::spawn_blocking(move || decode_bytes(&bytes).map(|b| Decoded::Rgba(if gray { grayscale(&b) } else { b }))).await.ok().flatten()
+    tokio::task::spawn_blocking(move || dims.map_or_else(|| decode_bytes(&bytes), |d| rounded(&bytes, d)).map(|b| Decoded::Rgba(if gray { grayscale(&b) } else { b }))).await.ok().flatten()
 }
 
 pub fn img(url: &str) -> Image {
@@ -177,5 +204,16 @@ mod tests {
         image::RgbaImage::new(3, 2).write_to(&mut out, image::ImageFormat::Png).unwrap();
         let b = decode_bytes(out.get_ref()).unwrap();
         assert_eq!((b.width(), b.height()), (3, 2));
+    }
+
+    #[test]
+    fn rounds_corners() {
+        assert_eq!(parse_round("r:32:32:8:https://a/b.png").unwrap(), ([32, 32, 8], "https://a/b.png"));
+        assert!(parse_round("https://a/b.png").is_none());
+        let mut out = std::io::Cursor::new(vec![]);
+        image::RgbaImage::from_pixel(50, 40, image::Rgba([9, 9, 9, 255])).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        let b = rounded(out.get_ref(), [32, 32, 8]).unwrap();
+        assert_eq!((b.width(), b.height()), (64, 64));
+        assert_eq!((b.as_slice()[0].a, b.as_slice()[32 * 64 + 32].a, b.as_slice()[32].a), (0, 255, 255));
     }
 }

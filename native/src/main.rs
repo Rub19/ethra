@@ -9,6 +9,8 @@ mod meta_tabs;
 mod match_tabs;
 mod ov_extra;
 #[cfg(feature = "e2e")]
+mod bench;
+#[cfg(feature = "e2e")]
 mod e2e;
 mod favs;
 mod tabs;
@@ -739,6 +741,9 @@ fn main() {
                         with_app(|a| apply_look(&a.ui));
                     });
                 }
+                WindowEvent::Focused(f) => {
+                    with_app(|a| a.ui.global::<Motion>().set_awake(*f));
+                }
                 WindowEvent::Resized(_) => {
                     with_app(|a| {
                         let m = a.ui.window().is_maximized();
@@ -760,6 +765,8 @@ fn main() {
         ui.window().set_position(slint::PhysicalPosition::new(-20000, -20000));
     }
     ui.show().unwrap();
+    #[cfg(feature = "e2e")]
+    bench::start(&ui);
     #[cfg(feature = "e2e")]
     e2e::start(&ui, "KAIRO", std::rc::Rc::new(|ui: &AppWindow, name: &str| {
         if let (Ok(dir), Ok(shot)) = (std::env::var("KAIRO_E2E_SNAP"), ui.window().take_snapshot()) {

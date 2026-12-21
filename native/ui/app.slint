@@ -548,9 +548,9 @@ component GameMenu inherits Rectangle {
                     animate transform-scale { duration: Motion.xfast; }
                     Pic {
                         url: g.art;
-                        back: g.key == "valo" ? #3a1a24 : transparent;
+                        crop-top: true;
                     }
-                    Rectangle { background: @linear-gradient(180deg, #00000000 38%, #080a12eb 88%); }
+                    Rectangle { background: @linear-gradient(180deg, #00000000 42%, #080a12f2 86%); }
                     cp := Press {
                         ring-radius: 12px;
                         clicked => { Act.act("game:" + g.key); }
@@ -1220,7 +1220,13 @@ export component ShareWindow inherits Window {
 }
 
 component Snow inherits Rectangle {
-    property <float> t: Motion.reduced ? 0 : animation-tick() / 1ms;
+    property <float> t;
+    Timer {
+        interval: 40ms;
+        running: !Motion.reduced && Motion.awake;
+        triggered => { root.t += 40; }
+    }
+    clip: true;
     for i in 34: Rectangle {
         property <float> speed: 0.012 + mod(i * 7, 5) * 0.004;
         property <float> fy: mod(root.t * speed + i * 211, 1000) / 1000;
@@ -1230,14 +1236,18 @@ component Snow inherits Rectangle {
         width: size;
         height: size;
         border-radius: size / 2;
-        background: #ffffff;
-        opacity: (0.18 + mod(i * 5, 4) * 0.08) * min(1, (1 - fy) * 4);
+        background: #ffffff.with-alpha((0.18 + mod(i * 5, 4) * 0.08) * min(1, (1 - fy) * 4));
     }
 }
 
 component Garland inherits Rectangle {
-    property <float> t: Motion.reduced ? 0 : animation-tick() / 1ms;
+    property <int> beat;
     property <int> n: ceil(root.width / 96px);
+    Timer {
+        interval: 900ms;
+        running: !Motion.reduced && Motion.awake;
+        triggered => { root.beat = mod(root.beat + 1, 4); }
+    }
     for i in root.n: Rectangle {
         x: i * 96px;
         y: 0px;
@@ -1257,16 +1267,20 @@ component Garland inherits Rectangle {
         }
         for b[j] in [{ px: 24px, py: 6.5px }, { px: 48px, py: 8px }, { px: 72px, py: 6.5px }]: Rectangle {
             property <int> k: i * 3 + j;
+            property <bool> lit: mod(k + root.beat, 4) != 0;
             property <color> c: mod(k, 4) == 0 ? #ff5a5a : mod(k, 4) == 1 ? #ffd36b : mod(k, 4) == 2 ? #6bd6ff : #8dff8a;
-            x: b.px - 3px;
-            y: b.py;
-            width: 6px;
-            height: 8px;
-            border-radius: 3px;
-            background: c;
-            opacity: 0.55 + 0.45 * abs(sin(root.t * 0.09deg + k * 67deg));
-            drop-shadow-blur: 6px;
-            drop-shadow-color: c.transparentize(0.3);
+            x: b.px - 6px;
+            y: b.py - 3px;
+            width: 12px;
+            height: 14px;
+            border-radius: 6px;
+            background: c.with-alpha(lit ? 0.22 : 0);
+            Rectangle {
+                width: 6px;
+                height: 8px;
+                border-radius: 3px;
+                background: c.with-alpha(lit ? 1 : 0.55);
+            }
         }
     }
 }
@@ -1407,7 +1421,11 @@ export component AppWindow inherits Window {
     public function restore-focus() {
         root-scope.focus();
     }
-    init => { Theme.win-w = root.width - root.sw - 10px; }
+    init => {
+        Theme.win-w = root.width - root.sw - 10px;
+        Theme.win-h = root.height;
+    }
+    changed height => { Theme.win-h = root.height; }
     changed width => { Theme.win-w = root.width - root.sw - 10px; }
     root-scope := FocusScope {
         capture-key-pressed(e) => {
@@ -1502,10 +1520,12 @@ export component AppWindow inherits Window {
                 if Data.view == "t-profil": TftProfileView { width: 100%; height: 100%; }
                 if Data.view == "t-decks": TftDecksView { width: 100%; height: 100%; }
             }
-            if Data.xmas: Snow {
-                width: 100%;
-                height: 100%;
-            }
+        }
+        if Data.xmas: Snow {
+            x: root.sw;
+            y: 60px;
+            width: root.width - root.sw - 10px;
+            height: root.height - 70px;
         }
         if Data.xmas: Garland {
             x: root.sw + 14px;
@@ -1538,8 +1558,8 @@ export component AppWindow inherits Window {
         gm := GameMenu {
             x: root.sw + 4px;
             y: 52px;
-            width: 620px;
-            height: 346px;
+            width: 630px;
+            height: 336px;
             open: root.gmenu;
         }
         SearchResults {

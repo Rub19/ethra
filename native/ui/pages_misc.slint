@@ -587,7 +587,8 @@ export component TftDecksView inherits Rectangle {
                 y: floor(i / grid.cols) * (grid.ch + 16px);
                 width: grid.cw;
                 height: grid.ch;
-                DeckCard { k: k; }
+                property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
+                if near: DeckCard { k: k; }
             }
         }
     }

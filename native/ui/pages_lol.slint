@@ -2006,10 +2006,11 @@ export component ChampionsView inherits Rectangle {
                     y: floor(i / gw.cols) * 110px;
                     width: gw.cw;
                     height: 104px;
+                    property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
                     gp := Press {
                         clicked => { Act.act("go:" + c.route); }
                     }
-                    VerticalLayout {
+                    if near: VerticalLayout {
                         spacing: 4px;
                         HorizontalLayout {
                             alignment: center;
@@ -3677,14 +3678,17 @@ component CollGrid inherits Rectangle {
     property <length> cw: (self.width - (cols - 1) * 14px) / cols;
     property <length> ph: root.wards ? root.cw * 0.9 : root.cw * 1.45;
     height: ceil(root.items.length / cols) * (root.ph + 62px);
-    for c[i] in root.items: CollTile {
+    for c[i] in root.items: Rectangle {
         x: mod(i, root.cols) * (root.cw + 14px);
         y: floor(i / root.cols) * (root.ph + 62px);
         width: root.cw;
         height: root.ph + 48px;
-        c: c;
-        wards: root.wards;
-        pic-h: root.ph;
+        property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
+        if near: CollTile {
+            c: c;
+            wards: root.wards;
+            pic-h: root.ph;
+        }
     }
 }
 
