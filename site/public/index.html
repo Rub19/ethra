@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kairo, stats et builds League of Legends</title>
+<meta name="description" content="Cherche un joueur, trouve ton build, suis le patch et l'esport. Kairo, gratuit et sans compte.">
+<meta name="theme-color" content="#0d0c10">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/stats.css">
+<script>if (localStorage.theme === "clair") document.documentElement.dataset.theme = "clair"</script>
+</head>
+<body class="stats">
+<a class="skip" href="#vue">Aller au contenu</a>
+<header class="bar">
+  <a class="brand" href="/"><img src="/logo.svg" width="32" height="32" alt="">Kairo</a>
+  <nav aria-label="Pages">
+    <a href="/tier-list">Tier list</a>
+    <a href="/duos">Duos</a>
+    <a href="/pros">Classements</a>
+    <a href="/esport">Esport</a>
+    <a href="/multi">Multi-recherche</a>
+    <a href="/objets">Objets</a>
+    <a href="/patch">Patch</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Changer de thème" title="Changer de thème"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+  <a class="btn small" href="/app" data-hard>L'app</a>
+</header>
+<main id="vue" tabindex="-1"><p class="wait">Chargement…</p></main>
+<footer>
+  <p><a href="/app" data-hard>L'app Windows</a> <a href="/nouveautes">Nouveautés</a> <a href="/confidentialite">Confidentialité</a> <a href="https://github.com/Rub19/ethra/issues">Signaler un bug</a> <a href="https://github.com/Rub19/ethra">Code source</a></p>
+  <p>Statistiques : OP.GG. Images : Riot Games. Kairo n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque participe à la production ou à la gestion de ses jeux. Riot Games et ses marques appartiennent à Riot Games, Inc.</p>
+</footer>
+<script type="module" src="/stats.js"></script>
+</body>
+</html>
