@@ -391,10 +391,10 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 fetch(a, "neuf", rows, 0, "");
                 return out;
             };
-            let count = |k: &str| list.iter().filter(|f| f.kind == k).count();
+            let added: Vec<String> = [("Champion", "champion"), ("Augment", "augment"), ("Objet", "objet"), ("Skin", "skin")].iter().map(|(k, word)| (list.iter().filter(|f| f.kind == *k).count(), word)).filter(|x| x.0 > 0).map(|(n, word)| format!("{n} {word}{}", if n > 1 { "s" } else { "" })).collect();
             out.cols = vec![col("Type", 120.0), col("Nom", 0.0), col("Détail", 180.0)];
             out.rows = list.iter().take(150).map(|f| row(vec![toned(f.kind, 4), iconed(&f.name, &f.icon), txt(if f.sub.is_empty() { f.route.strip_prefix("champion/").and_then(|c| c.parse().ok()).map(&name).unwrap_or_default() } else { f.sub.clone() })], &f.route)).collect();
-            out.note = if list.is_empty() { "Rien de nouveau trouvé par rapport au patch précédent.".into() } else { format!("Ajoutés depuis le patch précédent : {} champions, {} augments, {} objets, {} skins. La liste se met à jour toute seule.", count("Champion"), count("Augment"), count("Objet"), count("Skin")) };
+            out.note = if list.is_empty() { "Rien de nouveau trouvé par rapport au patch précédent.".into() } else { format!("Ajoutés depuis le patch précédent : {}. La liste se met à jour toute seule.", added.join(", ")) };
         }
         "stats" => {
             let list: Vec<&MetaRow> = rows.iter().filter(in_pos).filter(|r| r.champ != 0 && r.pick_rate >= 0.005).collect();

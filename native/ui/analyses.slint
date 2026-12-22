@@ -91,7 +91,7 @@ component LineCard inherits Card {
     in property <AnLine> l;
     preferred-width: 1px;
     horizontal-stretch: 1;
-    height: 158px;
+    height: 106px + (self.width - 32px) / 5;
     property <color> ink: root.l.tone == 4 ? Theme.muted : Theme.tone(root.l.tone);
     VerticalLayout {
         padding: 16px;

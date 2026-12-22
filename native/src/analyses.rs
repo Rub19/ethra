@@ -766,8 +766,7 @@ fn duo(c: &Ctx, out: &mut AnData) {
     if let Some((m, l)) = ranked.first() {
         tiles.push(stat(m.name.split('#').next().unwrap_or_default(), format!("meilleur duo, {}", pct0(wr(l))), 1));
     }
-    if ranked.len() > 1 {
-        let (m, l) = ranked[ranked.len() - 1];
+    if let Some((m, l)) = ranked.last().filter(|x| wr(&x.1) < wr(&ranked[0].1)) {
         tiles.push(stat(m.name.split('#').next().unwrap_or_default(), format!("duo le moins bon, {}", pct0(wr(l))), 2));
     }
     out.tiles = ms(tiles);
@@ -779,7 +778,7 @@ fn duo(c: &Ctx, out: &mut AnData) {
             let last = l[0];
             let role = last.full.as_ref().and_then(|g| g.find(&m.puuid)).map(|p| (role_name(crate::live_draft::role_of(p)), p.champion_id)).unwrap_or(("–", 0));
             let gap = ((wr(l) - base) * 100.0).round() as i64;
-            row(vec![txt(&m.name), txt(l.len().to_string()), toned(pct0(wr(l)), good(wr(l) >= 0.5)), txt(vd(l)), toned(format!("{} pts", signed(gap)), if l.len() < 3 { 4 } else { good(gap >= 0) }), txt(role.0), c.champ(role.1), toned(ago(last.at), 4)], format!("profil/{}", m.puuid))
+            row(vec![txt(&m.name), txt(l.len().to_string()), toned(pct0(wr(l)), good(wr(l) >= 0.5)), txt(vd(l)), toned(format!("{} pts", signed(gap)), if l.len() < 3 || gap == 0 { 4 } else { good(gap > 0) }), txt(role.0), c.champ(role.1), toned(ago(last.at), 4)], format!("profil/{}", m.puuid))
         })
         .collect();
     out.tables = ms(vec![table("Tes coéquipiers", "La synergie compare vos victoires ensemble à ta moyenne.", vec![col("Joueur", 0.0), col("Ensemble", 90.0), col("Victoires", 90.0), col("Bilan", 110.0), col("Synergie", 90.0), col("Poste", 80.0), col("Dernier champion", 170.0), col("Vu", 110.0)], rows)]);
