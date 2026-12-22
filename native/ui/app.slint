@@ -8,7 +8,8 @@ import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePag
 import { VProfileView, VMatchView, VLiveView } from "pages_valo.slint";
 import { VHomeView, VAgentsView, VAgentView, VMapsView, VMapView, VArmsView, VCollView } from "valo_meta.slint";
 import { OvG, OvScene, OverlaysView } from "overlay.slint";
-import { SettingsView, TftDecksView, TftProfileView } from "pages_misc.slint";
+import { JeuxView } from "jeux.slint";
+import { NewsView, SettingsView, TftDecksView, TftProfileView } from "pages_misc.slint";
 
 export { Api, Act, Motion, Theme, Data, OvG }
 
@@ -106,6 +107,31 @@ component GameMark {
             viewbox-height: 24;
             fill: #ff4655;
             commands: "M23.792 2.152a.25.25 0 0 0-.098.083q-5.077 6.345-10.15 12.69c-.107.093-.025.288.119.265c2.439.003 4.877 0 7.316.001a.66.66 0 0 0 .552-.25l2.324-2.903a.72.72 0 0 0 .144-.49c-.002-3.077 0-6.153-.003-9.23c.016-.11-.1-.206-.204-.167zM.077 2.166c-.077.038-.074.132-.076.205q.002 4.612.001 9.225a.68.68 0 0 0 .158.463l7.64 9.55c.12.152.308.25.505.247c2.455 0 4.91.003 7.365 0c.142.02.222-.174.116-.265C10.661 15.176 5.526 8.766.4 2.35c-.08-.094-.174-.272-.322-.184z";
+        }
+        if root.game == "fortnite": Path {
+            width: root.size * 0.62;
+            height: root.size * 0.62;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: #7ec8ff;
+            commands: "m15.767 14.171.097-5.05H12.4V5.197h3.99L16.872 0H7.128v24l5.271-.985V14.17z";
+        }
+        if root.game == "cs2": Path {
+            width: root.size * 0.7;
+            height: root.size * 0.7;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: #f0a93b;
+            commands: "M21.7101 3.2348a.0218.0218 0 0 1-.0216-.0215c.001-.0815.003-.3698.004-.424 0-.1292-.1428-.1831-.2117-.0829-.0113.016-.1457.212-.2287.3323a.0244.0244 0 0 1-.0198.0103h-6.5508a.0473.0473 0 0 1-.0473-.0463l-.0131-.177a.0477.0477 0 0 1 .056-.0477l.335.0319a.059.059 0 0 0 .0624-.0445l.2441-.989a.0475.0475 0 0 0-.0295-.0542l-.2268-.0848a.0427.0427 0 0 1-.0263-.0295c-.0412-.1722-.3766-1.3235-1.9935-1.581-.7867-.125-1.302.2107-1.577.4784a1.594 1.594 0 0 0-.3018.4095l-.0965.2125c-.008.0164-.046.2157-.046.234l.0513.9815a.109.109 0 0 0 .0422.0856l.3546.153-.1958.3244a.055.055 0 0 1-.053.0402s-.417.0108-.6227.0192c-.3856.0155-1.2444.4858-1.8773 1.8385-.6219 1.3282-.724 1.5496-.724 1.5496a.0736.0736 0 0 1-.0684.0398l-.5776.0019c-.0356 0-.0736.0285-.0886.0608l-.8982 2.5428c-.0149.0323-.006.081.0173.1081l.627.3918a.059.059 0 0 1 .0195.059l-.3274.9664a.1916.1916 0 0 1-.0235.0618l-.4343.3824a.1056.1056 0 0 0-.0356.059l-.5978 1.5308a.0632.0632 0 0 1-.0608.0455l-.3355.0018a.1633.1633 0 0 0-.162.1488l-.2007 2.2883a1.7194 1.7194 0 0 1-.0159.1207l-.1583.908a.128.128 0 0 1-.0333.0553l-.5584.4263c-.2559.2443-.5988.6903-.7665 1.0015l-1.86 3.9235c-.045.0833-.0811.227-.0788.3221l.1321.2354c.002.0842-.0319.4559-.0707.5307L.817 23.6545a.0985.0985 0 0 0-.003.0856l.0309.0706.0932.1859 1.8913.0029c.1173.0106.247-.1396.2507-.3005l.1027-1.2965-.0268-.1952 3.6063-4.232c.0942-.1146.222-.3168.2861-.4506l1.7186-3.7892a.1712.1712 0 0 1 .1004-.088l.1086-.035a.1694.1694 0 0 1 .1827.0528c.1505.1807.5042.781.6765 1.0315.1425.2079.8495 1.2304 1.1582 1.5675.0853.0926.3481.198.4658.2696a.083.083 0 0 1 .029.1119l-1.0298 1.8083-.4549 2.1357a.9542.9542 0 0 0-.0356.1526l-.4118 1.4831c.003.1873-.141.2856-.1527.5064l-.15 1.084a.0581.0581 0 0 0 .0582.0614l2.5445.014c.0951-.0003.1902-.0045.2854-.0067a1.1049 1.1049 0 0 0 .0755-.0069c.1242-.0158.5629-.0754.75-.1503.1097-.0388.1809-.0819.2268-.1295.1855-.1935.2002-.278.2034-.3975.001-.0212-.011-.0726-.0283-.1049-.0053-.0117-.0316-.0382-.059-.0477l-1.1815-.3562a.3693.3693 0 0 1-.1889-.1338l-.3172-.469a.0865.0865 0 0 1 .0173-.0973l.618-.609a.2017.2017 0 0 0 .0483-.072l1.9036-4.488c.089-.285.0595-.6056 0-.9445-.044-.2504-.6854-1.3264-.8532-1.6236-.1476-.262-1.0677-1.8707-1.286-2.2517-.0793-.1376-.1894-.1328-.2287-.276l-.0726-1.1173a.0398.0398 0 0 1 .0356-.0505l.3312-.0276a.093.093 0 0 0 .0741-.0487l1.147-2.1544a.0958.0958 0 0 0-.002-.094l-.2349-.2907a.0874.0874 0 0 1-.001-.0875l.3515-.3796a.054.054 0 0 1 .0736-.0206l.9343.5266a.3819.3819 0 0 0 .186.0505c.259-.0019.6858-.1549.908-.2906a.3833.3833 0 0 0 .1386-.148l.4583-1.0703c.006-.0136.0262-.0117.029.0028l.1278.5953a.0635.0635 0 0 0 .0788.0501l1.3494-.3a.0662.0662 0 0 0 .05-.0786l-.318-1.3437a.0716.0716 0 0 1 .009-.0534l.1313-.2036a.281.281 0 0 0 .036-.0814l.1589-.725a.0408.0408 0 0 1 .0397-.0323l3.7327.0047a.0916.0916 0 0 0 .0932-.0931v-.6336a.022.022 0 0 1 .0216-.0216h1.4393a.0465.0465 0 0 0 .0464-.0463v-.2855a.0465.0465 0 0 0-.0464-.0463h-1.4398z";
+        }
+        if root.game == "deadlock": Path {
+            width: root.size * 0.68;
+            height: root.size * 0.68;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: #e8d8b0;
+            stroke-width: 2px;
+            commands: "M12 2.5 20.5 7.2v9.6L12 21.5 3.5 16.8V7.2zM8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 11v2";
         }
         if root.ico == "" && root.game == "tft": Path {
             width: root.size * 0.68;
@@ -465,7 +491,7 @@ component Header {
                         }
                     }
                 }
-                HeadIcon { key: "link:info"; label: "Infos sur Kairo"; path: "M14.5 8a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0M8 7.3v3.9M8 4.9v.1"; }
+                HeadIcon { key: "link:info"; label: "Nouveautés"; path: "M14.5 8a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0M8 7.3v3.9M8 4.9v.1"; }
                 HeadIcon { key: "link:discord"; label: "Discord"; path: "M4.6 4.1q3.4-1.3 6.8 0q1.9 2.9 2 6.4q-1.4 1.2-3.1 1.6l-.8-1.3q-1.5.4-3 0l-.8 1.3q-1.7-.4-3.1-1.6q.1-3.5 2-6.4M6.2 8.3v.2M9.8 8.3v.2"; }
                 HeadIcon { key: "link:x"; label: "X"; path: "M2.8 2.5h3.1l7.3 11h-3.1zM13 2.5l-4.4 5M3 13.5l4.4-5"; }
                 HeadIcon { key: "link:bug"; label: "Signaler un bug"; path: "M5.5 6.6a2.5 2.5 0 0 1 5 0v3a2.5 2.5 0 0 1-5 0zM8 6.8v5.4M5.5 8.3H2.8M10.5 8.3h2.7M5.7 11.2l-2 1.5M10.3 11.2l2 1.5M6 4.9 4.4 3.3M10 4.9l1.6-1.6"; }
@@ -544,8 +570,8 @@ component GameMenu inherits Rectangle {
                 for g in Data.games: VerticalLayout {
                     spacing: 2px;
                     Rectangle {
-                        width: 196px;
-                        height: 258px;
+                        width: 114px;
+                        height: 150px;
                         border-radius: 12px;
                         background: Theme.panel2;
                         clip: true;
@@ -564,12 +590,12 @@ component GameMenu inherits Rectangle {
                         }
                     }
                     Rectangle { height: 4px; }
-                    T { text: g.name; font-weight: 600; font-size: 14.5px; }
-                    Small { text: g.sub; width: 196px; }
+                    T { text: g.name; font-weight: 600; font-size: 13px; }
+                    Small { text: g.sub; width: 114px; font-size: 12px; }
                 }
             }
             Text {
-                text: "Kairo n'est pas approuvé par Riot Games et ne reflète pas ses opinions. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc.";
+                text: "Kairo n'est pas approuvé par Riot Games et ne reflète pas ses opinions. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc. Deadlock et Counter-Strike sont des marques de Valve, Fortnite une marque d'Epic Games.";
                 font-size: 11.5px;
                 color: Theme.muted;
                 wrap: word-wrap;
@@ -1427,9 +1453,9 @@ export component AppWindow inherits Window {
                 head.focus-search();
                 return accept;
             }
-            if (e.modifiers.control && (e.text == "1" || e.text == "2" || e.text == "3")) {
+            if (e.modifiers.control && (e.text == "1" || e.text == "2" || e.text == "3" || e.text == "4" || e.text == "5" || e.text == "6")) {
                 Act.act("kbd");
-                Act.act("game:" + (e.text == "1" ? "lol" : e.text == "2" ? "valo" : "tft"));
+                Act.act("game:" + (e.text == "1" ? "lol" : e.text == "2" ? "valo" : e.text == "3" ? "tft" : e.text == "4" ? "deadlock" : e.text == "5" ? "fortnite" : "cs2"));
                 return accept;
             }
             if (e.modifiers.control && (e.text == "t" || e.text == "T")) {
@@ -1505,6 +1531,8 @@ export component AppWindow inherits Window {
                 if Data.view == "champion": BuildsView { width: 100%; height: 100%; }
                 if Data.view == "partie": LiveView { width: 100%; height: 100%; }
                 if Data.view == "overlays": OverlaysView { width: 100%; height: 100%; }
+                if Data.jeu-view: JeuxView { width: 100%; height: 100%; }
+                if Data.view == "nouveautes": NewsView { width: 100%; height: 100%; }
                 if Data.view == "reglages": SettingsView { width: 100%; height: 100%; }
                 if Data.view == "v-profil": VProfileView { width: 100%; height: 100%; }
                 if Data.view == "v-match": VMatchView { width: 100%; height: 100%; }
@@ -1557,8 +1585,8 @@ export component AppWindow inherits Window {
         gm := GameMenu {
             x: root.sw + 4px;
             y: 52px;
-            width: 630px;
-            height: 368px;
+            width: 754px;
+            height: 286px;
             open: root.gmenu;
         }
         SearchResults {

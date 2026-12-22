@@ -70,9 +70,12 @@ pub fn avatar_or(fallback: &str) -> String {
 
 pub fn render_games(a: &App) {
     let list = [
-        ("lol", "League of Legends", "Profil, builds, tier list, overlays"),
-        ("valo", "VALORANT", "Rangs en direct, agents, cartes, armes"),
-        ("tft", "Teamfight Tactics", "Decks méta du set en cours"),
+        ("lol", "League of Legends", "Profil, builds, overlays"),
+        ("valo", "VALORANT", "Rangs en direct, agents"),
+        ("tft", "Teamfight Tactics", "Decks méta du set"),
+        ("deadlock", "Deadlock", "Héros, objets, profil"),
+        ("fortnite", "Fortnite", "Boutique, carte, actus"),
+        ("cs2", "Counter-Strike 2", "Tous les skins"),
     ];
     let d = a.data();
     d.set_games(ms(list.iter().map(|(k, n, s)| GameCard { key: ss(k), name: ss(n), sub: ss(s), art: ss(format!("cover:{k}")), on: a.game == *k }).collect::<Vec<_>>()));
@@ -217,92 +220,211 @@ fn demo_player(i: usize, name: &str, champ: i64) -> crate::ov_extra::Pl {
 }
 
 fn demo_live() -> serde_json::Value {
-    let p = |id: &str, team: &str, champ: &str, pos: &str, k: [i64; 5], items: &[i64], dead: f64| serde_json::json!({"riotId": id, "team": team, "championName": champ, "position": pos, "level": k[4], "isDead": dead > 0.0, "respawnTimer": dead, "items": items.iter().map(|i| serde_json::json!({"itemID": i, "count": 1})).collect::<Vec<_>>(), "scores": {"kills": k[0], "deaths": k[1], "assists": k[2], "creepScore": k[3], "wardScore": 14.0}});
+    let p = |id: &str, team: &str, champ: &str, pos: &str, k: [i64; 5], items: &[i64], dead: f64| serde_json::json!({"runes": {"keystone": {"id": 8010}, "primaryRuneTree": {"id": 8000}, "secondaryRuneTree": {"id": 8400}}, "summonerSpells": {"summonerSpellOne": {"rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"}, "summonerSpellTwo": {"rawDisplayName": "GeneratedTip_SummonerSpell_SummonerDot_DisplayName"}}, "riotId": id, "riotIdGameName": id.split('#').next(), "team": team, "championName": champ, "position": pos, "level": k[4], "isDead": dead > 0.0, "respawnTimer": dead, "items": items.iter().map(|i| serde_json::json!({"itemID": i, "count": 1})).collect::<Vec<_>>(), "scores": {"kills": k[0], "deaths": k[1], "assists": k[2], "creepScore": k[3], "wardScore": 14.0}});
     serde_json::json!({
         "gameData": {"gameTime": 1185.0, "mapNumber": 11, "gameMode": "CLASSIC"},
-        "events": {"Events": [{"EventName": "DragonKill", "EventTime": 912.0}, {"EventName": "InhibKilled", "EventTime": 1077.0, "InhibKilled": "Barracks_T2_C1"}]},
+        "events": {"Events": [{"EventName": "DragonKill", "EventTime": 330.0, "KillerName": "me", "DragonType": "Fire"}, {"EventName": "DragonKill", "EventTime": 612.0, "KillerName": "x", "DragonType": "Air"}, {"EventName": "DragonKill", "EventTime": 912.0, "KillerName": "a", "DragonType": "Water"}, {"EventName": "InhibKilled", "EventTime": 1077.0, "InhibKilled": "Barracks_T2_C1"}]},
         "activePlayer": {"riotId": "me#1", "level": 13, "currentGold": 1240.0, "abilities": {"Q": {"abilityLevel": 5}, "W": {"abilityLevel": 1}, "E": {"abilityLevel": 4}, "R": {"abilityLevel": 2}}},
         "allPlayers": [p("me#1", "ORDER", "Ahri", "MIDDLE", [6, 2, 5, 158, 13], &[3118, 3020, 1052], 0.0), p("a#1", "ORDER", "Jinx", "BOTTOM", [11, 3, 4, 170, 12], &[], 0.0), p("x#1", "CHAOS", "Yasuo", "MIDDLE", [4, 5, 2, 149, 12], &[3006, 3153], 24.0), p("y#1", "CHAOS", "Thresh", "UTILITY", [6, 4, 9, 22, 10], &[], 11.0)]
     })
 }
 
-pub fn render_overlays(a: &mut App) {
+struct OvDef {
+    key: &'static str,
+    label: &'static str,
+    help: &'static str,
+    set: &'static str,
+    locked: bool,
+}
+
+const fn ov(key: &'static str, label: &'static str, help: &'static str, set: &'static str, locked: bool) -> OvDef {
+    OvDef { key, label, help, set, locked }
+}
+
+const OVERLAYS: [(&str, &[OvDef]); 5] = [
+    ("Sélection des champions", &[
+        ov("runes", "Runes et build", "Les runes, sorts, compétences et objets de ton champion, à côté du client.", "ovRunes", false),
+        ov("draft", "Conseil de draft", "Les champions qui vont le mieux avec ton équipe et contre l'autre.", "ovDraft", false),
+    ]),
+    ("Écran de chargement", &[ov("loading", "Analyse au chargement", "Les 10 joueurs : nom, rang et tes stats choisies.", "ovLoading", true)]),
+    ("En jeu", &[
+        ov("top", "Objectifs", "Dragon, larves, Héraut, Nashor, dragons pris et ennemis morts.", "ovTimers", false),
+        ov("perf", "Performances", "Tes stats en direct, comparées à ton adversaire ou à ta moyenne.", "ovBench", false),
+        ov("buy", "Ordre d'achat", "L'objet suivant de ton build, ses composants et l'or qu'il te manque.", "ovItem", false),
+        ov("skill", "Prochaine compétence", "La case à monter, selon le build de ton champion.", "ovSkill", true),
+        ov("map", "Timers de la minicarte", "Le retour de chaque inhibiteur, à sa place.", "ovMinimap", true),
+        ov("scout", "Analyse d'un joueur", "La fiche de ton adversaire de lane. Une touche l'ouvre et la ferme.", "ovScout", true),
+        ov("jungle", "Trajet de jungle", "Ton premier tour, camp par camp, si tu joues jungle.", "ovJungle", false),
+    ]),
+    ("Quand Tab est enfoncée", &[
+        ov("gold", "Or du tableau des scores", "La valeur des objets de chaque équipe, et l'écart poste par poste.", "ovWorth", true),
+        ov("tab", "Cartes des joueurs", "Le rang et deux stats, à côté de chaque ligne.", "ovTab", true),
+    ]),
+    ("ARAM du chaos", &[
+        ov("aram", "Tier des augments", "La lettre S, A ou B en bas de chaque carte, selon ton champion.", "ovAram", false),
+        ov("relics", "Soins de l'ARAM", "Le temps avant le retour de chaque soin, sur la minicarte.", "ovRelics", true),
+    ]),
+];
+
+fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
     use crate::ov_extra::{LOAD_MAX, LOAD_STATS};
-    use crate::overlay::{PERF_MAX, PERF_STATS};
-    let s = settings();
-    let tab = if a.ov_tab.is_empty() { "loading" } else { a.ov_tab.as_str() }.to_string();
-    let o = |key: &str, label: &str, sub: &str, on: bool| Opt { key: ss(format!("ov:{key}")), label: ss(label), sub: ss(sub), on, ..Default::default() };
-    let mut opts = vec![o("ovEnabled", "Activer les overlays", "Ctrl Maj O les montre ou les cache, même en jeu.", s.ov_enabled)];
-    let chosen = |all: &[(&str, &str)], on: &[String], key: &str| all.iter().map(|(k, l)| opt(format!("{key}:{k}"), l, on.iter().any(|x| x == k))).collect::<Vec<_>>();
-    let mut out = OverlaysData {
-        tabs: ms([("loading", "Chargement"), ("game", "En jeu"), ("tab", "Tab"), ("aram", "ARAM du chaos")].iter().map(|(k, l)| opt(format!("ovtab:{k}"), l, *k == tab)).collect()),
-        ..Default::default()
+    use crate::overlay::PERF_STATS;
+    let seg = |label: &str, opts: Vec<Opt>| crate::OvRow { kind: 0, label: ss(label), opts: ms(opts), ..Default::default() };
+    let two = |label: &str, key: &str, off: &str, on: &str, v: bool| seg(label, vec![opt(format!("ovset:{key}:0"), off, !v), opt(format!("ovset:{key}:1"), on, v)]);
+    let sw = |label: &str, help: &str, key: &str, on: bool| crate::OvRow { kind: 1, label: ss(label), help: ss(help), key: ss(format!("ov:{key}")), on, ..Default::default() };
+    let slide = |label: &str, key: &str, v: i64, low: f32, high: f32| crate::OvRow { kind: 2, label: ss(label), key: ss(key), value: v as f32, low, high, ..Default::default() };
+    let hot = |label: &str, help: &str, key: &str, text: &str| crate::OvRow { kind: 3, label: ss(label), help: ss(help), key: ss(format!("ovkey:{key}")), text: ss(text), ..Default::default() };
+    let picks = |all: &[(&str, &str)], on: &[String], key: &str| {
+        let of = |k: &str| all.iter().find(|x| x.0 == k).map(|x| x.1).unwrap_or_default();
+        let row = |k: &str, l: &str, on: bool| crate::OvRow { kind: 4, label: ss(l), key: ss(format!("{key}:{k}")), on, ..Default::default() };
+        on.iter().map(|k| row(k, of(k), true)).chain(all.iter().filter(|x| !on.iter().any(|k| k == x.0)).map(|x| row(x.0, x.1, false))).collect::<Vec<_>>()
     };
-    let pick_load = |out: &mut OverlaysData, title: &str| {
-        out.pick_title = ss(title);
-        out.pick_note = ss(format!("{} sur {LOAD_MAX}", s.ov_load_stats.len()));
-        out.picks = ms(chosen(&LOAD_STATS, &s.ov_load_stats, "ovload"));
+    let size = || slide("Taille", &format!("ovsize:{sel}"), s.ov_size.get(sel).copied().unwrap_or(100), 70.0, 160.0);
+    let when = || {
+        let now = s.ov_show.get(sel).map(String::as_str).unwrap_or("always");
+        let mut v = vec![seg("Quand il s'affiche", [("always", "Toujours"), ("tab", "Avec Tab"), ("key", "Avec une touche")].iter().map(|(k, l)| opt(format!("ovshow:{sel}:{k}"), l, now == *k)).collect())];
+        if now == "key" {
+            v.push(hot("Touche à garder appuyée", "La même pour tous les blocs réglés ainsi.", "show", &s.ov_show_key));
+        }
+        v
     };
-    match tab.as_str() {
-        "game" => {
-            out.note = ss("Fais glisser un bloc pour le déplacer. La flèche des compétences se cale toute seule sur la barre du jeu.");
-            opts.extend([
-                o("ovSkill", "Prochaine compétence", "Une flèche sur la case à monter, selon le build du champion.", s.ov_skill),
-                o("ovBench", "Performances", "Tes stats en direct, à côté de celles de ton adversaire.", s.ov_bench),
-                o("ovItem", "Prochain achat", "L'objet suivant de ton build, ses composants et l'or qu'il te manque.", s.ov_item),
-                o("ovTimers", "Objectifs", "Retour du dragon, du Nashor et des inhibiteurs.", s.ov_timers),
-                o("ovAlerts", "Alerte 30 secondes", "L'objectif passe en orange quand il arrive bientôt.", s.ov_alerts),
-                o("ovDeaths", "Ennemis morts", "Dans combien de temps chaque adversaire mort revient.", s.ov_deaths),
-                o("ovJungle", "Trajet de jungle", "Ton premier tour, camp par camp, si tu joues jungle.", s.ov_jungle),
-            ]);
-            out.pick_title = ss("Stats du bloc Performances");
-            out.pick_note = ss(format!("{} sur {PERF_MAX}", s.ov_perf.len()));
-            out.picks = ms(chosen(&PERF_STATS, &s.ov_perf, "ovperf"));
-            out.goals = ms(vec![opt("ovgoal:lane", "Mon adversaire", s.ov_goal == "lane"), opt("ovgoal:avg", "Ma moyenne", s.ov_goal != "lane")]);
+    let alert = || seg("Prévenir avant l'objectif", [30, 60, 90].iter().map(|k| opt(format!("ovalert:{k}"), format!("{k} s"), s.ov_alert_sec == *k)).collect());
+    match sel {
+        "top" => {
+            let mut v = when();
+            v.push(two("Timers", "soon", "Tout", "Bientôt", s.ov_soon));
+            v.push(two("Ordre", "next", "Dragon d'abord", "Le prochain d'abord", s.ov_next_first));
+            v.push(two("Équipes", "sides", "Allié / ennemi", "Bleu / rouge", s.ov_real_sides));
+            v.push(alert());
+            v.push(sw("Ennemis morts", "Dans combien de temps chaque adversaire mort revient.", "ovDeaths", s.ov_deaths));
+            v.push(size());
+            v
+        }
+        "perf" => {
+            let mut v = when();
+            v.push(seg("Comparer avec", vec![opt("ovgoal:lane", "Mon adversaire", s.ov_goal == "lane"), opt("ovgoal:avg", "Ma moyenne", s.ov_goal != "lane")]));
+            v.push(two("Indicateur", "arrows", "Tendance", "Flèche", s.ov_arrows));
+            v.push(sw("En-tête", "", "ovHead", s.ov_head));
+            v.push(size());
+            v.extend(picks(&PERF_STATS, &s.ov_perf, "ovperf"));
+            v
+        }
+        "buy" | "jungle" | "aram" => {
+            let mut v = when();
+            v.push(size());
+            v
+        }
+        "runes" | "draft" => vec![size()],
+        "skill" => vec![seg("Couleur", [("braise", "Braise"), ("blanc", "Blanc"), ("jaune", "Jaune")].iter().map(|(k, l)| opt(format!("ovcolor:{k}"), l, s.ov_skill_color == *k)).collect()), size()],
+        "map" => vec![sw("Dragon et Nashor aussi", "Leur retour, posé sur leur fosse.", "ovMapEpic", s.ov_map_epic)],
+        "scout" => vec![hot("Raccourci", "", "scout", &s.ov_scout_key)],
+        "loading" => {
+            let mut v = vec![two("Style", "strips", "Grandes cartes", "Bandeaux", s.ov_strips)];
+            v.push(crate::OvRow { kind: 5, label: ss("Stats affichées"), help: ss(format!("{} sur {LOAD_MAX}", s.ov_load_stats.len())), ..Default::default() });
+            v.extend(picks(&LOAD_STATS, &s.ov_load_stats, "ovload"));
+            v
         }
         "tab" => {
-            out.note = ss("Rang et stats de chaque joueur à côté du tableau des scores, tant que tu gardes Tab appuyé.");
-            opts.push(o("ovTab", "Infos avec Tab", "Les deux premières stats choisies pour le chargement, et le rang.", s.ov_tab));
-            pick_load(&mut out, "Stats affichées");
+            let mut v = vec![crate::OvRow { kind: 5, label: ss("Stats affichées"), help: ss("Les deux premières de la liste."), ..Default::default() }];
+            v.extend(picks(&LOAD_STATS, &s.ov_load_stats, "ovload"));
+            v
         }
-        "aram" => {
-            out.note = ss("S, A ou B selon le champion que tu joues, d'après OP.GG. S'affiche au début et quand tu es mort, au moment de choisir.");
-            opts.push(o("ovAram", "Augments conseillés", "Une lettre par augment, rangés par couleur : prismatique, or, argent.", s.ov_aram));
-        }
-        _ => {
-            out.note = ss("Les noms s'affichent tout de suite, les stats arrivent ensuite. Exemple avec de faux joueurs.");
-            opts.push(o("ovLoading", "Écran de chargement", "Les 10 joueurs en grand : nom, champion, rang et tes stats choisies.", s.ov_loading));
-            pick_load(&mut out, "Stats affichées");
-        }
+        "all" => vec![
+            sw("Activer les overlays", "Ctrl Maj O les coupe ou les remet, même en jeu.", "ovEnabled", s.ov_enabled),
+            slide("Fond", "ovbg", s.ov_bg, 40.0, 100.0),
+            sw("Magnétisme au déplacement", "Un bloc se colle aux bords et au milieu de l'écran.", "ovSnap", s.ov_snap),
+            sw("Laisser la place au tableau des scores", "Les blocs disparaissent tant que tu gardes Tab appuyée.", "ovYield", s.ov_yield),
+            hot("Tout masquer avec une touche", "Une fois pour cacher, une fois pour remettre.", "hide", &s.ov_hide_key),
+        ],
+        _ => vec![],
     }
-    out.opts = ms(opts);
-    out.tab = ss(&tab);
-    a.data().set_overlays(out);
+}
+
+fn demo_perf(n: usize) -> Vec<slint::SharedString> {
+    let wave = [[3.0, 4.0, 3.5, 5.0, 5.5, 6.5], [6.0, 5.0, 5.5, 4.0, 4.5, 3.5], [2.0, 2.5, 4.0, 4.2, 5.8, 6.0]];
+    (0..n).map(|i| ss(crate::page_profile::spark(&wave[i % 3], 34.0, 14.0))).collect()
+}
+
+pub fn render_overlays(a: &mut App) {
+    let mut s = settings();
+    let sel = if a.ov_tab.is_empty() { "top" } else { a.ov_tab.as_str() }.to_string();
+    let mut items = vec![];
+    for (head, list) in OVERLAYS {
+        items.push(crate::OvItem { head: true, label: ss(head), ..Default::default() });
+        items.extend(list.iter().map(|o| crate::OvItem { head: false, key: ss(o.key), label: ss(o.label), on: *flag(&mut s, o.set).unwrap(), sel: o.key == sel }));
+    }
+    items.push(crate::OvItem { head: true, ..Default::default() });
+    items.push(crate::OvItem { head: false, key: ss("all"), label: ss("Tous les overlays"), on: true, sel: sel == "all" });
+    let def = OVERLAYS.iter().flat_map(|x| x.1).find(|o| o.key == sel);
+    let aram = matches!(sel.as_str(), "aram" | "relics");
+    let back = format!("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/content/src/leagueclient/gamemodeassets/{}/img/gameflow-background.jpg", if aram { "aram" } else { "classic_sru" });
+    a.data().set_overlays(OverlaysData {
+        items: ms(items),
+        sel: ss(&sel),
+        title: ss(def.map(|o| o.label).unwrap_or("Tous les overlays")),
+        help: ss(def.map(|o| o.help).unwrap_or("Ces réglages valent pour chaque bloc.")),
+        key: ss(def.map(|o| format!("ov:{}", o.set)).unwrap_or_default()),
+        on: def.is_some_and(|o| *flag(&mut s, o.set).unwrap()),
+        locked: def.is_some_and(|o| o.locked),
+        moved: crate::ov_extra::moved(&sel),
+        undo: crate::ov_extra::can_undo(),
+        back: ss(back),
+        rows: ms(ov_rows(&sel, &s)),
+    });
+    if let Some(o) = def {
+        *flag(&mut s, o.set).unwrap() = true;
+    }
     let d = a.d.clone();
     let g = a.ui.global::<crate::OvG>();
     crate::overlay::apply_pos(&g);
-    g.set_mode(ss(if tab == "loading" { "loading" } else { "game" }));
-    g.set_tab(tab == "tab");
+    g.set_demo(true);
+    let tab = matches!(sel.as_str(), "tab" | "gold");
+    let mode = match sel.as_str() {
+        "loading" => "loading",
+        "runes" | "draft" => "select",
+        _ => "game",
+    };
+    g.set_mode(ss(mode));
+    g.set_tab(tab);
+    g.set_tab_cards(s.ov_tab);
+    let gap = |v: f64| crate::overlay::gold_mark(v);
+    crate::overlay::set_gold(&g, (tab && s.ov_worth).then(|| (vec![gap(-750.0), gap(800.0), gap(1500.0), gap(750.0), gap(-200.0)], 38400.0, 36300.0)));
     let names = [("Brume", 266), ("Kestrel", 64), ("Toi", 103), ("Novembre", 222), ("Mirage", 412), ("Sable", 122), ("Corvus", 121), ("Azur", 157), ("Pixel", 51), ("Lierre", 89)];
     let list: Vec<_> = names.iter().enumerate().map(|(i, (n, c))| demo_player(i, n, *c)).collect();
     crate::overlay::fill_players(&g, d.as_deref(), &list);
     let mut frame = crate::overlay::Frame::default();
-    if tab == "game" {
+    let live = demo_live();
+    if mode == "game" && !tab {
         let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157] };
-        let cfg = crate::store::Settings { ov_enabled: true, ..s.clone() };
-        frame = crate::overlay::build_frame(&demo_live(), d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
-        if s.ov_jungle {
+        let cfg = Settings { ov_enabled: true, ov_timers: s.ov_timers && !aram, ov_minimap: s.ov_minimap && !aram, ..s.clone() };
+        frame = crate::overlay::build_frame(&live, d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
+        if sel == "jungle" {
             frame.jungle_title = "Jungle, si tu y joues".into();
             frame.jungle = ["Buff rouge", "Krugs", "Raptors", "Loups", "Buff bleu", "Gromp", "Carapateur"].iter().enumerate().map(|(i, n)| crate::OvStat { label: ss(n), value: ss(if i == 6 { "1:12" } else { "" }), goal: ss(if i == 6 { "C".to_string() } else { (i + 1).to_string() }), tone: 0 }).collect();
         }
     }
+    g.set_trends(ms(demo_perf(frame.perf.len())));
     crate::overlay::fill(&g, frame);
-    if tab != "aram" {
+    g.set_scout(d.as_deref().filter(|_| sel == "scout").map(|d| crate::ov_extra::scout(d, &live, &list)).unwrap_or_default());
+    if mode == "select" {
+        demo_select(&g, d.as_deref(), &s);
+    }
+    if !aram {
         g.set_augs(ms(vec![]));
+        crate::overlay::set_marks(&g, "", "", vec![], vec![]);
         return;
     }
     let (champ, name) = d.as_ref().and_then(|d| if a.builds.champ > 0 { d.champs.get(&a.builds.champ).map(|c| (a.builds.champ, c.name.clone())) } else { None }).unwrap_or((103, "Ahri".into()));
-    g.set_aug_champ(ss(name));
+    let mark = |x: f32, y: f32, text: &str, tone: i32| crate::OvMark { x, y, text: ss(text), tone };
+    let area = crate::screen::minimap("", 16.0 / 9.0);
+    let cards = if s.ov_aram && sel == "aram" { vec![mark(0.293, 0.8, "S", 1), mark(0.5, 0.8, "A", 2), mark(0.707, 0.8, "B", 3)] } else { vec![] };
+    let relics = crate::screen::RELICS.iter().zip(["1:12", "0:48", "0:09", "0:31"]).map(|((x, y), t)| mark(area.x + x * area.w, area.y + (y + 0.065) * area.h, t, i32::from(t == "0:09"))).collect();
+    let face = d.as_ref().map(|d| crate::lol::img_champ(d, champ)).unwrap_or_default();
+    crate::overlay::set_marks(&g, &name, &face, cards, relics);
+    if sel != "aram" {
+        g.set_augs(ms(vec![]));
+        return;
+    }
     spawn(async move {
         let (list, art) = tokio::join!(crate::ov_extra::augments(champ), crate::ov_extra::aug_art());
         on_ui(move |a| {
@@ -313,8 +435,97 @@ pub fn render_overlays(a: &mut App) {
     });
 }
 
+fn demo_select(g: &crate::OvG, d: Option<&DD>, s: &Settings) {
+    let Some(d) = d else { return };
+    let b = crate::opgg::Build { perks: vec![8112, 8139, 8140, 8106, 8226, 8210, 5008, 5008, 5001], spells: vec![4, 14], start: vec![1056, 2003], core: vec![3118, 3020, 4645], order: vec![3089, 3157], skills: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 3, 2, 2], ..Default::default() };
+    g.set_runes(if s.ov_runes { crate::ov_extra::runes_card(d, 103, "Mid", &b) } else { Default::default() });
+    g.set_draft_title(ss("Champions conseillés, mid"));
+    let picks = [(103, 54), (61, 53), (112, 52), (134, 51), (99, 50)];
+    g.set_draft(ms(if s.ov_draft { picks.iter().map(|(c, w)| crate::OvPart { icon: ss(crate::lol::img_champ(d, *c)), text: ss(d.champs.get(c).map(|c| c.name.clone()).unwrap_or_default()), state: *w }).collect() } else { vec![] }));
+}
+
+pub fn ov_action(a: &mut App, key: &str) -> bool {
+    let mut s = settings();
+    let v: Vec<&str> = key.split(':').collect();
+    match v[..] {
+        ["ovsel", k] => a.ov_tab = k.into(),
+        ["ovpos", k, x, y] => crate::ov_extra::set_pos(k, x.parse().unwrap_or(0.5), y.parse().unwrap_or(0.5)),
+        ["ovpos-reset", k] => crate::ov_extra::reset_pos(k),
+        ["ov-undo"] => crate::ov_extra::undo_pos(),
+        ["ov-reset"] => {
+            crate::ov_extra::reset_all();
+            s = reset_overlays(&s);
+        }
+        ["ovsize", k, n] => {
+            s.ov_size.insert(k.into(), n.parse::<i64>().unwrap_or(100).clamp(70, 160));
+        }
+        ["ovbg", n] => s.ov_bg = n.parse::<i64>().unwrap_or(85).clamp(40, 100),
+        ["ovshow", k, w] => {
+            s.ov_show.insert(k.into(), w.into());
+        }
+        ["ovcolor", k] => s.ov_skill_color = k.into(),
+        ["ovalert", n] => s.ov_alert_sec = n.parse().unwrap_or(60),
+        ["ovgoal", k] => s.ov_goal = k.into(),
+        ["ovload", k] => crate::ov_extra::pick(&mut s.ov_load_stats, k, crate::ov_extra::LOAD_MAX),
+        ["ovperf", k] => crate::ov_extra::pick(&mut s.ov_perf, k, crate::overlay::PERF_MAX),
+        ["ovup", "ovperf", k] => crate::ov_extra::move_up(&mut s.ov_perf, k),
+        ["ovup", "ovload", k] => crate::ov_extra::move_up(&mut s.ov_load_stats, k),
+        ["ovset", k, n] => {
+            let on = n == "1";
+            match k {
+                "soon" => s.ov_soon = on,
+                "next" => s.ov_next_first = on,
+                "sides" => s.ov_real_sides = on,
+                "arrows" => s.ov_arrows = on,
+                _ => s.ov_strips = on,
+            }
+        }
+        ["ovkey", k, keys] => {
+            if crate::ov_extra::parse_key(keys).is_none() {
+                a.toast("Choisis Alt, Ctrl ou Maj avec une lettre ou un chiffre.");
+                return true;
+            }
+            match k {
+                "hide" => s.ov_hide_key = keys.into(),
+                "scout" => s.ov_scout_key = keys.into(),
+                _ => s.ov_show_key = keys.into(),
+            }
+        }
+        ["ov", k] => toggle_setting(&mut s, k),
+        _ => return false,
+    }
+    save_settings(&s);
+    render_overlays(a);
+    crate::overlay::refresh_pos();
+    true
+}
+
+fn reset_overlays(s: &Settings) -> Settings {
+    let (Ok(mut now), Ok(def)) = (serde_json::to_value(s), serde_json::to_value(Settings::default())) else { return s.clone() };
+    if let (Some(n), Some(d)) = (now.as_object_mut(), def.as_object()) {
+        for (k, v) in d.iter().filter(|(k, _)| k.starts_with("ov")) {
+            n.insert(k.clone(), v.clone());
+        }
+    }
+    serde_json::from_value(now).unwrap_or_else(|_| s.clone())
+}
+
 pub fn toggle_setting(s: &mut Settings, key: &str) {
-    let f: &mut bool = match key {
+    if let Some(f) = flag(s, key) {
+        *f = !*f;
+    }
+}
+
+fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
+    Some(match key {
+        "ovMinimap" => &mut s.ov_minimap,
+        "ovMapEpic" => &mut s.ov_map_epic,
+        "ovScout" => &mut s.ov_scout,
+        "ovRunes" => &mut s.ov_runes,
+        "ovDraft" => &mut s.ov_draft,
+        "ovHead" => &mut s.ov_head,
+        "ovSnap" => &mut s.ov_snap,
+        "ovYield" => &mut s.ov_yield,
         "ovTimers" => &mut s.ov_timers,
         "ovAlerts" => &mut s.ov_alerts,
         "ovSkill" => &mut s.ov_skill,
@@ -325,6 +536,11 @@ pub fn toggle_setting(s: &mut Settings, key: &str) {
         "ovLoading" => &mut s.ov_loading,
         "ovTab" => &mut s.ov_tab,
         "ovAram" => &mut s.ov_aram,
+        "ovRelics" => &mut s.ov_relics,
+        "ovWorth" => &mut s.ov_worth,
+        "flashLeft" => &mut s.flash_left,
+        "focusLock" => &mut s.focus_lock,
+        "autoUpdate" => &mut s.auto_update,
         "ovEnabled" => &mut s.ov_enabled,
         "autoOpenLive" => &mut s.auto_open_live,
         "autoOpenRecap" => &mut s.auto_open_recap,
@@ -336,9 +552,8 @@ pub fn toggle_setting(s: &mut Settings, key: &str) {
         "tiltAdvice" => &mut s.tilt_advice,
         "reducedMotion" => &mut s.reduced_motion,
         "discordRpc" => &mut s.discord_rpc,
-        _ => return,
-    };
-    *f = !*f;
+        _ => return None,
+    })
 }
 
 pub fn open_settings(a: &mut App, sub: Option<String>) {
@@ -447,6 +662,7 @@ pub fn render_settings(a: &mut App) {
             gopt("autoOpenRecap", "Ouvrir le récap à la fin de la partie", "Dès la fin d'une partie League (ARAM compris), Kairo affiche ton récap : stat phare, KDA, objets et tableau des scores.", s.auto_open_recap),
             gopt("autoAccept", "Accepter la partie automatiquement", "Clique sur « Accepter » à ta place quand une partie League est trouvée.", s.auto_accept),
             gopt("startup", "Lancer Kairo avec Windows", "Kairo démarre à l'ouverture de ta session.", startup_enabled()),
+            gopt("autoUpdate", "Mises à jour automatiques", "Au lancement, Kairo installe la nouvelle version puis redémarre. Jamais pendant une partie.", s.auto_update),
             gopt("closeToTray", "Réduire dans la zone de notification", "Fermer la fenêtre garde Kairo actif près de l'horloge, pour les overlays et l'import auto.", s.close_to_tray),
         ]),
         sub: ss(&a.settings.sub),
@@ -463,11 +679,13 @@ pub fn render_settings(a: &mut App) {
         riot_ok: crate::onboard::valid(&a.settings.riot),
         riot_saved: ss(store::get("rw-riot-id").unwrap_or_default()),
         ai: setrow("Exporter mes stats pour une IA".into(), "Copie dans le presse-papier un texte avec ton rang, tes champions et tes 20 dernières parties. Colle-le dans Claude, ChatGPT ou une autre IA.".into(), "Copier", "ai-copy", true),
-        discord: ms(vec![gopt("discordRpc", "Rich Presence", "Montrer sur ton profil Discord ce que tu fais : dans le salon, en sélection, en partie, avec ton champion.", s.discord_rpc)]),
+        discord: ms(vec![gopt("discordRpc", "Rich Presence", crate::discord::status(), s.discord_rpc)]),
         lol: ms(vec![
             gopt("tiltAdvice", "Conseil de pause", "Après 3 défaites d'affilée, la session du jour propose une pause.", s.tilt_advice),
             gopt("autoRunes", "Importer les runes", "Crée une page « Kairo : Champion Rôle » dès que tu verrouilles ton champion.", s.auto_runes),
             gopt("autoSpells", "Importer les sorts d'invocateur", "Applique les sorts les plus joués avec ce champion.", s.auto_spells),
+            gopt("flashLeft", "Flash sur la touche D", "Quand Kairo importe tes sorts. Coupé, le Flash va sur F.", s.flash_left),
+            gopt("focusLock", "Montrer Kairo après le verrouillage", "La fenêtre passe devant dès que ton champion est choisi, pour voir ton build.", s.focus_lock),
             gopt("autoItems", "Créer l'item set", "Ajoute ton build dans la boutique en jeu.", s.auto_items),
         ]),
         source_label: ss(source_label),
@@ -475,7 +693,7 @@ pub fn render_settings(a: &mut App) {
         rank_label: ss(rank_lbl),
         rank_opts: ms(RANK_FILTERS.iter().map(|(k, l)| opt(format!("setrank:{k}"), l, s.rank_filter == *k)).collect()),
         seen: setrow("Joueurs croisés".into(), format!("{seen} joueurs mémorisés pour la recherche. Ils restent sur ce PC."), "Oublier", "clear:seen", seen > 0),
-        keys: ms([("Ctrl K", "Rechercher un joueur ou un champion"), ("Ctrl 1, 2, 3", "Passer sur League, VALORANT ou TFT"), ("Alt ← et Alt →", "Page précédente et suivante"), ("Boutons latéraux", "Page précédente et suivante"), ("Ctrl Maj O", "Montrer ou cacher les overlays, même en jeu"), ("F5", "Recharger la page")].iter().map(|(k, t)| KeyLine { key: ss(k), text: ss(t) }).collect()),
+        keys: ms([("Ctrl K", "Rechercher un joueur ou un champion"), ("Ctrl 1 à 6", "Changer de jeu"), ("Alt ← et Alt →", "Page précédente et suivante"), ("Boutons latéraux", "Page précédente et suivante"), ("Ctrl Maj O", "Montrer ou cacher les overlays, même en jeu"), ("F5", "Recharger la page")].iter().map(|(k, t)| KeyLine { key: ss(k), text: ss(t) }).collect()),
         data_rows: ms(vec![
             setrow("Cache TFT".into(), "Noms et icônes du set en cours, rechargés une fois par jour.".into(), "Vider", "clear:tft", true),
             setrow("Images".into(), format!("{} d'images gardées sur ce PC pour aller plus vite.", human(crate::images::disk_cache_size())), "Vider", "clear:images", true),
@@ -893,36 +1111,11 @@ pub fn action(a: &mut App, key: &str) -> bool {
         search_pick(a, a.search.sel);
     } else if let Some(k) = key.strip_prefix("search-pick:") {
         search_pick(a, k.parse().unwrap_or(0));
-    } else if let Some(k) = key.strip_prefix("ovpos:") {
-        let v: Vec<&str> = k.split(':').collect();
-        if let [name, x, y] = v[..] {
-            crate::ov_extra::set_pos(name, x.parse().unwrap_or(0.5), y.parse().unwrap_or(0.5));
-        }
-        render_overlays(a);
-        crate::overlay::refresh_pos();
     } else if key == "ov-tab" && std::env::var("KAIRO_SNAP").is_ok() {
         crate::overlay::set_tab(true);
-    } else if key == "ovpos-reset" {
-        crate::ov_extra::reset_pos();
-        render_overlays(a);
-        crate::overlay::refresh_pos();
-    } else if let Some(k) = key.strip_prefix("ovtab:") {
-        a.ov_tab = k.into();
-        render_overlays(a);
-    } else if let Some((kind, k)) = ["ovload:", "ovperf:", "ovgoal:"].iter().find_map(|p| key.strip_prefix(p).map(|k| (*p, k))) {
-        let mut s = settings();
-        match kind {
-            "ovload:" => crate::ov_extra::pick(&mut s.ov_load_stats, k, crate::ov_extra::LOAD_MAX),
-            "ovperf:" => crate::ov_extra::pick(&mut s.ov_perf, k, crate::overlay::PERF_MAX),
-            _ => s.ov_goal = k.into(),
-        }
-        save_settings(&s);
-        render_overlays(a);
-    } else if let Some(k) = key.strip_prefix("ov:") {
-        let mut s = settings();
-        toggle_setting(&mut s, k);
-        save_settings(&s);
-        render_overlays(a);
+    } else if key == "ov-scout" && std::env::var("KAIRO_SNAP").is_ok() {
+        crate::ov_extra::SCOUT.store(true, std::sync::atomic::Ordering::SeqCst);
+    } else if key.starts_with("ov") && ov_action(a, key) {
     } else if key == "set:startup" {
         if let Err(e) = set_startup(!startup_enabled()) {
             a.toast(format!("Réglage impossible : {e}"));
@@ -1096,6 +1289,20 @@ fn run_script(dir: String, steps: Vec<String>, i: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overlay_reset_keeps_the_rest() {
+        let s = Settings { ov_bg: 50, ov_scout: false, theme: "light".into(), ..Default::default() };
+        let r = reset_overlays(&s);
+        assert_eq!((r.ov_bg, r.ov_scout, r.theme.as_str()), (85, true, "light"));
+    }
+
+    #[test]
+    fn every_overlay_has_a_switch() {
+        let mut s = Settings::default();
+        assert!(OVERLAYS.iter().flat_map(|x| x.1).all(|o| flag(&mut s, o.set).is_some()));
+    }
+
     use serde_json::json;
     use slint::Model;
 

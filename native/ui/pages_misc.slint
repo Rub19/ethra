@@ -223,6 +223,10 @@ export component SettingsView inherits Rectangle {
                         }
                     }
                     HorizontalLayout {
+                        Small { text: "Nouveautés"; font-size: 13px; }
+                        LinkBtn { label: "Voir ce qui a changé"; clicked => { Act.act("link:info"); } }
+                    }
+                    HorizontalLayout {
                         Small { text: "Code source"; font-size: 13px; }
                         LinkBtn {
                             label: "github.com/Rub19/ethra";
@@ -388,7 +392,7 @@ export component SettingsView inherits Rectangle {
                     on: o.on;
                     sep: false;
                 }
-                Para { text: "Kairo garde ton choix. L'affichage sur Discord arrive dans une prochaine version : pour l'instant, rien n'est envoyé à Discord."; }
+                Para { text: "Kairo parle seulement au Discord ouvert sur ce PC. Rien ne part ailleurs, et tout disparaît quand tu coupes l'option."; }
                 Rectangle { height: 8px; }
             }
         }
@@ -565,10 +569,6 @@ export component TftDecksView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.notice-title != "": VerticalLayout {
-            padding-bottom: 22px;
-            Notice { title: Data.notice-title; text: Data.notice-text; }
-        }
         PageHead {
             title: "Decks méta";
             sub: Data.tft-decks.sub;
@@ -781,6 +781,37 @@ export component TftProfileView inherits Rectangle {
                             clicked => { Act.act("tmore"); }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+export component NewsView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        PageHead { title: "Nouveautés"; }
+        for n in Data.news: HorizontalLayout {
+            spacing: 24px;
+            padding-bottom: 40px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                width: 170px;
+                Num { text: n.version; font-size: 30px; font-weight: 700; horizontal-alignment: left; }
+                Small { text: n.date; font-size: 13.5px; }
+                if n.installed: Text { text: "Installée"; font-size: 13.5px; color: Theme.accent; }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: 10px;
+                max-width: 680px;
+                for b in n.blocks: VerticalLayout {
+                    spacing: 4px;
+                    padding-top: b.kind == 1 ? 14px : 0px;
+                    if b.title != "": Text { text: b.title; font-size: b.kind == 1 ? 13.5px : 16px; font-weight: b.kind == 1 ? 400 : 700; color: b.kind == 1 ? Theme.muted : Theme.text; wrap: word-wrap; }
+                    if b.text != "": Text { text: b.text; font-size: 14.5px; color: Theme.muted; wrap: word-wrap; }
                 }
             }
         }

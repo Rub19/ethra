@@ -102,9 +102,9 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [~] Sélection des champions : runes et build, conseil de draft.
 - [x] Écran de chargement : 10 grandes cartes, noms dès le début (ceux que le client laisse vides sont retrouvés, « Nom masqué » sinon), rang, et jusqu'à 4 stats au choix parmi 8.
 - [~] En jeu : objectifs en haut au centre, stats de performance au choix (6 au plus) comparées au joueur d'en face, à ta moyenne ou à une cible, prochain achat, marque sur le sort à monter. Placement calé sur la taille de l'interface du jeu, mesurée sur un seul réglage. Reste : timers de la minicarte, Scouting sur Alt+X.
-- [~] Tab : cartes des 10 joueurs alignées sur les lignes du tableau des scores. Reste : or du tableau des scores.
-- [~] ARAM du chaos : augments du champion joué rangés par rareté, avec leur lettre S, A ou B (paliers d'OP.GG), affichés au début et à la mort dès le niveau 7. Même liste dans l'onglet ARAM de la fiche champion. Mode de jeu à confirmer dans une vraie partie. La lettre n'est pas posée sur les cartes du jeu : il faudrait lire l'écran.
-- [~] Éditeur : aperçu de l'écran, blocs à glisser, position enregistrée, « Remettre par défaut ». Reste : aimantation, échelle, opacité, quand chaque bloc s'affiche.
+- [x] Tab : cartes des 10 joueurs alignées sur le tableau des scores, valeur des objets de chaque équipe et écart poste par poste.
+- [~] ARAM du chaos : lettre S, A ou B posée en bas de chaque carte, selon le champion joué, et retour des soins sur la minicarte. Lecture de l'écran, demandée par Rub19. À confirmer dans une vraie partie.
+- [x] Éditeur : une page par overlay, aperçu du jeu, déplacement avec magnétisme, taille, opacité, moment d'affichage, annuler, remettre par défaut.
 
 ## Wrapped
 
@@ -121,7 +121,7 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [~] En jeu : cartes de chaque overlay avec interrupteur et réglages.
 - [~] Apps d'IA (fait : résumé des stats à copier pour une IA ; reste : serveur MCP) : serveur MCP local pour Claude et autres apps, ce qu'elles peuvent lire, activité.
 - [~] Données : ce qui est gardé sur l'ordinateur, base, vider les autres joueurs, statistiques anonymes, rapports de plantage.
-- [~] Discord Rich Presence (réglage enregistré seulement, aucune connexion à Discord : pas de bibliothèque dans le projet) : inactif, draft, en jeu, résultat.
+- [~] Discord Rich Presence : connexion écrite dans `src/discord.rs`, il manque l'identifiant de l'application Discord.
 
 ## Données (ce qu'Invade garde)
 

@@ -259,6 +259,41 @@ export component LpChart inherits Rectangle {
     }
 }
 
+export component ScoreRing inherits Rectangle {
+    in property <string> score;
+    in property <string> arc;
+    width: 84px;
+    height: 84px;
+    Path {
+        width: 84px;
+        height: 84px;
+        viewbox-width: 80;
+        viewbox-height: 80;
+        commands: "M40 6A34 34 0 1 1 39.99 6";
+        stroke: Theme.ink.with-alpha(0.071);
+        stroke-width: 7px;
+        fill: transparent;
+    }
+    Path {
+        width: 84px;
+        height: 84px;
+        viewbox-width: 80;
+        viewbox-height: 80;
+        commands: root.arc;
+        stroke: @linear-gradient(135deg, #ffc061 0%, #ff6a3d 100%);
+        stroke-width: 7px;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+    Num {
+        text: root.score;
+        font-size: 28px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
 export component ProfilePage inherits Rectangle {
     Page {
         width: 100%;
@@ -420,6 +455,51 @@ export component ProfilePage inherits Rectangle {
                     }
                 }
             }
+            if Data.profile.show-filters && Data.profile.show-session && Data.home.metrics.length > 0: Card {
+                HorizontalLayout {
+                    padding: 14px;
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    spacing: 20px;
+                    ScoreRing { score: Data.home.score; arc: Data.home.score-arc; }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 3px;
+                        horizontal-stretch: 0;
+                        Small { text: "Score Kairo"; }
+                        T { text: Data.home.score-title; font-weight: 700; font-size: 16px; }
+                        Small { text: Data.home.score-sub; }
+                    }
+                    for mt[i] in Data.home.metrics: VerticalLayout {
+                        alignment: center;
+                        spacing: 4px;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        Small { text: mt.label; font-size: 13px; }
+                        HorizontalLayout {
+                            spacing: 7px;
+                            alignment: start;
+                            Num { text: mt.value; font-size: 19px; font-weight: 700; }
+                            Small { text: mt.delta; font-size: 12.5px; vertical-alignment: center; color: mt.tone == 1 ? Theme.teal : mt.tone == 2 ? Theme.loss : Theme.muted; }
+                        }
+                        Rectangle {
+                            height: 16px;
+                            Path {
+                                x: 0px;
+                                width: 126px;
+                                height: 15px;
+                                viewbox-width: 304;
+                                viewbox-height: 36;
+                                commands: mt.path;
+                                stroke: Theme.accent;
+                                stroke-width: 1.6px;
+                                stroke-line-join: round;
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 6px; }
             HorizontalLayout {
                 spacing: 16px;
                 alignment: stretch;
@@ -1048,41 +1128,6 @@ export component MatchupsView inherits Rectangle {
                 }
             }
         }
-    }
-}
-
-export component ScoreRing inherits Rectangle {
-    in property <string> score;
-    in property <string> arc;
-    width: 84px;
-    height: 84px;
-    Path {
-        width: 84px;
-        height: 84px;
-        viewbox-width: 80;
-        viewbox-height: 80;
-        commands: "M40 6A34 34 0 1 1 39.99 6";
-        stroke: Theme.ink.with-alpha(0.071);
-        stroke-width: 7px;
-        fill: transparent;
-    }
-    Path {
-        width: 84px;
-        height: 84px;
-        viewbox-width: 80;
-        viewbox-height: 80;
-        commands: root.arc;
-        stroke: @linear-gradient(135deg, #ffc061 0%, #ff6a3d 100%);
-        stroke-width: 7px;
-        stroke-line-cap: round;
-        fill: transparent;
-    }
-    Num {
-        text: root.score;
-        font-size: 28px;
-        font-weight: 700;
-        horizontal-alignment: center;
-        vertical-alignment: center;
     }
 }
 
@@ -1929,10 +1974,6 @@ export component TierListView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.notice-title != "": VerticalLayout {
-            padding-bottom: 22px;
-            Notice { title: Data.notice-title; text: Data.notice-text; }
-        }
         PageHead {
             title: "Méta";
             sub: "Classé Solo/Duo";
@@ -1991,7 +2032,8 @@ export component ChampionsView inherits Rectangle {
                     key: "champ-q:";
                     value <=> Data.champ-q;
                 }
-                Seg { options: Data.champions.classes; }
+                Seg { options: Data.champions.lanes; }
+                Select { options: Data.champions.classes; label: Data.champions.class-label; }
                 if Data.champions.played.length > 0: Seg { options: Data.champions.played; }
             }
             if Data.champions.show-table: Table {

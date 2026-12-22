@@ -3,7 +3,7 @@ use crate::lol::{img_champ, img_emblem, img_loading, img_role, summoner, tier_co
 use crate::opgg::call;
 use crate::page_builds::{player_info, player_tags, PlayerInfo};
 use crate::store::settings;
-use crate::{ms, spawn, ss, OvAug, OvAugs, OvPlayer, OvStat};
+use crate::{ms, spawn, ss, OvAug, OvAugs, OvPart, OvPlayer, OvRunes, OvScout, OvStat};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,13 +28,7 @@ pub struct Lobby {
     pub rev: u64,
 }
 
-pub const BOXES: [(&str, &str, f32, f32, f32, f32); 5] = [
-    ("top", "Objectifs", 0.5, 0.006, 400.0, 44.0),
-    ("perf", "Performances", 0.996, 0.112, 176.0, 130.0),
-    ("buy", "Prochain achat", 0.996, 0.575, 270.0, 128.0),
-    ("jungle", "Jungle", 0.045, 0.33, 210.0, 210.0),
-    ("aram", "Augments", 0.045, 0.2, 270.0, 460.0),
-];
+pub const BOXES: [(&str, f32, f32); 7] = [("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.575), ("jungle", 0.045, 0.33), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
 
 pub const LOAD_STATS: [(&str, &str); 8] = [("wr", "Winrate classé"), ("form", "20 dernières"), ("champ", "Sur ce champion"), ("mastery", "Maîtrise"), ("kda", "KDA"), ("csm", "CS/min"), ("dpm", "Dégâts/min"), ("vis", "Vision/min")];
 pub const LOAD_MAX: usize = 4;
@@ -42,20 +36,148 @@ pub const LOAD_MAX: usize = 4;
 static LOBBY: Mutex<Option<Lobby>> = Mutex::new(None);
 pub static OPEN: AtomicBool = AtomicBool::new(false);
 
+type Places = HashMap<String, (f32, f32)>;
+
+fn places() -> Places {
+    crate::store::load("rw-ov-place").unwrap_or_default()
+}
+
+fn keep_places(new: &Places) {
+    crate::store::save("rw-ov-undo", &places());
+    crate::store::save("rw-ov-place", new);
+}
+
 pub fn pos(key: &str) -> (f32, f32) {
-    let saved: HashMap<String, (f32, f32)> = crate::store::load("rw-ov-place").unwrap_or_default();
-    let def = BOXES.iter().find(|b| b.0 == key).map(|b| (b.2, b.3)).unwrap_or((0.5, 0.5));
-    saved.get(key).copied().unwrap_or(def)
+    let def = BOXES.iter().find(|b| b.0 == key).map(|b| (b.1, b.2)).unwrap_or((0.5, 0.5));
+    places().get(key).copied().unwrap_or(def)
+}
+
+pub fn snap(v: f32) -> f32 {
+    [0.0, 0.5, 1.0].into_iter().find(|e| (v - e).abs() < 0.015).unwrap_or(v)
 }
 
 pub fn set_pos(key: &str, x: f32, y: f32) {
-    let mut saved: HashMap<String, (f32, f32)> = crate::store::load("rw-ov-place").unwrap_or_default();
-    saved.insert(key.to_string(), (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
-    crate::store::save("rw-ov-place", &saved);
+    let mut p = places();
+    let f = |v: f32| if settings().ov_snap { snap(v.clamp(0.0, 1.0)) } else { v.clamp(0.0, 1.0) };
+    p.insert(key.to_string(), (f(x), f(y)));
+    keep_places(&p);
 }
 
-pub fn reset_pos() {
-    crate::store::remove(&["rw-ov-place".to_string()]);
+pub fn moved(key: &str) -> bool {
+    places().contains_key(key)
+}
+
+pub fn reset_pos(key: &str) {
+    let mut p = places();
+    p.remove(key);
+    keep_places(&p);
+}
+
+pub fn can_undo() -> bool {
+    crate::store::load::<Places>("rw-ov-undo").is_some()
+}
+
+pub fn undo_pos() {
+    if let Some(old) = crate::store::load::<Places>("rw-ov-undo") {
+        crate::store::save("rw-ov-place", &old);
+        crate::store::remove(&["rw-ov-undo".to_string()]);
+    }
+}
+
+pub fn reset_all() {
+    crate::store::remove(&["rw-ov-place".to_string(), "rw-ov-undo".to_string()]);
+}
+
+pub fn move_up(list: &mut [String], key: &str) {
+    if let Some(i) = list.iter().position(|k| k == key).filter(|i| *i > 0) {
+        list.swap(i, i - 1);
+    }
+}
+
+pub fn parse_key(s: &str) -> Option<(Vec<i32>, i32)> {
+    let mut parts: Vec<&str> = s.split('+').collect();
+    let last = parts.pop()?;
+    let c = last.chars().next().filter(|c| last.len() == 1 && c.is_ascii_alphanumeric())?;
+    let mods = parts.iter().map(|m| match *m { "Ctrl" => Some(0x11), "Alt" => Some(0x12), "Maj" => Some(0x10), _ => None }).collect::<Option<Vec<i32>>>()?;
+    (!mods.is_empty()).then_some((mods, c.to_ascii_uppercase() as i32))
+}
+
+pub static SCOUT: AtomicBool = AtomicBool::new(false);
+
+pub fn scout(d: &DD, g: &Value, list: &[Pl]) -> OvScout {
+    let me = list.iter().find(|p| p.me);
+    let Some(p) = list.iter().find(|p| !p.ally && me.is_some_and(|m| !m.pos.is_empty() && m.pos == p.pos)).or_else(|| list.iter().find(|p| !p.ally)) else { return OvScout::default() };
+    let my = g["allPlayers"].as_array().into_iter().flatten().find(|x| x["riotId"] == g["activePlayer"]["riotId"]).map(|x| x["team"].clone()).unwrap_or_default();
+    let live = g["allPlayers"].as_array().into_iter().flatten().find(|x| x["team"] != my && crate::opgg::champ_id(d, x["championName"].as_str().unwrap_or_default()) == p.champ);
+    let at = |a: &str| live.map(|l| l["runes"][a]["id"].as_i64().unwrap_or(0)).filter(|i| *i > 0).map(|i| ss(crate::lol::img_rune(d, i)));
+    let spell = |a: &str| {
+        let raw = live?["summonerSpells"][a]["rawDisplayName"].as_str()?;
+        d.spells.iter().filter(|(_, s)| raw.contains(&s.0)).max_by_key(|(_, s)| s.0.len()).map(|(id, _)| ss(crate::lol::img_spell(d, *id)))
+    };
+    let items = live.and_then(|l| l["items"].as_array()).into_iter().flatten().filter_map(|i| i["itemID"].as_i64()).filter(|i| d.items.get(i).is_some_and(|x| x.total >= 900)).take(6).map(|i| ss(crate::lol::img_item(d, i))).collect();
+    let q = p.info.as_ref().and_then(ranked_q);
+    let mut tops: Vec<(i64, usize, usize)> = vec![];
+    for g in p.info.iter().flat_map(|i| &i.games) {
+        let (c, w) = (g.me().champion_id, usize::from(win(g.me())));
+        match tops.iter_mut().find(|t| t.0 == c) {
+            Some(t) => {
+                t.1 += w;
+                t.2 += 1;
+            }
+            None => tops.push((c, w, 1)),
+        }
+    }
+    tops.sort_by_key(|t| std::cmp::Reverse(t.2));
+    let champ = d.champs.get(&p.champ).map(|c| c.name.clone()).unwrap_or_default();
+    OvScout {
+        show: true,
+        name: ss(if p.name.is_empty() { "Nom masqué" } else { &p.name }),
+        champ: ss(&champ),
+        art: ss(img_champ(d, p.champ)),
+        sub: ss(if me.is_some_and(|m| !m.pos.is_empty() && m.pos == p.pos) { format!("{champ}, ta lane") } else { champ.clone() }),
+        role: ss(if p.pos.is_empty() { String::new() } else { img_role(&p.pos) }),
+        runes: ms(["keystone", "secondaryRuneTree"].iter().filter_map(|k| at(k)).collect()),
+        spells: ms(["summonerSpellOne", "summonerSpellTwo"].iter().filter_map(|k| spell(k)).collect()),
+        items: ms(items),
+        emblem: ss(q.map(|q| img_emblem(&q.tier)).unwrap_or_default()),
+        rank: ss(match (q, &p.info) {
+            (Some(q), _) => rank_text(q),
+            (None, Some(_)) => "Non classé".into(),
+            _ if p.done => "Profil masqué".into(),
+            _ => "Lecture du profil…".into(),
+        }),
+        color: q.map(|q| tier_color(&q.tier)).unwrap_or(slint::Color::from_rgb_u8(0xb5, 0xad, 0xa6)),
+        stats: ms(p.info.as_ref().map(|i| ["wr", "form", "champ", "kda", "csm", "mastery"].iter().map(|k| load_stat(i, p.champ, k)).collect()).unwrap_or_default()),
+        tags: ms(p.info.as_ref().map(|i| player_tags(i, p.champ).iter().take(1).map(ss).collect()).unwrap_or_default()),
+        tops: ms(tops.iter().take(3).map(|(c, w, n)| OvPart { icon: ss(img_champ(d, *c)), text: ss(format!("{:.0} %", *w as f64 / *n as f64 * 100.0)), state: if *n >= 3 { rate_tone(*w as f64 / *n as f64 * 100.0) } else { 0 } }).collect()),
+    }
+}
+
+pub fn skill_order(skills: &[i64]) -> Vec<&'static str> {
+    let mut last: Vec<(usize, i64)> = [1, 2, 3].iter().filter_map(|k| skills.iter().enumerate().filter(|(_, s)| *s == k).nth(2).map(|(i, _)| (i, *k))).collect();
+    last.sort();
+    last.iter().map(|(_, k)| ["Q", "W", "E"][*k as usize - 1]).collect()
+}
+
+pub fn runes_card(d: &DD, champ: i64, role: &str, b: &crate::opgg::Build) -> OvRunes {
+    let img = |l: &[i64]| ms(l.iter().map(|i| ss(crate::lol::img_rune(d, *i))).collect());
+    let cut = |a: usize, z: usize| b.perks.get(a.min(b.perks.len())..z.min(b.perks.len())).unwrap_or(&[]);
+    let mut items: Vec<i64> = b.start.iter().chain(&b.core).chain(&b.order).copied().collect();
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|i| seen.insert(*i));
+    let (left, right) = if b.spells.len() == 2 { crate::build_data::flash_side(&b.spells, settings().flash_left) } else { (0, 0) };
+    OvRunes {
+        champ: ss(d.champs.get(&champ).map(|c| c.name.clone()).unwrap_or_default()),
+        art: ss(img_champ(d, champ)),
+        role: ss(role),
+        main: img(cut(0, 4)),
+        second: img(cut(4, 6)),
+        shards: img(cut(6, 9)),
+        spells: ms([left, right].iter().filter(|s| **s > 0).map(|s| ss(crate::lol::img_spell(d, *s))).collect()),
+        skills: ms(skill_order(&b.skills).iter().map(ss).collect()),
+        items: ms(items.iter().take(7).map(|i| ss(crate::lol::img_item(d, *i))).collect()),
+        note: ss(if settings().auto_runes { "Runes placées dans le client" } else { "" }),
+    }
 }
 
 pub fn pick(list: &mut Vec<String>, key: &str, max: usize) {
@@ -384,6 +506,54 @@ pub async fn augments(champ: i64) -> Vec<Aug> {
     best_augments(&call("lol_list_aram_augments", args).await.unwrap_or(Value::Null))
 }
 
+#[derive(Clone, Default)]
+pub struct AugSet {
+    pub champ: i64,
+    pub best: Vec<Aug>,
+    pub tiers: HashMap<i64, i64>,
+    pub names: std::sync::Arc<AugNames>,
+}
+
+pub type AugNames = HashMap<String, Vec<i64>>;
+
+pub fn aug_tiers(v: &Value) -> HashMap<i64, i64> {
+    v["data"]["augments"].as_array().into_iter().flatten().filter_map(|a| Some((a["id"].as_i64()?, a["tier"].as_i64()?))).collect()
+}
+
+pub fn parse_names(list: &[Value]) -> AugNames {
+    let mut out = AugNames::new();
+    for a in list.iter().filter_map(Value::as_array).flatten() {
+        if let (Some(id), Some(n)) = (a["id"].as_i64(), a["nameTRA"].as_str()) {
+            let ids = out.entry(crate::screen::norm(&strip(n))).or_default();
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    out.remove("");
+    out
+}
+
+pub async fn aug_set(champ: i64) -> AugSet {
+    let args = json!({"champion_id": champ, "lang": "fr_FR", "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]});
+    let url = |l: &str| format!("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/{l}/v1/cherry-augments.json");
+    let (en, fr) = (url("default"), url("fr_fr"));
+    let (v, en, fr) = tokio::join!(call("lol_list_aram_augments", args), crate::net::json_url(&en), crate::net::json_url(&fr));
+    let v = v.unwrap_or(Value::Null);
+    AugSet { champ, best: best_augments(&v), tiers: aug_tiers(&v), names: std::sync::Arc::new(parse_names(&[en.unwrap_or(Value::Null), fr.unwrap_or(Value::Null)])) }
+}
+
+pub fn card_marks(cards: &[crate::screen::Card], set: &AugSet) -> Vec<crate::OvMark> {
+    cards
+        .iter()
+        .map(|c| {
+            let tier = set.names.get(&c.key).and_then(|ids| ids.iter().filter_map(|i| set.tiers.get(i)).min());
+            let (letter, tone) = tier.map(|t| aug_letter(*t)).unwrap_or(("", 0));
+            crate::OvMark { x: c.x, y: c.y, text: ss(letter), tone }
+        })
+        .collect()
+}
+
 pub const RARITIES: [(&str, &str, u32); 3] = [("kPrismatic", "Prismatique", 0xd9a6ff), ("kGold", "Or", 0xffc861), ("kSilver", "Argent", 0xc9d3e0)];
 
 pub fn aug_groups(list: &[Aug], art: &AugArt, max: usize) -> Vec<OvAugs> {
@@ -420,7 +590,8 @@ pub fn game_front() -> bool {
         }
         let mut buf = [0u16; 64];
         let len = GetClassNameW(h, buf.as_mut_ptr(), 64).max(0) as usize;
-        if String::from_utf16_lossy(&buf[..len]) == "RiotWindowClass" {
+        let class = String::from_utf16_lossy(&buf[..len]);
+        if class == "RiotWindowClass" {
             return true;
         }
         let mut pid = 0;
@@ -429,13 +600,37 @@ pub fn game_front() -> bool {
     }
 }
 
+fn client_front() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
+    crate::net::process_name(pid).is_some_and(|n| n.eq_ignore_ascii_case("LeagueClientUx.exe"))
+}
+
 pub fn watch_keys() {
     std::thread::spawn(|| {
         use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_TAB};
         let (mut last, mut front, mut n) = (false, None, 0u32);
+        let held = |k: i32| unsafe { GetAsyncKeyState(k) } as u16 & 0x8000 != 0;
+        let mut keys: [Option<(Vec<i32>, i32)>; 3] = Default::default();
+        let mut was = [false; 3];
+        let (mut hidden, mut scout) = (false, false);
         loop {
             let open = OPEN.load(Ordering::SeqCst);
-            let down = unsafe { GetAsyncKeyState(VK_TAB as i32) } as u16 & 0x8000 != 0;
+            if n % 25 == 0 {
+                let s = settings();
+                keys = [if s.ov_hide_key.is_empty() { None } else { parse_key(&s.ov_hide_key) }, parse_key(&s.ov_scout_key).filter(|_| s.ov_scout), parse_key(&s.ov_show_key)];
+            }
+            let now: [bool; 3] = std::array::from_fn(|i| open && front == Some(true) && keys[i].as_ref().is_some_and(|(m, k)| m.iter().all(|x| held(*x)) && held(*k)));
+            if now != was || (!open && (hidden || scout)) {
+                hidden = open && (hidden ^ (now[0] && !was[0]));
+                scout = open && (scout ^ (now[1] && !was[1]));
+                was = now;
+                SCOUT.store(scout, Ordering::SeqCst);
+                let (h, s) = (hidden, scout);
+                let _ = slint::invoke_from_event_loop(move || crate::overlay::set_keys(h, now[2], s));
+            }
+            let down = held(VK_TAB as i32);
             if down != last {
                 last = down;
                 let _ = slint::invoke_from_event_loop(move || crate::overlay::set_tab(down));
@@ -444,7 +639,7 @@ pub fn watch_keys() {
             if !open {
                 front = None;
             } else if n % 6 == 0 || front.is_none() {
-                let now = game_front();
+                let now = game_front() || (crate::overlay::selecting() && client_front());
                 if front != Some(now) {
                     front = Some(now);
                     let _ = slint::invoke_from_event_loop(move || crate::overlay::set_front(now));
@@ -458,6 +653,19 @@ pub fn watch_keys() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_and_places() {
+        assert_eq!(parse_key("Alt+X"), Some((vec![0x12], 'X' as i32)));
+        assert_eq!(parse_key("Ctrl+Maj+4"), Some((vec![0x11, 0x10], '4' as i32)));
+        assert!(parse_key("X").is_none() && parse_key("Alt+É").is_none() && parse_key("").is_none());
+        assert_eq!((snap(0.49), snap(0.99), snap(0.3)), (0.5, 1.0, 0.3));
+        let mut l = ["a", "b", "c"].map(String::from);
+        move_up(&mut l, "c");
+        move_up(&mut l, "a");
+        assert_eq!(l, ["a", "c", "b"]);
+        assert_eq!(skill_order(&[1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2, 2]), ["Q", "E", "W"]);
+    }
 
     #[test]
     fn augments_order() {
@@ -479,6 +687,10 @@ mod tests {
         let g = aug_groups(&l, &art, 4);
         assert_eq!(g.iter().map(|x| x.title.to_string()).collect::<Vec<_>>(), vec!["Prismatique", "Or"]);
         assert_eq!(aug_letter(4).0, "A");
+        let set = AugSet { tiers: HashMap::from([(1020, 3)]), names: std::sync::Arc::new(parse_names(&[json!([{"id": 20, "nameTRA": "Tap Dancer"}, {"id": 1020, "nameTRA": "Tap Dancer"}, {"id": 5, "nameTRA": "Rare"}])])), ..Default::default() };
+        let card = |k: &str| crate::screen::Card { key: k.into(), x: 0.5, y: 0.8, pitch: 0.2 };
+        let m = card_marks(&[card("tapdancer"), card("rare")], &set);
+        assert_eq!((m[0].text.as_str(), m[0].tone, m[1].tone), ("S", 1, 0));
         assert!(choosing(20.0, false, 3) && choosing(500.0, true, 8) && !choosing(500.0, false, 8) && !choosing(200.0, true, 5));
     }
 

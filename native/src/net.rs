@@ -150,8 +150,40 @@ pub async fn lcu(method: &str, path: &str, body: Option<Value>) -> Result<Value,
     }
 }
 
+const KEEP_LCU: [&str; 7] = ["/lol-summoner/v1/current-summoner", "/lol-summoner/v2/summoners/puuid/", "/lol-ranked/v1/ranked-stats/", "/lol-match-history/v1/", "/lol-champion-mastery/v1/", "/lol-game-queues/v1/queues", "/lol-champions/v1/inventories/"];
+const KEEP_VALO: [&str; 6] = ["session:", "pd:/match-history/", "pd:/mmr/", "pd:/match-details/", "pd:/name-service/", "shared:/content-service/"];
+
 pub async fn get(path: &str) -> Result<Value, String> {
-    lcu("GET", path, None).await
+    let r = lcu("GET", path, None).await;
+    if KEEP_LCU.iter().any(|k| path.starts_with(k)) {
+        return last_known(format!("lcu:{path}"), r).await;
+    }
+    r
+}
+
+async fn last_known(key: String, r: Result<Value, String>) -> Result<Value, String> {
+    if std::env::var("KAIRO_FAKE").is_ok() {
+        return r;
+    }
+    let path = crate::images::disk(&key);
+    match r {
+        Ok(v) => {
+            let copy = v.clone();
+            tokio::task::spawn_blocking(move || write_json(&path, &copy));
+            Ok(v)
+        }
+        Err(e) if !e.starts_with(|c: char| c.is_ascii_digit()) => tokio::task::spawn_blocking(move || std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok())).await.ok().flatten().ok_or(e),
+        Err(e) => Err(e),
+    }
+}
+
+fn write_json(path: &std::path::Path, v: &Value) {
+    let _ = path.parent().map(std::fs::create_dir_all);
+    let id: String = format!("{:?}", std::thread::current().id()).chars().filter(|c| c.is_ascii_digit()).collect();
+    let tmp = path.with_extension(format!("tmp{id}"));
+    if std::fs::write(&tmp, v.to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, path);
+    }
 }
 
 pub async fn live(path: &str) -> Result<Value, String> {
@@ -177,8 +209,49 @@ pub async fn opgg(tool: &str, args: &Value) -> Result<String, String> {
     Ok(text)
 }
 
-pub async fn json_url(url: &str) -> Result<Value, String> {
+pub async fn json_now(url: String) -> Result<Value, String> {
     read(net().http.get(url).send().await.map_err(|e| e.to_string())?).await
+}
+
+pub async fn json_url(url: &str) -> Result<Value, String> {
+    if url.ends_with("/v1/version") || url.contains("cdragon/tft") {
+        return json_now(url.to_string()).await;
+    }
+    cached(&format!("json:{url}"), json_now(url.to_string())).await
+}
+
+const FRESH: u64 = 6 * 3600;
+const STALE: u64 = 3 * 86400;
+
+pub async fn cached<F>(key: &str, fetch: F) -> Result<Value, String>
+where
+    F: std::future::Future<Output = Result<Value, String>> + Send + 'static,
+{
+    let path = crate::images::disk(key);
+    let read = {
+        let path = path.clone();
+        move || {
+            let age = std::fs::metadata(&path).ok()?.modified().ok()?.elapsed().unwrap_or_default().as_secs();
+            Some((age, serde_json::from_slice::<Value>(&std::fs::read(&path).ok()?).ok()?))
+        }
+    };
+    let old = tokio::task::spawn_blocking(read).await.ok().flatten();
+    let load = async move {
+        let v = fetch.await?;
+        if !v.is_null() {
+            write_json(&path, &v);
+        }
+        Ok(v)
+    };
+    match old {
+        Some((age, v)) if age < FRESH => Ok(v),
+        Some((age, v)) if age < STALE => {
+            tokio::spawn(load);
+            Ok(v)
+        }
+        Some((_, v)) => load.await.or(Ok(v)),
+        None => load.await,
+    }
 }
 
 async fn valo_conn() -> Result<Valo, String> {
@@ -195,6 +268,16 @@ async fn valo_conn() -> Result<Valo, String> {
 }
 
 pub async fn valo(host: &str, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+    let key = format!("{host}:{path}");
+    if !KEEP_VALO.iter().any(|k| key.starts_with(k)) {
+        return valo_now(host, method, path, body).await;
+    }
+    let key = format!("valo:{key}:{}", body.as_ref().map(Value::to_string).unwrap_or_default());
+    let r = valo_now(host, method, path, body).await;
+    last_known(key, r).await
+}
+
+async fn valo_now(host: &str, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     if method != "GET" && !path.starts_with("/name-service/") && readonly() {
         return Err("LECTURE_SEULE".into());
     }
@@ -254,4 +337,32 @@ pub fn open_url(url: &str) -> Result<(), String> {
         return Err("lien refusé".into());
     }
     std::process::Command::new("cmd").args(["/C", "start", "", url]).creation_flags(NO_WINDOW).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_answers_without_network() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let key = format!("test:{}", std::process::id());
+            let p = crate::images::disk(&key);
+            assert!(cached(&key, async { Err("hors ligne".into()) }).await.is_err());
+            assert_eq!(cached(&key, async { Ok(json!(1)) }).await, Ok(json!(1)));
+            assert_eq!(cached(&key, async { Err("hors ligne".into()) }).await, Ok(json!(1)));
+            let old = std::time::SystemTime::now() - std::time::Duration::from_secs(STALE + 60);
+            std::fs::File::options().write(true).open(&p).unwrap().set_modified(old).unwrap();
+            assert_eq!(cached(&key, async { Err("hors ligne".into()) }).await, Ok(json!(1)));
+            assert_eq!(cached(&key, async { Ok(json!(2)) }).await, Ok(json!(2)));
+            let _ = std::fs::remove_file(p);
+            let k = format!("{key}:connu");
+            assert_eq!(last_known(k.clone(), Ok(json!(7))).await, Ok(json!(7)));
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            assert_eq!(last_known(k.clone(), Err("LCU_CLOSED".into())).await, Ok(json!(7)));
+            assert!(last_known(k.clone(), Err("404 absent".into())).await.is_err());
+            let _ = std::fs::remove_file(crate::images::disk(&k));
+        });
+    }
 }

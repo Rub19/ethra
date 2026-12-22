@@ -1,5 +1,5 @@
-import { Theme, Motion, Act, Pic, Num, Seg, Opt, Card, Page, PageHead, Toggle, Press, Ghost, Small, T, CardTitle } from "theme.slint";
-import { Data, OvPlayer, OvStat, OvObj, OvPart, OvBuy, OvPos, OvAug, OvAugs } from "data.slint";
+import { Theme, Motion, Act, Pic, Num, Seg, Opt, Card, Page, PageHead, Switch, Press, Ghost, Small, T, CardTitle } from "theme.slint";
+import { Data, OvPlayer, OvStat, OvObj, OvPart, OvBuy, OvPos, OvAug, OvAugs, OvMark, OvScout, OvRunes, OvRow, OvItem } from "data.slint";
 
 export global OvG {
     in property <string> mode;
@@ -17,19 +17,52 @@ export global OvG {
     in property <OvBuy> buy;
     in property <[OvAugs]> augs;
     in property <string> aug-champ;
+    in property <string> aug-face;
+    in property <[OvMark]> cards;
+    in property <[OvMark]> relics;
+    in property <[OvMark]> gaps;
+    in property <bool> demo;
     in property <[OvPlayer]> a;
     in property <[OvPlayer]> b;
     in property <string> rank-a;
     in property <string> rank-b;
+    in property <bool> hidden;
+    in property <bool> hold;
+    in property <bool> yield: true;
+    in property <bool> tab-cards: true;
+    in property <bool> strips;
+    in property <bool> perf-head: true;
+    in property <bool> arrows;
+    in property <float> bg: 0.86;
+    in property <float> skill-size: 1;
+    in property <color> skill-color: #ff8a3d;
+    in property <[string]> trends;
+    in property <[string]> drakes-a;
+    in property <[string]> drakes-b;
+    in property <color> side-a: #5b9dff;
+    in property <color> side-b: #ff7a7f;
+    in property <string> gold-a;
+    in property <string> gold-b;
+    in property <OvMark> gold-gap;
+    in property <[OvMark]> camps;
+    in property <OvScout> scout;
+    in property <OvRunes> runes;
+    in property <[OvPart]> draft;
+    in property <string> draft-title;
+    in property <OvPos> pos-runes;
+    in property <OvPos> pos-draft;
     in property <OvPos> pos-top;
     in property <OvPos> pos-perf;
     in property <OvPos> pos-buy;
     in property <OvPos> pos-jungle;
     in property <OvPos> pos-aram;
+    pure public function vis(p: OvPos) -> bool {
+        return self.demo ? !self.tab : self.front && !self.hidden && (p.show == 1 ? self.tab : p.show == 2 ? self.hold : !(self.tab && self.yield));
+    }
 }
 
 global Ov {
-    out property <color> glass: #0b0a0fe0;
+    out property <color> glass: #0b0a0f.with-alpha(OvG.bg);
     out property <color> edge: #ffffff1a;
     out property <color> hair: #ffffff14;
     out property <color> text: #f6f1ec;
@@ -57,25 +90,52 @@ component OvBoxed inherits Rectangle {
     border-color: Ov.edge;
 }
 
+component OvDrakes inherits HorizontalLayout {
+    in property <[string]> list;
+    in property <color> side;
+    in property <bool> flip;
+    spacing: 6px;
+    if !flip: VerticalLayout { alignment: center; Rectangle { width: 3px; height: 12px; border-radius: 1.5px; background: root.side; } }
+    for i in 4: VerticalLayout {
+        property <int> n: root.flip ? 3 - i : i;
+        alignment: center;
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            if n < root.list.length: Pic { url: root.list[n]; fit: contain; }
+            if n >= root.list.length: Rectangle { width: 5px; height: 5px; border-radius: 2.5px; background: #ffffff2e; }
+        }
+    }
+    if flip: VerticalLayout { alignment: center; Rectangle { width: 3px; height: 12px; border-radius: 1.5px; background: root.side; } }
+}
+
 component OvTop inherits OvBoxed {
-    width: lay.preferred-width;
-    height: 38px;
+    property <bool> two: OvG.drakes-a.length + OvG.drakes-b.length > 0;
+    width: max(lay.preferred-width, root.two ? 230px : 0px);
+    height: root.two ? 64px : 38px;
     lay := HorizontalLayout {
+        y: 0;
+        height: 38px;
         padding-left: 14px;
         padding-right: 14px;
-        spacing: 18px;
-        for o in OvG.objs: HorizontalLayout {
+        spacing: 16px;
+        alignment: space-around;
+        for o[i] in OvG.objs: HorizontalLayout {
             spacing: 7px;
+            if i == 1: VerticalLayout {
+                alignment: center;
+                padding-right: 9px;
+                Rectangle { width: 1px; height: 18px; background: Ov.edge; }
+            }
             VerticalLayout {
                 alignment: center;
-                Pic { url: o.icon; width: 20px; height: 20px; fit: contain; tint: o.state == 0 ? Ov.label : Ov.gold; }
+                Pic { url: o.icon; width: 20px; height: 20px; fit: contain; }
             }
-            if o.state == 1: OvText { text: o.name; font-size: 13px; font-weight: 600; color: Ov.gold; }
             Num { text: o.time; font-size: o.state == 3 ? 13px : 17px; font-weight: 600; vertical-alignment: center; color: o.state == 3 ? Ov.up : o.state == 1 ? Ov.gold : Ov.text; }
         }
         if OvG.objs.length > 0 && OvG.dead.length > 0: VerticalLayout {
             alignment: center;
-            Rectangle { width: 1px; height: 20px; background: Ov.edge; }
+            Rectangle { width: 1px; height: 18px; background: Ov.edge; }
         }
         for p in OvG.dead: HorizontalLayout {
             spacing: 5px;
@@ -85,6 +145,13 @@ component OvTop inherits OvBoxed {
             }
             Num { text: p.text; font-size: 15px; vertical-alignment: center; color: Ov.up; }
         }
+    }
+    if root.two: Rectangle {
+        y: 38px;
+        height: 26px;
+        Rectangle { y: 0; height: 1px; x: 8px; width: parent.width - 16px; background: Ov.hair; }
+        OvDrakes { x: 10px; width: self.preferred-width; list: OvG.drakes-a; side: OvG.side-a; }
+        OvDrakes { x: parent.width - self.width - 10px; width: self.preferred-width; list: OvG.drakes-b; side: OvG.side-b; flip: true; }
     }
 }
 
@@ -97,18 +164,47 @@ component OvHead inherits HorizontalLayout {
 }
 
 component OvPerf inherits OvBoxed {
-    width: 176px;
+    width: 206px;
     height: lay.preferred-height;
     lay := VerticalLayout {
-        padding: 9px;
-        padding-top: 7px;
-        spacing: 1px;
-        OvHead { note: OvG.perf-title; }
-        for s in OvG.perf: HorizontalLayout {
-            height: 19px;
-            OvText { text: s.label; font-size: 12px; color: Ov.label; horizontal-stretch: 1; min-width: 0px; }
-            Num { text: s.value; font-size: 14.5px; color: Ov.tone(s.tone); vertical-alignment: center; horizontal-alignment: right; }
-            if s.goal != "": Num { text: " / " + s.goal; font-size: 13px; font-weight: 500; color: Ov.faint; vertical-alignment: center; horizontal-alignment: right; }
+        padding: 10px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 2px;
+        if OvG.perf-head: OvHead { note: OvG.perf-title; }
+        for s[i] in OvG.perf: HorizontalLayout {
+            height: 20px;
+            spacing: 3px;
+            OvText { text: s.label; font-size: 11.5px; font-weight: 600; color: Ov.label; horizontal-stretch: 1; min-width: 0px; }
+            Num { text: s.value; font-size: 15px; font-weight: 700; color: Ov.tone(s.tone); vertical-alignment: center; horizontal-alignment: right; }
+            Num { text: s.goal != "" ? "/" + s.goal : ""; font-size: 12px; font-weight: 500; color: Ov.faint; vertical-alignment: center; }
+            Rectangle {
+                width: 40px;
+                property <string> line: i < OvG.trends.length ? OvG.trends[i] : "";
+                if !OvG.arrows && self.line != "": Path {
+                    x: 5px;
+                    y: 3px;
+                    width: 34px;
+                    height: 14px;
+                    viewbox-width: 34;
+                    viewbox-height: 14;
+                    commands: parent.line;
+                    stroke: Ov.tone(s.tone);
+                    stroke-width: 1.5px;
+                    stroke-line-join: round;
+                    stroke-line-cap: round;
+                }
+                if s.tone != 0 && (OvG.arrows || self.line == ""): Path {
+                    x: 18px;
+                    y: 6px;
+                    width: 9px;
+                    height: 8px;
+                    viewbox-width: 9;
+                    viewbox-height: 8;
+                    commands: s.tone == 1 ? "M0 8L4.5 0L9 8Z" : "M0 0L4.5 8L9 0Z";
+                    fill: Ov.tone(s.tone);
+                }
+            }
         }
     }
 }
@@ -174,6 +270,32 @@ component OvAugsView inherits OvBoxed {
     }
 }
 
+component OvCardBox inherits OvBoxed {
+    in property <OvMark> m;
+    width: max(150px, lay.preferred-width);
+    height: 58px;
+    lay := VerticalLayout {
+        padding: 6px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 2px;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            height: 21px;
+            OvText { text: OvG.aug-champ.to-uppercase(); font-size: 13px; font-weight: 700; overflow: clip; }
+            Pic { url: OvG.aug-face; width: 20px; height: 20px; radius: 4px; }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            height: 23px;
+            OvText { text: m.tone == 0 ? "Pas de données" : "Tier"; font-size: 13px; color: Ov.label; overflow: clip; }
+            if m.tone != 0: OvLetter { text: m.text; tone: m.tone; width: 23px; height: 23px; }
+        }
+    }
+}
+
 component OvBuyView inherits OvBoxed {
     in property <OvBuy> b: OvG.buy;
     width: 270px;
@@ -204,6 +326,11 @@ component OvBuyView inherits OvBoxed {
             }
         }
         if b.parts.length > 0: HorizontalLayout {
+            height: 14px;
+            OvText { text: "À ACHETER"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.8px; color: Ov.faint; horizontal-stretch: 1; }
+            Num { text: b.total; font-size: 14px; font-weight: 700; color: Ov.gold; vertical-alignment: center; }
+        }
+        if b.parts.length > 0: HorizontalLayout {
             spacing: 10px;
             alignment: start;
             for p in b.parts: VerticalLayout {
@@ -212,9 +339,9 @@ component OvBuyView inherits OvBoxed {
                 Rectangle {
                     height: 28px;
                     Pic { url: p.icon; width: 28px; height: 28px; radius: 5px; dim: p.state == 2 ? 0.35 : 1; }
-                    Rectangle { width: 28px; height: 28px; border-radius: 5px; border-width: p.state == 1 ? 1.5px : 0px; border-color: Ov.up; }
+                    Rectangle { width: 28px; height: 28px; border-radius: 5px; border-width: p.state == 1 ? 1.5px : 0px; border-color: Ov.gold; }
                 }
-                Num { text: p.state == 2 ? "✓" : p.text; font-size: 12px; horizontal-alignment: center; color: p.state == 0 ? Ov.faint : Ov.up; }
+                Num { text: p.state == 2 ? "✓" : p.text; font-size: 12px; horizontal-alignment: center; color: p.state == 0 ? Ov.faint : p.state == 1 ? Ov.gold : Ov.label; }
             }
         }
         HorizontalLayout {
@@ -239,29 +366,19 @@ component OvSkill inherits Rectangle {
         height: root.cell;
         border-width: 2.5px;
         border-radius: 3px;
-        border-color: Ov.gold;
+        border-color: OvG.skill-color;
     }
-    Rectangle {
+    Path {
+        width: 34px * OvG.skill-size;
+        height: 20px * OvG.skill-size;
         x: (parent.width - self.width) / 2;
-        y: parent.height - 184px * OvG.k - 32px;
-        width: 30px;
-        height: 32px;
-        Rectangle {
-            y: 0;
-            height: 24px;
-            border-radius: 6px;
-            background: Ov.brand;
-            Num { text: OvG.skill == 1 ? "Q" : OvG.skill == 2 ? "W" : OvG.skill == 3 ? "E" : "R"; font-size: 17px; font-weight: 700; color: #1a0d08; }
-        }
-        Path {
-            y: 23px;
-            width: 14px;
-            height: 8px;
-            viewbox-width: 14;
-            viewbox-height: 8;
-            commands: "M0 0H14L7 8Z";
-            fill: #ff7d48;
-        }
+        y: parent.height - 184px * OvG.k - self.height;
+        viewbox-width: 34;
+        viewbox-height: 20;
+        commands: "M2 2L17 13L32 2V8L17 19L2 8Z";
+        fill: OvG.skill-color;
+        stroke: #0b0a0f;
+        stroke-width: 1.5px;
     }
 }
 
@@ -272,6 +389,198 @@ component OvTag inherits Rectangle {
     border-radius: 6px;
     background: #0b0a0fcc;
     t := OvText { text: root.text; font-size: 11.5px; font-weight: 700; color: Ov.gold; }
+}
+
+component OvClock inherits Rectangle {
+    in property <OvMark> m;
+    width: 34px;
+    height: 17px;
+    border-radius: 4px;
+    background: #0b0a0fd9;
+    Num { text: m.text; font-size: 13px; font-weight: 700; color: m.tone == 1 ? Ov.gold : Ov.text; }
+}
+
+component OvGold inherits Rectangle {
+    in property <OvMark> m;
+    in property <bool> big;
+    property <length> d: big ? 26px : 20px;
+    width: 60px;
+    height: root.d + 20px;
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: 0;
+        width: root.d * 1.3;
+        height: root.d * 1.3;
+        viewbox-width: 26;
+        viewbox-height: 26;
+        commands: "M13 1L25 13L13 25L1 13Z";
+        fill: m.tone == 1 ? #12304a : #46171b;
+        stroke: m.tone == 1 ? OvG.side-a : OvG.side-b;
+        stroke-width: 1.5px;
+    }
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (root.d * 1.3 - self.height) / 2;
+        width: 8px;
+        height: 9px;
+        viewbox-width: 8;
+        viewbox-height: 9;
+        commands: m.tone == 1 ? "M8 0L0 4.5L8 9Z" : "M0 0L8 4.5L0 9Z";
+        fill: m.tone == 1 ? OvG.side-a : OvG.side-b;
+    }
+    Num { y: root.d * 1.3; height: 16px; text: m.text; font-size: root.big ? 15px : 13.5px; font-weight: 700; color: m.tone == 1 ? OvG.side-a : OvG.side-b; }
+}
+
+component OvGoldTotal inherits Rectangle {
+    width: 270px;
+    height: 52px;
+    Rectangle {
+        y: 4px;
+        height: 26px;
+        border-radius: 4px;
+        background: #0b1a20f0;
+        border-width: 1px;
+        border-color: #7a6a4266;
+        Num { x: 14px; text: OvG.gold-a; font-size: 17px; font-weight: 700; color: OvG.side-a; }
+        Num { x: parent.width - self.width - 14px; text: OvG.gold-b; font-size: 17px; font-weight: 700; color: OvG.side-b; }
+    }
+    OvGold { x: (parent.width - self.width) / 2; y: 0; big: true; m: OvG.gold-gap; }
+}
+
+component OvScoutCard inherits OvBoxed {
+    in property <OvScout> p: OvG.scout;
+    width: 340px;
+    height: lay.preferred-height;
+    border-radius: 14px;
+    background: #14111af5;
+    lay := VerticalLayout {
+        Rectangle {
+            height: 82px;
+            border-top-left-radius: 14px;
+            border-top-right-radius: 14px;
+            background: @linear-gradient(120deg, #ff8a3d30 0%, #ffffff0a 70%);
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 13px;
+                Pic { url: p.art; width: 54px; height: 54px; radius: 10px; }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    OvText { text: p.name; font-size: 17px; font-weight: 700; min-width: 0px; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if p.role != "": Pic { url: p.role; width: 16px; height: 16px; y: 1px; fit: contain; }
+                        OvText { text: p.sub; font-size: 12.5px; color: Ov.label; min-width: 0px; horizontal-stretch: 1; }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+            HorizontalLayout {
+                OvText { text: "Runes et sorts"; font-size: 12px; color: Ov.label; horizontal-stretch: 1; }
+                OvText { text: "Objets"; font-size: 12px; font-weight: 600; }
+            }
+            HorizontalLayout {
+                height: 28px;
+                spacing: 5px;
+                for u in p.runes: Pic { url: u; width: 26px; height: 26px; fit: contain; }
+                for u in p.spells: Pic { url: u; width: 26px; height: 26px; radius: 6px; }
+                Rectangle { horizontal-stretch: 1; }
+                for u in p.items: Pic { url: u; width: 24px; height: 24px; radius: 5px; }
+            }
+            Rectangle { height: 1px; background: Ov.hair; }
+            HorizontalLayout {
+                height: 40px;
+                spacing: 12px;
+                if p.emblem != "": Pic { url: p.emblem; width: 38px; height: 38px; fit: contain; }
+                OvText { text: p.rank; font-size: 16px; font-weight: 700; color: p.color; min-width: 0px; horizontal-stretch: 1; }
+                for t in p.tags: VerticalLayout { alignment: center; OvTag { text: t; } }
+            }
+            Rectangle { height: 1px; background: Ov.hair; }
+            Rectangle {
+                height: ceil(p.stats.length / 2) * 44px;
+                for s[i] in p.stats: VerticalLayout {
+                    x: mod(i, 2) * parent.width / 2;
+                    y: floor(i / 2) * 44px;
+                    width: parent.width / 2 - 6px;
+                    height: 42px;
+                    Num { text: s.value; font-size: 19px; font-weight: 700; color: Ov.tone(s.tone); height: 24px; vertical-alignment: center; }
+                    OvText { text: s.label; font-size: 11.5px; color: Ov.label; height: 16px; }
+                }
+            }
+            if p.tops.length > 0: Rectangle { height: 1px; background: Ov.hair; }
+            if p.tops.length > 0: HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                for t in p.tops: HorizontalLayout {
+                    spacing: 6px;
+                    Pic { url: t.icon; width: 26px; height: 26px; radius: 13px; }
+                    Num { text: t.text; font-size: 14px; font-weight: 600; color: Ov.tone(t.state); vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+component OvRunesCard inherits OvBoxed {
+    in property <OvRunes> r: OvG.runes;
+    width: 290px;
+    height: lay.preferred-height;
+    border-radius: 12px;
+    lay := VerticalLayout {
+        padding: 14px;
+        spacing: 11px;
+        HorizontalLayout {
+            spacing: 9px;
+            Pic { url: r.art; width: 28px; height: 28px; radius: 7px; }
+            OvText { text: r.champ; font-size: 15px; font-weight: 700; horizontal-stretch: 1; min-width: 0px; }
+            OvText { text: r.role; font-size: 12px; color: Ov.label; }
+        }
+        HorizontalLayout {
+            height: 58px;
+            spacing: 14px;
+            if r.main.length > 0: Pic { url: r.main[0]; width: 56px; height: 56px; fit: contain; }
+            VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout { spacing: 5px; alignment: start; for u[i] in r.main: Pic { visible: i > 0; url: u; width: i > 0 ? 26px : 0px; height: 26px; fit: contain; } }
+                HorizontalLayout { spacing: 5px; alignment: start; for u in r.second: Pic { url: u; width: 26px; height: 26px; fit: contain; } Rectangle { width: 6px; } for u in r.shards: Pic { url: u; width: 20px; height: 20px; y: 3px; fit: contain; } }
+            }
+        }
+        HorizontalLayout {
+            height: 26px;
+            spacing: 6px;
+            for u in r.spells: Pic { url: u; width: 26px; height: 26px; radius: 6px; }
+            Rectangle { horizontal-stretch: 1; }
+            for k[i] in r.skills: HorizontalLayout {
+                spacing: 6px;
+                if i > 0: OvText { text: "›"; font-size: 14px; color: Ov.faint; }
+                Rectangle { width: 24px; height: 24px; border-radius: 6px; background: #ffffff14; Num { text: k; font-size: 14px; font-weight: 700; } }
+            }
+        }
+        HorizontalLayout { spacing: 6px; alignment: start; for u in r.items: Pic { url: u; width: 31px; height: 31px; radius: 6px; } }
+        if r.note != "": OvText { text: r.note; font-size: 11.5px; color: Ov.label; }
+    }
+}
+
+component OvDraftCard inherits OvBoxed {
+    width: 250px;
+    height: lay.preferred-height;
+    border-radius: 12px;
+    lay := VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        OvText { text: OvG.draft-title; font-size: 12.5px; font-weight: 600; color: Ov.label; }
+        for p in OvG.draft: HorizontalLayout {
+            property <string> who: p.text;
+            height: 38px;
+            spacing: 11px;
+            Pic { url: p.icon; width: 36px; height: 36px; radius: 8px; }
+            OvText { text: p.text; font-size: 14px; font-weight: 600; horizontal-stretch: 1; min-width: 0px; }
+            Num { text: p.state + " %"; font-size: 16px; font-weight: 700; color: p.state >= 51 ? Ov.up : Ov.text; vertical-alignment: center; }
+        }
+    }
 }
 
 component OvBigCard inherits Rectangle {
@@ -332,6 +641,36 @@ component OvBigCard inherits Rectangle {
     }
     Rectangle { border-radius: 14px; border-width: p.me ? 2.5px : 1px; border-color: p.me ? Ov.gold : Ov.edge; }
     Rectangle { y: parent.height - 4px; height: 4px; background: root.side; }
+}
+
+component OvStrip inherits OvBoxed {
+    in property <OvPlayer> p;
+    border-color: p.me ? Ov.gold : Ov.edge;
+    VerticalLayout {
+        padding: 6px;
+        padding-left: 10px;
+        padding-right: 10px;
+        HorizontalLayout {
+            spacing: 6px;
+            if p.emblem != "": Pic { url: p.emblem; width: 18px; height: 18px; fit: contain; }
+            OvText { text: p.rank == "" ? p.name : p.rank; font-size: 13px; font-weight: 700; color: p.color; min-width: 0px; horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            for s[i] in p.stats: HorizontalLayout {
+                visible: i < 2;
+                width: i < 2 ? self.preferred-width : 0px;
+                spacing: 5px;
+                Num { text: i < 2 ? s.value : ""; font-size: 16px; font-weight: 700; color: Ov.tone(s.tone); vertical-alignment: center; }
+                OvText { text: i < 2 ? s.label : ""; font-size: 11px; color: Ov.label; max-width: 74px; }
+            }
+        }
+    }
+}
+
+component OvStrips inherits Rectangle {
+    for p[i] in OvG.a: OvStrip { p: p; x: root.width * (0.128 + i * 0.1533); y: root.height * 0.3; width: root.width * 0.131; height: 56px; }
+    for p[i] in OvG.b: OvStrip { p: p; x: root.width * (0.128 + i * 0.1533); y: root.height * 0.785; width: root.width * 0.131; height: 56px; }
 }
 
 component OvLoading inherits Rectangle {
@@ -404,98 +743,145 @@ component OvTabCard inherits OvBoxed {
     }
 }
 
+component OvPlace inherits Rectangle {
+    in property <OvPos> pos;
+    in property <length> iw;
+    in property <length> ih;
+    in property <length> sw;
+    in property <length> sh;
+    width: iw * pos.size;
+    height: ih * pos.size;
+    x: (root.sw - self.width) * pos.x;
+    y: (root.sh - self.height) * pos.y;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.iw;
+        height: root.ih;
+        transform-origin: { x: 0px, y: 0px };
+        transform-scale: root.pos.size;
+        @children
+    }
+}
+
 export component OvScene inherits Rectangle {
     property <length> hud-x: root.width / 2 + (-200px + (OvG.skill - 1) * 66.2px) * OvG.k;
+    property <bool> game: OvG.mode == "game";
     out property <length> top-w: tt.width;
+    out property <length> top-h: tt.height;
     out property <length> perf-h: pp.height;
     out property <length> buy-h: bb.height;
     out property <length> aug-h: aa.height;
-    if OvG.mode == "loading" && OvG.front: OvLoading { }
-    t := Rectangle {
-        x: (root.width - self.width) * OvG.pos-top.x;
-        y: (root.height - self.height) * OvG.pos-top.y;
-        width: tt.width;
-        height: 38px;
-        visible: OvG.mode == "game" && OvG.front && !OvG.tab && (OvG.objs.length > 0 || OvG.dead.length > 0);
-        tt := OvTop { }
+    out property <length> runes-h: rr.height;
+    out property <length> draft-h: dd.height;
+    if OvG.mode == "loading" && OvG.front && !OvG.hidden && !OvG.strips: OvLoading { }
+    if OvG.mode == "loading" && OvG.front && !OvG.hidden && OvG.strips: OvStrips { }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-top; iw: tt.width; ih: tt.height; visible: root.game && OvG.vis(OvG.pos-top) && (OvG.objs.length > 0 || OvG.dead.length > 0); tt := OvTop { x: 0; y: 0; } }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-perf; iw: pp.width; ih: pp.height; visible: root.game && OvG.vis(OvG.pos-perf) && OvG.perf.length > 0; pp := OvPerf { x: 0; y: 0; } }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-buy; iw: bb.width; ih: bb.height; visible: root.game && OvG.vis(OvG.pos-buy) && OvG.buy-show; bb := OvBuyView { x: 0; y: 0; } }
+    OvPlace {
+        sw: root.width; sh: root.height; pos: OvG.pos-jungle;
+        iw: 210px;
+        ih: jj.height;
+        visible: root.game && OvG.vis(OvG.pos-jungle) && OvG.jungle.length > 0;
+        jj := OvList { x: 0; y: 0; width: 210px; title: OvG.jungle-title; rows: OvG.jungle; steps: true; }
     }
-    Rectangle {
-        x: (root.width - self.width) * OvG.pos-perf.x;
-        y: (root.height - self.height) * OvG.pos-perf.y;
-        width: pp.width;
-        height: pp.height;
-        visible: OvG.mode == "game" && OvG.front && OvG.perf.length > 0 && !OvG.tab;
-        pp := OvPerf { }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-aram; iw: aa.width; ih: aa.height; visible: root.game && OvG.vis(OvG.pos-aram) && OvG.augs.length > 0 && (OvG.cards.length == 0 || OvG.demo); aa := OvAugsView { x: 0; y: 0; } }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-runes; iw: rr.width; ih: rr.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.runes.champ != ""; rr := OvRunesCard { x: 0; y: 0; } }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-draft; iw: dd.width; ih: dd.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.draft.length > 0; dd := OvDraftCard { x: 0; y: 0; } }
+    if root.game && OvG.front && !OvG.hidden && !OvG.tab: Rectangle {
+        for m in OvG.cards: OvCardBox {
+            m: m;
+            x: root.width * m.x - self.width / 2;
+            y: root.height * m.y - self.height / 2;
+        }
+        for m in OvG.relics: OvClock { m: m; x: root.width * m.x - self.width / 2; y: root.height * m.y - self.height / 2; }
     }
-    Rectangle {
-        x: (root.width - self.width) * OvG.pos-buy.x;
-        y: (root.height - self.height) * OvG.pos-buy.y;
-        width: bb.width;
-        height: bb.height;
-        visible: OvG.mode == "game" && OvG.front && OvG.buy-show && !OvG.tab;
-        bb := OvBuyView { }
+    if root.game && OvG.front && !OvG.hidden: Rectangle {
+        for m in OvG.camps: OvClock { m: m; x: root.width * m.x - self.width / 2; y: root.height * m.y - self.height / 2; }
     }
-    if OvG.mode == "game" && OvG.front && OvG.jungle.length > 0 && !OvG.tab: OvList {
-        x: (root.width - self.width) * OvG.pos-jungle.x;
-        y: (root.height - self.height) * OvG.pos-jungle.y;
-        width: 210px;
-        title: OvG.jungle-title;
-        rows: OvG.jungle;
-        steps: true;
-    }
-    Rectangle {
-        x: (root.width - self.width) * OvG.pos-aram.x;
-        y: (root.height - self.height) * OvG.pos-aram.y;
-        width: aa.width;
-        height: aa.height;
-        visible: OvG.mode == "game" && OvG.front && OvG.augs.length > 0 && !OvG.tab;
-        aa := OvAugsView { }
-    }
-    if OvG.mode == "game" && OvG.front && OvG.skill > 0: OvSkill {
+    if root.game && OvG.front && !OvG.hidden && OvG.skill > 0: OvSkill {
         x: root.hud-x - self.width / 2;
         y: 0;
         width: self.cell;
         height: root.height;
     }
-    if OvG.mode == "game" && OvG.front && OvG.tab: Rectangle {
-        for p[i] in OvG.a: OvTabCard { p: p; x: root.width / 2 - 588px - self.width; y: 315px + i * 76px; width: 304px; }
-        for p[i] in OvG.b: OvTabCard { p: p; x: root.width / 2 + 588px; y: 315px + i * 76px; width: 330px; }
+    if root.game && OvG.front && !OvG.hidden && OvG.tab: Rectangle {
+        if OvG.tab-cards: Rectangle {
+            for p[i] in OvG.a: OvTabCard { p: p; x: root.width / 2 - 588px - self.width; y: 315px + i * 76px; width: 304px; }
+            for p[i] in OvG.b: OvTabCard { p: p; x: root.width / 2 + 588px; y: 315px + i * 76px; width: 330px; }
+        }
+        if OvG.gaps.length > 0: OvGoldTotal { x: (root.width - self.width) / 2; y: 246px; }
+        for m[i] in OvG.gaps: OvGold { visible: m.text != ""; m: m; x: (root.width - self.width) / 2; y: 329px + i * 76px; }
     }
+    if root.game && OvG.front && !OvG.hidden && OvG.scout.show: OvScoutCard { x: (root.width - self.width) / 2; y: (root.height - self.height) * 0.4; }
+}
+
+component OvMap inherits Rectangle {
+    in property <float> dim: 0.8;
+    Pic { url: OvG.relics.length > 0 ? "https://ddragon.leagueoflegends.com/cdn/6.8.1/img/map/map12.png" : "https://ddragon.leagueoflegends.com/cdn/6.8.1/img/map/map11.png"; dim: root.dim; }
 }
 
 component Hud inherits Rectangle {
     property <float> k: OvG.k;
-    background: @linear-gradient(150deg, #26382f 0%, #1a2822 45%, #20231c 100%);
-    for i in 4: Rectangle { x: 6px; y: 175px + i * 84px; width: 56px; height: 56px; border-radius: 28px; background: #0b0a0f99; border-width: 2px; border-color: #7a6a42; }
-    Rectangle { x: parent.width - 380px; y: parent.height - 383px; width: 380px; height: 383px; background: #0c1a1a; border-width: 3px; border-color: #7a6a42; Pic { x: 14px; y: 14px; width: parent.width - 28px; height: parent.height - 28px; url: "https://ddragon.leagueoflegends.com/cdn/6.8.1/img/map/map11.png"; dim: 0.55; } }
-    Rectangle {
-        x: parent.width / 2 - 320px * k;
-        y: parent.height - 150px * k;
-        width: 760px * k;
-        height: 150px * k;
-        background: #0c1a1a;
-        border-width: 2px;
-        border-color: #7a6a42;
+    background: #101512;
+    Pic { url: Data.overlays.back; dim: OvG.mode == "select" ? 0.2 : 0.8; }
+    if OvG.mode == "game": Rectangle {
+        Rectangle { x: parent.width - 364px; y: parent.height - 364px; width: 347px; height: 347px; border-width: 2px; border-color: #7a6a4299; background: #0c1a1a; OvMap { } }
+        Rectangle { x: parent.width / 2 - 320px * k; y: parent.height - 150px * k; width: 760px * k; height: 150px * k; border-top-left-radius: 8px; border-top-right-radius: 8px; background: #080d0dd9; }
+        for i in 4: Rectangle {
+            x: parent.width / 2 + (-200px + i * 66.2px) * k - self.width / 2;
+            y: parent.height - 102px * k - self.height / 2;
+            width: 58px * k;
+            height: 58px * k;
+            background: #161f1e;
+            border-width: 1px;
+            border-color: #ffffff1a;
+            Num { text: i == 0 ? "Q" : i == 1 ? "W" : i == 2 ? "E" : "R"; color: #ffffff4d; font-size: 18px; }
+        }
+        for c in OvG.cards: Rectangle {
+            x: parent.width * c.x - 170px;
+            y: parent.height * c.y - 520px;
+            width: 340px;
+            height: 520px;
+            border-radius: 12px;
+            background: #0b1216f2;
+            border-width: 3px;
+            border-color: #8f7a55;
+            Text { text: "Carte du jeu"; color: #ffffff55; font-size: 22px; }
+        }
+        if OvG.tab: Rectangle {
+            x: parent.width / 2 - 578px;
+            y: 236px;
+            width: 1153px;
+            height: 462px;
+            background: #071418f2;
+            border-width: 2px;
+            border-color: #7a6a4299;
+            for i in 5: Rectangle { y: 77px + i * 76px; height: 1px; background: #ffffff12; }
+            Text { x: 60px; y: 24px; text: "Tableau des scores du jeu"; color: #ffffff55; font-size: 20px; }
+        }
     }
-    for i in 4: Rectangle {
-        x: parent.width / 2 + (-200px + i * 66.2px) * k - self.width / 2;
-        y: parent.height - 102px * k - self.height / 2;
-        width: 58px * k;
-        height: 58px * k;
-        background: #21403c;
+    if OvG.mode == "loading" && OvG.strips: Rectangle {
+        for i in 10: Rectangle {
+            x: parent.width * (0.123 + mod(i, 5) * 0.1533);
+            y: i < 5 ? parent.height * 0.06 : parent.height * 0.545;
+            width: parent.width * 0.141;
+            height: parent.height * 0.43;
+            background: #0b1012e6;
+            border-width: 2px;
+            border-color: #7a6a4266;
+        }
+    }
+    if OvG.mode == "select": Rectangle {
+        x: parent.width / 2 - 640px;
+        y: parent.height / 2 - 360px;
+        width: 1280px;
+        height: 720px;
+        background: #06121c;
         border-width: 1px;
-        border-color: #7a6a42;
-        Num { text: i == 0 ? "Q" : i == 1 ? "W" : i == 2 ? "E" : "R"; color: #ffffff66; font-size: 18px; }
-    }
-    if OvG.tab: Rectangle {
-        x: parent.width / 2 - 578px;
-        y: 236px;
-        width: 1153px;
-        height: 462px;
-        background: #071418f2;
-        border-width: 2px;
-        border-color: #7a6a42;
-        Text { text: "Tableau des scores du jeu"; color: #ffffff55; font-size: 22px; }
+        border-color: #7a6a4266;
+        Text { text: "Client League of Legends"; color: #ffffff40; font-size: 26px; }
     }
 }
 
@@ -507,26 +893,30 @@ component OvHandle inherits Rectangle {
     in property <float> s;
     in property <length> pw;
     in property <length> ph;
-    property <length> fx: pw - w * s;
-    property <length> fy: ph - h * s;
+    property <bool> sel: Data.overlays.sel == key;
+    property <float> grow: gr.pressed ? clamp(root.pos.size * (1 + (gr.mouse-x - gr.pressed-x) / (root.w * root.s * root.pos.size)), 0.7, 1.6) : root.pos.size;
+    property <length> bw: w * s * pos.size;
+    property <length> bh: h * s * pos.size;
+    property <length> fx: pw - bw;
+    property <length> fy: ph - bh;
     property <length> ox;
     property <length> oy;
-    x: ta.pressed ? ox : fx * pos.x;
-    y: ta.pressed ? oy : fy * pos.y;
-    width: w * s;
-    height: h * s;
-    border-radius: 6px;
-    border-width: ta.has-hover || ta.pressed ? 2px : 1px;
-    border-color: ta.has-hover || ta.pressed ? Theme.accent : #ffffff40;
-    background: ta.pressed ? Theme.accent.with-alpha(0.25) : transparent;
+    x: (ta.pressed && sel ? ox : fx * pos.x) - 3px;
+    y: (ta.pressed && sel ? oy : fy * pos.y) - 3px;
+    width: w * s * grow + 6px;
+    height: h * s * grow + 6px;
+    border-radius: 7px;
+    border-width: sel ? 2px : ta.has-hover ? 1.5px : 0px;
+    border-color: sel ? Theme.accent : #ffffff80;
     ta := TouchArea {
-        mouse-cursor: move;
+        mouse-cursor: root.sel ? move : pointer;
+        clicked => { if !root.sel { Act.act("ovsel:" + root.key); } }
         pointer-event(e) => {
             if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
                 root.ox = root.fx * root.pos.x;
                 root.oy = root.fy * root.pos.y;
             }
-            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+            if root.sel && e.button == PointerEventButton.left && e.kind == PointerEventKind.up && (abs((root.ox - root.fx * root.pos.x) / 1px) > 1 || abs((root.oy - root.fy * root.pos.y) / 1px) > 1) {
                 Act.act("ovpos:" + root.key + ":" + (root.ox / root.fx) + ":" + (root.oy / root.fy));
             }
         }
@@ -535,36 +925,219 @@ component OvHandle inherits Rectangle {
             root.oy = clamp(root.oy + self.mouse-y - self.pressed-y, 0px, root.fy);
         }
     }
-}
-
-component OvChip inherits Rectangle {
-    in property <Opt> o;
-    width: t.preferred-width + 26px;
-    height: 32px;
-    border-radius: 9px;
-    background: o.on ? Theme.accent.with-alpha(0.16) : Theme.panel2;
-    border-width: 1px;
-    border-color: o.on ? Theme.accent : Theme.line;
-    p := Press { ring-radius: 9px; clicked => { Act.act(root.o.key); } }
-    t := Text { text: root.o.label; font-size: 13px; font-weight: root.o.on ? 600 : 400; color: root.o.on ? Theme.text : Theme.muted; }
-}
-
-component OvPick inherits VerticalLayout {
-    in property <string> title;
-    in property <string> note;
-    in property <[Opt]> opts;
-    padding-top: 14px;
-    padding-bottom: 14px;
-    spacing: 10px;
-    HorizontalLayout {
-        T { text: root.title; font-weight: 600; horizontal-stretch: 0; }
-        Small { text: root.note; horizontal-alignment: right; horizontal-stretch: 1; }
+    Rectangle {
+        visible: root.sel;
+        x: parent.width - 8px;
+        y: parent.height - 8px;
+        width: 13px;
+        height: 13px;
+        border-radius: 6.5px;
+        background: #ffffff;
+        border-width: 2.5px;
+        border-color: Theme.accent;
+        gr := TouchArea {
+            enabled: root.sel;
+            mouse-cursor: nwse-resize;
+            pointer-event(e) => {
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { Act.act("ovsize:" + root.key + ":" + round(root.grow * 100)); }
+            }
+        }
     }
-    grid := Rectangle {
-        property <int> cols: max(1, floor((self.width + 8px) / 158px));
-        property <length> cw: (self.width - (cols - 1) * 8px) / cols;
-        height: ceil(root.opts.length / cols) * 40px - 8px;
-        for o[i] in root.opts: OvChip { o: o; x: mod(i, grid.cols) * (grid.cw + 8px); y: floor(i / grid.cols) * 40px; width: grid.cw; }
+}
+
+component OvLocked inherits Rectangle {
+    in property <string> key;
+    property <bool> sel: Data.overlays.sel == key;
+    border-radius: 7px;
+    border-width: sel ? 2px : lt.has-hover ? 1.5px : 0px;
+    border-color: sel ? Theme.accent : #ffffff80;
+    lt := TouchArea { clicked => { if !root.sel { Act.act("ovsel:" + root.key); } } }
+}
+
+component OvGlyph inherits Path {
+    in property <string> key;
+    in property <color> ink;
+    width: 19px;
+    height: 19px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: ink;
+    stroke-width: 1.7px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: key == "runes" ? "M13 2L4 14H11L10 22L20 10H13Z"
+        : key == "draft" ? "M12 3A9 9 0 1 0 12.01 3M12 7.5A4.5 4.5 0 1 0 12.01 7.5M12 11.5V12.5"
+        : key == "loading" ? "M9 4A4 4 0 1 0 9.01 4M2 21V19A4 4 0 0 1 6 15H12A4 4 0 0 1 16 19V21M16 4.2A4 4 0 0 1 16 11.8M19 15.2A4 4 0 0 1 22 19V21"
+        : key == "top" ? "M12 3A9 9 0 1 0 12.01 3M12 7V12L15 14"
+        : key == "perf" ? "M3 17L9 11L13 15L21 7M15 7H21V13"
+        : key == "buy" ? "M8 3A5.5 5.5 0 1 0 8.01 3M18 10.5A5.5 5.5 0 1 1 10.4 18M8 6.5V10.5"
+        : key == "skill" ? "M6 9L12 15L18 9"
+        : key == "map" ? "M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21"
+        : key == "scout" ? "M12 6V20M3 4H8A4 4 0 0 1 12 8A4 4 0 0 1 16 4H21V18H15A3 3 0 0 0 12 20A3 3 0 0 0 9 18H3Z"
+        : key == "jungle" ? "M12 3L6 11H9L4 18H20L15 11H18ZM12 18V22"
+        : key == "tab" ? "M4 4H20V20H4ZM4 9.5H20M4 14.5H20M9.5 4V20"
+        : key == "gold" ? "M3 6H21V18H3ZM7 10H7.01M12 10H12.01M17 10H17.01M8 14H16"
+        : key == "aram" ? "M12 3L14.8 8.8L21 9.7L16.5 14L17.6 20.3L12 17.3L6.4 20.3L7.5 14L3 9.7L9.2 8.8Z"
+        : key == "relics" ? "M9 3H15V9H21V15H15V21H9V15H3V9H9Z"
+        : "M4 7H12M18 7H20M15 4.5A2.5 2.5 0 1 0 15.01 4.5M4 17H6M12 17H20M9 14.5A2.5 2.5 0 1 0 9.01 14.5";
+}
+
+component OvNav inherits Rectangle {
+    in property <OvItem> o;
+    height: 40px;
+    border-radius: 10px;
+    background: o.sel ? Theme.ink.with-alpha(0.1) : pn.hover ? Theme.ink.with-alpha(0.045) : transparent;
+    animate background { duration: Motion.fast; }
+    opacity: o.on || o.sel ? 1 : 0.55;
+    pn := Press { ring-radius: 10px; clicked => { Act.act("ovsel:" + root.o.key); } }
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 11px;
+        VerticalLayout { alignment: center; OvGlyph { key: root.o.key; ink: root.o.sel ? Theme.accent : Theme.muted; } }
+        Text { text: root.o.label; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        if !root.o.on: VerticalLayout {
+            alignment: center;
+            Path { width: 16px; height: 16px; viewbox-width: 24; viewbox-height: 24; stroke: Theme.muted; stroke-width: 1.6px; stroke-line-cap: round; commands: "M3 3L21 21M6.5 6.8C4.2 8.2 2.7 10.3 2 12C3.7 16 7.4 18.8 12 18.8C13.8 18.8 15.4 18.4 16.8 17.6M10 5.4C10.6 5.3 11.3 5.2 12 5.2C16.6 5.2 20.3 8 22 12C21.6 12.9 21 13.9 20.2 14.8"; }
+        }
+    }
+}
+
+component OvSlider inherits Rectangle {
+    in property <OvRow> r;
+    property <float> now: ts.pressed ? clamp(ts.mouse-x / ts.width, 0, 1) : (r.value - r.low) / (r.high - r.low);
+    property <int> val: round((r.low + now * (r.high - r.low)) / 5) * 5;
+    width: 230px;
+    height: 34px;
+    ts := TouchArea {
+        width: 170px;
+        x: 0;
+        mouse-cursor: pointer;
+        pointer-event(e) => { if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { Act.act(root.r.key + ":" + root.val); } }
+        Rectangle { height: 4px; border-radius: 2px; background: Theme.panel2; Rectangle { x: 0; width: parent.width * root.now; border-radius: 2px; background: Theme.accent; } }
+        Rectangle { x: (parent.width - 14px) * root.now; width: 14px; height: 14px; border-radius: 7px; background: #ffffff; }
+    }
+    Num { x: parent.width - self.width; text: root.val + " %"; font-size: 14.5px; font-weight: 600; }
+}
+
+component OvKey inherits Rectangle {
+    in property <OvRow> r;
+    width: 170px;
+    height: 34px;
+    border-radius: 9px;
+    background: Theme.panel2;
+    border-width: 1px;
+    border-color: fk.has-focus ? Theme.accent : Theme.line;
+    fk := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.focus-out(); return accept; }
+            if e.modifiers.alt || e.modifiers.control || e.modifiers.shift {
+                Act.act(root.r.key + ":" + (e.modifiers.control ? "Ctrl+" : "") + (e.modifiers.alt ? "Alt+" : "") + (e.modifiers.shift ? "Maj+" : "") + e.text.to-uppercase());
+                return accept;
+            }
+            return reject;
+        }
+    }
+    function focus-out() { fk.clear-focus(); }
+    TouchArea { mouse-cursor: pointer; clicked => { fk.focus(); } }
+    Text { text: fk.has-focus ? "Appuie sur les touches…" : root.r.text; font-size: 13px; font-weight: 600; color: fk.has-focus ? Theme.muted : Theme.text; }
+}
+
+component OvLine inherits Rectangle {
+    in property <OvRow> r;
+    in property <bool> first;
+    height: r.help != "" && r.kind != 5 ? 62px : r.kind == 4 ? 42px : 54px;
+    if !root.first: Rectangle { y: 0; height: 1px; background: Theme.line-soft; }
+    if r.kind == 1 || r.kind == 4: Press { ring-radius: 8px; clicked => { Act.act(root.r.key); } }
+    HorizontalLayout {
+        spacing: 14px;
+        if r.kind == 4: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 22px;
+                height: 28px;
+                visible: r.on;
+                Path { x: 5px; y: 9px; width: 12px; height: 8px; viewbox-width: 12; viewbox-height: 8; commands: "M1 7L6 1L11 7"; stroke: up.hover ? Theme.accent : Theme.muted; stroke-width: 1.8px; }
+                up := Press { enabled: r.on; clicked => { Act.act("ovup:" + root.r.key); } }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            T { text: r.label; font-weight: 600; color: r.kind == 4 && !r.on ? Theme.muted : Theme.text; }
+            if r.help != "": Small { text: r.help; font-size: 12.5px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            if r.kind == 0: Seg { options: r.opts; fsize: 13.5px; pad: 11px; }
+            if r.kind == 1: Switch { on: r.on; }
+            if r.kind == 2: OvSlider { r: r; }
+            if r.kind == 3: OvKey { r: r; }
+            if r.kind == 4: Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 5px;
+                background: r.on ? Theme.accent : transparent;
+                border-width: 1.5px;
+                border-color: r.on ? Theme.accent : Theme.line;
+                if r.on: Path { width: 11px; height: 9px; viewbox-width: 11; viewbox-height: 9; commands: "M1 4.5L4 7.5L10 1"; stroke: #1a0d06; stroke-width: 2px; }
+            }
+        }
+    }
+}
+
+component OvAlone inherits Rectangle {
+    in property <string> sel: Data.overlays.sel;
+    height: max(230px, box.preferred-height * box.zoom + 60px);
+    border-radius: 14px;
+    background: #07060a;
+    clip: true;
+    box := Rectangle {
+        property <float> zoom: root.sel == "top" ? 1.05 : root.sel == "loading" || root.sel == "scout" ? 0.95 : root.sel == "gold" ? 1 : 1.15;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        preferred-width: lay.preferred-width;
+        preferred-height: lay.preferred-height;
+        transform-scale: self.zoom;
+        lay := HorizontalLayout {
+            alignment: center;
+            if root.sel == "top": OvTop { }
+            if root.sel == "perf": OvPerf { }
+            if root.sel == "buy": OvBuyView { }
+            if root.sel == "jungle": OvList { width: 210px; title: OvG.jungle-title; rows: OvG.jungle; steps: true; }
+            if root.sel == "aram": OvAugsView { }
+            if root.sel == "runes": OvRunesCard { }
+            if root.sel == "draft": OvDraftCard { }
+            if root.sel == "scout": OvScoutCard { }
+            if root.sel == "tab" && OvG.a.length > 2: OvTabCard { p: OvG.a[2]; width: 304px; }
+            if root.sel == "loading" && !OvG.strips && OvG.a.length > 2: OvBigCard { p: OvG.a[2]; side: OvG.side-a; width: 270px; height: 420px; }
+            if root.sel == "loading" && OvG.strips && OvG.a.length > 2: OvStrip { p: OvG.a[2]; width: 252px; height: 56px; }
+            if root.sel == "gold": VerticalLayout {
+                spacing: 8px;
+                OvGoldTotal { }
+                for m in OvG.gaps: HorizontalLayout { alignment: center; OvGold { m: m; } }
+            }
+            if root.sel == "skill": HorizontalLayout {
+                spacing: 6px;
+                for i in 4: VerticalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        width: 46px;
+                        height: 24px * max(1, OvG.skill-size);
+                        if i + 1 == OvG.skill: Path { width: 30px * OvG.skill-size; height: 18px * OvG.skill-size; viewbox-width: 34; viewbox-height: 20; commands: "M2 2L17 13L32 2V8L17 19L2 8Z"; fill: OvG.skill-color; }
+                    }
+                    Rectangle { width: 46px; height: 46px; border-radius: 4px; background: #1a2322; border-width: i + 1 == OvG.skill ? 2.5px : 1px; border-color: i + 1 == OvG.skill ? OvG.skill-color : #ffffff1f; Num { text: i == 0 ? "Q" : i == 1 ? "W" : i == 2 ? "E" : "R"; font-size: 18px; color: #ffffff80; } }
+                }
+            }
+            if root.sel == "map" || root.sel == "relics": Rectangle {
+                width: 250px;
+                height: 250px;
+                OvMap { }
+                for m in root.sel == "map" ? OvG.camps : OvG.relics: OvClock { m: m; x: 250px * (m.x - 0.8104) / 0.1807 - self.width / 2; y: 250px * (m.y - 0.663) / 0.321 - self.height / 2; }
+            }
+        }
     }
 }
 
@@ -574,69 +1147,90 @@ export component OverlaysView inherits Rectangle {
         height: 100%;
         HorizontalLayout {
             spacing: 20px;
-            PageHead {
-                horizontal-stretch: 1;
-                title: "Overlays";
-                text: "Posés par-dessus le jeu, sans gêner les clics. Mets League en mode Sans bordure (Options, Vidéo).";
-            }
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                Seg { options: Data.overlays.tabs; }
-            }
+            PageHead { horizontal-stretch: 1; title: "Overlays"; text: "Posés par-dessus le jeu, sans gêner les clics. Mets League en mode Sans bordure (Options, Vidéo)."; }
+            VerticalLayout { alignment: center; horizontal-stretch: 0; Ghost { label: "Tout réinitialiser"; clicked => { Act.act("ov-reset"); } } }
         }
-        Rectangle { height: 16px; }
-        Card {
+        Rectangle { height: 14px; }
+        HorizontalLayout {
+            spacing: 24px;
             VerticalLayout {
-                padding: 14px;
-                spacing: 10px;
-                stage := Rectangle {
+                width: 238px;
+                alignment: start;
+                spacing: 2px;
+                for o in Data.overlays.items: VerticalLayout {
+                    if o.head: Small { text: o.label; font-size: 13px; height: 36px; vertical-alignment: center; }
+                    if !o.head: OvNav { o: o; }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: 14px;
+                HorizontalLayout {
+                    height: 40px;
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: Data.overlays.title; font-size: 18px; font-weight: 700; color: Theme.text; }
+                        Small { text: Data.overlays.help; }
+                    }
+                    if Data.overlays.key != "": VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Rectangle { width: 40px; height: 22px; Switch { on: Data.overlays.on; } Press { ring-radius: 11px; clicked => { Act.act(Data.overlays.key); } } }
+                    }
+                }
+                if Data.overlays.sel != "all": stage := Rectangle {
                     property <float> s: self.width / 1920px;
                     height: self.width * 9 / 16;
-                    border-radius: 10px;
+                    border-radius: 14px;
                     clip: true;
                     background: #0b0a0f;
-                    scene := Rectangle {
+                    Rectangle {
                         x: 0;
                         y: 0;
                         width: 1920px;
                         height: 1080px;
                         transform-origin: { x: 0px, y: 0px };
                         transform-scale: stage.s;
-                        if Data.overlays.tab != "loading": Hud { }
+                        Hud { }
                         view := OvScene { width: 1920px; height: 1080px; }
                     }
-                    if Data.overlays.tab == "game": Rectangle {
-                        OvHandle { key: "top"; pos: OvG.pos-top; w: view.top-w; h: 38px; s: stage.s; pw: stage.width; ph: stage.height; }
-                        OvHandle { key: "perf"; pos: OvG.pos-perf; w: 176px; h: view.perf-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                        OvHandle { key: "buy"; pos: OvG.pos-buy; w: 270px; h: view.buy-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                        OvHandle { key: "jungle"; pos: OvG.pos-jungle; w: 210px; h: 42px + 26px * OvG.jungle.length; s: stage.s; pw: stage.width; ph: stage.height; }
+                    if OvG.mode == "game" && !OvG.tab: Rectangle {
+                        OvLocked { key: "map"; visible: OvG.relics.length == 0; x: stage.width * 0.8104; y: stage.height * 0.663; width: stage.width * 0.1807; height: stage.height * 0.321; }
+                        OvLocked { key: "relics"; visible: OvG.relics.length > 0; x: stage.width * 0.8104; y: stage.height * 0.663; width: stage.width * 0.1807; height: stage.height * 0.321; }
+                        OvLocked { key: "skill"; visible: OvG.skill > 0; x: stage.width * 0.4; y: stage.height * 0.855; width: stage.width * 0.13; height: stage.height * 0.115; }
+                        if OvG.objs.length > 0: OvHandle { key: "top"; pos: OvG.pos-top; w: view.top-w; h: view.top-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                        if OvG.perf.length > 0: OvHandle { key: "perf"; pos: OvG.pos-perf; w: 206px; h: view.perf-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                        if OvG.buy-show: OvHandle { key: "buy"; pos: OvG.pos-buy; w: 270px; h: view.buy-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                        if OvG.jungle.length > 0: OvHandle { key: "jungle"; pos: OvG.pos-jungle; w: 210px; h: 42px + 26px * OvG.jungle.length; s: stage.s; pw: stage.width; ph: stage.height; }
+                        if OvG.augs.length > 0: OvHandle { key: "aram"; pos: OvG.pos-aram; w: 270px; h: view.aug-h; s: stage.s; pw: stage.width; ph: stage.height; }
                     }
-                    if Data.overlays.tab == "aram": OvHandle { key: "aram"; pos: OvG.pos-aram; w: 270px; h: view.aug-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                }
-                HorizontalLayout {
-                    Small { text: Data.overlays.note; horizontal-stretch: 1; }
-                    if Data.overlays.tab == "game" || Data.overlays.tab == "aram": VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 0;
-                        Ghost { label: "Remettre par défaut"; clicked => { Act.act("ovpos-reset"); } }
+                    if OvG.mode == "select": Rectangle {
+                        if OvG.runes.champ != "": OvHandle { key: "runes"; pos: OvG.pos-runes; w: 290px; h: view.runes-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                        if OvG.draft.length > 0: OvHandle { key: "draft"; pos: OvG.pos-draft; w: 250px; h: view.draft-h; s: stage.s; pw: stage.width; ph: stage.height; }
                     }
                 }
-            }
-        }
-        Rectangle { height: 16px; }
-        Card {
-            VerticalLayout {
-                padding-left: 20px;
-                padding-right: 20px;
-                padding-top: 6px;
-                padding-bottom: 6px;
-                for o[i] in Data.overlays.opts: Toggle { title: o.label; help: o.sub; key: o.key; on: o.on; sep: i < Data.overlays.opts.length - 1 || Data.overlays.picks.length > 0; }
-                if Data.overlays.picks.length > 0: OvPick { title: Data.overlays.pick-title; note: Data.overlays.pick-note; opts: Data.overlays.picks; }
-                if Data.overlays.goals.length > 0: HorizontalLayout {
-                    padding-bottom: 14px;
-                    T { text: "Comparer avec"; font-weight: 600; horizontal-stretch: 1; }
-                    Seg { options: Data.overlays.goals; }
+                if Data.overlays.sel != "all": HorizontalLayout {
+                    height: 36px;
+                    spacing: 10px;
+                    Small { text: Data.overlays.locked ? "Placé tout seul au bon endroit" : Data.overlays.moved ? "Position personnalisée" : "Position par défaut. Fais glisser le bloc pour le déplacer."; horizontal-stretch: 1; vertical-alignment: center; }
+                    if Data.overlays.undo: Ghost { label: "Annuler"; clicked => { Act.act("ov-undo"); } }
+                    if !Data.overlays.locked && Data.overlays.moved: Ghost { label: "Réinitialiser la position"; clicked => { Act.act("ovpos-reset:" + Data.overlays.sel); } }
+                }
+                if Data.overlays.sel == "all": Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        padding-top: 6px;
+                        padding-bottom: 6px;
+                        for r[i] in Data.overlays.rows: OvLine { r: r; first: i == 0; }
+                    }
+                }
+                if Data.overlays.sel != "all": HorizontalLayout {
+                    spacing: 18px;
+                    VerticalLayout { width: Theme.win-w > 1250px ? 380px : 320px; alignment: start; OvAlone { } }
+                    VerticalLayout { horizontal-stretch: 1; alignment: start; for r[i] in Data.overlays.rows: OvLine { r: r; first: i == 0; } }
                 }
             }
         }

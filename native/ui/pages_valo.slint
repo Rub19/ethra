@@ -294,10 +294,6 @@ export component VProfileView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.notice-title != "": VerticalLayout {
-            padding-bottom: 22px;
-            Notice { title: Data.notice-title; text: Data.notice-text; }
-        }
         if Data.vprofile.error != "": Empty { title: "Profil VALORANT indisponible"; text: Data.vprofile.error; button: "Réessayer"; key: "retry"; }
         if Data.vprofile.loading && Data.vprofile.error == "": Skeleton { rows: 7; }
         if !Data.vprofile.loading && Data.vprofile.error == "": VerticalLayout {
@@ -965,10 +961,6 @@ export component VLiveView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.notice-title != "": VerticalLayout {
-            padding-bottom: 22px;
-            Notice { title: Data.notice-title; text: Data.notice-text; }
-        }
         if Data.vlive.waiting: WaitPanel {
             status: Data.vlive.status;
             title: "Lance une file dans VALORANT";

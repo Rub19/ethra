@@ -33,7 +33,7 @@ fn hash(s: &str) -> u64 {
     h
 }
 
-fn disk(url: &str) -> PathBuf {
+pub fn disk(url: &str) -> PathBuf {
     data_dir().join("cache").join(format!("{:016x}", hash(url)))
 }
 
@@ -110,6 +110,9 @@ async fn fetch(asked: String) -> Option<Decoded> {
         match game {
             "lol" => include_bytes!("../assets/games/lol.webp").to_vec(),
             "valo" => include_bytes!("../assets/games/valo.webp").to_vec(),
+            "deadlock" => include_bytes!("../assets/games/deadlock.webp").to_vec(),
+            "fortnite" => include_bytes!("../assets/games/fortnite.webp").to_vec(),
+            "cs2" => include_bytes!("../assets/games/cs2.webp").to_vec(),
             _ => include_bytes!("../assets/games/tft.webp").to_vec(),
         }
     } else if let Some(game) = url.strip_prefix("local:") {

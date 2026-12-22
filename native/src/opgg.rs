@@ -42,9 +42,15 @@ pub async fn call(tool: &str, args: Value) -> Result<Value, String> {
     if let Some(v) = cache.lock().unwrap().get(&key) {
         return Ok(v.clone());
     }
-    let t = net::opgg(tool, &args).await?;
-    let first = t.trim_start().chars().next().unwrap_or(' ');
-    let v = if first == '[' || first == '{' { serde_json::from_str(&t).map_err(|e| e.to_string())? } else { parse_opgg(&t)? };
+    let name = tool.to_string();
+    let v = net::cached(&format!("opgg:{key}"), async move {
+        let t = net::opgg(&name, &args).await?;
+        match t.trim_start().chars().next() {
+            Some('[' | '{') => serde_json::from_str(&t).map_err(|e| e.to_string()),
+            _ => parse_opgg(&t),
+        }
+    })
+    .await?;
     cache.lock().unwrap().insert(key, v.clone());
     Ok(v)
 }

@@ -1,6 +1,6 @@
 [package]
 name = "ethra"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 
 [[bin]]
@@ -22,7 +22,8 @@ rfd = { version = "0.15", default-features = false, features = ["common-controls
 base64 = "0.22"
 tray-icon = "0.21"
 winreg = "0.55"
-windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Diagnostics_ToolHelp"] }
+windows = { version = "0.62.2", features = ["Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Foundation", "Foundation_Collections"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [features]
@@ -31,6 +32,9 @@ e2e = ["dep:i-slint-backend-testing"]
 [build-dependencies]
 slint-build = "=1.18.1"
 winresource = "0.1"
+
+[profile.dev]
+debug = 0
 
 [profile.release]
 opt-level = "s"

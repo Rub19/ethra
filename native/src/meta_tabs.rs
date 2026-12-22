@@ -5,7 +5,7 @@ use crate::text::{fr, pct1};
 use crate::{good, ms, on_ui, opt, spawn, ss, App, Cell, Col, Opt, TRow};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 pub const TABS: [(&str, &str); 7] = [("champions", "Champions"), ("items", "Objets"), ("runes", "Runes"), ("duos", "Duos"), ("tricks", "One-tricks"), ("stats", "Stats"), ("patch", "Patch")];
 pub const REGIONS: [(&str, &str); 5] = [("euw", "EUW"), ("eune", "EUNE"), ("na", "NA"), ("kr", "KR"), ("br", "BR")];
@@ -77,6 +77,47 @@ fn top_by_role(rows: &[MetaRow], role: &str, n: usize) -> Vec<MetaRow> {
     v
 }
 
+async fn load_builds(d: &Arc<DD>, rows: &[MetaRow]) -> Vec<(i64, Build)> {
+    let mut set = tokio::task::JoinSet::new();
+    let gate = Arc::new(tokio::sync::Semaphore::new(10));
+    for r in ["top", "jungle", "mid", "adc", "support"].iter().flat_map(|p| top_by_role(rows, p, SAMPLE)) {
+        let (d, gate) = (d.clone(), gate.clone());
+        set.spawn(async move {
+            let _p = gate.acquire().await.ok()?;
+            Some((r.champ, opgg_build(&d, r.champ, Some(&r.position), "ranked", "all").await.ok()??))
+        });
+    }
+    let mut out: Vec<(i64, Build)> = set.join_all().await.into_iter().flatten().collect();
+    out.sort_by_key(|x| x.0);
+    out
+}
+
+async fn load_duos(d: &Arc<DD>, rows: &[MetaRow]) -> Vec<Duo> {
+    let mut set = tokio::task::JoinSet::new();
+    for r in top_by_role(rows, "adc", 8) {
+        let Some(c) = d.champs.get(&r.champ) else { continue };
+        let args = json!({"champion": board_key(&c.id), "my_position": "adc", "synergy_position": "support"});
+        set.spawn(async move {
+            let v = call("lol_get_champion_synergies", args).await.unwrap_or(Value::Null);
+            v["data"]["synergies"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|s| Duo { adc: r.champ, sup: s["synergy_champion_id"].as_i64().unwrap_or(0), play: s["play"].as_i64().unwrap_or(0), win: s["win_rate"].as_f64().unwrap_or(0.0), tier: s["synergy_tier_data"]["tier"].as_i64().unwrap_or(0) })
+                .filter(|x| x.sup != 0 && x.play >= 300)
+                .collect::<Vec<_>>()
+        });
+    }
+    set.join_all().await.into_iter().flatten().collect()
+}
+
+pub async fn warm() {
+    let Ok(d) = crate::lol::ddragon().await else { return };
+    let Ok(rows) = crate::opgg::meta(&d).await else { return };
+    let _ = tokio::join!(load_duos(&d, &rows), call("tft_list_meta_decks", json!({})), call("valorant_list_agent_statistics", json!({})));
+    load_builds(&d, &rows).await;
+}
+
 fn fetch(a: &App, what: &str, rows: &[MetaRow], champ: i64, region: &str) {
     let key = format!("{what}:{champ}:{region}");
     if with(|c| c.busy.contains(&key)) {
@@ -89,37 +130,11 @@ fn fetch(a: &App, what: &str, rows: &[MetaRow], champ: i64, region: &str) {
     spawn(async move {
         match what_key(&key) {
             "builds" => {
-                let picks: Vec<MetaRow> = ["top", "jungle", "mid", "adc", "support"].iter().flat_map(|p| top_by_role(&rows, p, SAMPLE)).collect();
-                let mut out = vec![];
-                for chunk in picks.chunks(6) {
-                    let hs: Vec<_> = chunk
-                        .iter()
-                        .map(|r| {
-                            let (d, c, p) = (d.clone(), r.champ, r.position.clone());
-                            tokio::spawn(async move { opgg_build(&d, c, Some(&p), "ranked", "all").await })
-                        })
-                        .collect();
-                    for (r, h) in chunk.iter().zip(hs) {
-                        if let Ok(Ok(Some(b))) = h.await {
-                            out.push((r.champ, b));
-                        }
-                    }
-                }
+                let out = load_builds(&d, &rows).await;
                 with(|c| c.builds = Some(out));
             }
             "duos" => {
-                let adcs = top_by_role(&rows, "adc", 8);
-                let mut out: Vec<Duo> = vec![];
-                for r in &adcs {
-                    let Some(c) = d.champs.get(&r.champ) else { continue };
-                    let Ok(v) = call("lol_get_champion_synergies", json!({"champion": board_key(&c.id), "my_position": "adc", "synergy_position": "support"})).await else { continue };
-                    for s in v["data"]["synergies"].as_array().into_iter().flatten() {
-                        let duo = Duo { adc: r.champ, sup: s["synergy_champion_id"].as_i64().unwrap_or(0), play: s["play"].as_i64().unwrap_or(0), win: s["win_rate"].as_f64().unwrap_or(0.0), tier: s["synergy_tier_data"]["tier"].as_i64().unwrap_or(0) };
-                        if duo.sup != 0 && duo.play >= 300 {
-                            out.push(duo);
-                        }
-                    }
-                }
+                let out = load_duos(&d, &rows).await;
                 with(|c| c.duos = Some(out));
             }
             _ => {

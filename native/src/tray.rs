@@ -1,13 +1,15 @@
 use crate::with_app;
+use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
-fn show_window() {
+pub fn show_window() {
     let _ = slint::invoke_from_event_loop(|| {
         with_app(|a| {
             a.ui.window().set_minimized(false);
             let _ = a.ui.show();
+            a.ui.window().with_winit_window(|w| w.focus_window());
         });
     });
 }

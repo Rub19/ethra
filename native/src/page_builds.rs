@@ -197,6 +197,8 @@ pub struct ChampsState {
     pub games: Option<Vec<Game>>,
     pub q: String,
     pub cls: String,
+    pub lane: String,
+    pub lanes: HashMap<i64, Vec<String>>,
     pub played: bool,
     pub sort: String,
     pub desc: bool,
@@ -228,6 +230,16 @@ pub fn open_champs(a: &mut App) {
                 }
             }
         });
+        if let Ok(rows) = async { let d = ddragon().await?; meta(&d).await }.await {
+            let mut lanes: HashMap<i64, Vec<String>> = HashMap::new();
+            rows.iter().for_each(|r| lanes.entry(r.champ).or_default().push(r.position.clone()));
+            on_ui(move |a| {
+                if a.gen == gen {
+                    a.champs.lanes = lanes;
+                    render_champs(a);
+                }
+            });
+        }
         let games = match me().await {
             Ok(s) => history(&s.puuid, 100).await.unwrap_or_default(),
             Err(_) => vec![],
@@ -260,7 +272,7 @@ fn render_champs(a: &mut App) {
         .champs
         .iter()
         .map(|(id, c)| stats.get(id).cloned().unwrap_or(CRow { id: *id, name: c.name.clone(), ..Default::default() }))
-        .filter(|r| (!show_played || r.g > 0.0) && (st.cls.is_empty() || d.champs[&r.id].tags.contains(&st.cls)) && fold(&r.name).contains(&q))
+        .filter(|r| (!show_played || r.g > 0.0) && (st.lane.is_empty() || st.lanes.get(&r.id).is_some_and(|l| l.contains(&st.lane))) && (st.cls.is_empty() || d.champs[&r.id].tags.contains(&st.cls)) && fold(&r.name).contains(&q))
         .collect();
     if show_played {
         rows.sort_by(|x, y| {
@@ -309,6 +321,14 @@ fn render_champs(a: &mut App) {
     a.data().set_champions(ChampionsData {
         loading: false,
         text: ss(text),
+        lanes: ms(std::iter::once(opt("clane:", "Toutes", st.lane.is_empty()))
+            .chain([("top", "Top"), ("jungle", "Jungle"), ("mid", "Mid"), ("adc", "ADC"), ("support", "Support")].iter().map(|(k, l)| {
+                let mut o = opt(format!("clane:{k}"), l, st.lane == *k);
+                o.icon = ss(img_role(k));
+                o
+            }))
+            .collect()),
+        class_label: ss(CLASSES.iter().find(|c| c.0 == st.cls && !c.0.is_empty()).map(|c| c.1).unwrap_or("Toutes les classes")),
         classes: ms(CLASSES.iter().map(|(k, l)| opt(format!("ccls:{k}"), l, st.cls == *k)).collect()),
         played: ms(if stats.is_empty() { vec![] } else { vec![opt("cplayed:1", "Joués", st.played), opt("cplayed:0", "Tous", !st.played)] }),
         show_table: show_played,
@@ -636,7 +656,7 @@ fn apply_click(a: &mut App) {
     spawn(async move {
         let phase = net::get("/lol-gameflow/v1/gameflow-phase").await.ok();
         let in_cs = phase.as_ref().and_then(|p| p.as_str()) == Some("ChampSelect");
-        let r = apply_build(&d, champ, &b, ApplyOpts { runes: true, spells: in_cs, items: true, role: &role, aram }).await;
+        let r = apply_build(&d, champ, &b, ApplyOpts { runes: true, spells: in_cs, items: true, flash_left: settings().flash_left, role: &role, aram }).await;
         on_ui(move |a| {
             if a.builds.gen != gen {
                 return;
@@ -890,6 +910,20 @@ pub fn render_live(a: &mut App) {
     let scout_rows = [0, 1].iter().flat_map(|i| t[*i].iter().zip(cards[*i].iter()).map(|(s, c)| crate::live_draft::scout_row(s, a.live.info.get(&s.puuid), &d, *i == 0, &c.name))).collect();
     let show_picks = cs_phase && !a.live.aram && t[0].iter().any(|s| s.me);
     let (picks_note, picks, sheet) = if show_picks { crate::live_draft::picks_view(a, &d) } else { Default::default() };
+    if cs_phase && crate::overlay::selecting() {
+        let me = a.live.mine.clone();
+        let title = format!("Champions conseillés, {}", pos_label(&a.draft.pos).to_lowercase());
+        let picks: Vec<crate::OvPart> = picks.iter().take(5).map(|p| crate::OvPart { icon: p.icon.clone(), text: p.name.clone(), state: p.win.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0) }).collect();
+        let (dd, aram, src) = (d.clone(), a.live.aram, settings().source);
+        spawn(async move {
+            let pos = position_key(&me.1);
+            let b = if me.0 > 0 { best_build(&dd, me.0, pos, if aram { 12 } else { 11 }, &src).await } else { None };
+            let _ = slint::invoke_from_event_loop(move || {
+                let role = if aram { "ARAM" } else { opgg_pos(pos).map(pos_label).unwrap_or_default() };
+                crate::overlay::show_select(b.map(|b| crate::ov_extra::runes_card(&dd, me.0, role, &b)).unwrap_or_default(), &title, picks);
+            });
+        });
+    }
     let data = LiveData {
         waiting: false,
         title: ss(if cs_phase { "Sélection des champions" } else { "Partie en cours" }),
@@ -950,6 +984,9 @@ pub fn on_phase(a: &mut App, p: Option<String>) {
         });
     }
     if p.as_deref() != Some("ChampSelect") {
+        if old.as_deref() == Some("ChampSelect") {
+            crate::overlay::end_select();
+        }
         a.imported = 0;
     }
     if old != p {
@@ -993,7 +1030,7 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
             let Some(b) = best_build(&dd, champ, key, map, &s.source).await else {
                 return Ok(format!("Pas de build trouvé pour {name}"));
             };
-            let list = apply_build(&dd, champ, &b, ApplyOpts { runes: s.auto_runes, spells: s.auto_spells, items: s.auto_items, role: if key == "NONE" { "" } else { key }, aram: map == 12 }).await?;
+            let list = apply_build(&dd, champ, &b, ApplyOpts { runes: s.auto_runes, spells: s.auto_spells, items: s.auto_items, flash_left: s.flash_left, role: if key == "NONE" { "" } else { key }, aram: map == 12 }).await?;
             let origin = match b.source {
                 "toi" => format!("tes {} parties", b.games),
                 "opgg" => "méta OP.GG".to_string(),
@@ -1003,7 +1040,12 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
         }
         .await;
         let msg = r.unwrap_or_else(|e| format!("Import impossible : {e}"));
-        on_ui(move |a| a.toast(msg));
+        on_ui(move |a| {
+            a.toast(msg);
+            if s.focus_lock {
+                crate::tray::show_window();
+            }
+        });
     });
 }
 
@@ -1043,6 +1085,10 @@ pub fn action(a: &mut App, key: &str) -> bool {
         render_champs(a);
     } else if let Some(k) = key.strip_prefix("ccls:") {
         a.champs.cls = k.into();
+        render_champs(a);
+    } else if let Some(k) = key.strip_prefix("clane:") {
+        a.champs.lane = k.into();
+        a.champs.played = false;
         render_champs(a);
     } else if let Some(k) = key.strip_prefix("cplayed:") {
         a.champs.played = k == "1";

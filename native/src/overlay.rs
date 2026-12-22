@@ -4,7 +4,7 @@ use crate::net::live;
 use crate::opgg::{champ_id, opgg_build};
 use crate::store::{settings, Settings};
 use crate::text::{fr, mmss};
-use crate::{ms, spawn, ss, OvAugs, OvBuy, OvG, OvObj, OvPart, OvPos, OvStat, OverlayWindow};
+use crate::{ms, spawn, ss, OvAugs, OvBuy, OvG, OvMark, OvObj, OvPart, OvPos, OvRunes, OvScout, OvStat, OverlayWindow};
 use serde_json::Value;
 use slint::winit_030::{winit, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -17,9 +17,10 @@ const DRAGON_FIRST: f64 = 300.0;
 const DRAGON_RESPAWN: f64 = 300.0;
 const ELDER_RESPAWN: f64 = 360.0;
 const BARON_FIRST: f64 = 1200.0;
+const GRUBS: (f64, f64) = (360.0, 885.0);
+const HERALD: (f64, f64) = (900.0, 1185.0);
 const BARON_RESPAWN: f64 = 360.0;
 const INHIB_RESPAWN: f64 = 300.0;
-const ALERT: f64 = 30.0;
 const KEYS: [&str; 4] = ["Q", "W", "E", "R"];
 const CD: &str = "https://raw.communitydragon.org/latest/";
 
@@ -49,6 +50,10 @@ fn obj_icon(l: &str) -> String {
         icon_dragon()
     } else if l.starts_with("Nashor") {
         icon_baron()
+    } else if l == "Larves" {
+        format!("{CD}game/assets/ux/minimap/icons/grub.png")
+    } else if l == "Héraut" {
+        format!("{CD}game/assets/ux/minimap/icons/riftherald.png")
     } else {
         icon_inhib()
     }
@@ -65,7 +70,7 @@ fn period(l: &str) -> f64 {
 }
 
 pub const PERF_STATS: [(&str, &str); 9] = [("csm", "CS/min"), ("cs", "CS"), ("gpm", "Or/min"), ("worth", "Objets"), ("kp", "Particip."), ("kda", "KDA"), ("lvl", "Niveau"), ("vis", "Vision"), ("diff", "Écart équipe")];
-pub const PERF_MAX: usize = 6;
+pub const PERF_MAX: usize = 9;
 
 #[derive(Default)]
 pub struct Frame {
@@ -77,13 +82,34 @@ pub struct Frame {
     pub jungle: Vec<OvStat>,
     pub skill: i32,
     pub buy: Option<OvBuy>,
+    pub t: f64,
+    pub raw: Vec<f64>,
+    pub drakes: [Vec<String>; 2],
+    pub camps: Vec<OvMark>,
+    pub blue: bool,
 }
 
-fn soul(g: &Value, events: &[Value]) -> bool {
+pub fn drakes(g: &Value, team: &str) -> Vec<String> {
     let players = g["allPlayers"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-    let team = |killer: &Value| players.iter().find(|p| !killer.is_null() && (p["riotIdGameName"] == *killer || p["summonerName"] == *killer)).and_then(|p| p["team"].as_str());
-    let kills: Vec<&str> = events.iter().filter(|e| e["EventName"] == "DragonKill").filter_map(|e| team(&e["KillerName"])).collect();
-    ["ORDER", "CHAOS"].iter().any(|t| kills.iter().filter(|k| *k == t).count() >= 4)
+    let side = |killer: &Value| players.iter().find(|p| !killer.is_null() && (p["riotIdGameName"] == *killer || p["summonerName"] == *killer)).and_then(|p| p["team"].as_str());
+    g["events"]["Events"].as_array().into_iter().flatten().filter(|e| e["EventName"] == "DragonKill" && side(&e["KillerName"]) == Some(team)).map(|e| e["DragonType"].as_str().unwrap_or_default().to_string()).filter(|k| k != "Elder").collect()
+}
+
+fn drake_icon(kind: &str) -> String {
+    let k = match kind {
+        "Fire" => "_infernal",
+        "Water" => "_ocean",
+        "Earth" => "_mountain",
+        "Air" => "_cloud",
+        "Hextech" => "_hextech",
+        "Chemtech" => "_chemtech",
+        _ => "",
+    };
+    format!("{CD}game/assets/ux/minimap/icons/dragon{k}.png")
+}
+
+fn soul(g: &Value) -> bool {
+    ["ORDER", "CHAOS"].iter().any(|t| drakes(g, t).len() >= 4)
 }
 
 pub fn objectives(g: &Value, t: f64) -> (Vec<(String, f64)>, Vec<(String, f64)>) {
@@ -92,9 +118,16 @@ pub fn objectives(g: &Value, t: f64) -> (Vec<(String, f64)>, Vec<(String, f64)>)
     let last = |name: &str| events.iter().filter(|e| e["EventName"] == name).filter_map(|e| e["EventTime"].as_f64()).next_back();
     let mut timers = vec![];
     if sr {
-        let wait = if soul(g, events) { ELDER_RESPAWN } else { DRAGON_RESPAWN };
+        let wait = if soul(g) { ELDER_RESPAWN } else { DRAGON_RESPAWN };
         timers.push(("Dragon".to_string(), last("DragonKill").map(|x| x + wait).unwrap_or(DRAGON_FIRST)));
-        if t >= BARON_FIRST - 120.0 {
+        let count = |name: &str| events.iter().filter(|e| e["EventName"] == name).count();
+        if t < GRUBS.1 && count("HordeKill") < 3 {
+            timers.push(("Larves".to_string(), GRUBS.0));
+        }
+        if (GRUBS.0..HERALD.1).contains(&t) && count("HeraldKill") == 0 {
+            timers.push(("Héraut".to_string(), HERALD.0));
+        }
+        if t >= HERALD.0 {
             timers.push(("Nashor".to_string(), last("BaronKill").map(|x| x + BARON_RESPAWN).unwrap_or(BARON_FIRST)));
         }
     }
@@ -156,12 +189,19 @@ pub fn buy_view(d: &DD, path: &[i64], owned: &[i64], gold: i64) -> Option<OvBuy>
     let it = d.items.get(&next)?;
     let left = left_to_pay(d, next, &mut owned.to_vec());
     let mut bag = owned.to_vec();
+    let mut purse = gold;
+    let mut total = 0;
     let parts = it
         .from
         .iter()
         .map(|id| {
             let cost = left_to_pay(d, *id, &mut bag);
-            OvPart { icon: ss(img_item(d, *id)), text: ss(if cost == 0 { String::new() } else { fr(cost) }), state: if cost == 0 { 2 } else if cost <= gold { 1 } else { 0 } }
+            let can = cost > 0 && cost <= purse;
+            if can {
+                purse -= cost;
+                total += cost;
+            }
+            OvPart { icon: ss(img_item(d, *id)), text: ss(if cost == 0 { String::new() } else { fr(cost) }), state: if cost == 0 { 2 } else { i32::from(can) } }
         })
         .collect();
     Some(OvBuy {
@@ -170,6 +210,7 @@ pub fn buy_view(d: &DD, path: &[i64], owned: &[i64], gold: i64) -> Option<OvBuy>
         note: ss(if left <= gold { "Tu peux l'acheter".to_string() } else { format!("encore {} or", fr(left - gold)) }),
         ready: left <= gold,
         bar: if left > 0 { (gold as f32 / left as f32).min(1.0) } else { 1.0 },
+        total: ss(if total > 0 { fr(if left <= gold { left } else { total }) } else { String::new() }),
         parts: ms(parts),
         path: ms(path.iter().take(7).map(|id| OvPart { icon: ss(img_item(d, *id)), text: ss(""), state: if has(id) { 2 } else if *id == next { 1 } else { 0 } }).collect()),
     })
@@ -217,14 +258,23 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
     let my_team = me["team"].as_str().unwrap_or_default();
     let enemy_team = if my_team == "ORDER" { "CHAOS" } else { "ORDER" };
     let gold = g["activePlayer"]["currentGold"].as_f64().unwrap_or(0.0).floor() as i64;
-    let (timers, inhibs) = objectives(g, t);
+    let (mut timers, inhibs) = objectives(g, t);
+    out.t = t;
+    out.blue = my_team != "CHAOS";
+    if cfg.ov_minimap && sr {
+        out.camps = map_marks(&timers, &inhibs, t, cfg.ov_map_epic, &crate::screen::minimap(&CFG.lock().unwrap(), crate::screen::aspect()));
+    }
     if cfg.ov_timers {
+        out.drakes = [my_team, enemy_team].map(|x| drakes(g, x).iter().map(|k| drake_icon(k)).collect());
+        if cfg.ov_next_first {
+            timers.sort_by(|a, b| a.1.total_cmp(&b.1));
+        }
         out.objs = timers
             .iter()
-            .chain(inhibs.iter())
+            .filter(|x| !cfg.ov_soon || x.1 - t <= cfg.ov_alert_sec as f64)
             .map(|x| {
                 let left = x.1 - t;
-                let soon = cfg.ov_alerts && left > 0.0 && left <= ALERT && !x.0.starts_with("Inhib");
+                let soon = cfg.ov_alerts && left > 0.0 && left <= cfg.ov_alert_sec as f64 && !x.0.starts_with("Inhib");
                 OvObj { icon: ss(obj_icon(&x.0)), name: ss(&x.0), time: ss(if left <= 0.0 { "EN VIE".to_string() } else { mmss(left) }), state: if left <= 0.0 { 3 } else if soon { 1 } else { 0 }, bar: (1.0 - left / period(&x.0)).clamp(0.0, 1.0) as f32 }
             })
             .collect();
@@ -262,6 +312,7 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
         let b = foe.map(|p| Side { p, kills: kills(enemy_team), t });
         let foe_name = foe.and_then(|o| d.champs.get(&champ_id(d, o["championName"].as_str().unwrap_or_default()))).map(|c| c.name.clone());
         out.perf_title = foe_name.map(|n| format!("contre {n}")).unwrap_or_else(|| "ta moyenne".into());
+        let mut raw = vec![];
         out.perf = cfg
             .ov_perf
             .iter()
@@ -270,16 +321,64 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
                 if k == "diff" {
                     let team = |t: &str| players.iter().filter(|p| p["team"] == t).map(|p| worth(d, p)).sum::<f64>();
                     let v = team(my_team) - team(enemy_team);
+                    raw.push(v);
                     return Some(OvStat { label: ss(label), value: ss(format!("{}{}", if v >= 0.0 { "+" } else { "" }, perf_text("worth", v))), goal: ss(""), tone: if v >= 0.0 { 1 } else { 2 } });
                 }
                 let v = if k == "gpm" { (gold as f64 + worth(d, me)) / (t / 60.0).max(1.0) } else { live_value(d, &a, k)? };
                 let own = crate::ov_extra::avg(mine, k).map(|x| if k == "vis" { x * t / 60.0 } else { x }).or_else(|| (k == "cs").then(|| crate::ov_extra::avg(mine, "csm").map(|x| x * t / 60.0)).flatten());
+                raw.push(v);
                 let goal = b.as_ref().and_then(|b| live_value(d, b, k)).or(own.filter(|_| b.is_none()));
                 Some(OvStat { label: ss(label), value: ss(perf_text(k, v)), goal: ss(goal.map(|x| perf_text(k, x)).unwrap_or_default()), tone: goal.map(|x| if v >= x { 1 } else { 2 }).unwrap_or(0) })
             })
             .collect();
+        out.raw = raw;
     }
     Some(out)
+}
+
+const PITS: [(&str, f32, f32); 8] = [("Dragon", 0.6634, 0.7053), ("Nashor", 0.3367, 0.3010), ("Inhib top bleu", 0.0788, 0.7616), ("Inhib mid bleu", 0.2154, 0.7858), ("Inhib bot bleu", 0.2321, 0.9175), ("Inhib top rouge", 0.7573, 0.0870), ("Inhib mid rouge", 0.7800, 0.2212), ("Inhib bot rouge", 0.9149, 0.2446)];
+
+pub fn map_marks(timers: &[(String, f64)], inhibs: &[(String, f64)], t: f64, epic: bool, area: &crate::screen::Area) -> Vec<OvMark> {
+    timers
+        .iter()
+        .filter(|_| epic)
+        .chain(inhibs)
+        .filter(|x| x.1 > t)
+        .filter_map(|(name, at)| {
+            let p = PITS.iter().find(|p| p.0 == name)?;
+            Some(OvMark { x: area.x + p.1 * area.w, y: area.y + p.2 * area.h, text: ss(mmss(at - t)), tone: i32::from(at - t <= 30.0) })
+        })
+        .collect()
+}
+
+type Seen = (f64, f64, std::collections::HashMap<String, Vec<f64>>);
+static TREND: std::sync::Mutex<Option<Seen>> = std::sync::Mutex::new(None);
+
+pub fn trends(f: &Frame) -> Vec<slint::SharedString> {
+    let mut lock = TREND.lock().unwrap();
+    let s = lock.get_or_insert_with(Default::default);
+    if f.t < s.0 {
+        *s = Default::default();
+    }
+    s.0 = f.t;
+    let add = s.2.is_empty() || f.t - s.1 >= 20.0;
+    if add {
+        s.1 = f.t;
+    }
+    f.perf
+        .iter()
+        .zip(&f.raw)
+        .map(|(p, v)| {
+            let l = s.2.entry(p.label.to_string()).or_default();
+            if add {
+                l.push(*v);
+                if l.len() > 12 {
+                    l.remove(0);
+                }
+            }
+            ss(crate::page_profile::spark(l, 34.0, 14.0))
+        })
+        .collect()
 }
 
 pub fn sync<T: Clone + PartialEq + 'static>(old: ModelRc<T>, new: Vec<T>, set: impl FnOnce(ModelRc<T>)) {
@@ -302,6 +401,14 @@ pub fn fill(o: &OvG, f: Frame) {
     sync(o.get_jungle(), f.jungle, |m| o.set_jungle(m));
     o.set_perf_title(ss(f.perf_title));
     o.set_jungle_title(ss(f.jungle_title));
+    let (a, b) = (slint::Color::from_rgb_u8(0x5b, 0x9d, 0xff), slint::Color::from_rgb_u8(0xff, 0x7a, 0x7f));
+    let flip = settings().ov_real_sides && !f.blue;
+    o.set_side_a(if flip { b } else { a });
+    o.set_side_b(if flip { a } else { b });
+    let [mine, foes] = f.drakes;
+    sync(o.get_drakes_a(), mine.iter().map(ss).collect(), |m| o.set_drakes_a(m));
+    sync(o.get_drakes_b(), foes.iter().map(ss).collect(), |m| o.set_drakes_b(m));
+    sync(o.get_camps(), f.camps, |m| o.set_camps(m));
     o.set_skill(f.skill);
     o.set_buy_show(f.buy.is_some());
     if let Some(b) = f.buy {
@@ -319,6 +426,28 @@ pub fn fill_players(o: &OvG, d: Option<&DD>, list: &[crate::ov_extra::Pl]) {
     sync(o.get_b(), to_ov(d, list, false), |m| o.set_b(m));
     o.set_rank_a(ss(team_rank(list, true)));
     o.set_rank_b(ss(team_rank(list, false)));
+}
+
+pub fn tab_worth(d: &DD, g: &Value, list: &[crate::ov_extra::Pl]) -> (Vec<OvMark>, f64, f64) {
+    let players: &[Value] = g["allPlayers"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let bag: std::collections::HashMap<i64, f64> = players.iter().map(|p| (champ_id(d, p["championName"].as_str().unwrap_or_default()), worth(d, p))).collect();
+    let side = |ally: bool| list.iter().filter(move |p| p.ally == ally).map(|p| bag.get(&p.champ).copied());
+    let my = players.iter().find(|p| p["riotId"] == g["activePlayer"]["riotId"]).and_then(|p| p["team"].as_str()).unwrap_or_default();
+    let total = |mine: bool| players.iter().filter(|p| (p["team"].as_str() == Some(my)) == mine).map(|p| worth(d, p)).sum::<f64>();
+    let rows = side(true).zip(side(false)).map(|(a, b)| a.zip(b).map(|(a, b)| gold_mark(a - b)).unwrap_or_default()).collect();
+    (rows, total(true), total(false))
+}
+
+pub fn gold_mark(v: f64) -> OvMark {
+    OvMark { text: ss(fr(v.abs().round() as i64)), tone: if v >= 0.0 { 1 } else { 2 }, ..Default::default() }
+}
+
+pub fn set_gold(o: &OvG, gold: Option<(Vec<OvMark>, f64, f64)>) {
+    let (rows, a, b) = gold.unwrap_or_default();
+    o.set_gold_a(ss(fr(a as i64)));
+    o.set_gold_b(ss(fr(b as i64)));
+    o.set_gold_gap(gold_mark(a - b));
+    sync(o.get_gaps(), rows, |m| o.set_gaps(m));
 }
 
 pub fn hud_scale(cfg: &str) -> f32 {
@@ -339,10 +468,13 @@ pub fn scale() -> f32 {
     }
 }
 
+static CFG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
 async fn read_scale() {
     let Ok(dir) = crate::net::get("/data-store/v1/install-dir").await else { return };
     if let Some(cfg) = dir.as_str().and_then(|d| std::fs::read_to_string(format!("{d}/Config/game.cfg")).ok()) {
         SCALE.store(hud_scale(&cfg).to_bits(), Ordering::SeqCst);
+        *CFG.lock().unwrap() = cfg;
     }
 }
 
@@ -448,11 +580,57 @@ fn with_win(f: impl FnOnce(&OverlayWindow, &OvG)) {
 }
 
 pub fn set_tab(down: bool) {
-    with_win(|_, o| o.set_tab(down && settings().ov_tab));
+    with_win(|_, o| o.set_tab(down));
 }
 
 pub fn set_front(on: bool) {
     with_win(|_, o| o.set_front(on));
+}
+
+pub fn set_keys(hidden: bool, hold: bool, scout: bool) {
+    with_win(|_, o| {
+        o.set_hidden(hidden);
+        o.set_hold(hold);
+        if !scout {
+            o.set_scout(OvScout::default());
+        }
+    });
+}
+
+pub fn set_scout(p: OvScout) {
+    with_win(|_, o| {
+        if o.get_scout() != p {
+            o.set_scout(p);
+        }
+    });
+}
+
+pub fn show_select(runes: OvRunes, title: &str, draft: Vec<OvPart>) {
+    let s = settings();
+    if !s.ov_enabled || !(s.ov_runes || s.ov_draft) {
+        return;
+    }
+    ensure_window();
+    with_win(|_, o| {
+        apply_pos(o);
+        o.set_mode(ss("select"));
+        o.set_runes(if s.ov_runes { runes } else { OvRunes::default() });
+        o.set_draft_title(ss(title));
+        sync(o.get_draft(), if s.ov_draft { draft } else { vec![] }, |m| o.set_draft(m));
+    });
+}
+
+pub fn end_select() {
+    let mut on = false;
+    with_win(|_, o| on = o.get_mode() == "select");
+    if on {
+        close_window();
+    }
+}
+
+pub fn selecting() -> bool {
+    let s = settings();
+    s.ov_enabled && (s.ov_runes || s.ov_draft)
 }
 
 pub fn refresh_pos() {
@@ -460,10 +638,26 @@ pub fn refresh_pos() {
 }
 
 pub fn apply_pos(o: &OvG) {
+    let cfg = settings();
     let p = |k: &str| {
         let (x, y) = crate::ov_extra::pos(k);
-        OvPos { x, y }
+        let s = &cfg;
+        OvPos { x, y, size: s.ov_size.get(k).copied().unwrap_or(100) as f32 / 100.0, show: match s.ov_show.get(k).map(String::as_str) { Some("tab") => 1, Some("key") => 2, _ => 0 } }
     };
+    o.set_bg(cfg.ov_bg as f32 / 100.0);
+    o.set_yield(cfg.ov_yield);
+    o.set_strips(cfg.ov_strips);
+    o.set_perf_head(cfg.ov_head);
+    o.set_arrows(cfg.ov_arrows);
+    o.set_tab_cards(cfg.ov_tab);
+    o.set_skill_size(cfg.ov_size.get("skill").copied().unwrap_or(100) as f32 / 100.0);
+    o.set_skill_color(match cfg.ov_skill_color.as_str() {
+        "blanc" => slint::Color::from_rgb_u8(0xff, 0xff, 0xff),
+        "jaune" => slint::Color::from_rgb_u8(0xff, 0xd8, 0x4d),
+        _ => slint::Color::from_rgb_u8(0xff, 0x8a, 0x3d),
+    });
+    o.set_pos_runes(p("runes"));
+    o.set_pos_draft(p("draft"));
     o.set_pos_top(p("top"));
     o.set_pos_perf(p("perf"));
     o.set_pos_buy(p("buy"));
@@ -484,8 +678,53 @@ pub fn show_loading(d: Option<&DD>, list: &[crate::ov_extra::Pl]) {
     });
 }
 
-pub fn set_aug_champ(name: String) {
-    with_win(|_, o| o.set_aug_champ(ss(&name)));
+pub fn set_marks(o: &OvG, champ: &str, face: &str, cards: Vec<OvMark>, relics: Vec<OvMark>) {
+    o.set_aug_champ(ss(champ));
+    o.set_aug_face(ss(face));
+    if !o.get_cards().iter().eq(cards.iter().cloned()) {
+        o.set_cards(ms(cards));
+    }
+    if !o.get_relics().iter().eq(relics.iter().cloned()) {
+        o.set_relics(ms(relics));
+    }
+}
+
+pub fn relic_marks(area: &crate::screen::Area, list: &[crate::screen::Relic; 4], t: f64) -> Vec<OvMark> {
+    crate::screen::RELICS
+        .iter()
+        .zip(list)
+        .filter_map(|((x, y), r)| {
+            let left = r.left(t)?;
+            Some(OvMark { x: area.x + x * area.w, y: area.y + (y + 0.065) * area.h, text: ss(mmss(left)), tone: i32::from(left <= 15.0) })
+        })
+        .collect()
+}
+
+#[derive(Default)]
+struct CardWatch {
+    last: Vec<crate::screen::Card>,
+    shown: Vec<crate::screen::Card>,
+    miss: u8,
+}
+
+impl CardWatch {
+    fn step(&mut self, now: Vec<crate::screen::Card>) {
+        let same = |a: &[crate::screen::Card], b: &[crate::screen::Card]| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.key == q.key && (p.x - q.x).abs() < 0.01);
+        if now.is_empty() {
+            self.miss = self.miss.saturating_add(1);
+            if self.miss >= 2 {
+                self.shown.clear();
+            }
+        } else {
+            self.miss = 0;
+            if same(&now, &self.last) {
+                self.shown = now.clone();
+            } else if !same(&now, &self.shown) {
+                self.shown.clear();
+            }
+        }
+        self.last = now;
+    }
 }
 
 pub fn show_game(f: Option<Frame>, d: Option<&DD>, list: &[crate::ov_extra::Pl], augs: Vec<OvAugs>) {
@@ -497,6 +736,8 @@ pub fn show_game(f: Option<Frame>, d: Option<&DD>, list: &[crate::ov_extra::Pl],
     with_win(|_, o| {
         apply_pos(o);
         o.set_mode(ss("game"));
+        let lines = trends(&f);
+        sync(o.get_trends(), lines, |m| o.set_trends(m));
         fill(o, f);
         fill_players(o, d, list);
         set_augs(o, augs);
@@ -529,6 +770,9 @@ pub fn start() {
     spawn(async {
         let mut d: Option<Arc<DD>> = None;
         let mut skills: Option<Skills> = None;
+        let mut aug: Option<crate::ov_extra::AugSet> = None;
+        let mut watch = CardWatch::default();
+        let mut relics = [crate::screen::Relic::default(); 4];
         let mut idle = 0u32;
         let mut tick = 0u32;
         loop {
@@ -541,6 +785,8 @@ pub fn start() {
                     let _ = slint::invoke_from_event_loop(close_window);
                 }
                 skills = None;
+                watch = CardWatch::default();
+                relics = Default::default();
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             }
@@ -588,23 +834,54 @@ pub fn start() {
             let pick = me.is_some_and(|m| crate::ov_extra::choosing(g["gameData"]["gameTime"].as_f64().unwrap_or(0.0), m["isDead"] == true, m["level"].as_i64().unwrap_or(0)));
             let augs = match (&d, mayhem && cfg.ov_aram && pick, my_champ(&g)) {
                 (Some(dd), true, Some(name)) => {
-                    let (list, art) = tokio::join!(crate::ov_extra::augments(champ_id(dd, &name)), crate::ov_extra::aug_art());
-                    Some((list, art))
+                    let id = champ_id(dd, &name);
+                    if aug.as_ref().is_none_or(|a| a.champ != id || a.tiers.is_empty()) {
+                        aug = Some(crate::ov_extra::aug_set(id).await);
+                    }
+                    let set = aug.clone().unwrap_or_default();
+                    Some((set, crate::ov_extra::aug_art().await))
                 }
                 _ => None,
             };
+            let now = g["gameData"]["gameTime"].as_f64().unwrap_or(0.0);
+            let names = augs.as_ref().map(|a| a.0.names.clone());
+            let area = (g["gameData"]["mapNumber"].as_i64() == Some(12) && cfg.ov_enabled && cfg.ov_relics).then(|| crate::screen::minimap(&CFG.lock().unwrap(), crate::screen::aspect()));
+            let (cards, map) = tokio::task::spawn_blocking(move || {
+                if !crate::ov_extra::game_front() {
+                    return (None, None);
+                }
+                (names.map(|n| crate::screen::cards(&n)), area.and_then(|a| crate::screen::grab(&a, 1080).map(|s| (crate::screen::relics_seen(&s), a))))
+            })
+            .await
+            .unwrap_or_default();
+            watch.step(cards.unwrap_or_default());
+            let marks = augs.as_ref().map(|a| crate::ov_extra::card_marks(&watch.shown, &a.0)).unwrap_or_default();
+            let soins = map
+                .map(|(seen, area)| {
+                    relics.iter_mut().zip(seen).for_each(|(r, here)| r.step(here, now));
+                    relic_marks(&area, &relics, now)
+                })
+                .unwrap_or_default();
             if let Some(dd) = &d {
                 crate::ov_extra::live_names(&g, dd);
             }
             let list = crate::ov_extra::lobby().list;
             let (dd, sk) = (d.clone(), skills.clone());
+            let wait = if pick && mayhem && cfg.ov_aram { 400 } else { 1000 };
             let _ = slint::invoke_from_event_loop(move || {
                 let mine = list.iter().find(|p| p.me).and_then(|p| p.info.as_ref()).map(|i| i.games.clone()).unwrap_or_default();
-                let augs = augs.map(|(l, art)| crate::ov_extra::aug_groups(&l, &art, 4)).unwrap_or_default();
-                set_aug_champ(my_champ(&g).unwrap_or_default());
+                let gold = dd.as_ref().filter(|_| cfg.ov_worth).map(|d| tab_worth(d, &g, &list));
+                with_win(|_, o| set_gold(o, gold));
+                if let (true, Some(d)) = (crate::ov_extra::SCOUT.load(Ordering::SeqCst), dd.as_ref()) {
+                    set_scout(crate::ov_extra::scout(d, &g, &list));
+                }
+                let augs = augs.map(|(l, art)| crate::ov_extra::aug_groups(&l.best, &art, 4)).unwrap_or_default();
+                let champ = my_champ(&g).unwrap_or_default();
+                let face = dd.as_ref().map(|d| img_champ(d, champ_id(d, &champ))).unwrap_or_default();
+                with_win(|_, o| set_marks(o, &champ, &face, marks, soins));
                 show_game(build_frame(&g, dd.as_deref(), sk.as_ref(), &mine, &cfg), dd.as_deref(), &list, augs);
             });
-            tokio::time::sleep(Duration::from_secs(1)).await;
+            tokio::time::sleep(Duration::from_millis(wait)).await;
         }
     });
 }
@@ -634,11 +911,28 @@ mod tests {
     #[test]
     fn timers() {
         let (t, _) = objectives(&game(100.0, json!([])), 100.0);
-        assert_eq!(t, vec![("Dragon".to_string(), 300.0)]);
+        assert_eq!(t, vec![("Dragon".to_string(), 300.0), ("Larves".to_string(), 360.0)]);
         let (t, _) = objectives(&game(1100.0, json!([{"EventName": "DragonKill", "EventTime": 900.0}])), 1100.0);
-        assert_eq!(t, vec![("Dragon".to_string(), 1200.0), ("Nashor".to_string(), 1200.0)]);
+        assert_eq!(t, vec![("Dragon".to_string(), 1200.0), ("Héraut".to_string(), 900.0), ("Nashor".to_string(), 1200.0)]);
         let (_, i) = objectives(&game(100.0, json!([{"EventName": "InhibKilled", "EventTime": 50.0, "InhibKilled": "Barracks_T1_C1"}])), 100.0);
         assert_eq!(i, vec![("Inhib mid bleu".to_string(), 350.0)]);
+    }
+
+    #[test]
+    fn dragons_go_to_the_killer_team() {
+        let mut g = game(1000.0, json!([{"EventName": "DragonKill", "EventTime": 400.0, "KillerName": "moi", "DragonType": "Fire"}, {"EventName": "DragonKill", "EventTime": 800.0, "KillerName": "lui", "DragonType": "Air"}]));
+        g["allPlayers"][0]["riotIdGameName"] = json!("moi");
+        g["allPlayers"][1]["riotIdGameName"] = json!("lui");
+        assert_eq!((drakes(&g, "ORDER"), drakes(&g, "CHAOS")), (vec!["Fire".to_string()], vec!["Air".to_string()]));
+    }
+
+    #[test]
+    fn map_shows_running_inhibs() {
+        let area = crate::screen::Area { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
+        let l = |n: &str, t: f64| vec![(n.to_string(), t)];
+        let m = map_marks(&l("Dragon", 90.0), &l("Inhib mid bleu", 100.0), 80.0, false, &area);
+        assert_eq!(m.iter().map(|x| x.text.as_str()).collect::<Vec<_>>(), ["0:20"]);
+        assert_eq!(map_marks(&l("Dragon", 90.0), &[], 80.0, true, &area).len(), 1);
     }
 
     #[test]
@@ -662,6 +956,24 @@ mod tests {
         let b = buy_view(&d, &[1, 2], &[1], 500).unwrap();
         assert_eq!((b.name.as_str(), b.note.as_str(), b.ready), ("Rabadon", "encore 2\u{202f}700 or", false));
         assert!(buy_view(&d, &[1], &[1], 500).is_none());
+    }
+
+    #[test]
+    fn cards_need_two_looks() {
+        let c = |k: &str| vec![crate::screen::Card { key: k.into(), x: 0.5, y: 0.8, pitch: 0.2 }];
+        let mut w = CardWatch::default();
+        w.step(c("a"));
+        assert!(w.shown.is_empty());
+        w.step(c("a"));
+        assert_eq!(w.shown, c("a"));
+        w.step(vec![]);
+        assert_eq!(w.shown, c("a"));
+        w.step(c("b"));
+        assert!(w.shown.is_empty());
+        w.step(c("b"));
+        w.step(vec![]);
+        w.step(vec![]);
+        assert!(w.shown.is_empty());
     }
 
     #[test]

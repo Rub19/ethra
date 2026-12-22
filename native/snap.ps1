@@ -3,7 +3,7 @@ $s = if ($env:KAIRO_SNAP_DIR) { $env:KAIRO_SNAP_DIR } else { "$env:TEMP\kairo_sn
 Remove-Item -Recurse -Force $s -ErrorAction SilentlyContinue
 New-Item -ItemType Directory "$s\data" -Force | Out-Null
 if ($Seed) { Copy-Item $Seed "$s\data\store.json" }
-if (Get-Process | Where-Object { $_.ProcessName -match '^(League of Legends|VALORANT-Win64)$' }) { "JEU OUVERT"; exit 1 }
+if (Get-Process | Where-Object { $_.ProcessName -match '^(League of Legends|VALORANT-Win64)' }) { "JEU OUVERT"; exit 1 }
 $env:KAIRO_DATA_DIR = "$s\data"
 $env:KAIRO_READONLY = "1"
 $env:KAIRO_OFFSCREEN = "1"

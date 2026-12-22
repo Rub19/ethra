@@ -18,6 +18,7 @@ mod welcome;
 mod build_data;
 mod history;
 mod hotkey;
+mod discord;
 mod images;
 mod jungle;
 mod live_draft;
@@ -27,10 +28,12 @@ mod opgg;
 mod opgg_parse;
 mod overlay;
 mod page_builds;
+mod page_jeux;
 mod page_matchups;
 mod page_misc;
 mod page_profile;
 mod page_valo;
+mod screen;
 mod store;
 mod text;
 mod tft_api;
@@ -125,6 +128,9 @@ pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] 
     match game {
         "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS)],
         "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM)],
+        "deadlock" => &[("d-profil", "Profil", PROFIL), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
+        "fortnite" => &[("f-boutique", "Boutique", STAR), ("f-carte", "Carte", MAP), ("f-actus", "Actualités", META)],
+        "cs2" => &[("c-skins", "Skins", AIM)],
         _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
     }
 }
@@ -168,6 +174,7 @@ pub struct App {
     pub tft: page_misc::TftState,
     pub picker: page_misc::PickerState,
     pub update: update::UpdateState,
+    pub jeux: page_jeux::JeuxState,
     pub valo: page_valo::ValoState,
     pub script: Vec<String>,
     pub here: Option<favs::Fav>,
@@ -233,7 +240,7 @@ impl App {
         let home = match g {
             "valo" => "v-accueil",
             "tft" => "t-profil",
-            _ => "accueil",
+            g => page_jeux::home(g).unwrap_or("accueil"),
         };
         let target = saved.unwrap_or_else(|| home.to_string());
         if self.route() == target {
@@ -246,24 +253,8 @@ impl App {
     pub fn refresh_view(&mut self) {
         let page = self.page();
         let route = self.route();
-        let needs_client = self.phase.is_none() && !page.starts_with("v-") && !["reglages", "overlays", "champions", "champion", "tierlist", "matchups", "favoris", "clips", "collection", "t-decks", "t-profil"].contains(&page.as_str());
-        let needs_valo = self.vself.is_none() && ["v-accueil", "v-profil", "v-match", "v-partie"].contains(&page.as_str());
-        let mut notice = ("", "");
-        let view = if page == "t-profil" && self.phase.is_none() {
-            notice = ("Le client League of Legends est fermé", "Lance-le pour voir ton rang et tes parties TFT. En attendant, voici les decks méta.");
-            "t-decks".to_string()
-        } else if needs_valo {
-            notice = ("VALORANT est fermé", "Lance le jeu pour voir ton profil, tes parties et les rangs en direct. En attendant, voici la méta des agents.");
-            "v-agents".to_string()
-        } else if needs_client {
-            notice = ("Le client League of Legends est fermé", "Lance-le pour voir ton profil, ton historique et ta partie en cours. En attendant, voici la tier list du patch.");
-            "tierlist".to_string()
-        } else {
-            page.clone()
-        };
+        let view = page.clone();
         let d = self.data();
-        d.set_notice_title(ss(notice.0));
-        d.set_notice_text(ss(notice.1));
         d.set_can_back(self.at > 0);
         d.set_can_fwd(self.at + 1 < self.stack.len());
         self.render_tabs();
@@ -275,9 +266,13 @@ impl App {
             self.start_view(&view, &route);
             let d = self.data();
             d.set_view(ss(""));
+            d.set_jeu_view(false);
             let v = view.clone();
             slint::Timer::single_shot(Duration::from_millis(0), move || {
-                with_app(|a| a.data().set_view(ss(&v)));
+                with_app(|a| {
+                    a.data().set_view(ss(&v));
+                    a.data().set_jeu_view(page_jeux::game_of(&v).is_some());
+                });
             });
         }
         self.render_shell();
@@ -297,6 +292,7 @@ impl App {
             "match" => page_profile::open_match(self, arg(1).and_then(|x| x.parse().ok()).unwrap_or(0), arg(2).unwrap_or_default()),
             "tierlist" => page_builds::open_tier(self),
             "favoris" => favs::open(self),
+            "nouveautes" => update::open_news(self),
             "clips" => clips::open(self),
             "collection" => collection::open(self),
             "matchups" => page_matchups::open(self, arg(1).and_then(|x| x.parse().ok()), arg(2), arg(3).and_then(|x| x.parse().ok())),
@@ -307,6 +303,7 @@ impl App {
             "reglages" => page_misc::open_settings(self, arg(1)),
             "t-profil" => page_misc::open_tft_profile(self),
             "t-decks" => page_misc::open_tft_decks(self),
+            v if page_jeux::game_of(v).is_some() => page_jeux::open(self, v),
             "v-profil" => page_valo::open_profile(self, arg(1)),
             "v-match" => page_valo::open_match(self, arg(1).unwrap_or_default(), arg(2).unwrap_or_default()),
             "v-partie" => page_valo::open_live(self),
@@ -385,7 +382,8 @@ impl App {
         let d = self.data();
         let valo = self.game == "valo";
         let tft = self.game == "tft";
-        d.set_searchable(!tft);
+        let autre = page_jeux::home(&self.game).is_some();
+        d.set_searchable(!tft && !autre);
         d.set_xmas(welcome::xmas_on());
         d.set_wrap_year(ss(wrapped::wrap_year().map(|y| y.to_string()).unwrap_or_default()));
         d.set_search_hint(ss("Rechercher"));
@@ -402,7 +400,7 @@ impl App {
         } else {
             "Connexion…"
         }));
-        let acc = !valo && self.self_.is_some() && self.d.is_some();
+        let acc = !valo && !autre && self.self_.is_some() && self.d.is_some();
         d.set_has_account(acc);
         if let (true, Some(s), Some(dd)) = (acc, &self.self_, &self.d) {
             d.set_acc_avatar(ss(page_misc::avatar_or(&lol::img_icon(dd, s.profile_icon_id))));
@@ -453,11 +451,13 @@ pub fn apply_look(ui: &AppWindow) {
 }
 
 fn owner_of(page: &str) -> Option<String> {
-    if page.starts_with("v-") {
+    if let Some(g) = page_jeux::game_of(page) {
+        Some(g.into())
+    } else if page.starts_with("v-") {
         Some("valo".into())
     } else if page.starts_with("t-") {
         Some("tft".into())
-    } else if page == "reglages" {
+    } else if page == "reglages" || page == "nouveautes" {
         None
     } else {
         Some("lol".into())
@@ -488,7 +488,6 @@ pub fn normalize_route(raw: &str) -> String {
     out
 }
 
-const LINK_INFO: &str = "";
 const LINK_DISCORD: &str = "";
 const LINK_X: &str = "";
 const LINK_BUG: &str = "";
@@ -565,9 +564,9 @@ fn dispatch(a: &mut App, key: &str) {
             a.go(r);
         }
         "toast-close" => a.data().set_toast_show(false),
-        "link:info" | "link:discord" | "link:x" | "link:bug" => {
+        "link:info" => a.go("nouveautes"),
+        "link:discord" | "link:x" | "link:bug" => {
             let (name, url) = match key {
-                "link:info" => ("la page Kairo", LINK_INFO),
                 "link:discord" => ("le Discord", LINK_DISCORD),
                 "link:x" => ("le compte X", LINK_X),
                 _ => ("le formulaire de bug", LINK_BUG),
@@ -597,22 +596,30 @@ fn dispatch(a: &mut App, key: &str) {
                 });
                 return;
             }
-            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || update::action(a, key);
+            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
 
 fn poll_lcu() {
     spawn(async {
+        let mut open = false;
         loop {
             let p = net::get("/lol-gameflow/v1/gameflow-phase").await.ok().map(|v| v.as_str().unwrap_or_default().to_string());
             let phase = p.clone();
             on_ui(move |a| page_builds::on_phase(a, phase));
-            if p.is_some() && with_self_missing().await {
+            let back = p.is_some() && !open;
+            open = p.is_some();
+            if back || with_self_missing().await {
                 if let Ok(s) = lol::me().await {
                     on_ui(move |a| {
+                        let new = a.self_.as_ref().map(|x| &x.puuid) != Some(&s.puuid);
                         a.self_ = Some(s);
-                        a.refresh_view();
+                        if new && ["profil", "accueil", "t-profil", "collection"].contains(&a.page().as_str()) {
+                            a.reload();
+                        } else {
+                            a.refresh_view();
+                        }
                         onboard::render(a);
                         welcome::start(a, false);
                     });
@@ -682,13 +689,13 @@ fn main() {
     let ui = AppWindow::new().unwrap();
     install_img(&ui);
     apply_look(&ui);
-    let game = store::get("rw-game").filter(|g| g == "valo" || g == "tft").unwrap_or_else(|| "lol".to_string());
+    let game = store::get("rw-game").filter(|g| g == "valo" || g == "tft" || page_jeux::home(g).is_some()).unwrap_or_else(|| "lol".to_string());
     ui.global::<Theme>().set_game(ss(&game));
     ui.global::<Data>().set_game(ss(&game));
     let home = match game.as_str() {
         "valo" => "v-accueil",
         "tft" => "t-profil",
-        _ => "accueil",
+        g => page_jeux::home(g).unwrap_or("accueil"),
     };
     let first = store::get(&format!("rw-route-{game}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty()).unwrap_or_else(|| home.to_string());
     let script = std::env::var("KAIRO_SCRIPT").map(|s| s.split(';').map(String::from).collect()).unwrap_or_default();
@@ -720,6 +727,7 @@ fn main() {
         tft: Default::default(),
         picker: Default::default(),
         update: Default::default(),
+        jeux: Default::default(),
         valo: Default::default(),
         script,
         here: None,
@@ -741,6 +749,7 @@ fn main() {
     with_app(|a| {
         page_misc::render_games(a);
         a.refresh_view();
+        update::after_update(a);
         onboard::start(a, false);
     });
     poll_lcu();
@@ -751,6 +760,13 @@ fn main() {
         hotkey::start();
     }
     update::start();
+    discord::start();
+    if !offscreen() {
+        spawn(async {
+            tokio::time::sleep(Duration::from_secs(4)).await;
+            meta_tabs::warm().await;
+        });
+    }
     let rev = slint::Timer::default();
     rev.start(slint::TimerMode::Repeated, Duration::from_millis(80), || {
         if images::take_dirty() {
@@ -808,6 +824,9 @@ fn main() {
         apply_look(&ui);
     });
     page_misc::start_script();
+    if let Some(h) = std::env::var("KAIRO_H").ok().and_then(|h| h.parse::<f32>().ok()) {
+        ui.window().set_size(slint::LogicalSize::new(1360.0, h));
+    }
     if offscreen() {
         ui.window().set_position(slint::PhysicalPosition::new(-20000, -20000));
         stay_open();

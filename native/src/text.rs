@@ -5,7 +5,9 @@ pub fn friendly_error(raw: &str) -> String {
     let lower = raw.to_lowercase();
     let code = raw.split_whitespace().next().and_then(|word| word.parse::<u16>().ok());
     let message = if raw.starts_with("VALO_CLOSED") {
-        "VALORANT n'est pas lancé : ouvre le jeu puis réessaie."
+        "Ouvre VALORANT une première fois. Kairo garde ensuite ton profil et tes parties, même jeu fermé."
+    } else if raw.starts_with("LCU_CLOSED") {
+        "Ouvre League of Legends une première fois. Kairo garde ensuite ton profil et tes parties, même client fermé."
     } else if raw == "LECTURE_SEULE" {
         "Mode lecture seule : cette action est désactivée."
     } else if raw.starts_with("OPGG") {
@@ -165,7 +167,7 @@ mod friendly_error_tests {
     fn riot_errors_become_sentences() {
         assert_eq!(friendly_error("404 valo:pd:/match-history/v1/history/vme"), "Riot n'a pas ces données pour ce compte ou cette file. (erreur 404)");
         assert_eq!(friendly_error("401 {\"error\":\"expired\"}"), "Session Riot expirée : relance le client ou le jeu. (erreur 401)");
-        assert_eq!(friendly_error("VALO_CLOSED lockfile"), "VALORANT n'est pas lancé : ouvre le jeu puis réessaie.");
+        assert_eq!(friendly_error("VALO_CLOSED lockfile"), "Ouvre VALORANT une première fois. Kairo garde ensuite ton profil et tes parties, même jeu fermé.");
         assert_eq!(friendly_error("error sending request for url (https://pd.eu.a.pvp.net)"), "Pas de réseau ou serveur injoignable.");
         assert_eq!(friendly_error("OPGG {}"), "OP.GG ne répond pas pour l'instant.");
         assert_eq!(friendly_error("Joueur absent de cette partie."), "Joueur absent de cette partie.");

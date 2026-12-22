@@ -53,10 +53,6 @@ export component VHomeView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.notice-title != "": VerticalLayout {
-            padding-bottom: 22px;
-            Notice { title: Data.notice-title; text: Data.notice-text; }
-        }
         if Data.vprofile.error != "": Empty { title: "Accueil VALORANT indisponible"; text: Data.vprofile.error; button: "Réessayer"; key: "retry"; }
         if Data.vprofile.loading && Data.vprofile.error == "": Skeleton { rows: 7; }
         if !Data.vprofile.loading && Data.vprofile.error == "": VerticalLayout {
@@ -213,10 +209,6 @@ export component VAgentsView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.notice-title != "": VerticalLayout {
-            padding-bottom: 22px;
-            Notice { title: Data.notice-title; text: Data.notice-text; }
-        }
         PageHead { title: "Méta"; sub: Data.vagents.sub; }
         if Data.vagents.error != "": Empty { title: "OP.GG ne répond pas"; text: Data.vagents.error; button: "Réessayer"; key: "retry"; }
         if Data.vagents.loading && Data.vagents.error == "": Skeleton { rows: 10; row-height: 56px; }

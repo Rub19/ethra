@@ -22,6 +22,7 @@ snap 01-profil-lol
 click Victoires
 scrollto 13V - 0D|300,700
 expect 13V - 0D
+scrollto Défaites|1000,600
 click Défaites
 click Toutes
 click Toute période
@@ -74,28 +75,53 @@ wait 3000
 snap 03-tierlist
 click Overlays
 wait 1500
+expect Quand il s'affiche
+scrollto Dragon d'abord|1000,600
+expect Dragon d'abord
+click Bientôt
+click Tout
+snap 04-overlays
+click Performances
+wait 800
+expect contre Yasuo
+click Ma moyenne
+expect ta moyenne
+scrollto Flèche|1000,600
+click Flèche
+snap 04b-overlays-perf
+click Analyse au chargement
+wait 800
 expect Rang moyen
 expect Novembre
 scrollto Vision/min|900,500
 click Vision/min
 expect 4 sur 4
-snap 04-overlays
-scrollto En jeu|900,600
-click En jeu
+scrollto Bandeaux|900,-900
+click Bandeaux
+snap 04c-overlays-chargement
+click Or du tableau des scores
 wait 800
-expect contre Yasuo
-scrollto Ma moyenne|900,500
-click Ma moyenne
-scrollto ARAM du chaos|900,600
-expect ta moyenne
-snap 04b-overlays-jeu
-click Tab
-wait 800
-expect Tableau des scores
+expect Tableau des scores du jeu
 snap 04c-overlays-tab
-click ARAM du chaos
+click Analyse d'un joueur
+wait 800
+expect ta lane
+expect Alt+X
+snap 04c-overlays-joueur
+scrollto Runes et build|1000,600
+click Runes et build
+wait 800
+expect Client League of Legends
+snap 04c-overlays-select
+click Tier des augments
 waitfor Prismatique|15000
 snap 04d-overlays-aram
+scroll Soins de l'ARAM|-400
+wait 400
+click Tous les overlays
+scrollto Magnétisme au déplacement|1000,600
+expect Magnétisme au déplacement
+snap 04d-overlays-tous
 click Champions
 waitfor Ahri|20000
 wait 1000

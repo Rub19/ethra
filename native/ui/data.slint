@@ -33,7 +33,7 @@ export struct MatchPage {
 }
 export struct TierData { loading: bool, busy: bool, tabs: [Opt], tab: string, note: string, champ-opts: [Opt], champ-label: string, region-opts: [Opt], error: string, q-opts: [Opt], fav: [Opt], roles: [Opt], cols: [Col], rows: [TRow], empty-title: string, empty-text: string }
 export struct GridChamp { icon: string, name: string, sub: string, route: string }
-export struct ChampionsData { loading: bool, text: string, classes: [Opt], played: [Opt], show-table: bool, cols: [Col], rows: [TRow], grid: [GridChamp] }
+export struct ChampionsData { loading: bool, text: string, lanes: [Opt], class-label: string, classes: [Opt], played: [Opt], show-table: bool, cols: [Col], rows: [TRow], grid: [GridChamp] }
 export struct RuneCell { icon: string, on: bool, name: string }
 export struct RuneSlot { runes: [RuneCell], keys: bool }
 export struct RuneTree { icon: string, name: string, slots: [RuneSlot] }
@@ -69,10 +69,15 @@ export struct LiveData { waiting: bool, title: string, tabs: [Opt], tab: string,
 export struct OvStat { label: string, value: string, goal: string, tone: int }
 export struct OvObj { icon: string, name: string, time: string, state: int, bar: float }
 export struct OvPart { icon: string, text: string, state: int }
-export struct OvBuy { icon: string, name: string, note: string, ready: bool, bar: float, parts: [OvPart], path: [OvPart] }
-export struct OvPos { x: float, y: float }
+export struct OvBuy { icon: string, name: string, note: string, ready: bool, bar: float, total: string, parts: [OvPart], path: [OvPart] }
+export struct OvPos { x: float, y: float, size: float, show: int }
+export struct OvScout { show: bool, name: string, champ: string, art: string, sub: string, role: string, runes: [string], spells: [string], items: [string], emblem: string, rank: string, color: color, stats: [OvStat], tags: [string], tops: [OvPart] }
+export struct OvRunes { champ: string, art: string, role: string, main: [string], second: [string], shards: [string], spells: [string], skills: [string], items: [string], note: string }
+export struct OvRow { kind: int, label: string, help: string, key: string, on: bool, opts: [Opt], value: float, low: float, high: float, text: string }
+export struct OvItem { head: bool, key: string, label: string, on: bool, sel: bool }
+export struct OvMark { x: float, y: float, text: string, tone: int }
 export struct OvPlayer { name: string, named: bool, champ: string, champ-name: string, art: string, role: string, rank: string, division: string, emblem: string, color: color, stats: [OvStat], tags: [string], me: bool, ready: bool }
-export struct OverlaysData { tabs: [Opt], tab: string, note: string, opts: [Opt], pick-title: string, pick-note: string, picks: [Opt], goals: [Opt] }
+export struct OverlaysData { items: [OvItem], sel: string, title: string, help: string, key: string, on: bool, locked: bool, moved: bool, undo: bool, back: string, rows: [OvRow] }
 export struct KeyLine { key: string, text: string }
 export struct SetRow { title: string, help: string, btn: string, key: string, enabled: bool, armed: bool }
 export struct SettingsData {
@@ -134,6 +139,10 @@ export struct AvatarItem { name: string, url: string, on: bool }
 export struct AvatarSection { title: string, count: string, rows: [[AvatarItem]] }
 export struct PickerData { open: bool, choice: string, count: string, tabs: [Opt], sections: [AvatarSection] }
 export struct GameCard { key: string, name: string, sub: string, art: string, on: bool }
+export struct NewsBlock { kind: int, title: string, text: string }
+export struct NewsPage { version: string, date: string, installed: bool, blocks: [NewsBlock] }
+export struct JeuxCard { image: string, title: string, sub: string, value: string, old: string, color: color }
+export struct JeuxData { loading: bool, error: string, title: string, text: string, badge: string, search: bool, cats: [Opt], pick-label: string, pick: [Opt], stats: [Stat], cols: [Col], rows: [TRow], cards: [JeuxCard], news: [JeuxCard], picture: string }
 export struct UpdateData { show: bool, error: bool, title: string, text: string, notes: string, progress: float, busy: bool, progress-text: string, primary: string }
 
 
@@ -182,8 +191,6 @@ export struct TopTab { title: string, pic: string, path: string, on: bool, pinne
 
 export global Data {
     in property <string> view: "boot";
-    in property <string> notice-title;
-    in property <string> notice-text;
     in property <string> game: "lol";
     in property <[Opt]> tabs;
     in property <[TopTab]> top-tabs;
@@ -252,6 +259,10 @@ export global Data {
     in-out property <string> vcoll-q;
     in property <PickerData> picker;
     in property <UpdateData> update;
+    in property <[NewsPage]> news;
+    in property <JeuxData> jeux;
+    in property <bool> jeu-view;
+    in-out property <string> jeux-q;
     in-out property <string> tier-q;
     in-out property <string> champ-q;
     in-out property <string> avatar-q;

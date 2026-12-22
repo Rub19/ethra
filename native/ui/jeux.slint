@@ -1,0 +1,112 @@
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Seg, Select, SearchBox, StatBox, Table, Skeleton, Empty, PageHead, Page } from "theme.slint";
+import { Data, JeuxCard } from "data.slint";
+
+component Tile inherits Rectangle {
+    in property <JeuxCard> c;
+    in property <bool> near;
+    background: Theme.panel;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    clip: true;
+    Rectangle {
+        y: 0;
+        height: root.height - 74px;
+        background: @linear-gradient(180deg, c.color.with-alpha(0.34) 0%, c.color.with-alpha(0.06) 100%);
+        if root.near && c.image != "": Pic {
+            url: c.image;
+            width: parent.width - 20px;
+            height: parent.height - 14px;
+            fit: contain;
+        }
+    }
+    Rectangle { y: root.height - 75px; height: 2px; background: c.color; }
+    VerticalLayout {
+        y: root.height - 73px;
+        height: 73px;
+        padding: 9px;
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: center;
+        spacing: 2px;
+        T { text: c.title; font-size: 14px; font-weight: 600; overflow: elide; }
+        HorizontalLayout {
+            spacing: 6px;
+            Small { text: c.sub; font-size: 12.5px; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+            if c.old != "": Text { text: c.old; font-size: 12px; color: Theme.muted; opacity: 0.7; vertical-alignment: center; }
+            Num { text: c.value; font-size: 13.5px; font-weight: 700; horizontal-stretch: 0; overflow: clip; }
+        }
+    }
+}
+
+export component JeuxView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        HorizontalLayout {
+            spacing: 14px;
+            if Data.jeux.badge != "": Pic { url: Data.jeux.badge; width: 64px; height: 64px; fit: contain; }
+            PageHead { title: Data.jeux.title; text: Data.jeux.text; horizontal-stretch: 1; }
+        }
+        if Data.jeux.loading: Skeleton { rows: 8; row-height: 56px; }
+        if !Data.jeux.loading && Data.jeux.error != "": Empty {
+            title: "Rien à afficher";
+            text: Data.jeux.error;
+            button: "Réessayer";
+            key: "retry";
+        }
+        if !Data.jeux.loading && Data.jeux.error == "": VerticalLayout {
+            spacing: 16px;
+            if Data.jeux.search: HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                SearchBox { width: 240px; placeholder: "Rechercher"; key: "jq:"; value <=> Data.jeux-q; }
+                if Data.jeux.cats.length > 0: Seg { options: Data.jeux.cats; }
+                if Data.jeux.pick.length > 0: Select { options: Data.jeux.pick; label: Data.jeux.pick-label; list-width: 300px; }
+            }
+            if Data.jeux.stats.length > 0: HorizontalLayout {
+                spacing: 34px;
+                alignment: start;
+                for s in Data.jeux.stats: VerticalLayout {
+                    Num { text: s.value; font-size: 24px; font-weight: 700; color: s.tone == 0 ? Theme.text : Theme.tone(s.tone); horizontal-alignment: left; }
+                    Small { text: s.label; font-size: 13px; }
+                }
+            }
+            if Data.jeux.rows.length > 0: Table { cols: Data.jeux.cols; rows: Data.jeux.rows; }
+            if Data.jeux.cards.length > 0: g := Rectangle {
+                property <int> cols: max(1, floor(self.width / 210px));
+                property <length> cw: (self.width - (cols - 1) * 14px) / cols;
+                height: ceil(Data.jeux.cards.length / cols) * 244px;
+                for c[i] in Data.jeux.cards: Rectangle {
+                    x: mod(i, g.cols) * (g.cw + 14px);
+                    y: floor(i / g.cols) * 244px;
+                    width: g.cw;
+                    height: 230px;
+                    property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
+                    if near: Tile { c: c; near: true; }
+                }
+            }
+            if Data.jeux.search && Data.jeux.rows.length == 0 && Data.jeux.cards.length == 0: Small { text: "Aucun résultat. Essaie un autre mot ou une autre catégorie."; font-size: 14px; }
+            if Data.jeux.picture != "": Rectangle {
+                height: min(self.width, 860px);
+                Pic { url: Data.jeux.picture; width: parent.height; height: parent.height; radius: 16px; fit: contain; }
+            }
+            for n in Data.jeux.news: Rectangle {
+                background: Theme.panel;
+                border-radius: 16px;
+                clip: true;
+                HorizontalLayout {
+                    spacing: 18px;
+                    Pic { url: n.image; width: 320px; height: 180px; }
+                    VerticalLayout {
+                        alignment: center;
+                        padding-right: 18px;
+                        spacing: 6px;
+                        Text { text: n.title; font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+                        Text { text: n.sub; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}

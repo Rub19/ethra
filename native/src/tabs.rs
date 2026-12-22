@@ -53,7 +53,7 @@ fn home(game: &str) -> &'static str {
     match game {
         "valo" => "v-accueil",
         "tft" => "t-profil",
-        _ => "accueil",
+        g => crate::page_jeux::home(g).unwrap_or("accueil"),
     }
 }
 
@@ -62,7 +62,7 @@ fn load(a: &mut App, i: usize) {
     a.stack = a.tabs[i].stack.clone();
     a.at = a.tabs[i].at;
     let page = a.page();
-    let owner = if page.starts_with("v-") { "valo" } else if page.starts_with("t-") { "tft" } else if page == "reglages" { "" } else { "lol" };
+    let owner = if let Some(g) = crate::page_jeux::game_of(&page) { g } else if page.starts_with("v-") { "valo" } else if page.starts_with("t-") { "tft" } else if page == "reglages" || page == "nouveautes" { "" } else { "lol" };
     if !owner.is_empty() && owner != a.game {
         a.game = owner.to_string();
         store::set("rw-game", owner.to_string());
@@ -171,12 +171,13 @@ fn label(a: &App, route: &str) -> (String, String, String) {
         }
         "v-agent" => a.valo.d.as_ref().and_then(|d| d.agents.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Agent".into(), String::new(), PROFIL.into())),
         "v-carte" => a.valo.d.as_ref().and_then(|d| d.places.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Carte".into(), String::new(), crate::MAP.into())),
+        "nouveautes" => ("Nouveautés".into(), String::new(), crate::STAR.into()),
         "match" | "v-match" => ("Partie".into(), String::new(), crate::LIVE.into()),
         "reglages" => {
             let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
             (sub.map(|x| x.1).unwrap_or("Paramètres").into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
         }
-        _ => ["lol", "valo", "tft"]
+        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2"]
             .iter()
             .flat_map(|g| nav(g).iter())
             .find(|x| x.0 == page)

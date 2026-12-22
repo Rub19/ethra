@@ -102,6 +102,7 @@ pub fn poll() {
                 };
                 on_ui(move |a| {
                     let old = a.valo_phase();
+                    let found = a.vself.is_none() && puuid.is_some();
                     a.vself = puuid;
                     a.vopen = presence.as_ref().is_some_and(|x| x.0);
                     a.vph = presence.map(|x| x.1);
@@ -109,7 +110,11 @@ pub fn poll() {
                         a.go("v-partie");
                     }
                     let changed = old != a.vph;
-                    a.refresh_view();
+                    if found && ["v-accueil", "v-profil", "v-collection"].contains(&a.route().as_str()) {
+                        a.reload();
+                    } else {
+                        a.refresh_view();
+                    }
                     if changed && a.page() == "v-partie" {
                         load_live(a);
                     }
@@ -189,6 +194,27 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
     a.data().set_vprofile(VProfileData { loading: true, ids_loading: true, ..Default::default() });
     vdata_ready(a, |a| render_profile(a, true));
     let gen = a.gen;
+    if who.is_empty() {
+        spawn(async move {
+            let r = valo("session", "GET", "", None).await;
+            on_ui(move |a| {
+                if a.gen != gen {
+                    return;
+                }
+                match r.map(|v| v["puuid"].as_str().unwrap_or_default().to_string()) {
+                    Ok(p) if !p.is_empty() => {
+                        a.vself = Some(p);
+                        a.reload();
+                    }
+                    r => {
+                        a.valo.err = r.err().unwrap_or_else(|| "VALO_CLOSED".into());
+                        render_profile(a, false);
+                    }
+                }
+            });
+        });
+        return;
+    }
     let w = who.clone();
     spawn(async move {
         let names = v_names(std::slice::from_ref(&w)).await.ok();

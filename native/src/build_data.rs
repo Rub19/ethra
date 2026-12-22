@@ -165,6 +165,7 @@ pub struct ApplyOpts<'a> {
     pub runes: bool,
     pub spells: bool,
     pub items: bool,
+    pub flash_left: bool,
     pub role: &'a str,
     pub aram: bool,
 }
@@ -192,6 +193,15 @@ pub fn item_blocks(b: &Build) -> Value {
     Value::Array(blocks)
 }
 
+pub fn flash_side(spells: &[i64], left: bool) -> (i64, i64) {
+    let (a, b) = (spells[0], spells[1]);
+    if (a == 4 && !left) || (b == 4 && left) {
+        (b, a)
+    } else {
+        (a, b)
+    }
+}
+
 pub async fn apply_build(d: &DD, champ: i64, b: &Build, o: ApplyOpts<'_>) -> Result<Vec<&'static str>, String> {
     let name = page_name(d, champ, b, o.role, o.aram);
     let mut done = vec![];
@@ -208,7 +218,8 @@ pub async fn apply_build(d: &DD, champ: i64, b: &Build, o: ApplyOpts<'_>) -> Res
         done.push("runes");
     }
     if o.spells && b.spells.len() == 2 {
-        lcu("PATCH", "/lol-champ-select/v1/session/my-selection", Some(json!({"spell1Id": b.spells[0], "spell2Id": b.spells[1]}))).await?;
+        let (d, f) = flash_side(&b.spells, o.flash_left);
+        lcu("PATCH", "/lol-champ-select/v1/session/my-selection", Some(json!({"spell1Id": d, "spell2Id": f}))).await?;
         done.push("sorts");
     }
     if o.items && !(b.order.is_empty() && b.core.is_empty()) {
@@ -258,6 +269,12 @@ mod tests {
         assert_eq!(b.core[0], 10);
         assert!(!b.core.contains(&99));
         assert!(build_from_games(&d, &[]).is_none());
+    }
+
+    #[test]
+    fn flash_stays_on_its_key() {
+        assert_eq!((flash_side(&[4, 14], false), flash_side(&[4, 14], true)), ((14, 4), (4, 14)));
+        assert_eq!((flash_side(&[14, 4], true), flash_side(&[6, 7], true)), ((4, 14), (6, 7)));
     }
 
     #[test]

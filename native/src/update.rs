@@ -22,6 +22,7 @@ pub struct UpdateState {
     pub signed: Option<Signed>,
     pub fallback: Option<(String, String)>,
     pub later: String,
+    pub checked: bool,
     pub state: String,
     pub progress: f32,
 }
@@ -90,7 +91,65 @@ async fn check() {
         a.settings.checked = true;
         render(a);
         crate::page_misc::render_settings(a);
+        auto(a);
     });
+}
+
+fn quiet(phase: Option<&str>, valo: Option<&str>) -> bool {
+    matches!(phase, None | Some("None" | "Lobby")) && matches!(valo, None | Some("MENUS"))
+}
+
+fn auto(a: &mut App) {
+    let first = !std::mem::replace(&mut a.update.checked, true);
+    let Some(v) = a.update.signed.as_ref().map(|s| s.version.clone()).filter(|_| first) else { return };
+    let tried = crate::store::get("rw-auto-update").is_some_and(|t| t == v);
+    if tried || !crate::store::settings().auto_update || crate::offscreen() || std::env::var("KAIRO_READONLY").is_ok() || !quiet(a.phase.as_deref(), a.vph.as_deref()) {
+        return;
+    }
+    crate::store::set("rw-auto-update", v);
+    install(a);
+}
+
+const CHANGES: &str = include_str!("../CHANGELOG.md");
+
+pub fn parse_news(text: &str) -> Vec<(String, String, Vec<(i32, String, String)>)> {
+    let mut out: Vec<(String, String, Vec<(i32, String, String)>)> = vec![];
+    for l in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if let Some(h) = l.strip_prefix("## ") {
+            let (v, d) = h.split_once(", ").unwrap_or((h, ""));
+            out.push((v.into(), d.into(), vec![]));
+        } else if let Some((_, _, blocks)) = out.last_mut() {
+            if let Some(t) = l.strip_prefix("### ") {
+                blocks.push((0, t.into(), String::new()));
+            } else if let Some(t) = l.strip_prefix("#### ") {
+                blocks.push((1, t.into(), String::new()));
+            } else if let Some(t) = l.strip_prefix("- ") {
+                blocks.push((2, String::new(), format!("•  {t}")));
+            } else if let Some(b) = blocks.last_mut() {
+                b.2 = if b.2.is_empty() { l.into() } else { format!("{} {l}", b.2) };
+            }
+        }
+    }
+    out
+}
+
+pub fn open_news(a: &mut App) {
+    let pages = parse_news(CHANGES)
+        .into_iter()
+        .map(|(v, d, blocks)| crate::NewsPage { installed: v == VERSION, version: ss(v), date: ss(d), blocks: crate::ms(blocks.into_iter().map(|b| crate::NewsBlock { kind: b.0, title: ss(b.1), text: ss(b.2) }).collect()) })
+        .collect();
+    a.data().set_news(crate::ms(pages));
+}
+
+pub fn after_update(a: &mut App) {
+    let old = crate::store::get("rw-version");
+    if old.as_deref() == Some(VERSION) {
+        return;
+    }
+    crate::store::set("rw-version", VERSION.to_string());
+    if old.is_some() || crate::store::get("rw-settings").is_some() {
+        a.go("nouveautes");
+    }
 }
 
 pub fn start() {
@@ -233,6 +292,15 @@ mod tests {
         let v = json!({"version": "0.4.0", "notes": "n", "platforms": {"windows-x86_64": {"url": "u", "signature": "s"}}});
         assert_eq!(parse_latest(&v).unwrap().version, "0.4.0");
         assert!(parse_latest(&json!({})).is_none());
+    }
+
+    #[test]
+    fn changelog_and_auto_update() {
+        let n = parse_news(CHANGES);
+        assert_eq!(n[0].0, VERSION);
+        assert!(n.iter().all(|p| !p.1.is_empty() && !p.2.is_empty()));
+        assert!(quiet(None, None) && quiet(Some("Lobby"), Some("MENUS")));
+        assert!(!quiet(Some("InProgress"), None) && !quiet(Some("ChampSelect"), None) && !quiet(None, Some("INGAME")));
     }
 
     #[test]
