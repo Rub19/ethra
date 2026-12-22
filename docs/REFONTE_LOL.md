@@ -121,7 +121,7 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [~] En jeu : cartes de chaque overlay avec interrupteur et réglages.
 - [~] Apps d'IA (fait : résumé des stats à copier pour une IA ; reste : serveur MCP) : serveur MCP local pour Claude et autres apps, ce qu'elles peuvent lire, activité.
 - [~] Données : ce qui est gardé sur l'ordinateur, base, vider les autres joueurs, statistiques anonymes, rapports de plantage.
-- [~] Discord Rich Presence : connexion écrite dans `src/discord.rs`, il manque l'identifiant de l'application Discord.
+- [x] Discord Rich Presence : `src/discord.rs`, application Discord « Kairo », connexion et affichage acceptés par Discord. Désactivé par défaut.
 
 ## Données (ce qu'Invade garde)
 

@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 
-const APP_ID: &str = "";
+const APP_ID: &str = "1584943298768797878";
 static STATE: AtomicU8 = AtomicU8::new(0);
 
 pub fn status() -> &'static str {

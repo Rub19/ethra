@@ -12,6 +12,9 @@ Le temps avant le retour de chaque soin s'affiche sur la mini-carte.
 ### Overlays refaits
 Une page par bloc, avec un grand aperçu du jeu : déplace, agrandis, choisis quand il s'affiche. En plus : larves, Héraut, dragons pris, or poste par poste, timers des inhibiteurs, fiche de ton adversaire avec Alt+X, runes et conseils de draft à côté du client.
 
+### Discord
+Ton profil Discord peut montrer ta file, ta sélection, ta partie et ton champion. À activer dans les paramètres.
+
 ### Trois nouveaux jeux
 Deadlock : ton profil, les héros, les objets et le classement. Fortnite : la boutique du jour, la carte et les actualités. Counter-Strike 2 : tous les skins.
 
