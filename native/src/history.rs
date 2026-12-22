@@ -126,6 +126,8 @@ pub fn merge_games(fresh: Vec<Game>, kept: Vec<Game>, limit: usize) -> Vec<Game>
     let known: HashSet<i64> = fresh.iter().map(|g| g.game_id).collect();
     let mut all = fresh;
     all.extend(kept.into_iter().filter(|g| !known.contains(&g.game_id)));
+    let real: Vec<(i64, i64, i64)> = all.iter().filter(|g| !crate::public::is_public(g.game_id)).map(|g| (g.me().champion_id, g.game_duration, g.game_creation)).collect();
+    all.retain(|g| !crate::public::is_public(g.game_id) || !real.iter().any(|r| r.0 == g.me().champion_id && (r.1 - g.game_duration).abs() <= 5 && (r.2 - g.game_creation).abs() < 3_600_000));
     all.sort_by_key(|g| std::cmp::Reverse(g.game_creation));
     all.truncate(limit);
     all

@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, Seg, Select, Bar, Strip, StatBox, ChipView, RankView, PerfRow, Table, Skeleton, Empty, Notice, Page } from "theme.slint";
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, Seg, Select, Bar, Strip, StatBox, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Page } from "theme.slint";
 import { Data, VDayHead, VDot, VCallout, VRowV, VLiveRow, VLiveTeam, PlayerChip } from "data.slint";
 import { WaitPanel, LpChart } from "pages_lol.slint";
 
@@ -175,12 +175,13 @@ export component VLine inherits Rectangle {
                         height: 24px;
                         Num {
                             text: root.r.title;
+                            min-width: self.preferred-width;
                             font-size: 19px;
                             font-weight: 700;
                             color: root.r.result == 0 ? Theme.teal : root.r.result == 1 ? Theme.loss : Theme.muted;
                         }
                         Small { text: root.r.queue; font-size: 14px; }
-                        Small { text: root.r.when; font-size: 14px; }
+                        Small { text: root.r.when; font-size: 14px; min-width: self.preferred-width; }
                         if !root.tight: Small { text: root.r.duration; font-size: 14px; }
                         if root.r.mvp != "": VerticalLayout { alignment: center; Em { text: root.r.mvp; } }
                         if root.r.multi != "": VerticalLayout { alignment: center; Em { text: root.r.multi; fg: Theme.legible(#f6c867); } }
@@ -223,7 +224,7 @@ export component VLine inherits Rectangle {
                                 Small { text: "KDA"; font-size: 13px; }
                             }
                         }
-                        for s in [{ v: root.r.kpr, l: "KPR" }, { v: root.r.adr, l: "ADR" }, { v: root.r.acs, l: "ACS" }, { v: root.r.hs, l: "HS%" }]: VerticalLayout {
+                        for s in root.width < 720px ? [{ v: root.r.acs, l: "ACS" }, { v: root.r.hs, l: "HS%" }] : [{ v: root.r.kpr, l: "KPR" }, { v: root.r.adr, l: "ADR" }, { v: root.r.acs, l: "ACS" }, { v: root.r.hs, l: "HS%" }]: VerticalLayout {
                             alignment: center;
                             Num { text: s.v; font-size: 19px; }
                             Small { text: s.l; font-size: 13px; }
@@ -294,7 +295,7 @@ export component VProfileView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.vprofile.error != "": Empty { title: "Profil VALORANT indisponible"; text: Data.vprofile.error; button: "Réessayer"; key: "retry"; }
+        if Data.vprofile.error != "": AskId { title: Data.vprofile.ask ? "Quel est ton pseudo ?" : "Profil VALORANT indisponible"; text: Data.vprofile.error; ask: Data.vprofile.ask; }
         if Data.vprofile.loading && Data.vprofile.error == "": Skeleton { rows: 7; }
         if !Data.vprofile.loading && Data.vprofile.error == "": VerticalLayout {
             spacing: 6px;
@@ -519,7 +520,7 @@ export component VProfileView inherits Rectangle {
                     }
                     if !Data.vprofile.ids-loading && Data.vprofile.empty == "" && Data.vprofile.tab == "parties": VerticalLayout {
                         spacing: 8px;
-                        for r[i] in Data.vprofile.rows: VerticalLayout {
+                        for r[i] in Data.vrows: VerticalLayout {
                             if r.head.title != "": VDay { h: r.head; }
                             VLine {
                                 r: r;
@@ -753,6 +754,7 @@ export component VMatchView inherits Rectangle {
             if Data.vmatch.tab == "resume": Card {
                 VerticalLayout {
                     padding: 12px;
+                    if Data.vmatch.note != "": Small { text: Data.vmatch.note; wrap: word-wrap; font-size: 13.5px; }
                     Table {
                         framed: false;
                         cols: Data.vmatch.cols;

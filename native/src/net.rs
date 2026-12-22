@@ -29,7 +29,7 @@ const NO_WINDOW: u32 = 0x0800_0000;
 pub fn net() -> &'static Net {
     static NET: OnceLock<Net> = OnceLock::new();
     NET.get_or_init(|| Net {
-        http: reqwest::Client::builder().danger_accept_invalid_certs(true).user_agent("Kairo").build().unwrap(),
+        http: reqwest::Client::builder().danger_accept_invalid_certs(true).user_agent("Kairo").connect_timeout(std::time::Duration::from_secs(6)).read_timeout(std::time::Duration::from_secs(20)).build().unwrap(),
         lcu: Mutex::new(None),
         valo: Mutex::new(None),
     })
@@ -150,19 +150,39 @@ pub async fn lcu(method: &str, path: &str, body: Option<Value>) -> Result<Value,
     }
 }
 
-const KEEP_LCU: [&str; 7] = ["/lol-summoner/v1/current-summoner", "/lol-summoner/v2/summoners/puuid/", "/lol-ranked/v1/ranked-stats/", "/lol-match-history/v1/", "/lol-champion-mastery/v1/", "/lol-game-queues/v1/queues", "/lol-champions/v1/inventories/"];
-const KEEP_VALO: [&str; 6] = ["session:", "pd:/match-history/", "pd:/mmr/", "pd:/match-details/", "pd:/name-service/", "shared:/content-service/"];
+const KEEP_LCU: [&str; 9] = ["/lol-inventory/v2/inventory/", "/lol-catalog/v1/items/", "/lol-summoner/v1/current-summoner", "/lol-summoner/v2/summoners/puuid/", "/lol-ranked/v1/ranked-stats/", "/lol-match-history/v1/", "/lol-champion-mastery/v1/", "/lol-game-queues/v1/queues", "/lol-champions/v1/inventories/"];
+const KEEP_VALO: [&str; 7] = ["pd:/store/v1/entitlements/", "session:", "pd:/match-history/", "pd:/mmr/", "pd:/match-details/", "pd:/name-service/", "shared:/content-service/"];
 
 pub async fn get(path: &str) -> Result<Value, String> {
     let r = lcu("GET", path, None).await;
     if KEEP_LCU.iter().any(|k| path.starts_with(k)) {
+        if r.is_err() && !faked() {
+            if let Some(v) = crate::public::lol(path).await {
+                return Ok(v);
+            }
+        }
         return last_known(format!("lcu:{path}"), r).await;
     }
     r
 }
 
+fn faked() -> bool {
+    std::env::var("KAIRO_FAKE").is_ok()
+}
+
+pub fn known_json(key: &str) -> Option<Value> {
+    if faked() {
+        return None;
+    }
+    disk_json(key)
+}
+
+pub fn disk_json(key: &str) -> Option<Value> {
+    serde_json::from_slice(&std::fs::read(crate::images::disk(key)).ok()?).ok()
+}
+
 async fn last_known(key: String, r: Result<Value, String>) -> Result<Value, String> {
-    if std::env::var("KAIRO_FAKE").is_ok() {
+    if faked() {
         return r;
     }
     let path = crate::images::disk(&key);
@@ -177,7 +197,7 @@ async fn last_known(key: String, r: Result<Value, String>) -> Result<Value, Stri
     }
 }
 
-fn write_json(path: &std::path::Path, v: &Value) {
+pub fn write_json(path: &std::path::Path, v: &Value) {
     let _ = path.parent().map(std::fs::create_dir_all);
     let id: String = format!("{:?}", std::thread::current().id()).chars().filter(|c| c.is_ascii_digit()).collect();
     let tmp = path.with_extension(format!("tmp{id}"));
@@ -254,6 +274,8 @@ where
     }
 }
 
+static VALO_DOWN: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
 async fn valo_conn() -> Result<Valo, String> {
     let n = net();
     if let Some(v) = n.valo.lock().unwrap().clone() {
@@ -273,7 +295,12 @@ pub async fn valo(host: &str, method: &str, path: &str, body: Option<Value>) -> 
         return valo_now(host, method, path, body).await;
     }
     let key = format!("valo:{key}:{}", body.as_ref().map(Value::to_string).unwrap_or_default());
-    let r = valo_now(host, method, path, body).await;
+    let r = valo_now(host, method, path, body.clone()).await;
+    if r.is_err() && !faked() {
+        if let Some(v) = crate::public::valo(host, path, body.as_ref()).await {
+            return Ok(v);
+        }
+    }
     last_known(key, r).await
 }
 
@@ -284,6 +311,9 @@ async fn valo_now(host: &str, method: &str, path: &str, body: Option<Value>) -> 
     if let Some(r) = fake(&format!("valo:{host}:{path}")) {
         return r;
     }
+    if VALO_DOWN.lock().unwrap().is_some_and(|t| t.elapsed().as_secs() < 5) {
+        return Err("VALO_CLOSED".into());
+    }
     let n = net();
     let v = valo_conn().await?;
     let local = format!("https://127.0.0.1:{}", v.port);
@@ -291,6 +321,7 @@ async fn valo_now(host: &str, method: &str, path: &str, body: Option<Value>) -> 
         Ok(r) => read(r).await?,
         Err(e) => {
             *n.valo.lock().unwrap() = None;
+            *VALO_DOWN.lock().unwrap() = Some(std::time::Instant::now());
             return Err(format!("VALO_CLOSED {e}"));
         }
     };

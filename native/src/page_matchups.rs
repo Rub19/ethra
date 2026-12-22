@@ -68,6 +68,17 @@ fn my_main() -> Option<i64> {
     count.into_iter().max_by_key(|x| x.1).map(|x| x.0)
 }
 
+pub async fn warm(d: &DD) {
+    let champ = my_main().unwrap_or(DEFAULT_CHAMP);
+    let Ok(pos) = main_position(d, champ).await else { return };
+    let key = |id: i64| d.champs.get(&id).map(|c| crate::meta_tabs::board_key(&c.id)).unwrap_or_default();
+    let ask = |o: i64| call("lol_get_lane_matchup_guide", json!({"my_champion": key(champ), "opponent_champion": key(o), "position": pos, "lang": "fr_FR"}));
+    let Ok(first) = ask(champ).await else { return };
+    if let Some(f) = parse_foes(&first["data"]["counters"]).iter().max_by_key(|f| f.play) {
+        let _ = ask(f.champ).await;
+    }
+}
+
 pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i64>) {
     a.data().set_matchups(MatchupsData { loading: true, ..Default::default() });
     let gen = a.gen;
@@ -86,7 +97,16 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
             let (opp, guide) = match opp {
                 Some(o) => (Some(o), first),
                 None => match foes.iter().max_by_key(|f| f.play) {
-                    Some(f) => (Some(f.champ), ask(f.champ).await?),
+                    Some(f) => {
+                        let (d, pos, foes, o) = (d.clone(), pos.clone(), foes.clone(), f.champ);
+                        on_ui(move |a| {
+                            if a.gen == gen && a.data().get_matchups().loading {
+                                a.data().set_matchups(render(&d, champ, &pos, &foes, Some(o), &Value::Null));
+                                a.d = Some(d);
+                            }
+                        });
+                        (Some(o), ask(o).await.unwrap_or(Value::Null))
+                    }
                     None => (None, first),
                 },
             };
@@ -115,6 +135,14 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
             }
         });
     });
+}
+
+fn even(s: String) -> String {
+    if s.eq_ignore_ascii_case("even") {
+        "Équilibré".into()
+    } else {
+        s
+    }
 }
 
 fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Value) -> MatchupsData {
@@ -179,8 +207,8 @@ fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Val
         rows: ms(rows),
         has_opp: opp_foe.is_some(),
         opp: opp_foe.as_ref().map(|f| MuChamp { sub: ss(format!("{} parties", crate::text::fr(games.max(f.play)))), ..chip(f) }).unwrap_or_default(),
-        advantage: ss(s("lane_advantage_champion")),
-        solo: ss(s("lane_solo_kill_advantage_champion")),
+        advantage: ss(even(s("lane_advantage_champion"))),
+        solo: ss(even(s("lane_solo_kill_advantage_champion"))),
         style: ss(match s("recommended_play_style").as_str() {
             "even" => "Jeu équilibré".to_string(),
             "aggressive" => "Jeu agressif".to_string(),

@@ -189,7 +189,7 @@ pub fn badges(g: &Game, puuid: &str) -> Vec<&'static str> {
     if top(&all, &|x| n(&x.stats, "goldEarned")) {
         out.push("Cash Money");
     }
-    if top(&all, &|x| n(&x.stats, "visionScore")) && g.map_id == 11 {
+    if top(&all, &|x| n(&x.stats, "visionScore")) && g.map_id == 11 && n(&p.stats, "visionScore") > 0.0 {
         out.push("Vision");
     }
     if cs(&p.stats) / (g.game_duration as f64 / 60.0) >= 8.0 {
@@ -217,7 +217,7 @@ fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full:
     let min = g.game_duration as f64 / 60.0;
     let remake = g.game_duration < 300;
     let result = if remake { 2 } else if win(p) { 0 } else { 1 };
-    let sr = g.map_id == 11;
+    let sr = g.map_id == 11 && !crate::public::is_public(g.game_id);
     let mut kp = String::new();
     if let Some(me) = full.and_then(|f| f.find(puuid)) {
         let f = full.unwrap();
@@ -279,12 +279,29 @@ fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full:
     }
 }
 
+fn show_kept(a: &mut App) {
+    let (Some(s), Some(_)) = (a.self_.clone(), &a.d) else { return };
+    let games: Vec<Game> = store::load(&format!("rw-games-{}", s.puuid)).unwrap_or_default();
+    if games.is_empty() {
+        return;
+    }
+    let ranks = crate::net::disk_json(&format!("lcu:/lol-ranked/v1/ranked-stats/{}", s.puuid)).and_then(|v| serde_json::from_value(v["queueMap"].clone()).ok());
+    let st = &mut a.profile;
+    st.lp = lp_history(&s.puuid, None);
+    st.sum = s;
+    st.ranks = ranks.unwrap_or_default();
+    st.games = Some(games);
+    st.ready = true;
+    render(a, true);
+}
+
 pub fn open_profile(a: &mut App, puuid: Option<String>) {
     a.profile = ProfileState { puuid: puuid.clone(), sub: "apercu".into(), visible: PAGE, ..Default::default() };
     a.data().set_profile(ProfileData { loading: true, games_loading: true, ..Default::default() });
     a.data().set_matches(ms(vec![]));
     let gen = a.gen;
     if puuid.is_none() {
+        show_kept(a);
         spawn(async move {
             let Ok(v) = crate::net::get("/lol-champion-mastery/v1/local-player/champion-mastery").await else { return };
             let mut list: Vec<(i64, i64, i64)> = v.as_array().into_iter().flatten().map(|m| (m["championId"].as_i64().unwrap_or(0), m["championLevel"].as_i64().unwrap_or(0), m["championPoints"].as_i64().unwrap_or(0))).collect();
@@ -328,7 +345,8 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
                 }
                 Err(e) => {
                     a.profile.err = e.clone();
-                    a.data().set_profile(ProfileData { error: ss(crate::text::friendly_error(&e)), ..Default::default() });
+                    let ask = a.profile.puuid.is_none() && (e.contains("_CLOSED") || e.starts_with("404"));
+                    a.data().set_profile(ProfileData { ask, error: ss(if ask { crate::public::ask_text("lol") } else { crate::text::friendly_error(&e) }), ..Default::default() });
                 }
             }
         });
@@ -379,7 +397,7 @@ type Metric = (&'static str, fn(&Game) -> Option<f64>, usize, f64);
 
 const METRICS: [Metric; 5] = [
     ("CS/min", |g| Some(cs(&g.me().stats) / (g.game_duration as f64 / 60.0).max(1.0)), 1, 7.0),
-    ("Vision/min", |g| (g.map_id == 11).then(|| n(&g.me().stats, "visionScore") / (g.game_duration as f64 / 60.0).max(1.0)), 2, 1.0),
+    ("Vision/min", |g| (g.map_id == 11 && n(&g.me().stats, "visionScore") > 0.0).then(|| n(&g.me().stats, "visionScore") / (g.game_duration as f64 / 60.0).max(1.0)), 2, 1.0),
     ("KDA", |g| Some(kda(&g.me().stats)), 2, 3.0),
     ("Or/min", |g| Some(n(&g.me().stats, "goldEarned") / (g.game_duration as f64 / 60.0).max(1.0)), 0, 420.0),
     ("Dégâts/min", |g| Some(n(&g.me().stats, "totalDamageDealtToChampions") / (g.game_duration as f64 / 60.0).max(1.0)), 0, 700.0),
@@ -429,7 +447,7 @@ fn home_data(played: &[&Game], games: &[Game], filter: &HistoryFilter, wins: usi
     let plen = played.len();
     crate::HomeData {
         ready: true,
-        count: ss(format!("{plen} dernières parties")),
+        count: ss(crate::text::last_games(plen)),
         queues: ms(queues),
         score: ss(if plen > 0 { score.to_string() } else { "–".to_string() }),
         score_arc: ss(if plen > 0 { score_arc(score) } else { String::new() }),
@@ -615,6 +633,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     let filtered = st.filter != HistoryFilter::default();
     let (name, tag, level) = (st.sum.game_name.clone(), st.sum.tag_line.clone(), st.sum.summoner_level);
     let data = ProfileData {
+        ask: false,
         loading: false,
         error: ss(""),
         splash: ss(splash),
@@ -673,7 +692,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         ranks: ms(ranks),
         has_lp: st.lp.len() > 1,
         lp: lp_data(&st.lp, "LP"),
-        recent_title: ss(format!("{plen} dernières parties")),
+        recent_title: ss(crate::text::last_games(plen)),
         wr: if plen > 0 { wins as f32 / plen as f32 } else { 0.0 },
         wr_text: ss(format!("{wins}V - {}D", plen - wins)),
         form_line: ss(form.streak.filter(|x| x.1 >= 2).map(|x| format!("{} {} de suite", x.1, if x.0 { "victoires" } else { "défaites" })).unwrap_or_default()),
@@ -1002,10 +1021,13 @@ fn render_match(a: &mut App) {
     let kp = |x: &Participant| (n(&x.stats, "kills") + n(&x.stats, "assists")) / g.participants.iter().filter(|y| y.team_id == x.team_id).map(|y| n(&y.stats, "kills")).sum::<f64>().max(1.0);
     let first = if g.map_id == 12 { ("Résistance", score(&g, p, &|x| n(&x.stats, "totalDamageTaken") + n(&x.stats, "damageSelfMitigated"))) } else { ("Farming", score(&g, p, &|x| cs(&x.stats))) };
     let mut scores: Vec<(&str, i64)> = vec![first, ("Combat", score(&g, p, &|x| kda(&x.stats) + kp(x) * 3.0 + n(&x.stats, "totalDamageDealtToChampions") / 10000.0))];
-    if g.map_id == 11 {
+    let public = crate::public::is_public(g.game_id);
+    if g.map_id == 11 && !public {
         scores.push(("Vision", score(&g, p, &|x| n(&x.stats, "visionScore"))));
     }
-    scores.push(("Objectifs", score(&g, p, &|x| n(&x.stats, "damageDealtToObjectives"))));
+    if !public {
+        scores.push(("Objectifs", score(&g, p, &|x| n(&x.stats, "damageDealtToObjectives"))));
+    }
     let best = scores.iter().max_by_key(|x| x.1).map(|x| x.0.to_lowercase()).unwrap_or_default();
     let (cs_d, gold_d) = (diff("cs"), diff("gold"));
     let summary = match opp {

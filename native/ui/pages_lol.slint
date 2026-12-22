@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, Notice, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
+import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
 import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, PickSheet } from "data.slint";
 
 component PlayerName {
@@ -298,11 +298,10 @@ export component ProfilePage inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.profile.error != "": Empty {
-            title: "Profil indisponible";
+        if Data.profile.error != "": AskId {
+            title: Data.profile.ask ? "Quel est ton pseudo ?" : "Profil indisponible";
             text: Data.profile.error;
-            button: "Réessayer";
-            key: "retry";
+            ask: Data.profile.ask;
         }
         if Data.profile.loading && Data.profile.error == "": Skeleton { rows: 7; }
         if !Data.profile.loading && Data.profile.error == "": VerticalLayout {
@@ -1181,11 +1180,10 @@ export component HomeView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.profile.error != "": Empty {
-            title: "Accueil indisponible";
+        if Data.profile.error != "": AskId {
+            title: Data.profile.ask ? "Quel est ton pseudo ?" : "Accueil indisponible";
             text: Data.profile.error;
-            button: "Réessayer";
-            key: "retry";
+            ask: Data.profile.ask;
         }
         if Data.profile.loading && Data.profile.error == "": Skeleton { rows: 7; }
         if !Data.profile.loading && Data.profile.error == "": VerticalLayout {

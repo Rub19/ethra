@@ -80,7 +80,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             "ob-next" if d.step == 0 && !d.detected && !valid(&d.riot) => {}
             "ob-next" if d.step + 1 < STEPS => {
                 if d.step == 0 && !d.detected {
-                    set(RIOT, d.riot.trim().to_string());
+                    crate::public::use_id(a, "lol", d.riot.trim());
                 }
                 d.step += 1;
             }

@@ -227,7 +227,10 @@ fn encode(s: &str) -> String {
 pub async fn find_player(riot_id: &str) -> Result<String, String> {
     let (name, tag) = riot_id.split_once('#').unwrap_or((riot_id, ""));
     let r = get(&format!("/lol-summoner/v1/alias/lookup?gameName={}&tagLine={}", encode(name.trim()), encode(tag.trim()))).await.unwrap_or(Value::Null);
-    r["puuid"].as_str().filter(|p| !p.is_empty()).map(String::from).ok_or_else(|| "Joueur introuvable".to_string())
+    if let Some(p) = r["puuid"].as_str().filter(|p| !p.is_empty()) {
+        return Ok(p.to_string());
+    }
+    crate::public::find(name.trim(), tag.trim()).await.ok_or_else(|| "Joueur introuvable".to_string())
 }
 
 pub async fn history(puuid: &str, count: i64) -> Result<Vec<Game>, String> {

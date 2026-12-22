@@ -1,7 +1,16 @@
 ## 0.7.0, 22 décembre 2026
 
 ### Accueil, Profil et Partie en direct
-Trois vraies pages, même quand le client est fermé. Kairo garde ton dernier profil et tes parties sur ce PC.
+Trois vraies pages, sans lancer le jeu. Écris ton pseudo et ton tag une fois : Kairo va chercher ton rang et tes parties, sur League et sur VALORANT.
+
+### Collection gardée sur ce PC
+Tes skins restent visibles même client fermé. Ils se mettent à jour à chaque lancement du jeu.
+
+### Chercher un joueur VALORANT
+Écris Nom#TAG dans la recherche pour ouvrir son profil, même si tu ne l'as jamais croisé.
+
+### Pages plus rapides
+Matchups s'affiche dès les premiers chiffres, et les pages les plus lentes se préparent au démarrage.
 
 ### Tier des augments sur les cartes
 Dans l'ARAM du chaos, un petit cadre en bas de chaque carte montre ton champion et la lettre S, A ou B.

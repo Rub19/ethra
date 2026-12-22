@@ -226,7 +226,7 @@ pub fn apres(g: &Game, p: &Participant, recent: Option<&[Game]>, puuid: &str) ->
     scored.sort_by(|a, b| b.1.total_cmp(&a.1));
     out.good = scored.iter().take(2).filter(|x| x.1 >= 1.05).map(|x| format!("{} : mieux que d'habitude ({})", x.0, gap(x.1))).collect();
     out.work = scored.iter().rev().take(2).filter(|x| x.1 <= 0.95).map(|x| format!("Prochaine partie, vise au moins {} en {}", x.2, x.0.to_lowercase())).collect();
-    out.note = format!("Comparée à tes {} dernières parties {}.", mine.len(), if aram { "d'ARAM" } else { "sur la Faille" });
+    out.note = format!("Comparée à {} {}.", if mine.len() == 1 { "ta dernière partie".to_string() } else { format!("tes {} dernières parties", mine.len()) }, if aram { "d'ARAM" } else { "sur la Faille" });
     out
 }
 

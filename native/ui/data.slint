@@ -12,7 +12,7 @@ export struct LpData { total: string, tone: int, span: string, path: string, poi
 export struct Versus { label: string, mine: string, theirs: string }
 
 export struct ProfileData {
-    loading: bool, error: string, splash: string, avatar: string, level: string, name: string, tag: string, quick: [Stat],
+    ask: bool, loading: bool, error: string, splash: string, avatar: string, level: string, name: string, tag: string, quick: [Stat],
     sub: string, tabs: [Opt], show-filters: bool, queue-label: string, queue-opts: [Opt], champ-label: string, champ-opts: [Opt], results: [Opt], periods: [Opt], period-label: string,
     show-session: bool, session-empty: bool, session: [Stat], session-strip: [bool], session-note: string, insights: [string], goal-text: string, pin-label: string, versus-title: string, versus: [Versus],
     ranks: [RankRow], has-lp: bool, lp: LpData,
@@ -106,17 +106,19 @@ export struct VWeapon { icon: string, agent: bool, label: string, kills: string,
 export struct HomeMetric { label: string, value: string, delta: string, tone: int, path: string }
 export struct HomeData { ready: bool, count: string, queues: [Opt], score: string, score-arc: string, score-title: string, score-sub: string, metrics: [HomeMetric] }
 export struct VProfileData {
+    ask: bool,
     queue-label: string, act: string, acts: [Opt], tris: [VTri], tri-text: string, hits: [string], hs-path: string, hs-text: string, hs-delta: string, hs-tone: int,
     home: HomeData, has-rr: bool, rr: LpData, tips: [string], maps: [Perf], sides: [Stat],
     loading: bool, error: string, portrait: string, name: string, tag: string, can-copy: bool, quick: [Stat], rank-icon: string, rank-name: string, rank-color: color, rank-rr: string,
     tabs: [Opt], tab: string, filters: [Opt], me: bool, session-text: string, session: [Stat], session-strip: [bool], ranks: [RankRow], title: string, wr: float, wr-text: string, perfs: [Perf],
-    ids-loading: bool, empty: string, rows: [VRowV], more: string, more-enabled: bool, weapons: [VWeapon], weapons-empty: bool, cols: [Col], table: [TRow],
+    ids-loading: bool, empty: string, more: string, more-enabled: bool, weapons: [VWeapon], weapons-empty: bool, cols: [Col], table: [TRow],
 }
 export struct VRoundBtn { path: string, won: bool, selected: bool, eco: string, eco-tone: int, key: string }
 export struct VKillV { time: string, killer: string, killer-icon: string, killer-ally: bool, victim: string, victim-icon: string, victim-ally: bool, weapon-icon: string, weapon-text: string }
 export struct VHalf { label: string, rounds: [VRoundBtn] }
 export struct VDot { x: float, y: float, tone: int }
 export struct VMatchData {
+    note: string,
     tabs: [Opt], tab: string, scores: [Score], x-good: [string], x-work: [string], x-stats: [Stat], x-cols: [Col], x-rows: [TRow], mini: string, dots: [VDot], dot-opts: [Opt],
     loading: bool, error: string, splash: string, map: string, queue: string, quick: [Stat], has-rounds: bool, halves: [VHalf], selected: bool, detail-title: string, detail-won: bool, detail-result: string, detail-eco: string, spike: string, kills: [VKillV], cols: [Col], rows: [TRow],
 }
@@ -248,6 +250,7 @@ export global Data {
     in property <TftDecksData> tft-decks;
     in property <TftProfileData> tft-profile;
     in property <VProfileData> vprofile;
+    in property <[VRowV]> vrows;
     in property <VMatchData> vmatch;
     in property <VLiveData> vlive;
     in property <VAgentsData> vagents;

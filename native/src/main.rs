@@ -33,6 +33,7 @@ mod page_matchups;
 mod page_misc;
 mod page_profile;
 mod page_valo;
+mod public;
 mod screen;
 mod store;
 mod text;
@@ -603,15 +604,19 @@ fn dispatch(a: &mut App, key: &str) {
 
 fn poll_lcu() {
     spawn(async {
-        let mut open = false;
+        let mut real = false;
         loop {
             let p = net::get("/lol-gameflow/v1/gameflow-phase").await.ok().map(|v| v.as_str().unwrap_or_default().to_string());
             let phase = p.clone();
             on_ui(move |a| page_builds::on_phase(a, phase));
-            let back = p.is_some() && !open;
-            open = p.is_some();
+            let back = p.is_some() && !real && net::lcu("GET", "/lol-summoner/v1/current-summoner", None).await.is_ok();
+            real = p.is_some() && (real || back);
             if back || with_self_missing().await {
                 if let Ok(s) = lol::me().await {
+                    if back {
+                        public::remember("lol", &s.game_name, &s.tag_line);
+                        spawn(collection::refresh());
+                    }
                     on_ui(move |a| {
                         let new = a.self_.as_ref().map(|x| &x.puuid) != Some(&s.puuid);
                         a.self_ = Some(s);

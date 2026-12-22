@@ -315,7 +315,7 @@ fn render_champs(a: &mut App) {
         .collect();
     let text = match &st.games {
         None => "Analyse de tes 100 dernières parties…".to_string(),
-        Some(g) if !g.is_empty() => format!("Tes stats sur tes {} dernières parties. Clique sur un champion pour voir et importer son build.", g.len()),
+        Some(g) if !g.is_empty() => format!("Tes stats sur {}. Clique sur un champion pour voir et importer son build.", if g.len() == 1 { "ta dernière partie".to_string() } else { format!("tes {} dernières parties", g.len()) }),
         _ => "Clique sur un champion pour voir son build méta. Lance le client League pour ajouter tes stats personnelles.".to_string(),
     };
     a.data().set_champions(ChampionsData {

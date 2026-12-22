@@ -114,7 +114,7 @@ async fn load_duos(d: &Arc<DD>, rows: &[MetaRow]) -> Vec<Duo> {
 pub async fn warm() {
     let Ok(d) = crate::lol::ddragon().await else { return };
     let Ok(rows) = crate::opgg::meta(&d).await else { return };
-    let _ = tokio::join!(load_duos(&d, &rows), call("tft_list_meta_decks", json!({})), call("valorant_list_agent_statistics", json!({})));
+    let _ = tokio::join!(crate::page_matchups::warm(&d), crate::collection::catalog(), load_duos(&d, &rows), call("tft_list_meta_decks", json!({})), call("valorant_list_agent_statistics", json!({})));
     load_builds(&d, &rows).await;
 }
 

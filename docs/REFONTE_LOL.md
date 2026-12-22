@@ -106,6 +106,11 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [~] ARAM du chaos : lettre S, A ou B posée en bas de chaque carte, selon le champion joué, et retour des soins sur la minicarte. Lecture de l'écran, demandée par Rub19. À confirmer dans une vraie partie.
 - [x] Éditeur : une page par overlay, aperçu du jeu, déplacement avec magnétisme, taille, opacité, moment d'affichage, annuler, remettre par défaut.
 
+## Sans le jeu
+
+- [x] Accueil et profil LoL et VALORANT avec le Riot ID seul (`src/public.rs`, données OP.GG converties au format du client). Le client reste prioritaire quand il est ouvert. Limites : 20 parties LoL et 10 parties VALORANT par recherche, pas de RR ni de détail des manches.
+- [x] Collection LoL et VALORANT gardée sur le disque, mise à jour au lancement du jeu.
+
 ## Wrapped
 
 - [x] Story verticale (10 cartes) : intro, parties et jour le plus chargé, top 3 à deviner puis révélation, champions, rôle favori, duo, meilleure partie avec score, heure de jeu, carte finale. Copier l'image, enregistrer en PNG, clavier, barre de progression. Lit tout l'historique de l'année dans le client. Reste : rang de l'année (le client ne garde pas l'historique des rangs).

@@ -1,5 +1,13 @@
 use chrono::{Datelike, Local, TimeZone, Timelike};
 
+pub fn last_games(n: usize) -> String {
+    match n {
+        0 => "Aucune partie".into(),
+        1 => "Dernière partie".into(),
+        _ => format!("{n} dernières parties"),
+    }
+}
+
 pub fn friendly_error(raw: &str) -> String {
     let raw = raw.trim();
     let lower = raw.to_lowercase();

@@ -467,12 +467,26 @@ pub struct VRound {
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct VLite {
+    pub who: String,
+    pub adr: f64,
+    pub hits: [i64; 3],
+    pub fk: i64,
+    pub fd: i64,
+    pub kast: f64,
+    pub mk: [i64; 6],
+    pub dmg: i64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct VMatch {
     pub match_info: VInfo,
     pub players: Vec<VPlayer>,
     pub teams: Option<Vec<VTeam>>,
     pub round_results: Option<Vec<VRound>>,
+    pub lite: Option<VLite>,
     #[serde(skip)]
     calc: OnceLock<HashMap<String, VStat>>,
 }
@@ -503,9 +517,19 @@ pub fn rr_total(tier: i64, rr: i64) -> i64 {
     tier.min(24) * 100 + rr
 }
 
+static UPDATES: OnceLock<Mutex<HashMap<String, Vec<(String, VRR)>>>> = OnceLock::new();
+
+pub fn forget() {
+    if let Some(c) = RANKS.get() {
+        c.lock().unwrap().clear();
+    }
+    if let Some(c) = UPDATES.get() {
+        c.lock().unwrap().clear();
+    }
+}
+
 pub async fn v_rr_updates(puuid: &str) -> Vec<(String, VRR)> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Vec<(String, VRR)>>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(Default::default);
+    let cache = UPDATES.get_or_init(Default::default);
     if let Some(r) = cache.lock().unwrap().get(puuid) {
         return r.clone();
     }
@@ -530,6 +554,11 @@ pub async fn v_match(id: &str) -> Result<Arc<VMatch>, String> {
     if let Some(m) = cache.lock().unwrap().get(id) {
         return Ok(m.clone());
     }
+    if let Some(m) = crate::net::known_json(&format!("valo:pd:/match-details/v1/matches/{id}:")).and_then(|v| serde_json::from_value::<VMatch>(v).ok()).filter(|m| m.lite.is_none()) {
+        let m = Arc::new(m);
+        cache.lock().unwrap().insert(id.to_string(), m.clone());
+        return Ok(m);
+    }
     let _turn = CHAIN.lock().await;
     if let Some(m) = cache.lock().unwrap().get(id) {
         return Ok(m.clone());
@@ -539,7 +568,9 @@ pub async fn v_match(id: &str) -> Result<Arc<VMatch>, String> {
         match valo("pd", "GET", &format!("/match-details/v1/matches/{id}"), None).await {
             Ok(v) => {
                 let m = Arc::new(serde_json::from_value::<VMatch>(v).map_err(|e| e.to_string())?);
-                cache.lock().unwrap().insert(id.to_string(), m.clone());
+                if m.lite.is_none() {
+                    cache.lock().unwrap().insert(id.to_string(), m.clone());
+                }
                 return Ok(m);
             }
             Err(e) => {
@@ -669,6 +700,11 @@ pub fn v_stats(m: &VMatch) -> HashMap<String, VStat> {
                 kd: st.kills as f64 / st.deaths.max(1) as f64,
             },
         );
+    }
+    if let Some(l) = &m.lite {
+        if let Some(s) = out.get_mut(&l.who) {
+            *s = VStat { acs: s.acs, kd: s.kd, adr: l.adr, hs: l.hits[0] as f64 / l.hits.iter().sum::<i64>().max(1) as f64, hits: l.hits, fk: l.fk, fd: l.fd, kast: l.kast, mk: l.mk, dmg: l.dmg, spent: 0 };
+        }
     }
     out
 }

@@ -1204,6 +1204,7 @@ export component PageHead inherits Rectangle {
 }
 
 export component SearchBox {
+    callback entered;
     in property <string> placeholder;
     in property <string> key;
     in-out property <string> value;
@@ -1227,12 +1228,31 @@ export component SearchBox {
             single-line: true;
             accessible-label: root.placeholder;
             edited => { Act.act(root.key + self.text); }
+            accepted => { root.entered(); }
         }
         if ti.text == "": Text {
             x: 12px;
             text: root.placeholder;
             color: Theme.muted;
             vertical-alignment: center;
+        }
+    }
+}
+
+export component AskId inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <bool> ask;
+    in-out property <string> id;
+    VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+        Empty { title: root.title; text: root.text; button: root.ask ? "" : "Réessayer"; key: "retry"; }
+        if root.ask: HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            SearchBox { min-width: 320px; placeholder: "Pseudo#TAG, par exemple Nom#EUW"; key: "me-id:"; value <=> root.id; entered => { Act.act("me-go"); } }
+            Primary { label: "Voir mon profil"; clicked => { Act.act("me-go"); } }
         }
     }
 }

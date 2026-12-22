@@ -111,15 +111,19 @@ fn run_search(a: &mut App) {
                 opts.push(SearchOpt { label: ss(name), sub: ss(sub), icon: ss(icon), ..Default::default() });
             }
         }
+        if crate::onboard::valid(&q) && !q.contains('/') {
+            keys.push(format!("go:v-profil/gg:{}", q.trim()));
+            opts.push(SearchOpt { label: ss(&q), sub: ss("Chercher ce joueur"), letter: ss(q.chars().next().map(String::from).unwrap_or_default()), ..Default::default() });
+        }
         for p in list.iter().take(8) {
             keys.push(format!("go:v-profil/{}", p.puuid));
             opts.push(SearchOpt { label: ss(&p.name), tag: ss(&p.tag), sub: ss(format!("Croisé {}", ago(p.t))), letter: ss(p.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()), ..Default::default() });
         }
         a.data().set_search_empty(ss(if opts.is_empty() && a.search.focused {
             if t.is_empty() {
-                "Les joueurs de tes parties apparaîtront ici. Riot ne permet pas de chercher un joueur que tu n'as jamais croisé."
+                "Les joueurs de tes parties apparaîtront ici. Pour un autre joueur, écris Nom#TAG."
             } else {
-                "Aucun agent, aucune carte ni joueur croisé avec ce nom. Riot ne permet pas de chercher un joueur que tu n'as jamais croisé."
+                "Aucun agent, aucune carte ni joueur croisé avec ce nom. Pour un joueur, écris Nom#TAG."
             }
         } else {
             ""
@@ -1154,10 +1158,21 @@ pub fn action(a: &mut App, key: &str) -> bool {
     } else if key == "riot-save" {
         let id = a.settings.riot.trim().to_string();
         if crate::onboard::valid(&id) {
-            store::set("rw-riot-id", id);
+            crate::public::use_id(a, "lol", &id);
             a.toast("Riot ID enregistré");
         }
         render_settings(a);
+    } else if let Some(k) = key.strip_prefix("me-id:") {
+        a.settings.riot = k.into();
+    } else if key == "me-go" {
+        let id = a.settings.riot.trim().to_string();
+        if crate::onboard::valid(&id) {
+            let game = if a.game == "valo" { "valo" } else { "lol" };
+            crate::public::use_id(a, game, &id);
+            a.reload();
+        } else {
+            a.toast("Écris ton pseudo avec le tag, par exemple Nom#EUW");
+        }
     } else if key == "riot-forget" {
         store::remove(&["rw-riot-id".to_string()]);
         a.settings.riot.clear();

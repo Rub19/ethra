@@ -1,4 +1,4 @@
-use crate::net::{get, json_url};
+use crate::net::{disk_json, get, json_url};
 use crate::{ms, on_ui, opt, spawn, ss, App, CollCard, CollChroma, CollCount, CollData, CollGroup};
 use serde_json::Value;
 use slint::Color;
@@ -8,6 +8,9 @@ use tokio::sync::OnceCell;
 
 const CDG: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/";
 const CAP: usize = 240;
+const SKINS: &str = "/lol-inventory/v2/inventory/CHAMPION_SKIN";
+const WARDS: &str = "/lol-inventory/v2/inventory/WARD_SKIN";
+const SHOP: &str = "/lol-catalog/v1/items/CHAMPION_SKIN";
 const RARITIES: [(&str, &str, u32); 8] = [
     ("kTranscendent", "Transcendant", 0xc9a7ff),
     ("kExalted", "Exalté", 0xffd36e),
@@ -169,7 +172,7 @@ fn owned(v: &Value) -> HashMap<i64, i64> {
     v.as_array().into_iter().flatten().filter(|x| x["owned"].as_bool().unwrap_or(false)).filter_map(|x| Some((x["itemId"].as_i64()?, date(x["purchaseDate"].as_str().unwrap_or(""))))).collect()
 }
 
-async fn catalog() -> Result<std::sync::Arc<Catalog>, String> {
+pub async fn catalog() -> Result<std::sync::Arc<Catalog>, String> {
     static C: OnceCell<std::sync::Arc<Catalog>> = OnceCell::const_new();
     C.get_or_try_init(|| async {
         let f = |x: &str| format!("{CDG}fr_fr/v1/{x}.json");
@@ -187,11 +190,27 @@ pub fn open(a: &mut App) {
     a.data().set_coll(CollData { loading: true, ..Default::default() });
     let gen = a.gen;
     spawn(async move {
+        let kept = disk_json(&format!("lcu:{SKINS}"));
+        let known = kept.is_some();
+        if let Some(skins) = kept {
+            let r = catalog().await.map(|c| (c, owned(&skins), owned(&disk_json(&format!("lcu:{WARDS}")).unwrap_or(Value::Null)), shop(&disk_json(&format!("lcu:{SHOP}")).unwrap_or(Value::Null))));
+            show(gen, r);
+        }
         let r: Result<_, String> = async {
-            let (cat, skins, wards, store) = tokio::join!(catalog(), get("/lol-inventory/v2/inventory/CHAMPION_SKIN"), get("/lol-inventory/v2/inventory/WARD_SKIN"), get("/lol-catalog/v1/items/CHAMPION_SKIN"));
+            let (cat, skins, wards, store) = tokio::join!(catalog(), get(SKINS), get(WARDS), get(SHOP));
             Ok((cat?, owned(&skins?), owned(&wards.unwrap_or(Value::Null)), shop(&store.unwrap_or(Value::Null))))
         }
         .await;
+        if r.is_ok() || !known {
+            show(gen, r);
+        }
+    });
+}
+
+type Owned = HashMap<i64, i64>;
+
+fn show(gen: u64, r: Result<(std::sync::Arc<Catalog>, Owned, Owned, HashMap<i64, (i64, i64)>), String>) {
+    {
         on_ui(move |a| {
             if a.gen != gen {
                 return;
@@ -200,6 +219,9 @@ pub fn open(a: &mut App) {
                 Ok((cat, o, ow, sh)) => {
                     let mut g = ST.lock().unwrap();
                     let st = g.get_or_insert_with(|| St::new(cat.clone()));
+                    if !a.data().get_coll().loading && st.owned == o && st.owned_wards == ow && st.shop == sh {
+                        return;
+                    }
                     st.cat = cat;
                     st.owned = o;
                     st.owned_wards = ow;
@@ -209,10 +231,19 @@ pub fn open(a: &mut App) {
                 }
                 Err(e) => {
                     let closed = e.contains("LCU_CLOSED") || e.contains("404");
-                    a.data().set_coll(CollData { error: ss(if closed { "Ouvre le client League pour voir ta collection".to_string() } else { crate::text::friendly_error(&e) }), ..Default::default() });
+                    a.data().set_coll(CollData { error: ss(if closed { "Ouvre League une première fois. Kairo garde ensuite ta collection, même client fermé.".to_string() } else { crate::text::friendly_error(&e) }), ..Default::default() });
                 }
             }
         });
+    }
+}
+
+pub async fn refresh() {
+    let _ = tokio::join!(get(SKINS), get(WARDS), get(SHOP), catalog());
+    on_ui(|a| {
+        if a.page() == "collection" {
+            open(a);
+        }
     });
 }
 

@@ -633,7 +633,7 @@ fn render_coll(a: &mut App) {
         loading: false,
         error: ss(""),
         head: ss(if m.owned.is_some() { format!("{owned} skins sur {}, {} %", fr(all as i64), (owned as f64 / all.max(1) as f64 * 100.0).round()) } else { format!("{} skins", fr(all as i64)) }),
-        note: ss(if m.owned.is_none() { "Ouvre VALORANT pour voir les skins que tu possèdes. En attendant, voici tout le catalogue." } else { "" }),
+        note: ss(if m.owned.is_none() { "Ouvre VALORANT une première fois pour voir tes skins : Kairo les garde ensuite, même jeu fermé. En attendant, voici tout le catalogue." } else { "" }),
         own: ms(if m.owned.is_some() { [("0", "Possédés"), ("1", "Manquants"), ("2", "Tout")].iter().map(|(k, l)| opt(format!("vskin-o:{k}"), l, m.own == *k)).collect() } else { vec![] }),
         weapon_label: picked(&weapons),
         weapons: ms(weapons),
