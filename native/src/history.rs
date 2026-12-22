@@ -206,7 +206,7 @@ pub fn games_ai(games: &[Game], champ: impl Fn(i64) -> String, queue: impl Fn(i6
         out += "\nChampions les plus joués :\n";
     }
     for (c, games, wins, ka, d, csm) in per.iter().take(5) {
-        out += &format!("- {} : {} parties, {} de victoires, KDA {:.1}, {:.1} CS/min\n", champ(*c), games, crate::text::pct0(*wins as f64 / *games as f64), ka / d.max(1.0), csm / *games as f64);
+        out += &format!("- {} : {} parties, {} de victoires, KDA {}, {} CS/min\n", champ(*c), games, crate::text::pct0(*wins as f64 / *games as f64), crate::text::d1(ka / d.max(1.0)), crate::text::d1(csm / *games as f64));
     }
     if !list.is_empty() {
         out += "\nDernières parties :\n";
@@ -361,8 +361,8 @@ pub fn versus(mine: &[&Game], theirs: &[&Game], champ: &dyn Fn(i64) -> String) -
         return Vec::new();
     }
     let rate = |l: &[&Game]| format!("{} %", (l.iter().filter(|g| win(g.me())).count() as f64 / l.len() as f64 * 100.0).round());
-    let kda_of = |l: &[&Game]| format!("{:.2}", l.iter().map(|g| kda(&g.me().stats)).sum::<f64>() / l.len() as f64);
-    let cs_of = |l: &[&Game]| format!("{:.1}", l.iter().map(|g| cs(&g.me().stats) / (g.game_duration as f64 / 60.0).max(1.0)).sum::<f64>() / l.len() as f64);
+    let kda_of = |l: &[&Game]| crate::text::d2(l.iter().map(|g| kda(&g.me().stats)).sum::<f64>() / l.len() as f64);
+    let cs_of = |l: &[&Game]| crate::text::d1(l.iter().map(|g| cs(&g.me().stats) / (g.game_duration as f64 / 60.0).max(1.0)).sum::<f64>() / l.len() as f64);
     let fav = |l: &[&Game]| {
         let mut counts: Vec<(i64, usize)> = Vec::new();
         for g in l {
@@ -619,7 +619,7 @@ mod tests {
         let lines = versus(&mine, &theirs, &|c| format!("C{c}"));
         assert_eq!(lines[0], ("Parties".into(), "2".into(), "1".into()));
         assert_eq!(lines[1], ("Taux de victoire".into(), "50 %".into(), "100 %".into()));
-        assert_eq!(lines[2], ("KDA moyen".into(), "3.00".into(), "6.00".into()));
+        assert_eq!(lines[2], ("KDA moyen".into(), "3,00".into(), "6,00".into()));
         assert_eq!(lines[4], ("Champion favori".into(), "C1".into(), "C2".into()));
         assert!(versus(&[], &theirs, &|_| String::new()).is_empty());
     }

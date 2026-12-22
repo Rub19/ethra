@@ -41,8 +41,16 @@ pub fn fr(v: i64) -> String {
     out
 }
 
+pub fn d1(x: f64) -> String {
+    format!("{x:.1}").replace('.', ",")
+}
+
+pub fn d2(x: f64) -> String {
+    format!("{x:.2}").replace('.', ",")
+}
+
 pub fn pct1(x: f64) -> String {
-    format!("{:.1}%", x * 100.0)
+    format!("{}%", d1(x * 100.0))
 }
 
 pub fn pct0(x: f64) -> String {
@@ -98,6 +106,17 @@ pub fn date_long(t: i64) -> String {
     local(t).map(|d| format!("{} {}", d.day(), MONTHS[d.month0() as usize])).unwrap_or_default()
 }
 
+const DAYS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+
+pub fn day_title(t: i64) -> String {
+    let Some(d) = local(t) else { return String::new() };
+    match (Local::now().date_naive() - d.date_naive()).num_days() {
+        0 => "Aujourd'hui".into(),
+        1 => "Hier".into(),
+        _ => format!("{} {}", DAYS[d.weekday().num_days_from_monday() as usize], date_long(t)),
+    }
+}
+
 pub fn date_short(t: i64) -> String {
     local(t).map(|d| format!("{} {}", d.day(), SHORT[d.month0() as usize])).unwrap_or_default()
 }
@@ -130,7 +149,7 @@ mod tests {
     fn numbers() {
         assert_eq!(fr(1234567), "1\u{202f}234\u{202f}567");
         assert_eq!(fr(-950), "-950");
-        assert_eq!(pct1(0.5234), "52.3%");
+        assert_eq!(pct1(0.5234), "52,3%");
         assert_eq!(pct0(0.5), "50%");
         assert_eq!(mmss(125.9), "2:05");
         assert_eq!(signed(3), "+3");

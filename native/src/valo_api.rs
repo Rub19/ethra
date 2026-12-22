@@ -15,6 +15,51 @@ pub struct Agent {
     pub portrait: String,
     pub role: String,
     pub role_icon: String,
+    pub text: String,
+    pub back: String,
+    pub tint: String,
+    pub abilities: Vec<(String, String, String, String)>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct MapInfo {
+    pub url: String,
+    pub name: String,
+    pub icon: String,
+    pub splash: String,
+    pub mini: String,
+    pub sites: String,
+    pub coef: [f64; 4],
+    pub callouts: Vec<(f64, f64, String)>,
+}
+
+impl MapInfo {
+    pub fn place(&self, x: f64, y: f64) -> (f64, f64) {
+        let [xm, xa, ym, ya] = self.coef;
+        (y * xm + xa, x * ym + ya)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Arm {
+    pub id: String,
+    pub name: String,
+    pub pic: String,
+    pub kind: String,
+    pub cost: i64,
+    pub rate: f64,
+    pub mag: i64,
+    pub reload: f64,
+    pub ranges: Vec<(i64, i64, f64, f64, f64)>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Skin {
+    pub name: String,
+    pub pic: String,
+    pub weapon: String,
+    pub tier: String,
+    pub levels: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -22,14 +67,20 @@ pub struct Tier {
     pub name: String,
     pub icon: String,
     pub color: String,
+    pub up: String,
+    pub down: String,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct VD {
+    pub acts: Vec<(String, String, String)>,
     pub agents: HashMap<String, Agent>,
     pub maps: HashMap<String, (String, String, String)>,
     pub tiers: HashMap<i64, Tier>,
     pub weapons: HashMap<String, (String, String)>,
+    pub places: HashMap<String, MapInfo>,
+    pub arms: Vec<Arm>,
+    pub skins: Vec<Skin>,
 }
 
 fn s(x: &Value) -> String {
@@ -53,33 +104,110 @@ fn title(t: &str) -> String {
 pub fn parse_vd(a: &Value, m: &Value, t: &Value, w: &Value) -> VD {
     let mut d = VD::default();
     for x in a.as_array().into_iter().flatten() {
-        d.agents.insert(s(&x["uuid"]).to_lowercase(), Agent { name: s(&x["displayName"]), icon: s(&x["displayIcon"]), portrait: s(&x["fullPortrait"]), role: s(&x["role"]["displayName"]), role_icon: s(&x["role"]["displayIcon"]) });
+        let abilities = x["abilities"].as_array().into_iter().flatten().map(|b| (slot_key(b["slot"].as_str().unwrap_or_default()).to_string(), s(&b["displayName"]), s(&b["description"]), s(&b["displayIcon"]))).collect();
+        d.agents.insert(
+            s(&x["uuid"]).to_lowercase(),
+            Agent {
+                name: s(&x["displayName"]),
+                icon: s(&x["displayIcon"]),
+                portrait: s(&x["fullPortrait"]),
+                role: s(&x["role"]["displayName"]),
+                role_icon: s(&x["role"]["displayIcon"]),
+                text: s(&x["description"]),
+                back: s(&x["background"]),
+                tint: x["backgroundGradientColors"][0].as_str().unwrap_or_default().chars().take(6).collect(),
+                abilities,
+            },
+        );
     }
     for x in m.as_array().into_iter().flatten() {
         d.maps.insert(s(&x["mapUrl"]), (s(&x["displayName"]), s(&x["listViewIcon"]), s(&x["splash"])));
+        if let Some(sites) = x["tacticalDescription"].as_str() {
+            let f = |k: &str| x[k].as_f64().unwrap_or(0.0);
+            let mut info = MapInfo { url: s(&x["mapUrl"]), name: s(&x["displayName"]), icon: s(&x["listViewIcon"]), splash: s(&x["splash"]), mini: s(&x["displayIcon"]), sites: sites.into(), coef: [f("xMultiplier"), f("xScalarToAdd"), f("yMultiplier"), f("yScalarToAdd")], callouts: vec![] };
+            info.callouts = x["callouts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| {
+                    let (px, py) = info.place(c["location"]["x"].as_f64().unwrap_or(0.0), c["location"]["y"].as_f64().unwrap_or(0.0));
+                    let zone = c["superRegionName"].as_str().filter(|z| z.chars().count() == 1).map(|z| format!("{z} ")).unwrap_or_default();
+                    (px, py, format!("{zone}{}", s(&c["regionName"])))
+                })
+                .fold(vec![], |mut kept: Vec<(f64, f64, String)>, c| {
+                    if !kept.iter().any(|k| (k.0 - c.0).abs() < 0.12 && (k.1 - c.1).abs() < 0.03) {
+                        kept.push(c);
+                    }
+                    kept
+                });
+            d.places.insert(s(&x["uuid"]).to_lowercase(), info);
+        }
     }
     let last = t.as_array().and_then(|l| l.last()).cloned().unwrap_or(Value::Null);
     for x in last["tiers"].as_array().into_iter().flatten() {
         let color = s(&x["color"]);
         let icon = x["smallIcon"].as_str().or(x["largeIcon"].as_str()).unwrap_or_default().to_string();
-        d.tiers.insert(x["tier"].as_i64().unwrap_or(0), Tier { name: title(&s(&x["tierName"])), icon, color: color.chars().take(6).collect() });
+        d.tiers.insert(x["tier"].as_i64().unwrap_or(0), Tier { name: title(&s(&x["tierName"])), icon, color: color.chars().take(6).collect(), up: s(&x["rankTriangleUpIcon"]), down: s(&x["rankTriangleDownIcon"]) });
     }
     for x in w.as_array().into_iter().flatten() {
         let icon = x["killStreamIcon"].as_str().or(x["displayIcon"].as_str()).unwrap_or_default().to_string();
-        d.weapons.insert(s(&x["uuid"]).to_lowercase(), (s(&x["displayName"]), icon));
+        let id = s(&x["uuid"]).to_lowercase();
+        d.weapons.insert(id.clone(), (s(&x["displayName"]), icon));
+        let st = &x["weaponStats"];
+        let hit = |r: &Value, k: &str| r[k].as_f64().unwrap_or(0.0) * st["shotgunPelletCount"].as_f64().unwrap_or(1.0).max(1.0);
+        d.arms.push(Arm {
+            id: id.clone(),
+            name: s(&x["displayName"]),
+            pic: s(&x["displayIcon"]),
+            kind: x["shopData"]["categoryText"].as_str().unwrap_or("Mêlée").to_string(),
+            cost: x["shopData"]["cost"].as_i64().unwrap_or(0),
+            rate: st["fireRate"].as_f64().unwrap_or(0.0),
+            mag: st["magazineSize"].as_i64().unwrap_or(0),
+            reload: st["reloadTimeSeconds"].as_f64().unwrap_or(0.0),
+            ranges: st["damageRanges"].as_array().into_iter().flatten().map(|r| (r["rangeStartMeters"].as_f64().unwrap_or(0.0) as i64, r["rangeEndMeters"].as_f64().unwrap_or(0.0) as i64, hit(r, "headDamage"), hit(r, "bodyDamage"), hit(r, "legDamage"))).collect(),
+        });
+        for k in x["skins"].as_array().into_iter().flatten().filter(|k| k["contentTierUuid"].is_string()) {
+            let levels: Vec<String> = k["levels"].as_array().into_iter().flatten().map(|l| s(&l["uuid"]).to_lowercase()).collect();
+            let pic = k["chromas"][0]["fullRender"].as_str().or(k["displayIcon"].as_str()).or(k["levels"][0]["displayIcon"].as_str()).unwrap_or_default().to_string();
+            d.skins.push(Skin { name: s(&k["displayName"]), pic, weapon: id.clone(), tier: s(&k["contentTierUuid"]).to_lowercase(), levels });
+        }
     }
     d
+}
+
+fn slot_key(slot: &str) -> &'static str {
+    match slot {
+        "Grenade" => "C",
+        "Ability1" => "A",
+        "Ability2" => "E",
+        "Ultimate" => "X",
+        _ => "Passif",
+    }
+}
+
+pub async fn v_owned(puuid: &str) -> Result<HashSet<String>, String> {
+    let r = valo("pd", "GET", &format!("/store/v1/entitlements/{puuid}/e7c63390-eda7-46e0-bb7a-a6abdacd2433"), None).await?;
+    let list = r["Entitlements"].as_array().or(r["EntitlementsByTypes"][0]["Entitlements"].as_array()).ok_or("collection illisible")?;
+    Ok(list.iter().map(|x| s(&x["ItemID"]).to_lowercase()).collect())
 }
 
 pub async fn vdata() -> Result<Arc<VD>, String> {
     static CELL: OnceCell<Arc<VD>> = OnceCell::const_new();
     CELL.get_or_try_init(|| async {
         let get = |p: &'static str| async move { json_url(&format!("https://valorant-api.com/v1/{p}")).await.map(|j| j["data"].clone()) };
-        let (a, m, t, w) = tokio::join!(get("agents?isPlayableCharacter=true&language=fr-FR"), get("maps?language=fr-FR"), get("competitivetiers?language=fr-FR"), get("weapons?language=fr-FR"));
-        Ok::<_, String>(Arc::new(parse_vd(&a?, &m?, &t?, &w.unwrap_or(Value::Null))))
+        let (a, m, t, w, acts) = tokio::join!(get("agents?isPlayableCharacter=true&language=fr-FR"), get("maps?language=fr-FR"), get("competitivetiers?language=fr-FR"), get("weapons?language=fr-FR"), get("seasons?language=fr-FR"));
+        let mut d = parse_vd(&a?, &m?, &t?, &w.unwrap_or(Value::Null));
+        d.acts = parse_acts(&acts.unwrap_or(Value::Null));
+        Ok::<_, String>(Arc::new(d))
     })
     .await
     .cloned()
+}
+
+pub fn parse_acts(x: &Value) -> Vec<(String, String, String)> {
+    let mut out: Vec<_> = x.as_array().into_iter().flatten().filter_map(|a| Some((s(&a["uuid"]), a["title"].as_str()?.replace('\u{a0}', " ").replace(" // ACTE ", " acte ").replace(" // ACT ", " acte "), s(&a["startTime"])))).collect();
+    out.sort_by(|a, b| b.2.cmp(&a.2));
+    out
 }
 
 pub fn queue_label(q: &str) -> String {
@@ -119,6 +247,32 @@ pub struct VRank {
     pub peak: i64,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct VAct {
+    pub rank: VRank,
+    pub best: Vec<i64>,
+}
+
+pub fn parse_act_ranks(r: &Value) -> HashMap<String, VAct> {
+    let seasons = r["QueueSkills"]["competitive"]["SeasonalInfoBySeasonID"].as_object();
+    seasons
+        .into_iter()
+        .flatten()
+        .map(|(id, x)| {
+            let mut best: Vec<i64> = x["WinsByTier"].as_object().into_iter().flatten().flat_map(|(t, n)| std::iter::repeat_n(t.parse().unwrap_or(0), n.as_u64().unwrap_or(0).min(9) as usize)).collect();
+            best.sort_by_key(|t| std::cmp::Reverse(*t));
+            best.truncate(9);
+            (id.clone(), VAct { rank: parse_rank(r, id), best })
+        })
+        .collect()
+}
+
+static ACTS: OnceLock<Mutex<HashMap<String, (String, HashMap<String, VAct>)>>> = OnceLock::new();
+
+pub fn act_ranks(puuid: &str) -> (String, HashMap<String, VAct>) {
+    ACTS.get_or_init(Default::default).lock().unwrap().get(puuid).cloned().unwrap_or_default()
+}
+
 pub fn parse_rank(r: &Value, act: &str) -> VRank {
     let seasons = &r["QueueSkills"]["competitive"]["SeasonalInfoBySeasonID"];
     let cur = &seasons[act];
@@ -142,7 +296,10 @@ pub async fn v_rank(puuid: &str) -> VRank {
     let path = format!("/mmr/v1/players/{puuid}");
     let (r, a) = tokio::join!(valo("pd", "GET", &path, None), current_act());
     let out = match (r, a) {
-        (Ok(r), Ok(a)) => parse_rank(&r, &a),
+        (Ok(r), Ok(a)) => {
+            ACTS.get_or_init(Default::default).lock().unwrap().insert(puuid.to_string(), (a.clone(), parse_act_ranks(&r)));
+            parse_rank(&r, &a)
+        }
         _ => VRank::default(),
     };
     cache.lock().unwrap().insert(puuid.to_string(), out);
@@ -230,6 +387,8 @@ pub struct VInfo {
     pub game_start_millis: i64,
     #[serde(rename = "queueID")]
     pub queue_id: String,
+    #[serde(rename = "seasonId")]
+    pub season_id: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -248,12 +407,21 @@ pub struct VFinish {
     pub damage_item: String,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct VSpot {
+    pub x: f64,
+    pub y: f64,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct VKill {
     pub killer: String,
     pub victim: String,
     pub round_time: i64,
+    pub victim_location: Option<VSpot>,
+    pub assistants: Option<Vec<String>>,
     pub finishing_damage: Option<VFinish>,
 }
 
@@ -271,6 +439,7 @@ pub struct VDamage {
 pub struct VEcon {
     pub subject: String,
     pub loadout_value: i64,
+    pub spent: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -304,6 +473,14 @@ pub struct VMatch {
     pub players: Vec<VPlayer>,
     pub teams: Option<Vec<VTeam>>,
     pub round_results: Option<Vec<VRound>>,
+    #[serde(skip)]
+    calc: OnceLock<HashMap<String, VStat>>,
+}
+
+impl VMatch {
+    pub fn stats(&self) -> &HashMap<String, VStat> {
+        self.calc.get_or_init(|| v_stats(self))
+    }
 }
 
 pub async fn v_history(puuid: &str, count: usize, queue: &str, start: usize) -> Result<Vec<String>, String> {
@@ -318,6 +495,12 @@ pub struct VRR {
     pub tier_before: i64,
     pub tier_after: i64,
     pub placement: bool,
+    pub total: i64,
+    pub at: i64,
+}
+
+pub fn rr_total(tier: i64, rr: i64) -> i64 {
+    tier.min(24) * 100 + rr
 }
 
 pub async fn v_rr_updates(puuid: &str) -> Vec<(String, VRR)> {
@@ -333,7 +516,7 @@ pub async fn v_rr_updates(puuid: &str) -> Vec<(String, VRR)> {
         .flatten()
         .map(|x| {
             let i = |k: &str| x[k].as_i64().unwrap_or(0);
-            (s(&x["MatchID"]), VRR { earned: i("RankedRatingEarned"), tier_before: i("TierBeforeUpdate"), tier_after: i("TierAfterUpdate"), placement: x["IsPlacementMatch"] == true })
+            (s(&x["MatchID"]), VRR { earned: i("RankedRatingEarned"), tier_before: i("TierBeforeUpdate"), tier_after: i("TierAfterUpdate"), placement: x["IsPlacementMatch"] == true, total: rr_total(i("TierAfterUpdate"), i("RankedRatingAfterUpdate")), at: i("MatchStartTime") })
         })
         .collect();
     cache.lock().unwrap().insert(puuid.to_string(), out.clone());
@@ -380,23 +563,67 @@ pub struct VStat {
     pub fk: i64,
     pub fd: i64,
     pub kd: f64,
+    pub kast: f64,
     pub mk: [i64; 6],
+    pub dmg: i64,
+    pub spent: i64,
+    pub hits: [i64; 3],
 }
 
 #[derive(Default)]
 struct Acc {
     dmg: i64,
-    head: i64,
-    shots: i64,
+    spent: i64,
+    hits: [i64; 3],
     fk: i64,
     fd: i64,
+    kast: i64,
     mk: [i64; 6],
+}
+
+fn round_kills(r: &VRound) -> Vec<&VKill> {
+    r.player_stats.iter().flat_map(|p| p.kills.iter().flatten()).collect()
+}
+
+fn useful(kills: &[&VKill], who: &str) -> bool {
+    let death = kills.iter().find(|k| k.victim == who);
+    let Some(d) = death else { return true };
+    kills.iter().any(|k| (k.killer == who && k.victim != who) || k.assistants.iter().flatten().any(|a| a == who) || (k.victim == d.killer && k.round_time >= d.round_time && k.round_time - d.round_time <= 5000))
+}
+
+pub fn v_sides(m: &VMatch, team: &str) -> [(i64, i64); 2] {
+    let mut out = [(0, 0); 2];
+    if !matches!(m.match_info.queue_id.as_str(), "competitive" | "unrated" | "premier") {
+        return out;
+    }
+    for r in m.round_results.iter().flatten().filter(|r| r.round_num < 24) {
+        let attack = (team == "Red") == (r.round_num < 12);
+        let side = &mut out[if attack { 0 } else { 1 }];
+        side.1 += 1;
+        side.0 += (r.winning_team == team) as i64;
+    }
+    out
+}
+
+pub fn v_duels(m: &VMatch, who: &str) -> HashMap<String, (i64, i64)> {
+    let mut out: HashMap<String, (i64, i64)> = HashMap::new();
+    for k in m.round_results.iter().flatten().flat_map(round_kills) {
+        if k.killer == who && k.victim != who {
+            out.entry(k.victim.clone()).or_default().0 += 1;
+        } else if k.victim == who && k.killer != who {
+            out.entry(k.killer.clone()).or_default().1 += 1;
+        }
+    }
+    out
 }
 
 pub fn v_stats(m: &VMatch) -> HashMap<String, VStat> {
     let mut acc: HashMap<String, Acc> = HashMap::new();
     for r in m.round_results.iter().flatten() {
-        let kills: Vec<&VKill> = r.player_stats.iter().flat_map(|p| p.kills.iter().flatten()).collect();
+        let kills = round_kills(r);
+        for p in m.players.iter().filter(|p| useful(&kills, &p.subject)) {
+            acc.entry(p.subject.clone()).or_default().kast += 1;
+        }
         if let Some(first) = kills.iter().min_by_key(|k| k.round_time) {
             acc.entry(first.killer.clone()).or_default().fk += 1;
             acc.entry(first.victim.clone()).or_default().fd += 1;
@@ -411,11 +638,13 @@ pub fn v_stats(m: &VMatch) -> HashMap<String, VStat> {
             }
         }
         for p in &r.player_stats {
+            acc.entry(p.subject.clone()).or_default().spent += p.economy.as_ref().map(|e| e.spent).unwrap_or(0);
             for d in p.damage.iter().flatten() {
                 let a = acc.entry(p.subject.clone()).or_default();
                 a.dmg += d.damage;
-                a.head += d.headshots;
-                a.shots += d.headshots + d.bodyshots + d.legshots;
+                for (h, n) in a.hits.iter_mut().zip([d.headshots, d.bodyshots, d.legshots]) {
+                    *h += n;
+                }
             }
         }
     }
@@ -429,10 +658,14 @@ pub fn v_stats(m: &VMatch) -> HashMap<String, VStat> {
             VStat {
                 acs: st.score as f64 / rounds,
                 adr: a.dmg as f64 / rounds,
-                hs: if a.shots > 0 { a.head as f64 / a.shots as f64 } else { 0.0 },
+                hs: a.hits[0] as f64 / a.hits.iter().sum::<i64>().max(1) as f64,
+                dmg: a.dmg,
+                spent: a.spent,
+                hits: a.hits,
                 fk: a.fk,
                 fd: a.fd,
                 mk: a.mk,
+                kast: a.kast as f64 / m.round_results.as_ref().map(|r| r.len()).unwrap_or(0).max(1) as f64,
                 kd: st.kills as f64 / st.deaths.max(1) as f64,
             },
         );
@@ -642,6 +875,28 @@ mod tests {
         assert_eq!(e, vec![(800, "Pistolet"), (25000, "Full")]);
         let w = v_weapon_kills(&m, "a");
         assert_eq!((w["abc"], w["melee"], w["ability"]), (1, 1, 1));
+    }
+
+    #[test]
+    fn kast_sides_duels_and_places() {
+        let kill = |a: &str, b: &str, t: i64| json!({"killer": a, "victim": b, "roundTime": t, "assistants": ["d"], "victimLocation": {"x": 10, "y": 20}});
+        let m: VMatch = serde_json::from_value(json!({
+            "matchInfo": {"queueID": "competitive"},
+            "players": [{"subject": "a", "teamId": "Red"}, {"subject": "b", "teamId": "Blue"}, {"subject": "c", "teamId": "Red"}, {"subject": "d", "teamId": "Blue"}],
+            "roundResults": [
+                {"roundNum": 0, "winningTeam": "Red", "playerStats": [{"subject": "b", "kills": [kill("b", "c", 1000)]}, {"subject": "a", "kills": [kill("a", "b", 9000)]}]},
+                {"roundNum": 12, "winningTeam": "Red", "playerStats": [{"subject": "b", "kills": [kill("b", "c", 1000)]}, {"subject": "a", "kills": [kill("a", "b", 3000)]}]}
+            ]
+        }))
+        .unwrap();
+        let st = m.stats();
+        assert_eq!((st["a"].kast, st["c"].kast), (1.0, 0.5));
+        assert_eq!(v_sides(&m, "Red"), [(1, 1), (1, 1)]);
+        assert_eq!(v_sides(&m, "Blue"), [(0, 1), (0, 1)]);
+        assert_eq!(v_duels(&m, "b")["a"], (0, 2));
+        assert_eq!(v_duels(&m, "b")["c"], (2, 0));
+        assert_eq!(MapInfo { coef: [0.01, 0.5, -0.01, 0.2], ..Default::default() }.place(10.0, 20.0), (0.7, 0.1));
+        assert_eq!((rr_total(15, 44), rr_total(26, 480)), (1544, 2880));
     }
 
     #[test]

@@ -255,8 +255,23 @@ pub fn install(target: &Target, choices: &Choices, step: &dyn Fn(&str, f32)) -> 
     }
     step("legacy", 0.94);
     remove_legacy(target);
+    refresh_icon(&target.exe());
     step("done", 1.0);
     Ok(())
+}
+
+#[link(name = "shell32")]
+extern "system" {
+    fn SHChangeNotify(event: i32, flags: u32, item1: *const std::ffi::c_void, item2: *const std::ffi::c_void);
+}
+
+fn refresh_icon(exe: &std::path::Path) {
+    use std::os::windows::ffi::OsStrExt;
+    let path: Vec<u16> = exe.as_os_str().encode_wide().chain([0]).collect();
+    unsafe {
+        SHChangeNotify(0x2000, 0x1005, path.as_ptr().cast(), std::ptr::null());
+        SHChangeNotify(0x0800_0000, 0, std::ptr::null(), std::ptr::null());
+    }
 }
 
 pub fn remove_legacy(target: &Target) {

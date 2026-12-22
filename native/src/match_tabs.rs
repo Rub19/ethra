@@ -68,7 +68,7 @@ fn metrics(aram: bool) -> Vec<Metric> {
     ];
     if !aram {
         v.insert(4, Metric { label: "CS par minute", val: |g, p| cs(&p.stats) / minutes(g), fmt: dec, low_good: false });
-        v.push(Metric { label: "Vision par minute", val: |g, p| n(&p.stats, "visionScore") / minutes(g), fmt: |x| format!("{x:.2}"), low_good: false });
+        v.push(Metric { label: "Vision par minute", val: |g, p| n(&p.stats, "visionScore") / minutes(g), fmt: crate::text::d2, low_good: false });
         v.push(Metric { label: "Dégâts aux objectifs", val: |_, p| n(&p.stats, "damageDealtToObjectives"), fmt: int, low_good: false });
     }
     v

@@ -1,7 +1,6 @@
 use crate::history::{games_csv, parse_tft_games, tft_queue, tft_summary, tft_top, Game, TftGame};
 use crate::lol::*;
 use crate::opgg::RANK_FILTERS;
-use crate::overlay::{icon_baron, icon_dragon, icon_inhib, row as ov_row, widget};
 use crate::page_builds::fav_champs;
 use crate::page_profile::copy_text;
 use crate::store::{self, save_settings, settings, Settings};
@@ -10,7 +9,7 @@ use crate::tft_api::*;
 use crate::update;
 use crate::valo_api::seen_players;
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, with_app, App};
-use crate::{AvatarItem, AvatarSection, GameCard, KeyLine, Opt, Perf, OvAlert, OvBox, OvCard, OverlaysData, PickerData, RankRow, SearchOpt, SetRow, SettingsData, TftDeckV, TftDecksData, TftProfileData, TftRow, TftTraitV, TftUnitV};
+use crate::{AvatarItem, AvatarSection, GameCard, KeyLine, Opt, Perf, OverlaysData, PickerData, RankRow, SearchOpt, SetRow, SettingsData, TftDeckV, TftDecksData, TftProfileData, TftRow, TftTraitV, TftUnitV};
 use serde_json::Value;
 use slint::{Color, ComponentHandle};
 use std::sync::Arc;
@@ -71,12 +70,12 @@ pub fn avatar_or(fallback: &str) -> String {
 
 pub fn render_games(a: &App) {
     let list = [
-        ("lol", "League of Legends", "Profil, builds, tier list, overlays", "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/characters/yone/skins/base/images/yone_splash_centered_0.jpg"),
-        ("valo", "VALORANT", "Profil, matchs, rangs en direct", "https://media.valorant-api.com/playercards/3432dc3d-47da-4675-67ae-53adb1fdad5e/largeart.png"),
-        ("tft", "Teamfight Tactics", "Decks méta du set en cours", "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/characters/tristana/skins/skin33/images/tristana_splash_centered_33.jpg"),
+        ("lol", "League of Legends", "Profil, builds, tier list, overlays"),
+        ("valo", "VALORANT", "Rangs en direct, agents, cartes, armes"),
+        ("tft", "Teamfight Tactics", "Decks méta du set en cours"),
     ];
     let d = a.data();
-    d.set_games(ms(list.iter().map(|(k, n, s, u)| GameCard { key: ss(k), name: ss(n), sub: ss(s), art: ss(u), on: a.game == *k }).collect::<Vec<_>>()));
+    d.set_games(ms(list.iter().map(|(k, n, s)| GameCard { key: ss(k), name: ss(n), sub: ss(s), art: ss(format!("cover:{k}")), on: a.game == *k }).collect::<Vec<_>>()));
     d.set_lol_mark(ss(if crate::net::game_icon("lol").is_some() { "local:lol" } else { "" }));
     d.set_tft_mark(ss(if crate::net::game_icon("tft").is_some() { "local:tft" } else { "" }));
 }
@@ -99,6 +98,16 @@ fn run_search(a: &mut App) {
         if !t.is_empty() {
             list.sort_by_key(|p| score(&p.name));
         }
+        if let Some(d) = a.valo.d.as_ref().filter(|_| !t.is_empty()) {
+            let agents = d.agents.iter().map(|(k, x)| (format!("go:v-agent/{k}"), &x.name, "Fiche de l'agent", &x.icon));
+            let maps = d.places.iter().map(|(k, x)| (format!("go:v-carte/{k}"), &x.name, "Carte", &x.icon));
+            let mut found: Vec<_> = agents.chain(maps).filter(|x| fold(x.1).contains(&t)).collect();
+            found.sort_by(|x, y| score(x.1).cmp(&score(y.1)).then(x.1.cmp(y.1)));
+            for (k, name, sub, icon) in found.into_iter().take(4) {
+                keys.push(k);
+                opts.push(SearchOpt { label: ss(name), sub: ss(sub), icon: ss(icon), ..Default::default() });
+            }
+        }
         for p in list.iter().take(8) {
             keys.push(format!("go:v-profil/{}", p.puuid));
             opts.push(SearchOpt { label: ss(&p.name), tag: ss(&p.tag), sub: ss(format!("Croisé {}", ago(p.t))), letter: ss(p.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()), ..Default::default() });
@@ -107,7 +116,7 @@ fn run_search(a: &mut App) {
             if t.is_empty() {
                 "Les joueurs de tes parties apparaîtront ici. Riot ne permet pas de chercher un joueur que tu n'as jamais croisé."
             } else {
-                "Aucun joueur croisé avec ce nom. Riot ne permet pas de chercher un joueur que tu n'as jamais croisé."
+                "Aucun agent, aucune carte ni joueur croisé avec ce nom. Riot ne permet pas de chercher un joueur que tu n'as jamais croisé."
             }
         } else {
             ""
@@ -185,43 +194,123 @@ fn search_pick(a: &mut App, i: usize) {
     }
 }
 
-fn card(key: &str, title: &str, desc: &str, on: bool, kind: i32) -> OvCard {
-    OvCard { key: ss(key), title: ss(title), desc: ss(desc), on, kind, widget: Default::default(), alert: Default::default(), skill_icon: ss("") }
+fn demo_player(i: usize, name: &str, champ: i64) -> crate::ov_extra::Pl {
+    let g = |k: usize| -> Game {
+        serde_json::from_value(serde_json::json!({"gameId": k, "gameDuration": 1800, "mapId": 11, "participants": [{"championId": if (k + i) % 3 == 0 { champ } else { 1 }, "stats": {"win": (k * 7 + i * 3) % 5 < 3 - i % 2, "kills": 4 + (k + i) % 7, "deaths": 3 + (k * i) % 5, "assists": 5 + (k + 2 * i) % 6, "totalMinionsKilled": 150 + 9 * ((i * 5 + k) % 9), "goldEarned": 11000 + 300 * i, "totalDamageDealtToChampions": 15000 + 1300 * i, "visionScore": 18 + 2 * i}}]})).unwrap_or_default()
+    };
+    let (tier, division) = [("EMERALD", "II"), ("PLATINUM", "I"), ("DIAMOND", "IV"), ("EMERALD", "IV"), ("GOLD", "I")][i % 5];
+    crate::ov_extra::Pl {
+        puuid: i.to_string(),
+        name: name.into(),
+        champ,
+        ally: i < 5,
+        me: i == 2,
+        pos: ["top", "jungle", "middle", "bottom", "utility"][i % 5].into(),
+        info: Some(crate::page_builds::PlayerInfo {
+            name: name.into(),
+            q: Some(crate::lol::Queue { queue_type: "RANKED_SOLO_5x5".into(), tier: tier.into(), division: division.into(), league_points: 12 + 7 * i as i64, wins: 48 + 3 * i as i64, losses: 52 - 2 * i as i64 }),
+            games: (0..20).map(g).collect(),
+            mastered: Some([(champ, 23_000 * (i as i64 + 1)), (1, 5000)].into()),
+        }),
+        done: true,
+    }
+}
+
+fn demo_live() -> serde_json::Value {
+    let p = |id: &str, team: &str, champ: &str, pos: &str, k: [i64; 5], items: &[i64], dead: f64| serde_json::json!({"riotId": id, "team": team, "championName": champ, "position": pos, "level": k[4], "isDead": dead > 0.0, "respawnTimer": dead, "items": items.iter().map(|i| serde_json::json!({"itemID": i, "count": 1})).collect::<Vec<_>>(), "scores": {"kills": k[0], "deaths": k[1], "assists": k[2], "creepScore": k[3], "wardScore": 14.0}});
+    serde_json::json!({
+        "gameData": {"gameTime": 1185.0, "mapNumber": 11, "gameMode": "CLASSIC"},
+        "events": {"Events": [{"EventName": "DragonKill", "EventTime": 912.0}, {"EventName": "InhibKilled", "EventTime": 1077.0, "InhibKilled": "Barracks_T2_C1"}]},
+        "activePlayer": {"riotId": "me#1", "level": 13, "currentGold": 1240.0, "abilities": {"Q": {"abilityLevel": 5}, "W": {"abilityLevel": 1}, "E": {"abilityLevel": 4}, "R": {"abilityLevel": 2}}},
+        "allPlayers": [p("me#1", "ORDER", "Ahri", "MIDDLE", [6, 2, 5, 158, 13], &[3118, 3020, 1052], 0.0), p("a#1", "ORDER", "Jinx", "BOTTOM", [11, 3, 4, 170, 12], &[], 0.0), p("x#1", "CHAOS", "Yasuo", "MIDDLE", [4, 5, 2, 149, 12], &[3006, 3153], 24.0), p("y#1", "CHAOS", "Thresh", "UTILITY", [6, 4, 9, 22, 10], &[], 11.0)]
+    })
 }
 
 pub fn render_overlays(a: &mut App) {
+    use crate::ov_extra::{LOAD_MAX, LOAD_STATS};
+    use crate::overlay::{PERF_MAX, PERF_STATS};
     let s = settings();
-    let ch = |id: &str| format!("https://ddragon.leagueoflegends.com/cdn/15.1.1/img/champion/{id}.png");
-    let it = |id: i64| format!("https://ddragon.leagueoflegends.com/cdn/15.1.1/img/item/{id}.png");
-    let mut c = card("ovTimers", "Timers d'objectifs", "Dragon, Nashor et réapparition des inhibiteurs, calculés depuis les événements de la partie.", s.ov_timers, 0);
-    c.widget = widget("timers", "Objectifs", vec![ov_row(icon_baron(), "Nashor", "0:48", 0, 0.85), ov_row(icon_dragon(), "Dragon", "UP", 3, -1.0), ov_row(icon_inhib(), "Inhib mid rouge", "3:12", 0, 0.35)]);
-    let mut al = card("ovAlerts", "Alertes d'objectifs", "Petite pastille en haut de l'écran 30 secondes avant l'apparition d'un objectif.", s.ov_alerts, 1);
-    al.alert = OvAlert { icon: ss(icon_dragon()), name: ss("Dragon"), secs: ss("30s") };
-    let mut sk = card("ovSkill", "Ordre des compétences", "Indique la compétence à monter à chaque niveau, selon le build méta OP.GG.", s.ov_skill, 2);
-    sk.skill_icon = ss("https://cdn.communitydragon.org/latest/champion/Ahri/ability-icon/q");
-    let mut be = card("ovBench", "Benchmark de lane", "Ton écart de CS, de valeur d'objets et de niveau avec ton adversaire direct.", s.ov_bench, 0);
-    be.widget = widget("trio", "vs Yasuo", vec![ov_row("", "CS", "+12", 1, -1.0), ov_row("", "Objets", "-0.4k", 2, -1.0), ov_row("", "Niveau", "+1", 1, -1.0)]);
-    let mut de = card("ovDeaths", "Ennemis morts", "Les adversaires morts et leur temps de réapparition, pour savoir quand forcer un objectif.", s.ov_deaths, 0);
-    de.widget = widget("deaths", "Ennemis morts", vec![ov_row(ch("Yasuo"), "Yasuo", "24s", 1, -1.0), ov_row(ch("Thresh"), "Thresh", "11s", 1, -1.0)]);
-    let mut ni = card("ovItem", "Prochain objet", "Le prochain objet de ton build méta et l'or qu'il te manque pour l'acheter.", s.ov_item, 0);
-    ni.widget = widget("item", "Prochain objet", vec![ov_row(it(3089), "Coiffe de Rabadon", "-620", 0, 0.82)]);
-    let mut go = card("ovGold", "Valeur des objets", "Différence de valeur totale des objets entre ton équipe et l'équipe adverse.", s.ov_gold, 0);
-    go.widget = widget("rows", "Valeur des objets", vec![ov_row("", "Écart d'équipe", "+3.8k", 1, -1.0)]);
-    let mut ju = card("ovJungle", "Jungle path", "Ton full clear étape par étape pendant les premières minutes quand tu joues jungle, avec le crabe à 3:30. Le départ se règle sur la page du champion.", s.ov_jungle, 0);
-    ju.widget = widget("jungle", "Jungle, fin côté top", vec![ov_row("", "1. Buff rouge", "", 0, -1.0), ov_row("", "2. Krugs", "", 0, -1.0), ov_row("", "3. Raptors", "", 0, -1.0), ov_row("", "C. Crabe", "1:12", 0, -1.0)]);
-    let mut st = card("ovStats", "Tes stats", "KDA, CS par minute et or disponible, toujours visibles.", s.ov_stats, 0);
-    st.widget = widget("trio", "Toi", vec![ov_row("", "KDA", "4 / 1 / 6", 0, -1.0), ov_row("", "CS/min", "7.8", 0, -1.0), ov_row("", "Or", "1 240", 0, -1.0)]);
-    let mut lo = card("ovLoading", "Écran de chargement", "Pendant le chargement, le rang, la forme récente et l'expérience sur le champion des 10 joueurs.", s.ov_loading, 0);
-    lo.widget = widget("rows", "Chargement", vec![ov_row(ch("Yasuo"), "Joueur5 · Émeraude II", "58 %", 1, -1.0), ov_row(ch("Thresh"), "Pas joué récemment", "", 2, -1.0)]);
-    let mut tb = card("ovTab", "Infos au Tab", "Quand tu gardes Tab appuyé, le rang et la forme de chaque joueur s'affichent au-dessus du tableau des scores.", s.ov_tab, 0);
-    tb.widget = widget("rows", "Tab", vec![ov_row(ch("Ahri"), "Diamant IV 12 LP", "64 %", 1, -1.0), ov_row(ch("Zed"), "Or I 80 LP", "41 %", 2, -1.0)]);
-    let mut ar = card("ovAram", "ARAM du chaos", "Les augments les mieux classés pour ton champion, avec leur note OP.GG.", s.ov_aram, 0);
-    ar.widget = widget("rows", "Augments conseillés", vec![ov_row("", "Immobilisations en puissance", "85", 1, 0.85), ov_row("", "Cruauté", "83", 1, 0.83)]);
-    let boxes = crate::ov_extra::BOXES.iter().map(|(k, l, _, _)| {
-        let p = crate::ov_extra::pos(k);
-        OvBox { key: ss(*k), label: ss(*l), x: p.x, y: p.y }
-    }).collect();
-    a.data().set_overlays(OverlaysData { enabled: s.ov_enabled, cards: ms(vec![c, al, sk, lo, tb, ar, be, de, ni, go, ju, st]), boxes: ms(boxes) });
+    let tab = if a.ov_tab.is_empty() { "loading" } else { a.ov_tab.as_str() }.to_string();
+    let o = |key: &str, label: &str, sub: &str, on: bool| Opt { key: ss(format!("ov:{key}")), label: ss(label), sub: ss(sub), on, ..Default::default() };
+    let mut opts = vec![o("ovEnabled", "Activer les overlays", "Ctrl Maj O les montre ou les cache, même en jeu.", s.ov_enabled)];
+    let chosen = |all: &[(&str, &str)], on: &[String], key: &str| all.iter().map(|(k, l)| opt(format!("{key}:{k}"), l, on.iter().any(|x| x == k))).collect::<Vec<_>>();
+    let mut out = OverlaysData {
+        tabs: ms([("loading", "Chargement"), ("game", "En jeu"), ("tab", "Tab"), ("aram", "ARAM du chaos")].iter().map(|(k, l)| opt(format!("ovtab:{k}"), l, *k == tab)).collect()),
+        ..Default::default()
+    };
+    let pick_load = |out: &mut OverlaysData, title: &str| {
+        out.pick_title = ss(title);
+        out.pick_note = ss(format!("{} sur {LOAD_MAX}", s.ov_load_stats.len()));
+        out.picks = ms(chosen(&LOAD_STATS, &s.ov_load_stats, "ovload"));
+    };
+    match tab.as_str() {
+        "game" => {
+            out.note = ss("Fais glisser un bloc pour le déplacer. La flèche des compétences se cale toute seule sur la barre du jeu.");
+            opts.extend([
+                o("ovSkill", "Prochaine compétence", "Une flèche sur la case à monter, selon le build du champion.", s.ov_skill),
+                o("ovBench", "Performances", "Tes stats en direct, à côté de celles de ton adversaire.", s.ov_bench),
+                o("ovItem", "Prochain achat", "L'objet suivant de ton build, ses composants et l'or qu'il te manque.", s.ov_item),
+                o("ovTimers", "Objectifs", "Retour du dragon, du Nashor et des inhibiteurs.", s.ov_timers),
+                o("ovAlerts", "Alerte 30 secondes", "L'objectif passe en orange quand il arrive bientôt.", s.ov_alerts),
+                o("ovDeaths", "Ennemis morts", "Dans combien de temps chaque adversaire mort revient.", s.ov_deaths),
+                o("ovJungle", "Trajet de jungle", "Ton premier tour, camp par camp, si tu joues jungle.", s.ov_jungle),
+            ]);
+            out.pick_title = ss("Stats du bloc Performances");
+            out.pick_note = ss(format!("{} sur {PERF_MAX}", s.ov_perf.len()));
+            out.picks = ms(chosen(&PERF_STATS, &s.ov_perf, "ovperf"));
+            out.goals = ms(vec![opt("ovgoal:lane", "Mon adversaire", s.ov_goal == "lane"), opt("ovgoal:avg", "Ma moyenne", s.ov_goal != "lane")]);
+        }
+        "tab" => {
+            out.note = ss("Rang et stats de chaque joueur à côté du tableau des scores, tant que tu gardes Tab appuyé.");
+            opts.push(o("ovTab", "Infos avec Tab", "Les deux premières stats choisies pour le chargement, et le rang.", s.ov_tab));
+            pick_load(&mut out, "Stats affichées");
+        }
+        "aram" => {
+            out.note = ss("S, A ou B selon le champion que tu joues, d'après OP.GG. S'affiche au début et quand tu es mort, au moment de choisir.");
+            opts.push(o("ovAram", "Augments conseillés", "Une lettre par augment, rangés par couleur : prismatique, or, argent.", s.ov_aram));
+        }
+        _ => {
+            out.note = ss("Les noms s'affichent tout de suite, les stats arrivent ensuite. Exemple avec de faux joueurs.");
+            opts.push(o("ovLoading", "Écran de chargement", "Les 10 joueurs en grand : nom, champion, rang et tes stats choisies.", s.ov_loading));
+            pick_load(&mut out, "Stats affichées");
+        }
+    }
+    out.opts = ms(opts);
+    out.tab = ss(&tab);
+    a.data().set_overlays(out);
+    let d = a.d.clone();
+    let g = a.ui.global::<crate::OvG>();
+    crate::overlay::apply_pos(&g);
+    g.set_mode(ss(if tab == "loading" { "loading" } else { "game" }));
+    g.set_tab(tab == "tab");
+    let names = [("Brume", 266), ("Kestrel", 64), ("Toi", 103), ("Novembre", 222), ("Mirage", 412), ("Sable", 122), ("Corvus", 121), ("Azur", 157), ("Pixel", 51), ("Lierre", 89)];
+    let list: Vec<_> = names.iter().enumerate().map(|(i, (n, c))| demo_player(i, n, *c)).collect();
+    crate::overlay::fill_players(&g, d.as_deref(), &list);
+    let mut frame = crate::overlay::Frame::default();
+    if tab == "game" {
+        let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157] };
+        let cfg = crate::store::Settings { ov_enabled: true, ..s.clone() };
+        frame = crate::overlay::build_frame(&demo_live(), d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
+        if s.ov_jungle {
+            frame.jungle_title = "Jungle, si tu y joues".into();
+            frame.jungle = ["Buff rouge", "Krugs", "Raptors", "Loups", "Buff bleu", "Gromp", "Carapateur"].iter().enumerate().map(|(i, n)| crate::OvStat { label: ss(n), value: ss(if i == 6 { "1:12" } else { "" }), goal: ss(if i == 6 { "C".to_string() } else { (i + 1).to_string() }), tone: 0 }).collect();
+        }
+    }
+    crate::overlay::fill(&g, frame);
+    if tab != "aram" {
+        g.set_augs(ms(vec![]));
+        return;
+    }
+    let (champ, name) = d.as_ref().and_then(|d| if a.builds.champ > 0 { d.champs.get(&a.builds.champ).map(|c| (a.builds.champ, c.name.clone())) } else { None }).unwrap_or((103, "Ahri".into()));
+    g.set_aug_champ(ss(name));
+    spawn(async move {
+        let (list, art) = tokio::join!(crate::ov_extra::augments(champ), crate::ov_extra::aug_art());
+        on_ui(move |a| {
+            if a.ov_tab == "aram" {
+                crate::overlay::set_augs(&a.ui.global::<crate::OvG>(), crate::ov_extra::aug_groups(&list, &art, 4));
+            }
+        });
+    });
 }
 
 pub fn toggle_setting(s: &mut Settings, key: &str) {
@@ -232,9 +321,7 @@ pub fn toggle_setting(s: &mut Settings, key: &str) {
         "ovBench" => &mut s.ov_bench,
         "ovDeaths" => &mut s.ov_deaths,
         "ovItem" => &mut s.ov_item,
-        "ovGold" => &mut s.ov_gold,
         "ovJungle" => &mut s.ov_jungle,
-        "ovStats" => &mut s.ov_stats,
         "ovLoading" => &mut s.ov_loading,
         "ovTab" => &mut s.ov_tab,
         "ovAram" => &mut s.ov_aram,
@@ -531,7 +618,7 @@ pub fn deck_view(k: &Value, t: &TftData) -> TftDeckV {
         },
         name: ss(k["name"]["fr_FR"].as_str().or(k["name"]["en_US"].as_str()).unwrap_or_default()),
         tags: ms(tags),
-        stats: ms(vec![stat(format!("{:.2}", f("avgPlacement")), "Place moyenne", 0), stat(pct1(f("top4Rate")), "Top 4", good(f("top4Rate") >= 0.5)), stat(pct1(f("winRate")), "1re place", 0), stat(pct1(f("pickRate")), "Popularité", 0)]),
+        stats: ms(vec![stat(d2(f("avgPlacement")), "Place moyenne", 0), stat(pct1(f("top4Rate")), "Top 4", good(f("top4Rate") >= 0.5)), stat(pct1(f("winRate")), "1re place", 0), stat(pct1(f("pickRate")), "Popularité", 0)]),
         units: ms(uv.chunks(9).map(|c| ms(c.to_vec())).collect()),
         traits: ms(tv.chunks(4).map(|c| ms(c.to_vec())).collect()),
     }
@@ -606,7 +693,7 @@ fn render_tft_profile(a: &mut App) {
     let s = tft_summary(games);
     let mut quick = vec![];
     if s.games > 0 {
-        quick = vec![stat(format!("{:.2}", s.average), "Place moyenne", good(s.average <= 4.5)), stat(pct0(s.top4), "Top 4", good(s.top4 >= 0.5)), stat(s.wins.to_string(), "1res places", 0), stat(s.games.to_string(), "Parties analysées", 0)];
+        quick = vec![stat(d2(s.average), "Place moyenne", good(s.average <= 4.5)), stat(pct0(s.top4), "Top 4", good(s.top4 >= 0.5)), stat(s.wins.to_string(), "1res places", 0), stat(s.games.to_string(), "Parties analysées", 0)];
     }
     let q = a.tft.rank.as_ref();
     let placed = has_rank(q);
@@ -819,6 +906,18 @@ pub fn action(a: &mut App, key: &str) -> bool {
         crate::ov_extra::reset_pos();
         render_overlays(a);
         crate::overlay::refresh_pos();
+    } else if let Some(k) = key.strip_prefix("ovtab:") {
+        a.ov_tab = k.into();
+        render_overlays(a);
+    } else if let Some((kind, k)) = ["ovload:", "ovperf:", "ovgoal:"].iter().find_map(|p| key.strip_prefix(p).map(|k| (*p, k))) {
+        let mut s = settings();
+        match kind {
+            "ovload:" => crate::ov_extra::pick(&mut s.ov_load_stats, k, crate::ov_extra::LOAD_MAX),
+            "ovperf:" => crate::ov_extra::pick(&mut s.ov_perf, k, crate::overlay::PERF_MAX),
+            _ => s.ov_goal = k.into(),
+        }
+        save_settings(&s);
+        render_overlays(a);
     } else if let Some(k) = key.strip_prefix("ov:") {
         let mut s = settings();
         toggle_setting(&mut s, k);
@@ -1023,7 +1122,7 @@ mod tests {
         let v = deck_view(&k, &t);
         assert_eq!(v.tier_tone, 2);
         assert_eq!(v.name.as_str(), "Deck");
-        assert_eq!(v.stats.row_data(0).unwrap().value.as_str(), "3.50");
+        assert_eq!(v.stats.row_data(0).unwrap().value.as_str(), "3,50");
         assert_eq!(v.traits.row_data(0).unwrap().row_count(), 1);
     }
 

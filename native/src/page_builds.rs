@@ -77,7 +77,7 @@ pub fn open_tier(a: &mut App) {
 fn tier_cell(t: i64) -> Cell {
     let mut c = txt(tier_label(t));
     c.kind = 1;
-    c.tone = t.min(4) as i32;
+    c.tone = t.clamp(1, 4) as i32;
     c
 }
 
@@ -149,7 +149,7 @@ fn render_tier(a: &mut App) {
             star.on = favs.contains(&r.champ);
             star.key = ss(format!("fav:{}", r.champ));
             let delta = if r.rank_prev != 0 { r.rank_prev - r.rank } else { 0 };
-            let mut cells = vec![toned((i + 1).to_string(), 4), role, iconed(name, img_champ(&d, r.champ)), tier_cell(r.tier), toned(pct1(r.win_rate), good(r.win_rate >= 0.5)), txt(pct1(r.pick_rate)), txt(pct1(r.ban_rate)), txt(format!("{:.2}", r.kda)), txt(fr(r.play))];
+            let mut cells = vec![toned((i + 1).to_string(), 4), role, iconed(name, img_champ(&d, r.champ)), tier_cell(r.tier), toned(pct1(r.win_rate), good(r.win_rate >= 0.5)), txt(pct1(r.pick_rate)), txt(pct1(r.ban_rate)), txt(d2(r.kda)), txt(fr(r.play))];
             cells.insert(3, star);
             if moves {
                 cells.push(if delta != 0 {
@@ -292,7 +292,7 @@ fn render_champs(a: &mut App) {
             let mut g = txt((r.g as i64).to_string());
             g.bar = (r.g / maxg) as f32;
             row(
-                vec![toned((i + 1).to_string(), 4), iconed(&r.name, img_champ(&d, r.id)), toned(class, 4), g, toned(pct0(r.w / r.g.max(1.0)), good(r.w / r.g.max(1.0) >= 0.5)), txt(format!("{:.2}", r.k / r.g.max(1.0))), txt(format!("{:.1}", r.cs / r.g.max(1.0))), toned(ago(r.last), 4)],
+                vec![toned((i + 1).to_string(), 4), iconed(&r.name, img_champ(&d, r.id)), toned(class, 4), g, toned(pct0(r.w / r.g.max(1.0)), good(r.w / r.g.max(1.0) >= 0.5)), txt(d2(r.k / r.g.max(1.0))), txt(d1(r.cs / r.g.max(1.0))), toned(ago(r.last), 4)],
                 format!("champion/{}", r.id),
             )
         })
@@ -664,7 +664,7 @@ pub struct PlayerInfo {
     pub name: String,
     pub q: Option<Queue>,
     pub games: Vec<Game>,
-    pub mastered: Option<std::collections::HashSet<i64>>,
+    pub mastered: Option<HashMap<i64, i64>>,
 }
 
 #[derive(Default)]
@@ -768,12 +768,20 @@ fn load_live(a: &App) {
     });
 }
 
+pub async fn player_info(puuid: &str) -> Option<PlayerInfo> {
+    let mastery = format!("/lol-champion-mastery/v1/{puuid}/champion-mastery");
+    let (s, r, h, m) = tokio::join!(summoner(puuid), ranked(puuid), history(puuid, 20), net::get(&mastery));
+    Some(PlayerInfo {
+        name: s.ok()?.game_name,
+        q: r.ok().and_then(|mut m| m.remove("RANKED_SOLO_5x5")),
+        games: h.unwrap_or_default(),
+        mastered: m.ok().and_then(|v| v.as_array().map(|l| l.iter().filter_map(|x| Some((x["championId"].as_i64()?, x["championPoints"].as_i64().unwrap_or(0)))).collect())),
+    })
+}
+
 fn fetch_player(gen: u64, puuid: String) {
     spawn(async move {
-        let mastery = format!("/lol-champion-mastery/v1/{puuid}/champion-mastery");
-        let (s, r, h, m) = tokio::join!(summoner(&puuid), ranked(&puuid), history(&puuid, 20), net::get(&mastery));
-        let Ok(s) = s else { return };
-        let info = PlayerInfo { name: s.game_name, q: r.ok().and_then(|mut m| m.remove("RANKED_SOLO_5x5")), games: h.unwrap_or_default(), mastered: m.ok().and_then(|v| v.as_array().map(|l| l.iter().filter_map(|x| x["championId"].as_i64()).collect())) };
+        let Some(info) = player_info(&puuid).await else { return };
         on_ui(move |a| {
             a.live.info.insert(puuid, info);
             if a.gen == gen {
@@ -797,7 +805,7 @@ pub fn player_tags(info: &PlayerInfo, champ: i64) -> Vec<String> {
         tags.push(if first == Some(true) { format!("{streak} wins") } else { format!("{streak} défaites") });
     }
     if champ != 0 && !g.is_empty() && on_champ == 0 {
-        let first = info.mastered.as_ref().is_some_and(|m| !m.contains(&champ));
+        let first = info.mastered.as_ref().is_some_and(|m| !m.contains_key(&champ));
         tags.push(if first { "1re sur ce champ" } else { "Pas joué récemment" }.to_string());
     }
     tags
@@ -860,7 +868,7 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(usize, usize)>) -> Pla
         sub: ss(format!("{}{}", c.map(|x| x.name.as_str()).unwrap_or("Pas encore choisi"), if s.position.is_empty() { String::new() } else { format!(", {}", pos_fr(&s.position)) })),
         wr: ss(if g.is_empty() { String::new() } else { format!("{} récent", pct0(wr)) }),
         wr_tone: good(wr >= 0.5),
-        champ_line: ss(if on.is_empty() { String::new() } else { format!("{} en {} parties, {:.1} KDA", pct0(cw as f64 / on.len() as f64), on.len(), on.iter().map(|x| kda(&x.me().stats)).sum::<f64>() / on.len() as f64) }),
+        champ_line: ss(if on.is_empty() { String::new() } else { format!("{} en {} parties, {} KDA", pct0(cw as f64 / on.len() as f64), on.len(), d1(on.iter().map(|x| kda(&x.me().stats)).sum::<f64>() / on.len() as f64)) }),
         route: ss(if s.puuid.is_empty() { String::new() } else { format!("profil/{}", s.puuid) }),
         me: s.me,
     }
@@ -1101,7 +1109,7 @@ mod tests {
     fn tags() {
         let mut games: Vec<Game> = (0..12).map(|_| g(7, true)).collect();
         games.push(g(8, false));
-        let mut info = PlayerInfo { games, mastered: Some([7, 8].into()), ..Default::default() };
+        let mut info = PlayerInfo { games, mastered: Some([(7, 1), (8, 1)].into()), ..Default::default() };
         let t = player_tags(&info, 7);
         assert!(t.contains(&"OTP".to_string()));
         assert!(t.contains(&"12 wins".to_string()));

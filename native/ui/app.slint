@@ -1,14 +1,16 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Motion, Act, Api, Chevron, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Card, Reveal, Page, Notice, PageHead, Opt } from "theme.slint";
-import { Data, SearchOpt, ShareData, OvWidget, OvAlert, OvRow, OvPlayer, OvPos, GameCard } from "data.slint";
+import { Data, SearchOpt, ShareData, GameCard } from "data.slint";
 import { OnboardView } from "onboard.slint";
 import { WrapView, WrapShareWindow } from "wrapped.slint";
 export { WrapShareWindow }
-import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePage, MatchPageView, TierListView, ChampionsView, BuildsView, LiveView, OverlaysView, ShareCard, OvWidgetView, OvAlertView, OvSkillView, OvPanel, OvTeams } from "pages_lol.slint";
-import { VProfileView, VMatchView, VLiveView, VAgentsView } from "pages_valo.slint";
+import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePage, MatchPageView, TierListView, ChampionsView, BuildsView, LiveView, ShareCard } from "pages_lol.slint";
+import { VProfileView, VMatchView, VLiveView } from "pages_valo.slint";
+import { VHomeView, VAgentsView, VAgentView, VMapsView, VMapView, VArmsView, VCollView } from "valo_meta.slint";
+import { OvG, OvScene, OverlaysView } from "overlay.slint";
 import { SettingsView, TftDecksView, TftProfileView } from "pages_misc.slint";
 
-export { Api, Act, Motion, Theme, Data }
+export { Api, Act, Motion, Theme, Data, OvG }
 
 component WinBtn {
     in property <string> path;
@@ -218,7 +220,7 @@ component Header {
                 min-width: 60px;
                 spacing: 4px;
                 padding-left: 4px;
-                property <length> tab-w: clamp((Theme.win-w - clamp(Theme.win-w * 0.2, 170px, 270px) - 420px) / max(1, Data.top-tabs.length) - 4px, 70px, 210px);
+                property <length> tab-w: clamp((Theme.win-w - clamp(Theme.win-w * 0.2, 170px, 270px) - 610px) / max(1, Data.top-tabs.length) - 4px, 70px, 210px);
                 for t[i] in Data.top-tabs: VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 0;
@@ -352,6 +354,7 @@ component Header {
                 }
             }
             if !Data.searchable: Rectangle { width: 0px; }
+            Rectangle { width: 8px; }
             sb := VerticalLayout {
                 alignment: center;
                 width: Data.searchable ? clamp(Theme.win-w * 0.2, 170px, 270px) : 0px;
@@ -538,41 +541,31 @@ component GameMenu inherits Rectangle {
             spacing: 10px;
             HorizontalLayout {
                 spacing: 10px;
-                for g in Data.games: Rectangle {
-                    width: 196px;
-                    height: 268px;
-                    border-radius: 12px;
-                    background: Theme.panel2;
-                    clip: true;
-                    transform-scale: cp.down && !Motion.reduced ? 0.98 : 1;
-                    animate transform-scale { duration: Motion.xfast; }
-                    Pic {
-                        url: g.art;
-                        crop-top: true;
-                    }
-                    Rectangle { background: @linear-gradient(180deg, #00000000 42%, #080a12f2 86%); }
-                    cp := Press {
-                        ring-radius: 12px;
-                        clicked => { Act.act("game:" + g.key); }
-                    }
-                    VerticalLayout {
-                        padding: 12px;
-                        spacing: 2px;
-                        alignment: end;
-                        GameMark {
-                            game: g.key;
-                            size: 34px;
-                        }
-                        Rectangle { height: 7px; }
-                        Text { text: g.name; font-family: Theme.num; font-weight: 700; font-size: 19px; color: Theme.on-dark; overflow: elide; }
-                        Text { text: g.sub; font-size: 12.5px; color: #c3c8d6; wrap: word-wrap; }
-                    }
+                for g in Data.games: VerticalLayout {
+                    spacing: 2px;
                     Rectangle {
+                        width: 196px;
+                        height: 258px;
                         border-radius: 12px;
-                        border-width: 2px;
-                        border-color: g.on ? Theme.accent : cp.hover ? Theme.ink.with-alpha(0.251) : transparent;
-                        animate border-color { duration: Motion.fast; }
+                        background: Theme.panel2;
+                        clip: true;
+                        transform-scale: cp.down && !Motion.reduced ? 0.98 : 1;
+                        animate transform-scale { duration: Motion.xfast; }
+                        Pic { url: g.art; }
+                        cp := Press {
+                            ring-radius: 12px;
+                            clicked => { Act.act("game:" + g.key); }
+                        }
+                        Rectangle {
+                            border-radius: 12px;
+                            border-width: 2px;
+                            border-color: g.on ? Theme.accent : cp.hover ? #ffffff99 : transparent;
+                            animate border-color { duration: Motion.fast; }
+                        }
                     }
+                    Rectangle { height: 4px; }
+                    T { text: g.name; font-weight: 600; font-size: 14.5px; }
+                    Small { text: g.sub; width: 196px; }
                 }
             }
             Text {
@@ -1517,6 +1510,12 @@ export component AppWindow inherits Window {
                 if Data.view == "v-match": VMatchView { width: 100%; height: 100%; }
                 if Data.view == "v-partie": VLiveView { width: 100%; height: 100%; }
                 if Data.view == "v-agents": VAgentsView { width: 100%; height: 100%; }
+                if Data.view == "v-accueil": VHomeView { width: 100%; height: 100%; }
+                if Data.view == "v-agent": VAgentView { width: 100%; height: 100%; }
+                if Data.view == "v-cartes": VMapsView { width: 100%; height: 100%; }
+                if Data.view == "v-carte": VMapView { width: 100%; height: 100%; }
+                if Data.view == "v-armes": VArmsView { width: 100%; height: 100%; }
+                if Data.view == "v-collection": VCollView { width: 100%; height: 100%; }
                 if Data.view == "t-profil": TftProfileView { width: 100%; height: 100%; }
                 if Data.view == "t-decks": TftDecksView { width: 100%; height: 100%; }
             }
@@ -1559,7 +1558,7 @@ export component AppWindow inherits Window {
             x: root.sw + 4px;
             y: 52px;
             width: 630px;
-            height: 336px;
+            height: 368px;
             open: root.gmenu;
         }
         SearchResults {
@@ -1701,83 +1700,5 @@ export component OverlayWindow inherits Window {
     background: transparent;
     always-on-top: true;
     default-font-family: "Sora";
-    in property <[OvWidget]> widgets;
-    in property <[OvAlert]> alerts;
-    in property <bool> skill-show;
-    in property <string> skill-key;
-    in property <string> skill-icon;
-    in property <string> skill-level;
-    in property <bool> visible-all;
-    in property <bool> loading-show;
-    in property <bool> tab-held;
-    in property <[OvPlayer]> team-a;
-    in property <[OvPlayer]> team-b;
-    in property <[OvRow]> augments;
-    in property <OvPos> pos-alerts: { x: 0.5, y: 0.075 };
-    in property <OvPos> pos-skill: { x: 0.5, y: 0.78 };
-    in property <OvPos> pos-panel: { x: 0.93, y: 0.3 };
-    in property <OvPos> pos-loading: { x: 0.5, y: 0.82 };
-    in property <OvPos> pos-tab: { x: 0.5, y: 0.06 };
-    in property <OvPos> pos-aram: { x: 0.12, y: 0.3 };
-    if root.visible-all: VerticalLayout {
-        x: clamp(root.width * root.pos-alerts.x - self.width / 2, 0px, root.width - self.width);
-        y: clamp(root.height * root.pos-alerts.y, 0px, root.height - 40px);
-        width: 240px;
-        spacing: 6px;
-        alignment: start;
-        for a[i] in root.alerts: Reveal {
-            index: i;
-            height: 32px;
-            HorizontalLayout {
-                alignment: center;
-                OvAlertView { a: a; }
-            }
-        }
-    }
-    if root.visible-all && root.skill-show: Reveal {
-        x: clamp(root.width * root.pos-skill.x - 120px, 0px, root.width - 240px);
-        y: clamp(root.height * root.pos-skill.y - 16px, 0px, root.height - 32px);
-        width: 240px;
-        height: 32px;
-        HorizontalLayout {
-            alignment: center;
-            OvSkillView {
-                key-name: root.skill-key;
-                icon: root.skill-icon;
-                level: root.skill-level;
-            }
-        }
-    }
-    if root.visible-all && !(root.tab-held && root.team-a.length > 0) && root.widgets.length > 0: Reveal {
-        x: clamp(root.width * root.pos-panel.x - 90px, 0px, root.width - 180px);
-        y: clamp(root.height * root.pos-panel.y, 0px, root.height - self.height);
-        width: 180px;
-        height: panel.preferred-height;
-        panel := OvPanel { widgets: root.widgets; }
-    }
-    if root.visible-all && !(root.tab-held && root.team-a.length > 0) && root.augments.length > 0: Reveal {
-        x: clamp(root.width * root.pos-aram.x - 110px, 0px, root.width - 220px);
-        y: clamp(root.height * root.pos-aram.y, 0px, root.height - self.height);
-        width: 220px;
-        height: aug.preferred-height;
-        aug := OvPanel { widgets: [{ kind: "rows", title: "Augments conseillés", rows: root.augments }]; }
-    }
-    if root.loading-show: OvTeams {
-        x: clamp(root.width * root.pos-loading.x - self.width / 2, 0px, root.width - self.width);
-        y: clamp(root.height * root.pos-loading.y - self.height / 2, 0px, root.height - self.height);
-        width: min(root.width - 40px, 1180px);
-        height: 270px;
-        a: root.team-a;
-        b: root.team-b;
-        title: "Chargement de la partie";
-    }
-    if root.visible-all && root.tab-held && root.team-a.length > 0: OvTeams {
-        x: clamp(root.width * root.pos-tab.x - self.width / 2, 0px, root.width - self.width);
-        y: clamp(root.height * root.pos-tab.y, 0px, root.height - self.height);
-        width: min(root.width - 40px, 1180px);
-        height: 248px;
-        a: root.team-a;
-        b: root.team-b;
-        title: "";
-    }
+    OvScene { width: 100%; height: 100%; }
 }

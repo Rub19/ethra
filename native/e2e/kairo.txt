@@ -74,7 +74,37 @@ wait 3000
 snap 03-tierlist
 click Overlays
 wait 1500
+expect Rang moyen
+expect Novembre
+scrollto Vision/min|900,500
+click Vision/min
+expect 4 sur 4
 snap 04-overlays
+scrollto En jeu|900,600
+click En jeu
+wait 800
+expect contre Yasuo
+scrollto Ma moyenne|900,500
+click Ma moyenne
+scrollto ARAM du chaos|900,600
+expect ta moyenne
+snap 04b-overlays-jeu
+click Tab
+wait 800
+expect Tableau des scores
+snap 04c-overlays-tab
+click ARAM du chaos
+waitfor Prismatique|15000
+snap 04d-overlays-aram
+click Champions
+waitfor Ahri|20000
+wait 1000
+click Ahri
+wait 2500
+click ARAM
+waitfor Augments de l'ARAM du chaos|15000
+wait 2500
+snap 04e-aram-ahri
 click Paramètres
 wait 1500
 snap 05-reglages
@@ -91,11 +121,14 @@ click Rôles
 wait 800
 expect Rôle
 snap 06b-valo-roles
-click Cartes
-click Armes
+click Joué avec
 click Parties
+click Tous les modes
 click Compétition
-click Toutes
+wait 800
+click Compétition
+click Tous les modes
+wait 1500
 click Ascent
 waitfor Manches|20000
 snap 07-valo-match
@@ -104,6 +137,7 @@ snap 07b-valo-groupes
 click Paramètres
 wait 1500
 click Données
+waitfor Exporter mes parties|3000
 scrollto Exporter : Exporter mes parties VALORANT|900,500
 invoke Exporter : Exporter mes parties VALORANT
 wait 800
@@ -115,4 +149,4 @@ expect Accepter la partie automatiquement
 key Alt+Left
 wait 800
 key Alt+Left
-waitfor Session du jour|10000
+waitfor Où tu touches|10000

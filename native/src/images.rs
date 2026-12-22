@@ -106,6 +106,12 @@ async fn fetch(asked: String) -> Option<Decoded> {
     };
     let bytes = if url.starts_with("data:") {
         parse_data_url(&url)?
+    } else if let Some(game) = url.strip_prefix("cover:") {
+        match game {
+            "lol" => include_bytes!("../assets/games/lol.webp").to_vec(),
+            "valo" => include_bytes!("../assets/games/valo.webp").to_vec(),
+            _ => include_bytes!("../assets/games/tft.webp").to_vec(),
+        }
     } else if let Some(game) = url.strip_prefix("local:") {
         crate::net::game_icon(game)?
     } else {

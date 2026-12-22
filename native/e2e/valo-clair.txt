@@ -1,0 +1,42 @@
+# VALORANT en thème clair, puis sélection des agents (à lancer avec -ValoPhase PREGAME)
+wait 3000
+key Ctrl+2
+waitfor TesteurV|20000
+click Paramètres
+wait 1200
+click Apparence
+wait 1200
+click Clair
+wait 500
+click Accueil
+waitfor Score Kairo|20000
+wait 2000
+snap 01-accueil
+click Méta
+waitfor Toutes les cartes|30000
+wait 1200
+snap 02-meta
+scrollto Jett|700,500
+click Jett
+waitfor Ses résultats par carte|20000
+wait 1500
+snap 03-agent
+click Cartes
+waitfor Haven|20000
+wait 1500
+click Haven
+waitfor Compositions les plus|20000
+wait 2500
+snap 04-carte
+click Armes
+waitfor Classic|20000
+wait 1000
+snap 05-armes
+click Collection
+waitfor Catalogue complet|20000
+wait 1500
+snap 06-collection
+click Partie en direct
+waitfor Agents qui gagnent|20000
+wait 2000
+snap 07-direct

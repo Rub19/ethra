@@ -1,0 +1,101 @@
+# VALORANT : accueil, méta, fiches, cartes, armes, collection, onglets d'une partie
+wait 3000
+key Ctrl+2
+waitfor TesteurV|20000
+click Accueil
+waitfor Score Kairo|20000
+expect Platine 1
+expect Dernières parties
+wait 2500
+snap 01-accueil
+scrollto Tes cartes|900,600
+snap 01b-accueil-bas
+click Profil
+waitfor Où tu touches|10000
+wait 1000
+expect Aujourd'hui
+expect Score éco
+expect Meilleure victoire : Diamant 1
+click Tous les actes
+click V26 acte V
+wait 800
+expect Meilleure victoire : Or 2
+absent Aujourd'hui
+click V26 acte V
+click Tous les actes
+wait 800
+snap 02-profil
+snap 02a-profil
+click Joué avec
+waitfor Valo1|5000
+snap 02b-joue-avec
+click Parties
+click Méta
+waitfor Toutes les cartes|30000
+wait 1500
+snap 03-meta
+click Duelliste
+wait 800
+expect Reyna
+absent Sage
+click Tous
+click Compositions
+wait 3000
+expect parties
+snap 03b-compos
+click Classement
+wait 4000
+expect Agents joués
+snap 03c-classement
+click Agents
+wait 800
+click Jett
+waitfor Ses résultats par carte|20000
+expect Tes parties
+wait 1500
+snap 04-agent
+click Cartes
+waitfor Jouées en compétition|20000
+wait 2000
+snap 05-cartes
+click Haven
+waitfor Compositions les plus jouées|20000
+wait 3000
+snap 05b-carte
+click Armes
+waitfor Classic|20000
+wait 1200
+snap 06-armes
+click Fusils
+wait 500
+absent Operator
+click Collection
+waitfor Catalogue complet|20000
+wait 2500
+snap 07-collection
+type Chercher un skin|faucheur
+wait 1200
+expect Faucheur
+snap 07b-collection-recherche
+click Accueil
+waitfor Dernières parties|20000
+wait 800
+scrollto Bind|600,600
+click Bind
+waitfor Manches|20000
+wait 1500
+snap 08-partie
+click Analyse
+expect À travailler
+snap 08b-analyse
+click Duels
+expect Tu l'as éliminé
+snap 08c-duels
+click Carte des duels
+wait 2500
+expect En vert
+snap 08d-carte
+click Tes morts
+click Économie
+expect Achat de ton équipe
+snap 08e-eco

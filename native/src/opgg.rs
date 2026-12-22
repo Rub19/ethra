@@ -25,6 +25,7 @@ pub fn pos_label(k: &str) -> &'static str {
 
 pub fn tier_label(t: i64) -> String {
     match t {
+        0 => "OP".into(),
         1 => "S".into(),
         2 => "A".into(),
         3 => "B".into(),

@@ -104,6 +104,7 @@ fn fetch(d: &std::sync::Arc<DD>, key: String) {
             }
             _ => {
                 let v = call("lol_list_aram_augments", json!({"champion_id": champ, "lang": "fr_FR", "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]})).await.unwrap_or(Value::Null);
+                crate::ov_extra::aug_art().await;
                 with(|c| c.augs.insert(champ, v["data"]["augments"].clone()));
             }
         }
@@ -132,7 +133,7 @@ pub fn clean(t: &str) -> String {
 }
 
 fn ability(icon: String, key: &str, name: &str, meta: String, text: &str) -> Ability {
-    Ability { icon: ss(icon), key: ss(key), name: ss(name), meta: ss(meta), text: ss(clean(text)) }
+    Ability { tier: 0, icon: ss(icon), key: ss(key), name: ss(name), meta: ss(meta), text: ss(clean(text)) }
 }
 
 fn spell_meta(s: &Value, partype: &str) -> String {
@@ -253,13 +254,18 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                 data.cloading = true;
                 return fetch(d, format!("augs:{champ}"));
             };
+            let art = crate::ov_extra::aug_art_now();
+            data.augs = ms(crate::ov_extra::aug_groups(&crate::ov_extra::best_augments(&json!({"data": {"augments": v.clone()}})), &art, 8));
             data.abilities = ms(best_augments(&v)
                 .into_iter()
-                .take(24)
-                .enumerate()
-                .map(|(i, x)| ability(String::new(), &format!("{}", i + 1), x["name"].as_str().unwrap_or_default(), format!("Palier {} · Performance {:.1} · Popularité {:.2}", x["tier"].as_i64().unwrap_or(0), x["performance"].as_f64().unwrap_or(0.0), x["popular"].as_f64().unwrap_or(0.0)), x["desc"].as_str().unwrap_or_default()))
+                .take(30)
+                .map(|x| {
+                    let (letter, tone) = crate::ov_extra::aug_letter(x["tier"].as_i64().unwrap_or(9));
+                    let rarity = art.get(&x["id"].as_i64().unwrap_or(0)).and_then(|r| crate::ov_extra::RARITIES.iter().find(|y| y.0 == r.1)).map(|r| r.1).unwrap_or_default();
+                    Ability { tier: tone, ..ability(art.get(&x["id"].as_i64().unwrap_or(0)).map(|r| r.0.clone()).unwrap_or_default(), letter, x["name"].as_str().unwrap_or_default(), rarity.to_string(), x["desc"].as_str().unwrap_or_default()) }
+                })
                 .collect());
-            data.cnote = ss(if data.abilities.row_count() == 0 { "OP.GG n'a renvoyé aucun augment pour ce champion. Clique de nouveau sur ARAM pour réessayer.".to_string() } else { format!("Les meilleurs augments sur {name}, du palier 3 (le meilleur) au palier 5, sans ceux trop peu joués. Performance et popularité sont des notes OP.GG, pas des pourcentages.") });
+            data.cnote = ss(if data.abilities.row_count() == 0 { "OP.GG n'a renvoyé aucun augment pour ce champion. Clique de nouveau sur ARAM pour réessayer.".to_string() } else { format!("Les meilleurs augments sur {name}, classés S, A ou B d'après OP.GG pour ce champion, sans ceux trop peu joués.") });
         }
         _ => {}
     }

@@ -66,7 +66,7 @@ pub fn icons(list: Vec<String>) -> Cell {
 fn tier_cell(t: i64) -> Cell {
     let mut c = txt(tier_label(t));
     c.kind = 1;
-    c.tone = t.min(4) as i32;
+    c.tone = t.clamp(1, 4) as i32;
     c
 }
 
@@ -193,7 +193,7 @@ pub fn trick_table(d: &DD, champ: i64, list: &[Trick]) -> (Vec<Col>, Vec<TRow>) 
         .iter()
         .map(|t| {
             let rate = t.win as f64 / t.play.max(1) as f64;
-            row(vec![toned(t.rank.to_string(), 4), iconed(format!("{}#{}", t.name, t.tag), img_champ(d, champ)), iconed(format!("{} {} LP", title_tier(&t.tier), t.lp), img_emblem(&t.tier)), txt(t.play.to_string()), toned(pct1(rate), good(rate >= 0.5)), txt(format!("{:.2}", t.kda))], "")
+            row(vec![toned(t.rank.to_string(), 4), iconed(format!("{}#{}", t.name, t.tag), img_champ(d, champ)), iconed(format!("{} {} LP", title_tier(&t.tier), t.lp), img_emblem(&t.tier)), txt(t.play.to_string()), toned(pct1(rate), good(rate >= 0.5)), txt(crate::text::d2(t.kda))], "")
         })
         .collect();
     (cols, rows)
@@ -310,7 +310,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 ("Pire taux de victoire", best(&|r| r.win_rate, true), Box::new(|r| pct1(r.win_rate))),
                 ("Le plus joué", best(&|r| r.pick_rate, false), Box::new(|r| format!("{} des parties", pct1(r.pick_rate)))),
                 ("Le plus banni", best(&|r| r.ban_rate, false), Box::new(|r| format!("{} des parties", pct1(r.ban_rate)))),
-                ("Meilleur KDA", best(&|r| r.kda, false), Box::new(|r| format!("{:.2}", r.kda))),
+                ("Meilleur KDA", best(&|r| r.kda, false), Box::new(|r| crate::text::d2(r.kda))),
                 ("Le plus de parties", best(&|r| r.play as f64, false), Box::new(|r| fr(r.play))),
             ];
             out.cols = vec![col("Record", 240.0), col("Champion", 0.0), col("Rôle", 120.0), col("Valeur", 160.0)];

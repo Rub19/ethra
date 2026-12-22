@@ -372,7 +372,7 @@ pub fn marks(info: Option<&PlayerInfo>, s: &Slot) -> Vec<(String, i32)> {
     }
     if s.champion != 0 && on == 0 {
         match &i.mastered {
-            Some(m) if !m.contains(&s.champion) => out.push(("Première fois sur ce champion".into(), 2)),
+            Some(m) if !m.contains_key(&s.champion) => out.push(("Première fois sur ce champion".into(), 2)),
             _ if g.len() >= 5 => out.push(("Pas joué récemment".into(), 4)),
             _ => {}
         }
@@ -433,7 +433,7 @@ pub fn scout_row(s: &Slot, info: Option<&PlayerInfo>, d: &DD, mine_team: bool, d
         0,
     );
     if !on.is_empty() {
-        champ.sub = ss(format!("{} · {:.1} KDA", pct0(ow as f64 / on.len() as f64), on.iter().map(|x| kda(&x.me().stats)).sum::<f64>() / on.len() as f64));
+        champ.sub = ss(format!("{} · {} KDA", pct0(ow as f64 / on.len() as f64), crate::text::d1(on.iter().map(|x| kda(&x.me().stats)).sum::<f64>() / on.len() as f64)));
     }
     let m = marks(info, s);
     let mut mark = toned(m.first().map(|x| x.0.clone()).unwrap_or_default(), m.first().map(|x| x.1).unwrap_or(0));
@@ -465,7 +465,7 @@ mod tests {
     #[test]
     fn scouting_marks() {
         let g = |c: i64| -> Game { serde_json::from_value(json!({"participants": [{"championId": c, "stats": {"win": true}, "timeline": {"lane": "MIDDLE", "role": "SOLO"}}]})).unwrap() };
-        let info = PlayerInfo { games: (0..10).map(|k| g(if k < 7 { 103 } else { 1 })).collect(), mastered: Some(HashSet::from([103, 1, 22])), ..Default::default() };
+        let info = PlayerInfo { games: (0..10).map(|k| g(if k < 7 { 103 } else { 1 })).collect(), mastered: Some(HashMap::from([(103, 1), (1, 1), (22, 1)])), ..Default::default() };
         let on = |c: i64, pos: &str| marks(Some(&info), &Slot { puuid: "x".into(), champion: c, position: pos.into(), ..Default::default() }).into_iter().map(|x| x.0).collect::<Vec<_>>();
         assert_eq!(on(103, "middle"), ["One-trick"]);
         assert_eq!(on(22, "bottom"), ["Pas joué récemment", "Autofill"]);

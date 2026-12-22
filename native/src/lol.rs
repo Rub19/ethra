@@ -9,6 +9,10 @@ use tokio::sync::OnceCell;
 const CDN: &str = "https://ddragon.leagueoflegends.com/cdn";
 const CD: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/";
 
+pub fn cd_asset(path: &str) -> String {
+    format!("{CD}{}", path.replace("/lol-game-data/assets/", "").to_lowercase())
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Champ {
     pub id: String,
@@ -23,6 +27,7 @@ pub struct Item {
     pub name: String,
     pub total: i64,
     pub into: bool,
+    pub from: Vec<i64>,
     pub tags: Vec<String>,
 }
 
@@ -66,7 +71,7 @@ pub fn parse_dd(v: String, c: &Value, i: &Value, st: &Value, s: &Value, perks: &
     let mut d = DD { v, ..Default::default() };
     for p in perks.as_array().into_iter().flatten() {
         if let (Some(id), Some(path)) = (p["id"].as_i64(), p["iconPath"].as_str()) {
-            d.perk_icons.insert(id, format!("{CD}{}", path.replace("/lol-game-data/assets/", "").to_lowercase()));
+            d.perk_icons.insert(id, cd_asset(path));
         }
     }
     for x in c["data"].as_object().into_iter().flatten().map(|(_, x)| x) {
@@ -88,6 +93,7 @@ pub fn parse_dd(v: String, c: &Value, i: &Value, st: &Value, s: &Value, perks: &
                 name: x["name"].as_str().unwrap_or_default().into(),
                 total: x["gold"]["total"].as_i64().unwrap_or(0),
                 into: x["into"].as_array().is_some_and(|a| !a.is_empty()),
+                from: strs(&x["from"]).iter().map(|k| to_i(k)).collect(),
                 tags: strs(&x["tags"]),
             },
         );

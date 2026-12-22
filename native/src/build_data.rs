@@ -237,9 +237,9 @@ mod tests {
         let mut d = DD::default();
         d.champs.insert(1, Champ { id: "Annie".into(), name: "Annie".into(), ..Default::default() });
         for id in [10, 20, 30] {
-            d.items.insert(id, Item { name: id.to_string(), total: 3000, into: false, tags: vec![] });
+            d.items.insert(id, Item { name: id.to_string(), total: 3000, into: false, from: vec![], tags: vec![] });
         }
-        d.items.insert(99, Item { name: "potion".into(), total: 50, into: false, tags: vec!["Consumable".into()] });
+        d.items.insert(99, Item { name: "potion".into(), total: 50, into: false, from: vec![], tags: vec!["Consumable".into()] });
         d
     }
 

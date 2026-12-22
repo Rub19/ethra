@@ -1,0 +1,555 @@
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, LinkBtn, Seg, Select, SearchBox, Strip, StatBox, PerfRow, Table, Skeleton, Empty, Notice, PageHead, Page } from "theme.slint";
+import { Data, VComp, VMapCard, VSkin } from "data.slint";
+import { ScoreRing, MetricRow, LpChart, AbilityCard } from "pages_lol.slint";
+import { VLine, VMini } from "pages_valo.slint";
+
+component Tips inherits Card {
+    in property <string> title;
+    in property <[string]> lines;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        CardTitle { text: root.title; }
+        for l in root.lines: HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                alignment: start;
+                padding-top: 6px;
+                Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.accent; }
+            }
+            Small { text: l; wrap: word-wrap; overflow: clip; font-size: 13.5px; color: Theme.text; }
+        }
+    }
+}
+
+component CompRow inherits Rectangle {
+    in property <VComp> c;
+    in property <bool> names: true;
+    height: 60px;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 18px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 6px;
+            horizontal-stretch: 0;
+            for u in root.c.icons: VerticalLayout {
+                alignment: center;
+                Pic { url: u; width: 38px; height: 38px; radius: 9px; back: Theme.panel2; }
+            }
+        }
+        Small { text: root.names ? root.c.names : ""; font-size: 13.5px; horizontal-stretch: 1; min-width: 0px; }
+        Small { text: root.c.games; font-size: 13.5px; horizontal-stretch: 0; }
+        Num { text: root.c.win; width: 72px; font-size: 18px; color: Theme.tone(root.c.tone); horizontal-alignment: right; }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line-soft;
+    }
+}
+
+export component VHomeView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        if Data.notice-title != "": VerticalLayout {
+            padding-bottom: 22px;
+            Notice { title: Data.notice-title; text: Data.notice-text; }
+        }
+        if Data.vprofile.error != "": Empty { title: "Accueil VALORANT indisponible"; text: Data.vprofile.error; button: "Réessayer"; key: "retry"; }
+        if Data.vprofile.loading && Data.vprofile.error == "": Skeleton { rows: 7; }
+        if !Data.vprofile.loading && Data.vprofile.error == "": VerticalLayout {
+            spacing: 16px;
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: "Accueil"; font-family: Theme.num; font-size: 26px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Small { text: Data.vprofile.home.count; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Seg { options: Data.vprofile.filters; fsize: 13px; pad: 10px; }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    spacing: 16px;
+                    alignment: start;
+                    horizontal-stretch: 1;
+                    Card {
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 14px;
+                            HorizontalLayout {
+                                spacing: 22px;
+                                Rectangle {
+                                    width: 84px;
+                                    height: 84px;
+                                    if Data.vprofile.rank-icon != "": Pic { url: Data.vprofile.rank-icon; fit: contain; }
+                                    if Data.vprofile.rank-icon == "": Rectangle { width: 64px; height: 64px; border-radius: 32px; background: Theme.panel2; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 4px;
+                                    horizontal-stretch: 0;
+                                    min-width: 170px;
+                                    Small { text: "Compétition"; }
+                                    Text {
+                                        text: Data.vprofile.rank-name != "" ? Data.vprofile.rank-name : "Non classé";
+                                        font-size: 28px;
+                                        font-weight: 800;
+                                        color: Data.vprofile.rank-name != "" ? Theme.legible(Data.vprofile.rank-color) : Theme.text;
+                                    }
+                                    Small { text: Data.vprofile.rank-rr; }
+                                }
+                                if Data.vprofile.has-rr && Theme.win-w > 1560px: VerticalLayout {
+                                    alignment: center;
+                                    width: 260px;
+                                    LpChart { lp: Data.vprofile.rr; }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                if Data.vprofile.me: VerticalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    min-width: 180px;
+                                    horizontal-stretch: 0;
+                                    Small { text: "Aujourd'hui"; }
+                                    if Data.vprofile.session-text != "": T { text: "Aucune partie"; font-weight: 600; }
+                                    if Data.vprofile.session-text == "": HorizontalLayout {
+                                        spacing: 14px;
+                                        for s in Data.vprofile.session: StatBox { s: s; size: 18px; }
+                                    }
+                                    if Data.vprofile.session-text == "": Strip { items: Data.vprofile.session-strip; item-width: 14px; }
+                                }
+                            }
+                            if Data.vprofile.sides.length > 0: Rectangle { height: 1px; background: Theme.line-soft; }
+                            HorizontalLayout {
+                                spacing: 34px;
+                                for s in Data.vprofile.sides: VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    StatBox { s: s; size: 18px; }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                if Data.vprofile.has-rr && Theme.win-w <= 1560px: LpChart { lp: Data.vprofile.rr; width: 260px; }
+                            }
+                        }
+                    }
+                    if Data.vprofile.tips.length > 0: Tips { title: "Ce que tes parties racontent"; lines: Data.vprofile.tips; }
+                    Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                CardTitle { text: "Dernières parties"; }
+                                LinkBtn { label: "Tout voir"; clicked => { Act.act("go:v-profil"); } }
+                            }
+                            if Data.vprofile.ids-loading: Skeleton { rows: 4; }
+                            if !Data.vprofile.ids-loading && Data.vprofile.empty != "": Small { text: Data.vprofile.empty; font-size: 14px; }
+                            for r[i] in Data.vprofile.rows: VerticalLayout {
+                                if i < 6: VLine { r: r; index: i; }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    width: 340px;
+                    spacing: 16px;
+                    alignment: start;
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 10px;
+                            CardTitle { text: "Performance"; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                ScoreRing { score: Data.vprofile.home.score; arc: Data.vprofile.home.score-arc; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 3px;
+                                    Small { text: "Score Kairo"; }
+                                    T { text: Data.vprofile.home.score-title; font-weight: 700; font-size: 16px; }
+                                    Small { text: Data.vprofile.home.score-sub; }
+                                }
+                            }
+                            for mt in Data.vprofile.home.metrics: MetricRow { label: mt.label; value: mt.value; delta: mt.delta; tone: mt.tone; path: mt.path; }
+                            if Data.vprofile.home.metrics.length > 0: Small {
+                                text: "Écart : tes 5 dernières parties comparées aux précédentes. KAST : part des manches où tu as été utile à l'équipe.";
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                overflow: clip;
+                            }
+                        }
+                    }
+                    if Data.vprofile.perfs.length > 0: Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                CardTitle { text: "Tes agents"; }
+                                LinkBtn { label: "Tout voir"; clicked => { Act.act("go:v-agents"); } }
+                            }
+                            for f[i] in Data.vprofile.perfs: VerticalLayout {
+                                if i < 4: PerfRow { f: f; }
+                            }
+                        }
+                    }
+                    if Data.vprofile.maps.length > 0: Card {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                CardTitle { text: "Tes cartes"; }
+                                LinkBtn { label: "Tout voir"; clicked => { Act.act("go:v-cartes"); } }
+                            }
+                            for f in Data.vprofile.maps: PerfRow { f: f; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component VAgentsView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        if Data.notice-title != "": VerticalLayout {
+            padding-bottom: 22px;
+            Notice { title: Data.notice-title; text: Data.notice-text; }
+        }
+        PageHead { title: "Méta"; sub: Data.vagents.sub; }
+        if Data.vagents.error != "": Empty { title: "OP.GG ne répond pas"; text: Data.vagents.error; button: "Réessayer"; key: "retry"; }
+        if Data.vagents.loading && Data.vagents.error == "": Skeleton { rows: 10; row-height: 56px; }
+        if !Data.vagents.loading && Data.vagents.error == "": VerticalLayout {
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Seg { options: Data.vagents.tabs; }
+                if Data.vagents.tab == "agents": Seg { options: Data.vagents.roles; }
+                if Data.vagents.tab == "classement": Seg { options: Data.vagents.regions; }
+            }
+            if Data.vagents.tab != "classement" && Data.vagents.maps.length > 0: HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.vagents.maps; }
+            }
+            Small { text: Data.vagents.note; font-size: 13.5px; wrap: word-wrap; overflow: clip; }
+            if Data.vagents.tab != "agents" && Data.vagents.busy: Skeleton { rows: 8; row-height: 52px; }
+            if Data.vagents.tab != "comps" && Data.vagents.rows.length > 0: Table { cols: Data.vagents.cols; rows: Data.vagents.rows; }
+            if Data.vagents.tab == "comps" && !Data.vagents.busy && Data.vagents.comps.length == 0: Small { text: "Pas encore assez de parties sur cette carte."; font-size: 14px; }
+            if Data.vagents.tab == "comps" && !Data.vagents.busy && Data.vagents.comps.length > 0: Card {
+                VerticalLayout {
+                    for c in Data.vagents.comps: CompRow { c: c; }
+                }
+            }
+        }
+    }
+}
+
+export component VAgentView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        if Data.vagent.error != "": Empty { title: "Agent indisponible"; text: Data.vagent.error; button: "Réessayer"; key: "retry"; }
+        if Data.vagent.loading && Data.vagent.error == "": Skeleton { rows: 6; row-height: 120px; }
+        if !Data.vagent.loading && Data.vagent.error == "": VerticalLayout {
+            spacing: 16px;
+            Rectangle {
+                height: 240px;
+                border-radius: 18px;
+                border-width: 1px;
+                border-color: Theme.line-soft;
+                background: Theme.panel;
+                clip: true;
+                Rectangle { background: @linear-gradient(90deg, transparent 30%, Data.vagent.tint.with-alpha(0.45) 100%); }
+                Pic {
+                    x: parent.width - self.width - 20px;
+                    width: 360px;
+                    url: Data.vagent.back;
+                    fit: ImageFit.contain;
+                    dim: 0.22;
+                }
+                Pic {
+                    x: parent.width - self.width;
+                    y: 6px;
+                    width: 400px;
+                    height: 520px;
+                    url: Data.vagent.portrait;
+                    fit: ImageFit.contain;
+                    crop-top: true;
+                }
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 400px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Text { text: Data.vagent.name; font-family: Theme.num; font-weight: 700; font-size: 36px; color: Theme.text; vertical-alignment: center; }
+                            if Data.vagent.role-icon != "": VerticalLayout {
+                                alignment: center;
+                                Pic { url: Data.vagent.role-icon; width: 20px; height: 20px; fit: ImageFit.contain; tint: Theme.muted; }
+                            }
+                            Small { text: Data.vagent.role; font-size: 15px; vertical-alignment: center; }
+                        }
+                        Text { text: Data.vagent.text; wrap: word-wrap; font-size: 13.5px; color: Theme.muted; }
+                        HorizontalLayout {
+                            padding-top: 6px;
+                            spacing: 28px;
+                            alignment: start;
+                            for s in Data.vagent.quick: StatBox { s: s; }
+                        }
+                    }
+                }
+            }
+            if Data.vagent.mine.length > 0: Card {
+                HorizontalLayout {
+                    padding: 16px;
+                    spacing: 30px;
+                    alignment: start;
+                    T { text: "Tes parties"; font-weight: 700; font-size: 15px; }
+                    for s in Data.vagent.mine: StatBox { s: s; size: 18px; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                for side in 2: VerticalLayout {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    alignment: start;
+                    for x[i] in Data.vagent.abilities: VerticalLayout {
+                        padding-bottom: mod(i, 2) == side ? 12px : 0px;
+                        if mod(i, 2) == side: AbilityCard { a: x; }
+                    }
+                }
+            }
+            if Data.vagent.rows.length > 0: CardTitle { text: "Ses résultats par carte"; }
+            if Data.vagent.rows.length > 0: Table { cols: Data.vagent.cols; rows: Data.vagent.rows; row-height: 50px; }
+        }
+    }
+}
+
+component MapTile inherits Rectangle {
+    in property <VMapCard> m;
+    border-radius: 16px;
+    clip: true;
+    background: Theme.panel2;
+    Pic { url: root.m.pic; dim: 0.95; }
+    Rectangle { background: @linear-gradient(180deg, #0a0c1400 30%, #0a0c14e6 100%); }
+    p := Press { ring-radius: 16px; clicked => { Act.act("go:" + root.m.route); } }
+    VerticalLayout {
+        padding: 16px;
+        alignment: end;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 6px;
+            Num { text: root.m.name; font-size: 24px; font-weight: 700; color: Theme.on-dark; horizontal-stretch: 1; }
+            for u in root.m.icons: VerticalLayout {
+                alignment: center;
+                Pic { url: u; width: 30px; height: 30px; radius: 8px; back: #0a0c1499; }
+            }
+        }
+        HorizontalLayout {
+            Small { text: root.m.sub; color: #c9c5cf; font-size: 13px; horizontal-stretch: 1; }
+            Small { text: root.m.mine; color: Theme.on-dark; font-size: 13px; horizontal-stretch: 0; }
+        }
+    }
+    Rectangle {
+        border-radius: 16px;
+        border-width: 1.5px;
+        border-color: p.hover ? Theme.accent : #ffffff14;
+        animate border-color { duration: Motion.fast; }
+    }
+}
+
+component MapGrid inherits Rectangle {
+    in property <[VMapCard]> items;
+    property <int> cols: max(1, floor((self.width + 14px) / 354px));
+    property <length> cw: (self.width - (cols - 1) * 14px) / cols;
+    height: ceil(root.items.length / cols) * 194px - 14px;
+    for m[i] in root.items: MapTile {
+        x: mod(i, root.cols) * (root.cw + 14px);
+        y: floor(i / root.cols) * 194px;
+        width: root.cw;
+        height: 180px;
+        m: m;
+    }
+}
+
+export component VMapsView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        PageHead { title: "Cartes"; text: "Les agents affichés sont ceux qui gagnent le plus sur la carte. Clique pour voir le plan, les compositions et tes résultats."; }
+        if Data.vmaps.error != "": Empty { title: "Cartes indisponibles"; text: Data.vmaps.error; button: "Réessayer"; key: "retry"; }
+        if Data.vmaps.loading && Data.vmaps.error == "": Skeleton { rows: 4; row-height: 180px; }
+        if !Data.vmaps.loading && Data.vmaps.error == "": VerticalLayout {
+            spacing: 14px;
+            CardTitle { text: "Jouées en compétition en ce moment"; }
+            MapGrid { items: Data.vmaps.maps; }
+            if Data.vmaps.others.length > 0: CardTitle { text: "Sans statistiques récentes"; }
+            if Data.vmaps.others.length > 0: MapGrid { items: Data.vmaps.others; }
+        }
+    }
+}
+
+export component VMapView inherits Rectangle {
+    property <bool> wide: Theme.win-w > 1250px;
+    Page {
+        width: 100%;
+        height: 100%;
+        if Data.vmap.error != "": Empty { title: "Carte indisponible"; text: Data.vmap.error; button: "Réessayer"; key: "retry"; }
+        if Data.vmap.loading && Data.vmap.error == "": Skeleton { rows: 5; row-height: 150px; }
+        if !Data.vmap.loading && Data.vmap.error == "": VerticalLayout {
+            spacing: 16px;
+            Rectangle {
+                height: 170px;
+                border-radius: 18px;
+                clip: true;
+                background: Theme.panel;
+                Pic { url: Data.vmap.splash; }
+                Rectangle { background: @linear-gradient(90deg, Theme.bg 20%, Theme.bg.with-alpha(0.65) 55%, Theme.bg.with-alpha(0) 100%); }
+                VerticalLayout {
+                    padding-left: 28px;
+                    alignment: center;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Text { text: Data.vmap.name; font-family: Theme.num; font-weight: 700; font-size: 36px; color: Theme.text; }
+                        Small { text: Data.vmap.sub; font-size: 15px; vertical-alignment: center; }
+                    }
+                    if Data.vmap.mine.length > 0: HorizontalLayout {
+                        spacing: 28px;
+                        alignment: start;
+                        for s in Data.vmap.mine: StatBox { s: s; }
+                    }
+                    if Data.vmap.mine.length == 0: Small { text: "Tu n'as pas de partie récente sur cette carte."; font-size: 13.5px; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: start;
+                    horizontal-stretch: 0;
+                    VMini { size: root.wide ? 520px : 420px; url: Data.vmap.mini; callouts: Data.vmap.callouts; }
+                }
+                VerticalLayout {
+                    spacing: 12px;
+                    alignment: start;
+                    horizontal-stretch: 1;
+                    CardTitle { text: "Compositions les plus jouées"; }
+                    if Data.vmap.comps-busy: Skeleton { rows: 5; row-height: 60px; }
+                    if !Data.vmap.comps-busy && Data.vmap.comps.length == 0: Small { text: "Pas encore assez de parties sur cette carte."; font-size: 14px; }
+                    if !Data.vmap.comps-busy && Data.vmap.comps.length > 0: Card {
+                        VerticalLayout {
+                            for c in Data.vmap.comps: CompRow { c: c; names: Theme.win-w > 1500px; }
+                        }
+                    }
+                }
+            }
+            if Data.vmap.rows.length > 0: CardTitle { text: "Meilleurs agents sur cette carte"; }
+            if Data.vmap.rows.length > 0: Table { cols: Data.vmap.cols; rows: Data.vmap.rows; }
+            if Data.vmap.off: Small { text: "OP.GG n'a pas de statistiques de compétition récentes sur cette carte."; font-size: 14px; }
+        }
+    }
+}
+
+export component VArmsView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        PageHead { title: "Armes"; text: "Dégâts de près, puis de loin. En dessous : le nombre de balles pour abattre un joueur à 150 points de vie, de près. Pour les fusils à pompe, toute la cartouche est comptée."; }
+        if Data.varms.error != "": Empty { title: "Armes indisponibles"; text: Data.varms.error; button: "Réessayer"; key: "retry"; }
+        if Data.varms.loading && Data.varms.error == "": Skeleton { rows: 10; row-height: 56px; }
+        if !Data.varms.loading && Data.varms.error == "": VerticalLayout {
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.varms.tabs; }
+            }
+            Table { cols: Data.varms.cols; rows: Data.varms.rows; }
+        }
+    }
+}
+
+component SkinTile inherits Rectangle {
+    in property <VSkin> k;
+    border-radius: 14px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    Rectangle {
+        border-radius: 14px;
+        background: @linear-gradient(200deg, root.k.color.with-alpha(0.20) 0%, transparent 60%);
+    }
+    Pic {
+        x: 16px;
+        y: 16px;
+        width: parent.width - 32px;
+        height: 78px;
+        url: root.k.pic;
+        fit: ImageFit.contain;
+        dim: root.k.owned ? 1 : 0.4;
+    }
+    VerticalLayout {
+        x: 14px;
+        y: 104px;
+        width: parent.width - 28px;
+        height: 38px;
+        spacing: 2px;
+        T { text: root.k.name; font-size: 13.5px; font-weight: 600; }
+        HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle { width: 7px; height: 7px; border-radius: 4px; background: root.k.color; }
+            }
+            Small { text: root.k.sub; horizontal-stretch: 1; }
+        }
+    }
+}
+
+component SkinGrid inherits Rectangle {
+    in property <[VSkin]> items;
+    property <int> cols: max(1, floor((self.width + 12px) / 232px));
+    property <length> cw: (self.width - (cols - 1) * 12px) / cols;
+    height: ceil(root.items.length / cols) * 166px;
+    for k[i] in root.items: Rectangle {
+        x: mod(i, root.cols) * (root.cw + 12px);
+        y: floor(i / root.cols) * 166px;
+        width: root.cw;
+        height: 154px;
+        property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
+        if near: SkinTile { k: k; }
+    }
+}
+
+export component VCollView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        PageHead { title: "Collection"; sub: Data.vcoll.head; }
+        if Data.vcoll.error != "": Empty { title: "Collection indisponible"; text: Data.vcoll.error; button: "Réessayer"; key: "retry"; }
+        if Data.vcoll.loading && Data.vcoll.error == "": Skeleton { rows: 5; row-height: 150px; }
+        if !Data.vcoll.loading && Data.vcoll.error == "": VerticalLayout {
+            spacing: 14px;
+            if Data.vcoll.note != "": Notice { title: "Catalogue complet"; text: Data.vcoll.note; }
+            HorizontalLayout {
+                spacing: 10px;
+                if Data.vcoll.own.length > 0: Seg { options: Data.vcoll.own; }
+                Select { options: Data.vcoll.weapons; label: Data.vcoll.weapon-label; width: 190px; }
+                Select { options: Data.vcoll.tiers; label: Data.vcoll.tier-label; width: 190px; }
+                SearchBox { placeholder: "Chercher un skin"; key: "vskin-q:"; value <=> Data.vcoll-q; }
+            }
+            if Data.vcoll.empty: Small { text: "Aucun skin ne correspond."; font-size: 14px; }
+            SkinGrid { items: Data.vcoll.skins; }
+            if Data.vcoll.more != "": HorizontalLayout {
+                alignment: center;
+                Ghost { label: Data.vcoll.more; clicked => { Act.act("vskin-more"); } }
+            }
+        }
+    }
+}

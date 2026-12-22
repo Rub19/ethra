@@ -100,10 +100,10 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 ## Overlays en jeu
 
 - [~] Sélection des champions : runes et build, conseil de draft.
-- [x] Écran de chargement : rang, victoires récentes et expérience sur le champion pour les 10 joueurs.
-- [~] En jeu : Objectifs (timers, dragons), Performances (CSM, CS, GPM, KP, KDA, niveau comparés à une cible, tendance ou flèche), Ordre d'achat, Prochaine compétence (couleur), Timers de la minicarte, Scouting sur Alt+X.
-- [~] Tab : rang et forme des 10 joueurs tant que Tab est appuyé. Reste : or du tableau des scores.
-- [~] ARAM du chaos : les 6 augments les mieux classés d'OP.GG pour ton champion. Mode de jeu détecté : carte 12 et mode autre que ARAM, à confirmer dans une vraie partie. Reste : optimisations.
+- [x] Écran de chargement : 10 grandes cartes, noms dès le début (ceux que le client laisse vides sont retrouvés, « Nom masqué » sinon), rang, et jusqu'à 4 stats au choix parmi 8.
+- [~] En jeu : objectifs en haut au centre, stats de performance au choix (6 au plus) comparées au joueur d'en face, à ta moyenne ou à une cible, prochain achat, marque sur le sort à monter. Placement calé sur la taille de l'interface du jeu, mesurée sur un seul réglage. Reste : timers de la minicarte, Scouting sur Alt+X.
+- [~] Tab : cartes des 10 joueurs alignées sur les lignes du tableau des scores. Reste : or du tableau des scores.
+- [~] ARAM du chaos : augments du champion joué rangés par rareté, avec leur lettre S, A ou B (paliers d'OP.GG), affichés au début et à la mort dès le niveau 7. Même liste dans l'onglet ARAM de la fiche champion. Mode de jeu à confirmer dans une vraie partie. La lettre n'est pas posée sur les cartes du jeu : il faudrait lire l'écran.
 - [~] Éditeur : aperçu de l'écran, blocs à glisser, position enregistrée, « Remettre par défaut ». Reste : aimantation, échelle, opacité, quand chaque bloc s'affiche.
 
 ## Wrapped

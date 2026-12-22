@@ -362,6 +362,7 @@ component SegItem {
                 y: (parent.height - 16px) / 2;
                 fit: contain;
                 dim: root.o.on ? 1 : 0.75;
+                tint: Theme.game != "valo" ? transparent : root.o.on ? Theme.bg : Theme.text;
             }
             Text {
                 text: root.o.label;
@@ -906,6 +907,19 @@ component CellView inherits Rectangle {
                 font-size: 15px;
                 color: Theme.tone(root.c.tone);
                 vertical-alignment: center;
+            }
+        }
+        if root.c.kind == 7: HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                Pic { url: root.c.icon; width: 110px; height: 34px; fit: ImageFit.contain; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                T { text: root.c.text; font-weight: 600; font-size: 14.5px; }
+                Small { text: root.c.sub; }
             }
         }
         if root.c.kind == 5: VerticalLayout {

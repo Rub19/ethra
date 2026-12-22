@@ -1,4 +1,4 @@
-import json, sys, time, base64
+import json, sys, time, base64, random
 out, phase, vphase = sys.argv[1], sys.argv[2], sys.argv[3]
 variant = sys.argv[4] if len(sys.argv) > 4 else ""
 now = int(time.time() * 1000)
@@ -45,27 +45,54 @@ J, O = "add6443a-41bd-e414-f6ad-e58d267f4e95", "eb93336a-449b-9c1b-0a54-a891f792
 priv = base64.b64encode(json.dumps({"matchPresenceData": {"sessionLoopState": vphase}, "partyPresenceData": {"partyId": "party1"}}).encode()).decode()
 d["valo:session:"] = {"puuid": "vme", "region": "eu", "shard": "eu"}
 d["valo:local:/chat/v4/presences"] = {"presences": [{"puuid": "vme", "product": "valorant", "private": priv}, {"puuid": "v1", "product": "valorant", "private": priv}]}
+AG = [J, "569fdd95-4d10-43ab-ca70-79becc718b46", "5f8d3a7f-467b-97f3-062c-13acf203c006", "8e253930-4c05-31dd-1b6c-968525494517", "320b2a48-4d9b-a075-30f1-1f93a9b638fa", O, "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc", "707eab51-4836-f488-046a-cda6bf494859", "f94c3b30-42be-e959-889c-5aa313dba261", "1e58de9c-4950-5125-93e9-a0aee9f98746"]
+MAPS = [("Ascent/Ascent", 5200, -4600), ("Duality/Duality", 5500, 2000), ("Triad/Triad", 4200, -6500), ("Jam/Jam", 7000, 3500), ("Ascent/Ascent", 5200, -4600), ("Juliett/Juliett", 0, 0)]
+GUNS = ["9c82e19d-4575-0200-1a81-3eacf00cf872", "ee8e8d15-496b-07ac-e5f6-8fae5d4c7b1a", "e336c6b8-418d-9340-d77f-7a9e4cfe0702"]
+ACTS = ["d816f426-48ea-f052-117f-9697a155b319", "8102cd81-43a0-d0d7-bd59-47b8fe9bed1b"]
 def vmatch(i):
-    pl = []
-    for k in range(10):
-        sub = "vme" if k == 0 else f"v{k}"
-        pl.append({"subject": sub, "partyId": "groupe-essai" if k in (0, 1) else f"seul-{k}", "gameName": "" if k else "TesteurV", "tagLine": "" if k else "EUW", "teamId": "Blue" if k < 5 else "Red", "characterId": J if k % 2 == 0 else O, "competitiveTier": 15, "stats": {"score": 4000 + 200 * k, "roundsPlayed": 20, "kills": 18 - k, "deaths": 10 + k, "assists": 4}})
-    rounds = [{"roundNum": r, "winningTeam": "Blue" if r % 3 else "Red", "roundResult": "Eliminated", "bombPlanter": "vme" if r == 2 else None, "plantSite": "A" if r == 2 else None, "plantRoundTime": 40000 if r == 2 else None,
-               "playerStats": [{"subject": "vme", "kills": [{"killer": "vme", "victim": "v5", "roundTime": 15000, "finishingDamage": {"damageType": "Weapon", "damageItem": "9C82E19D-4575-0200-1A81-3EACF00CF872"}}, {"killer": "vme", "victim": "v6", "roundTime": 16000, "finishingDamage": {"damageType": "Ability", "damageItem": "x"}}, {"killer": "vme", "victim": "v7", "roundTime": 17000, "finishingDamage": {"damageType": "Melee", "damageItem": ""}}], "damage": [{"damage": 300, "headshots": 3, "bodyshots": 6, "legshots": 1}], "economy": {"loadoutValue": 3900}}, {"subject": "v1", "kills": [], "damage": [], "economy": {"loadoutValue": 3900}}]} for r in range(20)]
-    return {"matchInfo": {"matchId": f"m{i}", "mapId": "/Game/Maps/Ascent/Ascent", "gameLengthMillis": 2100000, "gameStartMillis": now - i * 3600_000 * 6, "queueID": "competitive"}, "players": pl, "teams": [{"teamId": "Blue", "won": True, "roundsWon": 13, "roundsPlayed": 20}, {"teamId": "Red", "won": False, "roundsWon": 7, "roundsPlayed": 20}], "roundResults": rounds}
+    rnd = random.Random(i)
+    path, cx, cy = MAPS[i % 6]
+    won = i % 6 != 5 and i % 4 != 3
+    blue, total = (13, 13 + 5 + i % 6) if won else (5 + i % 6, 13 + 5 + i % 6)
+    wins = ["Blue"] * blue + ["Red"] * (total - blue)
+    last = wins.pop(0 if won else -1); rnd.shuffle(wins); wins.append(last)
+    subs = ["vme"] + [f"v{k}" for k in range(1, 10)]
+    agents = [AG[(k + (i // 3 if k == 0 else 0)) % 10] for k in range(10)]
+    tally = {x: [0, 0, 0] for x in subs}
+    rounds = []
+    for r, w in enumerate(wins):
+        dead, stats, t = set(), {x: {"subject": x, "kills": [], "damage": [], "economy": {"spent": rnd.choice([800, 1900, 3900]), "loadoutValue": 800 if r in (0, 12) else rnd.choice([1500, 2900, 4100, 4500])}} for x in subs}, 12000
+        lose, win = (subs[5:], subs[:5]) if w == "Blue" else (subs[:5], subs[5:])
+        order = [(rnd.choice(win), v) for v in lose] + [(rnd.choice(lose), v) for v in rnd.sample(win, rnd.randint(0, 4))]
+        rnd.shuffle(order)
+        for k, v in order:
+            if k in dead or v in dead: continue
+            dead.add(v); t += rnd.randint(1500, 9000)
+            mates = [x for x in (subs[:5] if k in subs[:5] else subs[5:]) if x != k and x not in dead]
+            helpers = [rnd.choice(mates)] if mates and rnd.random() < 0.35 else []
+            tally[k][0] += 1; tally[v][1] += 1
+            for x in helpers: tally[x][2] += 1
+            kind = rnd.random()
+            stats[k]["kills"].append({"killer": k, "victim": v, "roundTime": t, "assistants": helpers, "victimLocation": {"x": cx + rnd.randint(-2600, 2600), "y": cy + rnd.randint(-2600, 2600)}, "finishingDamage": {"damageType": "Ability", "damageItem": "x"} if kind < 0.08 else {"damageType": "Melee", "damageItem": ""} if kind < 0.1 else {"damageType": "Weapon", "damageItem": rnd.choice(GUNS).upper()}})
+            stats[k]["damage"].append({"damage": rnd.randint(110, 190), "headshots": rnd.randint(0, 2), "bodyshots": rnd.randint(1, 4), "legshots": rnd.randint(0, 1)})
+        res = rnd.choice(["Eliminated", "Eliminated", "Bomb detonated" if (w == "Blue") == (r >= 12) else "Bomb defused", "Round timer expired" if (w == "Blue") != (r >= 12) else "Eliminated"])
+        plant = r % 3 == 2 or res.startswith("Bomb")
+        rounds.append({"roundNum": r, "winningTeam": w, "roundResult": res, "bombPlanter": rnd.choice(subs[5:] if r < 12 else subs[:5]) if plant else None, "plantSite": "A" if plant else None, "plantRoundTime": 40000 if plant else None, "playerStats": list(stats.values())})
+    pl = [{"subject": x, "partyId": "groupe-essai" if k in (0, 1) else f"seul-{k}", "gameName": "" if k else "TesteurV", "tagLine": "" if k else "EUW", "teamId": "Blue" if k < 5 else "Red", "characterId": agents[k], "competitiveTier": 13 + k % 4 if k else 15, "stats": {"score": tally[x][0] * 230 + tally[x][2] * 40 + 400, "roundsPlayed": len(wins), "kills": tally[x][0], "deaths": tally[x][1], "assists": tally[x][2]}} for k, x in enumerate(subs)]
+    return {"matchInfo": {"matchId": f"m{i}", "mapId": "/Game/Maps/" + path, "gameLengthMillis": 2100000, "gameStartMillis": now - i * 3600_000 * 6, "seasonId": ACTS[0] if i < 14 else ACTS[1], "queueID": "competitive"}, "players": pl, "teams": [{"teamId": "Blue", "won": won, "roundsWon": blue, "roundsPlayed": total}, {"teamId": "Red", "won": not won, "roundsWon": total - blue, "roundsPlayed": total}], "roundResults": rounds}
 hist = [{"MatchID": f"m{i}"} for i in range(20)]
 for pu in ["vme"] + [f"v{k}" for k in range(1, 10)]:
     d[f"valo:pd:/match-history/v1/history/{pu}?startIndex=0&endIndex=20"] = {"History": hist}
     for queue in ("competitive", "unrated", "swiftplay", "deathmatch", "premier"):
         d[f"valo:pd:/match-history/v1/history/{pu}?startIndex=0&endIndex=20&queue={queue}"] = {"History": hist if queue == "competitive" else []}
-    d[f"valo:pd:/mmr/v1/players/{pu}"] = {"QueueSkills": {"competitive": {"SeasonalInfoBySeasonID": {"act": {"CompetitiveTier": 15, "RankedRating": 44, "NumberOfWinsWithPlacements": 12, "NumberOfGames": 20, "WinsByTier": {"15": 3, "18": 1}}}}}}
-    d[f"valo:pd:/mmr/v1/players/{pu}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive"] = {"Matches": [{"MatchID": f"m{i}", "RankedRatingEarned": 18 if i % 2 else -9, "TierBeforeUpdate": 15, "TierAfterUpdate": 15, "IsPlacementMatch": False} for i in range(20)]}
+    d[f"valo:pd:/mmr/v1/players/{pu}"] = {"QueueSkills": {"competitive": {"SeasonalInfoBySeasonID": {ACTS[0]: {"CompetitiveTier": 15, "RankedRating": 44, "NumberOfWinsWithPlacements": 12, "NumberOfGames": 20, "WinsByTier": {"15": 3, "14": 2, "18": 1}}, ACTS[1]: {"CompetitiveTier": 13, "RankedRating": 71, "NumberOfWinsWithPlacements": 31, "NumberOfGames": 58, "WinsByTier": {"13": 20, "12": 11}}}}}}
+    d[f"valo:pd:/mmr/v1/players/{pu}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive"] = {"Matches": [{"MatchID": f"m{i}", "RankedRatingEarned": 18 if i % 6 != 5 and i % 4 != 3 else -14, "TierBeforeUpdate": 15, "TierAfterUpdate": 15, "IsPlacementMatch": False, "RankedRatingAfterUpdate": max(0, 44 - 7 * (i % 7)), "MatchStartTime": now - i * 3600_000 * 6} for i in range(20)]}
 for i in range(20):
     d[f"valo:pd:/match-details/v1/matches/m{i}"] = vmatch(i)
-d["valo:shared:/content-service/v3/content"] = {"Seasons": [{"ID": "act", "Type": "act", "IsActive": True}]}
+d["valo:shared:/content-service/v3/content"] = {"Seasons": [{"ID": ACTS[0], "Type": "act", "IsActive": True}]}
 d["valo:pd:/name-service/v2/players"] = [{"Subject": "vme", "GameName": "TesteurV", "TagLine": "EUW"}] + [{"Subject": f"v{k}", "GameName": f"Valo{k}", "TagLine": "000"} for k in range(1, 10)]
 d["valo:glz:/pregame/v1/players/vme"] = {"MatchID": "live"}
-d["valo:glz:/pregame/v1/matches/live"] = {"AllyTeam": {"TeamID": "Blue", "Players": [{"Subject": "vme" if k == 0 else f"v{k}", "CharacterID": J, "CharacterSelectionState": "locked" if k < 3 else "selected", "PlayerIdentity": {"AccountLevel": 80, "Incognito": k == 4}} for k in range(5)]}, "MapID": "/Game/Maps/Ascent/Ascent", "QueueID": "competitive"}
+d["valo:glz:/pregame/v1/matches/live"] = {"AllyTeam": {"TeamID": "Blue", "Players": [{"Subject": "vme" if k == 0 else f"v{k}", "CharacterID": J, "CharacterSelectionState": "locked" if k < 3 else "selected", "PlayerIdentity": {"AccountLevel": 80, "Incognito": k == 4}} for k in range(5)]}, "MapID": "/Game/Maps/Triad/Triad", "QueueID": "competitive"}
 d["valo:glz:/parties/v1/players/vme"] = {"CurrentPartyID": "party1"}
 d["valo:glz:/parties/v1/parties/party1"] = {"Members": [{"Subject": "vme"}, {"Subject": "v1"}]}
 json.dump(d, open(out, "w"))

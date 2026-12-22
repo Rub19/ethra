@@ -39,22 +39,23 @@ pub fn readonly() -> bool {
     std::env::var("KAIRO_READONLY").is_ok()
 }
 
-pub fn process_running(name: &str) -> bool {
+fn find_process(hit: impl Fn(&str, u32) -> bool) -> Option<String> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
     unsafe {
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if snap == INVALID_HANDLE_VALUE {
-            return false;
+            return None;
         }
         let mut e: PROCESSENTRY32W = std::mem::zeroed();
         e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
-        let mut found = false;
+        let mut found = None;
         let mut ok = Process32FirstW(snap, &mut e);
         while ok != 0 {
             let len = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len());
-            if String::from_utf16_lossy(&e.szExeFile[..len]).eq_ignore_ascii_case(name) {
-                found = true;
+            let name = String::from_utf16_lossy(&e.szExeFile[..len]);
+            if hit(&name, e.th32ProcessID) {
+                found = Some(name);
                 break;
             }
             ok = Process32NextW(snap, &mut e);
@@ -62,6 +63,14 @@ pub fn process_running(name: &str) -> bool {
         CloseHandle(snap);
         found
     }
+}
+
+pub fn process_running(name: &str) -> bool {
+    find_process(|n, _| n.eq_ignore_ascii_case(name)).is_some()
+}
+
+pub fn process_name(pid: u32) -> Option<String> {
+    find_process(|_, p| p == pid)
 }
 
 fn find_lcu() -> Option<Lcu> {

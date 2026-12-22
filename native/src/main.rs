@@ -37,12 +37,13 @@ mod tft_api;
 mod tray;
 mod update;
 mod valo_api;
+mod valo_meta;
 
 slint::include_modules!();
 
 use lol::{Summoner, DD};
 use slint::winit_030::{winit, WinitWindowAccessor};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -71,6 +72,18 @@ pub fn on_ui(f: impl FnOnce(&mut App) + Send + 'static) {
 
 pub fn ms<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
+}
+
+pub fn refill<T: Clone + PartialEq + 'static>(old: ModelRc<T>, v: Vec<T>) -> ModelRc<T> {
+    if old.row_count() != v.len() {
+        return ms(v);
+    }
+    for (i, x) in v.into_iter().enumerate() {
+        if old.row_data(i).as_ref() != Some(&x) {
+            old.set_row_data(i, x);
+        }
+    }
+    old
 }
 
 pub fn ss(s: impl AsRef<str>) -> SharedString {
@@ -104,12 +117,14 @@ pub const CROWN: &str = "M2.5 12.5h11M3 11 2 4.5l3.5 3L8 3l2.5 4.5L14 4.5 13 11z
 pub const CLIP: &str = "M2 4.5h8.5v7H2zM10.5 7l3.5-2v6l-3.5-2";
 pub const LAYERS: &str = "M8 2 14 5.5 8 9 2 5.5zM2 9.5l6 3.5 6-3.5";
 pub const DECKS: &str = "M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5H9z";
+pub const MAP: &str = "M2 4l4-1.5 4 1.5 4-1.5v9.5l-4 1.5-4-1.5-4 1.5zM6 2.5V12M10 4v9.5";
+pub const AIM: &str = "M8 2.8a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 1 0 0-10.4M8 1v3.2M8 11.8V15M1 8h3.2M11.8 8H15";
 pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
 
 pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] {
     match game {
         "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS)],
-        "valo" => &[("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-agents", "Méta", META)],
+        "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM)],
         _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
     }
 }
@@ -126,6 +141,7 @@ pub const SETTINGS_NAV: &[(&str, &str, &str)] = &[
 ];
 
 pub struct App {
+    pub ov_tab: String,
     pub ui: AppWindow,
     pub stack: Vec<String>,
     pub at: usize,
@@ -215,7 +231,7 @@ impl App {
         page_misc::render_games(self);
         let saved = store::get(&format!("rw-route-{g}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty());
         let home = match g {
-            "valo" => "v-profil",
+            "valo" => "v-accueil",
             "tft" => "t-profil",
             _ => "accueil",
         };
@@ -230,8 +246,8 @@ impl App {
     pub fn refresh_view(&mut self) {
         let page = self.page();
         let route = self.route();
-        let needs_client = self.phase.is_none() && !["reglages", "overlays", "champions", "champion", "tierlist", "matchups", "favoris", "clips", "collection", "v-profil", "v-match", "v-partie", "v-agents", "t-decks", "t-profil"].contains(&page.as_str());
-        let needs_valo = self.vself.is_none() && ["v-profil", "v-match", "v-partie"].contains(&page.as_str());
+        let needs_client = self.phase.is_none() && !page.starts_with("v-") && !["reglages", "overlays", "champions", "champion", "tierlist", "matchups", "favoris", "clips", "collection", "t-decks", "t-profil"].contains(&page.as_str());
+        let needs_valo = self.vself.is_none() && ["v-accueil", "v-profil", "v-match", "v-partie"].contains(&page.as_str());
         let mut notice = ("", "");
         let view = if page == "t-profil" && self.phase.is_none() {
             notice = ("Le client League of Legends est fermé", "Lance-le pour voir ton rang et tes parties TFT. En attendant, voici les decks méta.");
@@ -294,7 +310,13 @@ impl App {
             "v-profil" => page_valo::open_profile(self, arg(1)),
             "v-match" => page_valo::open_match(self, arg(1).unwrap_or_default(), arg(2).unwrap_or_default()),
             "v-partie" => page_valo::open_live(self),
-            "v-agents" => page_valo::open_agents(self),
+            "v-accueil" => page_valo::open_profile(self, None),
+            "v-agents" => valo_meta::open_agents(self),
+            "v-agent" => valo_meta::open_agent(self, arg(1).unwrap_or_default()),
+            "v-cartes" => valo_meta::open_maps(self),
+            "v-carte" => valo_meta::open_map(self, arg(1).unwrap_or_default()),
+            "v-armes" => valo_meta::open_arms(self),
+            "v-collection" => valo_meta::open_coll(self),
             _ => {}
         }
     }
@@ -311,6 +333,10 @@ impl App {
         let foreign = (page == "profil" && route.contains('/') && !self.self_.as_ref().is_some_and(|s| route.ends_with(&s.puuid))) || (page == "v-profil" && route.contains('/') && !self.vself.as_ref().is_some_and(|s| route.ends_with(s)));
         let active = if page == "champion" {
             "champions".to_string()
+        } else if page == "v-agent" {
+            "v-agents".to_string()
+        } else if page == "v-carte" {
+            "v-cartes".to_string()
         } else if foreign {
             String::new()
         } else {
@@ -333,7 +359,7 @@ impl App {
                 o
             })
             .collect();
-        self.data().set_tabs(ms(list));
+        self.data().set_tabs(refill(self.data().get_tabs(), list));
         let sub = if page_is(&route, "reglages") { route.split('/').nth(1).unwrap_or("general").to_string() } else { String::new() };
         let subs = SETTINGS_NAV
             .iter()
@@ -343,7 +369,7 @@ impl App {
                 o
             })
             .collect();
-        self.data().set_settings_nav(ms(subs));
+        self.data().set_settings_nav(refill(self.data().get_settings_nav(), subs));
         tabs::render(self);
     }
 
@@ -362,7 +388,7 @@ impl App {
         d.set_searchable(!tft);
         d.set_xmas(welcome::xmas_on());
         d.set_wrap_year(ss(wrapped::wrap_year().map(|y| y.to_string()).unwrap_or_default()));
-        d.set_search_hint(ss(if valo { "Joueur croisé" } else { "Rechercher" }));
+        d.set_search_hint(ss("Rechercher"));
         let connected = if valo { self.vopen } else { self.phase.is_some() };
         d.set_client_on(connected);
         d.set_client_text(ss(if valo {
@@ -571,7 +597,7 @@ fn dispatch(a: &mut App, key: &str) {
                 });
                 return;
             }
-            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || update::action(a, key);
+            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || update::action(a, key);
         }
     }
 }
@@ -603,6 +629,23 @@ async fn with_self_missing() -> bool {
         let _ = tx.send(a.self_.is_none());
     });
     rx.await.unwrap_or(false)
+}
+
+fn stay_open() {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsIconic, ShowWindowAsync, SW_SHOWNOACTIVATE};
+    unsafe extern "system" fn each(h: HWND, _: LPARAM) -> i32 {
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, &mut pid);
+        if pid == std::process::id() && IsIconic(h) != 0 {
+            ShowWindowAsync(h, SW_SHOWNOACTIVATE);
+        }
+        1
+    }
+    std::thread::spawn(|| loop {
+        unsafe { EnumWindows(Some(each), 0) };
+        std::thread::sleep(Duration::from_millis(200));
+    });
 }
 
 pub fn offscreen() -> bool {
@@ -643,13 +686,14 @@ fn main() {
     ui.global::<Theme>().set_game(ss(&game));
     ui.global::<Data>().set_game(ss(&game));
     let home = match game.as_str() {
-        "valo" => "v-profil",
+        "valo" => "v-accueil",
         "tft" => "t-profil",
         _ => "accueil",
     };
     let first = store::get(&format!("rw-route-{game}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty()).unwrap_or_else(|| home.to_string());
     let script = std::env::var("KAIRO_SCRIPT").map(|s| s.split(';').map(String::from).collect()).unwrap_or_default();
     let app = App {
+        ov_tab: String::new(),
         ui: ui.clone_strong(),
         stack: vec![first],
         at: 0,
@@ -702,7 +746,7 @@ fn main() {
     poll_lcu();
     page_valo::poll();
     overlay::start();
-    ov_extra::watch_tab();
+    ov_extra::watch_keys();
     if !offscreen() {
         hotkey::start();
     }
@@ -722,6 +766,9 @@ fn main() {
         let Some(ui) = hooked.upgrade() else { return };
         ui.window().on_winit_window_event(|_w, e| {
             use winit::event::{ElementState, MouseButton, WindowEvent};
+            if offscreen() && matches!(e, WindowEvent::Resized(s) if s.height < 200) {
+                return slint::winit_030::EventResult::PreventDefault;
+            }
             match e {
                 WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                     with_app(|a| a.ui.global::<Motion>().set_keyboard(false));
@@ -763,6 +810,7 @@ fn main() {
     page_misc::start_script();
     if offscreen() {
         ui.window().set_position(slint::PhysicalPosition::new(-20000, -20000));
+        stay_open();
     }
     ui.show().unwrap();
     #[cfg(feature = "e2e")]

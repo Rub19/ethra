@@ -1,5 +1,5 @@
 use crate::lol::img_champ;
-use crate::{ms, nav, ss, store, App, Theme, TopTab, GEAR, PROFIL, VERSUS};
+use crate::{nav, ss, store, App, Theme, TopTab, GEAR, PROFIL, VERSUS};
 use slint::ComponentHandle;
 
 pub const MAX: usize = 8;
@@ -22,7 +22,7 @@ fn save(a: &mut App) {
 }
 
 pub fn openable(route: &str) -> bool {
-    ["champion/", "profil/", "v-profil/"].iter().any(|p| route.strip_prefix(p).is_some_and(|x| !x.is_empty()))
+    ["champion/", "profil/", "v-profil/", "v-agent/", "v-carte/", "v-match/"].iter().any(|p| route.strip_prefix(p).is_some_and(|x| !x.is_empty()))
 }
 
 pub fn open_at(pinned: &[bool], active: usize) -> usize {
@@ -51,7 +51,7 @@ pub fn open_new(a: &mut App, route: &str) {
 
 fn home(game: &str) -> &'static str {
     match game {
-        "valo" => "v-profil",
+        "valo" => "v-accueil",
         "tft" => "t-profil",
         _ => "accueil",
     }
@@ -169,6 +169,8 @@ fn label(a: &App, route: &str) -> (String, String, String) {
             let name = if a.profile.sum.puuid == parts[1] && !a.profile.sum.game_name.is_empty() { a.profile.sum.game_name.clone() } else { "Joueur".into() };
             (name, String::new(), PROFIL.into())
         }
+        "v-agent" => a.valo.d.as_ref().and_then(|d| d.agents.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Agent".into(), String::new(), PROFIL.into())),
+        "v-carte" => a.valo.d.as_ref().and_then(|d| d.places.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Carte".into(), String::new(), crate::MAP.into())),
         "match" | "v-match" => ("Partie".into(), String::new(), crate::LIVE.into()),
         "reglages" => {
             let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
@@ -191,14 +193,15 @@ pub fn render(a: &App) {
     };
     let tab = if a.tabs.is_empty() { 0 } else { a.tab };
     let pins = flags(a);
-    a.data().set_top_tabs(ms(routes
+    let list = routes
         .iter()
         .enumerate()
         .map(|(i, r)| {
             let (title, pic, path) = label(a, r);
             TopTab { title: ss(title), pic: ss(pic), path: ss(path), on: i == tab, pinned: pins.get(i).copied().unwrap_or(false) }
         })
-        .collect()));
+        .collect();
+    a.data().set_top_tabs(crate::refill(a.data().get_top_tabs(), list));
 }
 
 #[cfg(test)]

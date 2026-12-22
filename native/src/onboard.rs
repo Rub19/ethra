@@ -42,9 +42,9 @@ pub fn render(a: &mut App) {
     ]);
     d.overlays = ms(vec![
         o("ovEnabled", "Activer les overlays", "Ctrl Maj O les montre ou les cache, même en jeu.", s.ov_enabled),
-        o("ovTimers", "Timers des objectifs", "Dragon, Nashor et Héraut au-dessus de la mini-carte.", s.ov_timers),
-        o("ovJungle", "Suivi de la jungle adverse", "Où le jungler ennemi a été vu pour la dernière fois.", s.ov_jungle),
-        o("ovGold", "Écart d'or", "L'or de ton équipe face à l'autre.", s.ov_gold),
+        o("ovLoading", "Écran de chargement", "Les 10 joueurs en grand : nom, rang et stats.", s.ov_loading),
+        o("ovTimers", "Timers des objectifs", "Dragon, Nashor et inhibiteurs en haut de l'écran.", s.ov_timers),
+        o("ovSkill", "Prochaine compétence", "Une flèche sur la case à monter.", s.ov_skill),
     ]);
     let (installed, on) = crate::clips::status();
     d.clip_installed = installed;
