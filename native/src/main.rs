@@ -33,6 +33,7 @@ mod opgg_parse;
 mod overlay;
 mod page_builds;
 mod jeux_plus;
+mod cs2;
 mod page_jeux;
 mod page_matchups;
 mod page_misc;
@@ -139,9 +140,9 @@ pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] 
     match game {
         "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS), ("t-objets", "Objets", CROWN), ("t-augments", "Augments", STAR)],
         "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-boutique", "Mon compte", SHOP), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM)],
-        "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
+        "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("d-direct", "Partie en direct", LIVE), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
         "fortnite" => &[("f-accueil", "Accueil", HOME), ("f-boutique", "Boutique", STAR), ("f-nouveautes", "Nouveautés", DECKS), ("f-carte", "Carte", MAP)],
-        "cs2" => &[("c-accueil", "Accueil", HOME), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
+        "cs2" => &[("c-accueil", "Accueil", HOME), ("c-direct", "Partie en direct", LIVE), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
         "apex" => &[("a-accueil", "Accueil", HOME), ("", "", ""), ("a-legendes", "Légendes", CHAMPS), ("a-armes", "Armes", AIM)],
         "rivals" => &[("r-accueil", "Accueil", HOME), ("", "", ""), ("r-heros", "Héros", CHAMPS)],
         _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("analyses", "Analyses", CHART), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
@@ -330,7 +331,7 @@ impl App {
             "v-carte" => valo_meta::open_map(self, arg(1).unwrap_or_default()),
             "v-armes" => valo_meta::open_arms(self),
             "v-collection" => valo_meta::open_coll(self),
-            "v-boutique" | "v-equipement" | "v-groupe" => valo_compte::open(self),
+            "v-boutique" | "v-equipement" | "v-groupe" | "v-maitrise" => valo_compte::open(self),
             _ => {}
         }
     }
@@ -349,6 +350,8 @@ impl App {
             "champions".to_string()
         } else if page == "v-agent" {
             "v-agents".to_string()
+        } else if page == "v-maitrise" {
+            "v-profil".to_string()
         } else if page == "v-equipement" || page == "v-groupe" {
             "v-boutique".to_string()
         } else if page == "d-heros-fiche" {

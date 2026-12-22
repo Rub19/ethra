@@ -21,7 +21,7 @@ const AGENT: &str = "01bb38e1-da47-4e6a-9b3d-945fe4655707";
 const WISH: &str = "rw-vwish";
 const STEP: usize = 60;
 const PLAIN: u32 = 0x9d95a3;
-const PAGES: [&str; 4] = ["v-boutique", "v-equipement", "v-groupe", "v-profil"];
+const PAGES: [&str; 5] = ["v-boutique", "v-equipement", "v-groupe", "v-profil", "v-maitrise"];
 const QUEUES: [&str; 10] = ["competitive", "unrated", "swiftplay", "spikerush", "deathmatch", "hurm", "ggteam", "onefa", "premier", "newmap"];
 const STEPS: [(i64, i64); 6] = [(0, 2000), (2000, 10500), (-1, -1), (-1, -1), (-1, 42300), (42300, 56100)];
 const GOAL: &str = "rw-vgoal";
@@ -38,6 +38,15 @@ const HONORS: [(&str, &str); 12] = [
     ("3bc0563a-4fe9-a15c-0078-23a3408d64b5", "Échanges"),
     ("e43f9acb-448c-4aa1-1591-6db72c0b8dae", "Assistances"),
     ("352a3ac8-4b2c-db6a-1f36-c0a67b428e65", "Poses de spike"),
+];
+const PORTRAITS: [(i64, i64); 4] = [(1, 2000), (4, 30300), (7, 71900), (10, 132400)];
+const REWARDS: [(i64, &[(&str, i64)]); 6] = [
+    (5, &[("Graffiti", 4000), ("Titre de joueur", 2500), ("Carte de joueur", 4500), ("Statistique : K/D", 2500), ("Citation", 5000)]),
+    (10, &[("Statistique : MVP", 2500), ("Cadre II", 2500), ("Statistique : tirs à la tête", 2500), ("Arrière-plan de rôle", 6000), ("Carte de joueur", 4500)]),
+    (15, &[("Skin d'arme de poing", 8000), ("Citation", 5000), ("Graffiti", 4000), ("Statistique : premiers sangs", 2500)]),
+    (20, &[("Porte-bonheur", 5500), ("Statistique : winrate", 2500), ("Titre de joueur", 2500), ("Arrière-plan VALORANT", 6000), ("Cadre III", 5000)]),
+    (25, &[("Graffiti", 4000), ("Statistique : clutchs", 2500), ("Arrière-plan d'histoire", 6000), ("Pose d'agent", 7500)]),
+    (30, &[("Titre de joueur", 2500), ("Citation", 5000), ("Statistique : aces", 2500), ("Carte de maîtrise animée", 7500), ("Cadre IV", 7500)]),
 ];
 const LAST_STEP: (i64, i64) = (56100, 71900);
 
@@ -885,7 +894,7 @@ fn progress(a: &App, c: &CompteState, cat: &Cat, out: &mut VcData) {
         let f = &b["Flourish"];
         let pts = int(&f["Points"]);
         if pts == 0 {
-            rest.push(VcItem { pic: ss(pic), name: ss(name), act: ss(format!("go:v-agent/{}", low(&b["BonsaiID"]))), color: tint(PLAIN), ..Default::default() });
+            rest.push(VcItem { pic: ss(pic), name: ss(name), act: ss(format!("go:v-maitrise/{}", low(&b["BonsaiID"]))), color: tint(PLAIN), ..Default::default() });
             continue;
         }
         let lv = int(&f["ShortLevel"]);
@@ -895,12 +904,41 @@ fn progress(a: &App, c: &CompteState, cat: &Cat, out: &mut VcData) {
             Some((a, b)) => format!("{} / {} points avant le niveau {}", fr(a), fr(b), lv + 1),
             None => format!("{} points cet acte", fr(pts)),
         };
-        l.push((pts, VcLine { act: ss(format!("go:v-agent/{}", low(&b["BonsaiID"]))), pic: ss(pic), art: ss(format!("https://media.valorant-api.com/agents/{}/fullportrait.png", low(&b["BonsaiID"]))), name: ss(name), sub: ss(sub), value: ss(int(&f["LongLevel"]).to_string()), tag: ss(format!("Niveau d'acte {lv}")), part, color: tint(u32::from_str_radix(color, 16).unwrap_or(PLAIN)), ..Default::default() }));
+        l.push((pts, VcLine { act: ss(format!("go:v-maitrise/{}", low(&b["BonsaiID"]))), pic: ss(pic), art: ss(format!("https://media.valorant-api.com/agents/{}/fullportrait.png", low(&b["BonsaiID"]))), name: ss(name), sub: ss(sub), value: ss(int(&f["LongLevel"]).to_string()), tag: ss(format!("Niveau d'acte {lv}")), part, color: tint(u32::from_str_radix(color, 16).unwrap_or(PLAIN)), ..Default::default() }));
     }
     l.sort_by_key(|x| std::cmp::Reverse(x.0));
     rest.sort_by(|a: &VcItem, b| a.name.cmp(&b.name));
     out.mastery = ms(l.into_iter().map(|x| x.1).collect());
     out.friends = ms(rest);
+}
+
+pub fn rewards(level: i64) -> Vec<VcLine> {
+    REWARDS
+        .iter()
+        .map(|(at, l)| VcLine {
+            name: ss(format!("Maîtrise {at}")),
+            tag: ss(if level >= *at { "Débloqué".into() } else { format!("Encore {} {}", at - level, if at - level > 1 { "niveaux" } else { "niveau" }) }),
+            sub: ss(format!("{} Kingdom Credits en tout", fr(l.iter().map(|x| x.1).sum::<i64>()))),
+            part: if level >= *at { 1.0 } else { 0.0 },
+            items: ms(l.iter().map(|(n, p)| VcItem { name: ss(*n), price: ss(fr(*p)), on: level >= *at, ..Default::default() }).collect()),
+            ..Default::default()
+        })
+        .collect()
+}
+
+fn agent(c: &CompteState, cat: &Cat, id: &str, out: &mut VcData) {
+    let me = format!("go:v-maitrise/{id}");
+    let Some((name, pic, color, _)) = cat.agents.get(id) else {
+        out.error = ss("Cet agent est introuvable.");
+        return;
+    };
+    let known = slint::Model::iter(&out.mastery).find(|l| l.act == me.as_str());
+    let line = known.unwrap_or_else(|| VcLine { pic: ss(pic), art: ss(format!("https://media.valorant-api.com/agents/{id}/fullportrait.png")), name: ss(name), sub: ss("Pas encore joué cet acte"), value: ss("0"), tag: ss("Niveau d'acte 0"), color: tint(u32::from_str_radix(color, 16).unwrap_or(PLAIN)), ..Default::default() });
+    let f = list(&c.mastery["Bonsais"]).find(|b| low(&b["BonsaiID"]) == id).map(|b| b["Flourish"].clone()).unwrap_or(Value::Null);
+    let at = int(&f["ShortLevel"]);
+    out.extras = ms(PORTRAITS.iter().map(|(lv, pts)| VcItem { pic: ss(pic), name: ss(format!("Niveau d'acte {lv}")), sub: ss(format!("{} points", fr(*pts))), on: at >= *lv, ..Default::default() }).collect());
+    out.lines = ms(rewards(int(&f["LongLevel"])));
+    out.mastery = ms(vec![VcLine { act: ss(format!("go:v-agent/{id}")), ..line }]);
 }
 
 pub fn render(a: &mut App) {
@@ -915,6 +953,10 @@ pub fn render(a: &mut App) {
             "v-boutique" => shop(c, &cat, &mut out),
             "v-equipement" => dress(c, &cat, &mut out),
             "v-groupe" => group(a, c, &mut out),
+            "v-maitrise" => {
+                progress(a, c, &cat, &mut out);
+                agent(c, &cat, a.route().split('/').nth(1).unwrap_or_default(), &mut out);
+            }
             _ => progress(a, c, &cat, &mut out),
         }
     }

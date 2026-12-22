@@ -23,6 +23,12 @@ pub struct JeuxState {
     data: HashMap<String, Arc<Value>>,
 }
 
+impl JeuxState {
+    pub fn fail(&mut self, e: String) {
+        self.err = e;
+    }
+}
+
 struct Line {
     name: String,
     group: String,
@@ -56,6 +62,10 @@ pub fn home(game: &str) -> Option<&'static str> {
     }
 }
 
+pub fn steam_dir() -> Option<String> {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam").ok()?.get_value("SteamPath").ok()
+}
+
 fn steam_id() -> Option<i64> {
     if let Ok(v) = std::env::var("KAIRO_STEAM_ID") {
         return v.parse().ok();
@@ -64,7 +74,7 @@ fn steam_id() -> Option<i64> {
     let steam = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam").ok()?;
     let live = steam.open_subkey("ActiveProcess").and_then(|k| k.get_value::<u32, _>("ActiveUser")).ok().filter(|i| *i > 0).map(i64::from);
     live.or_else(|| {
-        let dir: String = steam.get_value("SteamPath").ok()?;
+        let dir = steam_dir()?;
         last_user(&std::fs::read_to_string(format!("{dir}/config/loginusers.vdf")).ok()?)
     })
 }
@@ -115,6 +125,7 @@ fn sources(view: &str, id: i64) -> Vec<(&'static str, String, bool)> {
         "c-caisses" => vec![("caisses", "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/crates.json".into(), true)],
         "f-nouveautes" => vec![("neuf", "https://fortnite-api.com/v2/cosmetics/new?language=fr".into(), true)],
         "d-objets" => vec![("objets", format!("{DL}/assets/items/by-type/upgrade?language=french"), true), ("achats", format!("{DL}/analytics/item-stats"), true)],
+        "d-direct" => vec![heroes, ("stats", format!("{DL}/analytics/hero-stats"), true), ("direct", format!("{DL}/matches/active"), false)],
         "d-classement" => vec![heroes, ("top", format!("{DL}/leaderboard/Europe"), true)],
         "d-profil" => match steam_id() {
             Some(id) => vec![heroes, ("rangs", format!("{DL}/assets/ranks?language=french"), true), ("moi", format!("{DL}/players/steam?account_ids={id}"), true), ("parties", format!("{DL}/players/{id}/match-history"), false), ("rang", format!("{DL}/players/{id}/rank"), false)],
@@ -129,7 +140,7 @@ fn sources(view: &str, id: i64) -> Vec<(&'static str, String, bool)> {
 
 pub fn open(a: &mut App, view: &str, id: Option<String>) {
     let id = id.and_then(|x| x.parse().ok()).unwrap_or(0);
-    a.jeux = JeuxState { view: view.into(), sort: 1, asc: view == "d-classement", cat: match view {
+    a.jeux = JeuxState { view: view.into(), sort: if view == "d-direct" { 4 } else { 1 }, asc: view == "d-classement", cat: match view {
         "c-skins" => "Rifles".into(),
         "c-caisses" => "Case".into(),
         "t-objets" => "core".into(),
@@ -137,7 +148,15 @@ pub fn open(a: &mut App, view: &str, id: Option<String>) {
     }, rank: "all".into(), id, ..Default::default() };
     a.ui.global::<Data>().set_jeux_q(ss(""));
     a.ui.global::<Data>().set_jeux(JeuxData { loading: true, title: ss(title(view)), ..Default::default() });
-    let list = sources(view, id);
+    if view == "c-direct" {
+        crate::cs2::listen();
+        return render(a);
+    }
+    load(a, view.into(), id);
+}
+
+fn load(a: &mut App, view: String, id: i64) {
+    let list = sources(&view, id);
     if list.is_empty() {
         a.jeux.err = "Ouvre Steam une première fois sur ce PC pour que Kairo trouve ton compte.".into();
         return render(a);
@@ -153,6 +172,7 @@ pub fn open(a: &mut App, view: &str, id: Option<String>) {
             if a.gen != gen || a.jeux.id != id {
                 return;
             }
+            a.jeux.err.clear();
             for (k, r) in got {
                 match r {
                     Ok(v) => {
@@ -163,6 +183,16 @@ pub fn open(a: &mut App, view: &str, id: Option<String>) {
                 }
             }
             render(a);
+            if view == "d-direct" {
+                spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                    on_ui(move |a| {
+                        if a.gen == gen {
+                            load(a, view, id);
+                        }
+                    });
+                });
+            }
         });
     });
 }
@@ -174,6 +204,7 @@ fn title(view: &str) -> &'static str {
         "t-augments" => "Augments",
         "d-classement" => "Classement",
         "d-profil" => "Profil",
+        "d-direct" | "c-direct" => "Partie en direct",
         "d-accueil" => "Deadlock",
         "f-accueil" => "Fortnite",
         "c-accueil" => "Counter-Strike 2",
@@ -269,6 +300,29 @@ fn top_lines(names: &Value, top: &Value) -> Vec<Line> {
             Line { name: name.into(), group: String::new(), route: String::new(), nums: vec![num(&e["rank"])], cells: vec![txt(name), Cell { kind: 2, icons: ms(icons), ..txt("") }] }
         })
         .collect()
+}
+
+fn mode(m: &Value) -> &'static str {
+    match (m["game_mode_parsed"] == "KECitadelGameModeStreetBrawl", m["match_mode_parsed"] == "Ranked") {
+        (true, _) => "Bagarre de rue",
+        (_, true) => "Classé",
+        _ => "Normal",
+    }
+}
+
+fn live_lines(names: &Value, games: &Value, now: f64) -> Vec<Line> {
+    let names = heroes(names);
+    list(games)
+        .map(|m| {
+            let team = |t: i64| Cell { kind: 2, icons: ms(list(&m["players"]).filter(|p| p["team"].as_i64() == Some(t)).filter_map(|p| names.get(&p["hero_id"].as_i64()?)).map(|h| ss(&h.1)).collect()), ..txt("") };
+            let (x, y, len, eyes) = (num(&m["net_worth_team_0"]), num(&m["net_worth_team_1"]), (now - num(&m["start_time"])).max(0.0), num(&m["spectators"]));
+            Line { name: mode(m).into(), group: mode(m).into(), route: String::new(), nums: vec![x, y, len, eyes], cells: vec![txt(mode(m)), team(0), toned(fr(x as i64), good(x >= y)), team(1), toned(fr(y as i64), good(y >= x)), txt(mmss(len)), txt(eyes.to_string())] }
+        })
+        .collect()
+}
+
+fn own_game<'a>(games: &'a Value, me: i64) -> Option<(&'a Value, i64)> {
+    list(games).find_map(|m| list(&m["players"]).find(|p| p["account_id"].as_i64() == Some(me)).and_then(|p| Some((m, p["team"].as_i64()?))))
 }
 
 fn won(m: &Value) -> bool {
@@ -491,6 +545,33 @@ pub fn render(a: &mut App) {
             out.cats = ms(select(&tabs, &st.cat));
             table(&[("Objet", 0.0), ("-Type", 100.0), ("Winrate", 100.0), ("Prix", 90.0), ("Acheté vers", 120.0), ("Parties", 120.0)], item_lines(&get("objets"), &get("achats")), &mut out);
         }
+        "c-direct" => {
+            if st.err.is_empty() {
+                crate::cs2::show(&mut out);
+            }
+        }
+        "d-direct" => {
+            let (games, names, stats) = (get("direct"), get("heros"), get("stats"));
+            let now = chrono::Utc::now().timestamp() as f64;
+            out.text = ss("Les parties que l'on peut regarder en ce moment, d'après deadlock-api.com. Mise à jour chaque minute.");
+            let mut tabs = vec![("", "Toutes")];
+            tabs.extend([("Classé", "Classé"), ("Normal", "Normal"), ("Bagarre de rue", "Bagarre de rue")]);
+            out.cats = ms(select(&tabs, &st.cat));
+            if let Some((m, side)) = steam_id().and_then(|me| own_game(&games, me)) {
+                let (faces, lines) = (heroes(&names), hero_lines(&names, &stats));
+                let team = |mine: bool| ms(list(&m["players"]).filter(|p| (p["team"].as_i64() == Some(side)) == mine).filter_map(|p| p["hero_id"].as_i64()).filter_map(|id| {
+                    let (name, icon) = faces.get(&id)?;
+                    let route = format!("d-heros-fiche/{id}");
+                    let wr = lines.iter().find(|l| l.route == route).map(|l| pct1(l.nums[0])).unwrap_or_default();
+                    Some(JeuxCard { image: ss(icon), title: ss(name), value: ss(wr), sub: ss("Winrate"), route: ss(format!("go:{route}")), ..Default::default() })
+                }).collect());
+                let (us, them) = (num(&m[format!("net_worth_team_{side}")]), num(&m[format!("net_worth_team_{}", 1 - side)]));
+                out.title = ss("Ta partie en direct");
+                out.stats = ms(vec![crate::stat(fr(us as i64), "Âmes de ton équipe", good(us >= them)), crate::stat(fr(them as i64), "Âmes en face", 0), crate::stat(mmss((now - num(&m["start_time"])).max(0.0)), "Depuis", 0), crate::stat(mode(m), "Mode", 0)]);
+                out.groups = ms(vec![JeuxGroup { title: ss("Ton équipe"), cards: team(true), ..Default::default() }, JeuxGroup { title: ss("En face"), cards: team(false), ..Default::default() }]);
+            }
+            table(&[("Mode", 130.0), ("-Équipe 1", 0.0), ("Âmes 1", 90.0), ("-Équipe 2", 0.0), ("Âmes 2", 90.0), ("Depuis", 90.0), ("Spectateurs", 120.0)], live_lines(&names, &games, now), &mut out);
+        }
         "d-classement" => {
             out.text = ss("Les 200 meilleurs joueurs d'Europe et leurs héros favoris.");
             table(&[("Joueur", 0.0), ("-Héros favoris", 220.0)], top_lines(&get("heros"), &get("top")), &mut out);
@@ -658,6 +739,10 @@ pub fn render(a: &mut App) {
 }
 
 pub fn action(a: &mut App, key: &str) -> bool {
+    if key == "cs2-link" {
+        crate::cs2::link(a);
+        return true;
+    }
     if let Some(k) = key.strip_prefix("jsort:") {
         let k = k.parse().unwrap_or(1);
         a.jeux.asc = if a.jeux.sort == k { !a.jeux.asc } else { k == 0 };
@@ -694,6 +779,15 @@ mod tests {
         assert_eq!(last_user(vdf), Some(10));
         assert_eq!(last_user(""), None);
         assert_eq!((game_of("d-heros"), game_of("champion"), game_of("x")), (Some("deadlock"), None, None));
+    }
+
+    #[test]
+    fn live_games() {
+        let g = json!([{"start_time": 100, "net_worth_team_0": 5, "net_worth_team_1": 9, "spectators": 3, "match_mode_parsed": "Ranked", "players": [{"account_id": 7, "team": 1, "hero_id": 1}, {"account_id": 8, "team": 0, "hero_id": 1}]}]);
+        let l = live_lines(&json!([{"id": 1, "name": "Abrams", "images": {"icon_image_small": "i"}}]), &g, 160.0);
+        assert_eq!((l[0].name.as_str(), l[0].nums.clone(), l[0].cells[1].icons.row_count()), ("Classé", vec![5.0, 9.0, 60.0, 3.0], 1));
+        assert_eq!(own_game(&g, 7).map(|x| x.1), Some(1));
+        assert!(own_game(&g, 9).is_none());
     }
 
     #[test]

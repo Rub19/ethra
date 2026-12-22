@@ -1,0 +1,28 @@
+# Maîtrise d'un agent, direct Deadlock et Counter-Strike 2 (KAIRO_CS2_DIR et KAIRO_STEAM_ID remplis par direct.sh)
+wait 3000
+key Ctrl+2
+waitfor TesteurV|20000
+go v-maitrise/add6443a-41bd-e414-f6ad-e58d267f4e95
+waitfor Parcours de récompenses|20000
+expect Portraits de l'acte
+expect Maîtrise 30
+expect Encore 8 niveaux
+wait 2500
+snap 01-maitrise
+scrollto Parcours de récompenses|900,600
+wait 1200
+snap 02-recompenses
+go d-direct
+waitfor Équipe 1|30000
+wait 3500
+snap 03-deadlock
+go c-direct
+waitfor Relier Counter-Strike 2|10000
+snap 04-cs2-relier
+click Relier le jeu
+waitfor Aucune partie en cours|5000
+waitfor Dust2 : 6 à 3|30000
+expect Bombe posée
+expect AK-47
+wait 800
+snap 05-cs2

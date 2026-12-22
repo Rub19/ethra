@@ -184,10 +184,10 @@ export component JeuxView inherits Rectangle {
         }
         if Data.jeux.loading: Skeleton { rows: 8; row-height: 56px; }
         if !Data.jeux.loading && Data.jeux.error != "": Empty {
-            title: "Rien à afficher";
+            title: Data.jeux.empty != "" ? Data.jeux.empty : "Rien à afficher";
             text: Data.jeux.error;
-            button: "Réessayer";
-            key: "retry";
+            button: Data.jeux.button != "" ? Data.jeux.button : "Réessayer";
+            key: Data.jeux.key != "" ? Data.jeux.key : "retry";
         }
         if !Data.jeux.loading && Data.jeux.error == "": VerticalLayout {
             spacing: 16px;

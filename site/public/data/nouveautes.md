@@ -9,6 +9,12 @@ Tes skins restent visibles même client fermé. Ils se mettent à jour à chaque
 ### Ton compte VALORANT
 Boutique, missions, passe de combat, équipement et maîtrise d'agents, sans lancer le jeu. Tu te connectes sur le site de Riot : Kairo ne voit jamais ton mot de passe.
 
+### Maîtrise de chaque agent
+Clique sur un agent dans ton profil VALORANT : ses portraits de l'acte, et toutes les récompenses de maîtrise avec leur prix.
+
+### Deadlock et Counter-Strike 2 en direct
+Deadlock : les parties à regarder en ce moment, et la tienne si elle y est. Counter-Strike 2 : ton score, ton argent et tes armes pendant la partie, après avoir relié le jeu en un clic.
+
 ### Chercher un joueur VALORANT
 Écris Nom#TAG dans la recherche pour ouvrir son profil, même si tu ne l'as jamais croisé.
 

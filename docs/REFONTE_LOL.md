@@ -149,3 +149,9 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 ## Données (ce qu'Invade garde)
 
 Base SQLite locale : joueurs, comptes, rangs dans le temps, maîtrise, parties, joueurs de chaque partie, timelines compressées, builds perso, collection, parties de l'année pour le Wrapped. Réglages en JSON : `champ-select`, `overlay`, `recording`, `discord`.
+
+## Direct des autres jeux et maîtrise d'agent
+
+- [x] VALORANT, maîtrise d'un agent (`v-maitrise/<agent>`) : portraits de l'acte et récompenses des 6 paliers.
+- [x] Deadlock, partie en direct (`d-direct`) : parties publiques de deadlock-api.com, la sienne en premier si elle y est.
+- [~] Counter-Strike 2, partie en direct (`c-direct`, `src/cs2.rs`) : Game State Integration de Valve, fichier écrit seulement après un clic. Essayé avec de fausses données, jamais avec le vrai jeu.

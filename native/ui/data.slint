@@ -168,7 +168,7 @@ export struct NewsBlock { kind: int, title: string, text: string }
 export struct NewsPage { version: string, date: string, installed: bool, blocks: [NewsBlock] }
 export struct JeuxCard { image: string, title: string, sub: string, value: string, old: string, color: color, route: string }
 export struct JeuxGroup { title: string, route: string, cards: [JeuxCard] }
-export struct JeuxData { loading: bool, error: string, title: string, text: string, badge: string, search: bool, cats: [Opt], pick-label: string, pick: [Opt], stats: [Stat], cols: [Col], rows: [TRow], cards: [JeuxCard], news: [JeuxCard], news-title: string, picture: string, banner: string, portrait: string, tags: [string], home: bool, flat: bool, wide: bool, groups: [JeuxGroup] }
+export struct JeuxData { loading: bool, error: string, empty: string, button: string, key: string, title: string, text: string, badge: string, search: bool, cats: [Opt], pick-label: string, pick: [Opt], stats: [Stat], cols: [Col], rows: [TRow], cards: [JeuxCard], news: [JeuxCard], news-title: string, picture: string, banner: string, portrait: string, tags: [string], home: bool, flat: bool, wide: bool, groups: [JeuxGroup] }
 export struct UpdateData { show: bool, error: bool, title: string, text: string, notes: string, progress: float, busy: bool, progress-text: string, primary: string }
 
 

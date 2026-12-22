@@ -7,7 +7,7 @@ export { WrapShareWindow }
 import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePage, MatchPageView, TierListView, ChampionsView, BuildsView, LiveView, ShareCard } from "pages_lol.slint";
 import { VProfileView, VMatchView, VLiveView } from "pages_valo.slint";
 import { VHomeView, VAgentsView, VAgentView, VMapsView, VMapView, VArmsView, VCollView } from "valo_meta.slint";
-import { VShopView, VLookView, VPartyView } from "valo_compte.slint";
+import { VShopView, VLookView, VPartyView, VMasteryView } from "valo_compte.slint";
 import { OvG, OvScene, OverlaysView } from "overlay.slint";
 import { JeuxView } from "jeux.slint";
 import { AnalysesView } from "analyses.slint";
@@ -1569,6 +1569,7 @@ export component AppWindow inherits Window {
                 if Data.view == "v-boutique": VShopView { width: 100%; height: 100%; }
                 if Data.view == "v-equipement": VLookView { width: 100%; height: 100%; }
                 if Data.view == "v-groupe": VPartyView { width: 100%; height: 100%; }
+                if Data.view == "v-maitrise": VMasteryView { width: 100%; height: 100%; }
                 if Data.view == "v-collection": VCollView { width: 100%; height: 100%; }
                 if Data.view == "t-profil": TftProfileView { width: 100%; height: 100%; }
                 if Data.view == "t-decks": TftDecksView { width: 100%; height: 100%; }

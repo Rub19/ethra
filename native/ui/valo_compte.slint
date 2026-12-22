@@ -523,6 +523,75 @@ export component VHeads inherits VerticalLayout {
     if !Data.vc.login && !Data.vc.loading && Data.vc.heads.length > 0: HorizontalLayout { spacing: 12px; for l in Data.vc.heads: Meter { l: l; } }
 }
 
+export component VMasteryView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        HorizontalLayout {
+            spacing: 10px;
+            PageHead { title: "Maîtrise d'agent"; sub: Data.vc.act-left != "" ? "Les niveaux d'acte repartent à zéro au prochain acte, " + Data.vc.act-left : ""; horizontal-stretch: 1; }
+            if Data.vc.mastery.length > 0: VerticalLayout { alignment: start; Ghost { label: "Fiche et builds de l'agent"; clicked => { Act.act(Data.vc.mastery[0].act); } } }
+        }
+        if Data.vc.loading: Skeleton { rows: 5; row-height: 110px; }
+        if Data.vc.login && !Data.vc.loading: Relier { }
+        if Data.vc.error != "": Empty { title: "Maîtrise indisponible"; text: Data.vc.error; button: "Réessayer"; key: "vc-refresh"; }
+        if !Data.vc.login && !Data.vc.loading && Data.vc.error == "": VerticalLayout {
+            spacing: 14px;
+            for l in Data.vc.mastery: TopAgent { l: l; }
+            Head { title: "Portraits de l'acte"; sub: "Une amélioration aux niveaux d'acte 1, 4, 7 et 10"; }
+            HorizontalLayout {
+                spacing: 12px;
+                for k in Data.vc.extras: Card {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    opacity: k.on ? 1 : 0.55;
+                    border-color: k.on ? Theme.accent.with-alpha(0.6) : Theme.line-soft;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        Pic { width: 48px; height: 48px; radius: 10px; url: k.pic; }
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            T { text: k.name; font-size: 14.5px; font-weight: 600; }
+                            Small { text: k.on ? "Obtenu" : k.sub; }
+                        }
+                    }
+                }
+            }
+            Head { title: "Parcours de récompenses"; sub: "Elles s'achètent dans VALORANT, avec des Kingdom Credits"; }
+            rw := Rectangle {
+                property <int> cols: self.width > 1000px ? 3 : self.width > 620px ? 2 : 1;
+                property <length> cw: (self.width - (cols - 1) * 12px) / cols;
+                height: ceil(Data.vc.lines.length / cols) * 248px - 12px;
+                for l[i] in Data.vc.lines: Card {
+                    x: mod(i, rw.cols) * (rw.cw + 12px);
+                    y: floor(i / rw.cols) * 248px;
+                    width: rw.cw;
+                    height: 236px;
+                    border-color: l.part > 0 ? Theme.accent.with-alpha(0.6) : Theme.line-soft;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 7px;
+                        alignment: start;
+                        HorizontalLayout {
+                            T { text: l.name; font-size: 16px; font-weight: 700; horizontal-stretch: 1; }
+                            Text { text: l.tag; font-size: 13px; font-weight: 600; color: l.part > 0 ? Theme.teal : Theme.muted; vertical-alignment: center; }
+                        }
+                        Small { text: l.sub; }
+                        for k in l.items: HorizontalLayout {
+                            height: 22px;
+                            spacing: 8px;
+                            T { text: k.name; font-size: 13.5px; color: k.on ? Theme.text : Theme.muted; horizontal-stretch: 1; vertical-alignment: center; }
+                            Num { text: k.price; font-size: 13.5px; font-weight: 700; color: k.on ? Theme.text : Theme.muted; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component VProgress inherits VerticalLayout {
     if Data.vc.loading: Skeleton { rows: 5; row-height: 92px; }
     if Data.vc.login && !Data.vc.loading: Relier { }
