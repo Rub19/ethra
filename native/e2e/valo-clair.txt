@@ -33,7 +33,7 @@ waitfor Classic|20000
 wait 1000
 snap 05-armes
 click Collection
-waitfor Catalogue complet|20000
+waitfor Exclusive|20000
 wait 1500
 snap 06-collection
 click Partie en direct

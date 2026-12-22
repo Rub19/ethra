@@ -10,7 +10,7 @@ use slint::Model;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-const TABS: [(&str, &str); 5] = [("build", "Build"), ("mine", "Mes builds"), ("tricks", "One-tricks"), ("skills", "Compétences"), ("aram", "ARAM")];
+const TABS: [(&str, &str); 6] = [("build", "Build"), ("mine", "Mes builds"), ("tricks", "One-tricks"), ("skills", "Compétences"), ("aram", "ARAM"), ("skins", "Skins")];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MyBuild {
@@ -61,6 +61,8 @@ struct Cache {
     tricks: HashMap<String, Vec<Trick>>,
     skills: HashMap<i64, Value>,
     augs: HashMap<i64, Value>,
+    skins: HashMap<i64, (Vec<crate::collection::Item>, HashMap<i64, i64>, bool)>,
+    skin_filter: String,
     busy: Vec<String>,
 }
 
@@ -97,6 +99,10 @@ fn fetch(d: &std::sync::Arc<DD>, key: String) {
             "tricks" => {
                 let v = call("lol_list_champion_leaderboard", json!({"champion": board_key(&id), "region": region})).await.unwrap_or(Value::Null);
                 with(|c| c.tricks.insert(format!("{champ}:{region}"), parse_tricks(&v)));
+            }
+            "skins" => {
+                let v = crate::collection::champ_skins(champ).await.unwrap_or_default();
+                with(|c| c.skins.insert(champ, v));
             }
             "skills" => {
                 let v = crate::net::json_url(&format!("https://ddragon.leagueoflegends.com/cdn/{}/data/fr_FR/champion/{id}.json", d.v)).await.unwrap_or(Value::Null);
@@ -229,6 +235,27 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
             data.rows = ms(rows);
             data.cnote = ss(format!("Les meilleurs joueurs {} de {name}, d'après OP.GG.", REGIONS.iter().find(|r| r.0 == region).map(|r| r.1).unwrap_or("")));
         }
+        "skins" => {
+            let Some((list, have, known)) = with(|c| c.skins.get(&champ).cloned()) else {
+                data.cloading = true;
+                return fetch(d, format!("skins:{champ}"));
+            };
+            if list.is_empty() {
+                data.cempty = ss("La liste des skins ne répond pas. Clique de nouveau sur Skins pour réessayer.");
+                return;
+            }
+            let filter = with(|c| if c.skin_filter.is_empty() { "all".to_string() } else { c.skin_filter.clone() });
+            let mine = list.iter().filter(|s| have.contains_key(&s.id)).count();
+            if known {
+                data.skin_opts = ms([("all", format!("Tous ({})", list.len())), ("yes", format!("Possédés ({mine})")), ("no", format!("Non possédés ({})", list.len() - mine))].iter().map(|(k, l)| opt(format!("cskin:{k}"), l, *k == filter)).collect());
+            }
+            let cards = crate::collection::skin_cards(&list, &have, if known { &filter } else { "all" });
+            if cards.is_empty() {
+                data.cempty = ss("Aucun skin dans ce tri.");
+            }
+            data.skins = ms(cards);
+            data.cnote = ss(if known { format!("{mine} skins possédés sur {} pour {name}. Les nouveaux arrivent tout seuls à chaque patch.", list.len()) } else { format!("{} skins pour {name}. Ouvre League une fois pour voir ceux que tu possèdes.", list.len()) });
+        }
         "skills" => {
             let Some(v) = with(|c| c.skills.get(&champ).cloned()) else {
                 data.cloading = true;
@@ -277,6 +304,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         a.builds.tab = k.into();
         with(|c| {
             c.mine.clear();
+            c.skins.clear();
             c.tricks.retain(|_, v| !v.is_empty());
             c.skills.retain(|_, v| !v.is_null());
             c.augs.retain(|_, v| v.as_array().is_some_and(|l| !l.is_empty()));
@@ -287,6 +315,9 @@ pub fn action(a: &mut App, key: &str) -> bool {
         } else {
             crate::page_builds::render_builds(a);
         }
+    } else if let Some(k) = key.strip_prefix("cskin:") {
+        with(|c| c.skin_filter = k.into());
+        crate::page_builds::render_builds(a);
     } else if let Some(k) = key.strip_prefix("cregion:") {
         a.builds.region = k.into();
         crate::page_builds::render_builds(a);

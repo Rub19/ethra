@@ -33,6 +33,7 @@ pub struct Skills {
     pub key: String,
     pub order: Vec<i64>,
     pub items: Vec<i64>,
+    pub pool: Vec<i64>,
 }
 
 pub fn icon_dragon() -> String {
@@ -207,6 +208,7 @@ pub fn buy_view(d: &DD, path: &[i64], owned: &[i64], gold: i64) -> Option<OvBuy>
     Some(OvBuy {
         icon: ss(img_item(d, next)),
         name: ss(&it.name),
+        why: ss(""),
         note: ss(if left <= gold { "Tu peux l'acheter".to_string() } else { format!("encore {} or", fr(left - gold)) }),
         ready: left <= gold,
         bar: if left > 0 { (gold as f32 / left as f32).min(1.0) } else { 1.0 },
@@ -303,7 +305,15 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
     }
     if cfg.ov_item {
         let owned: Vec<i64> = me["items"].as_array().into_iter().flatten().filter_map(|i| i["itemID"].as_i64()).collect();
-        out.buy = skills.and_then(|k| buy_view(d, &k.items, &owned, gold));
+        let t = crate::build_live::threat(g, d);
+        out.buy = skills.and_then(|k| {
+            let (path, why) = crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t);
+            let mut b = buy_view(d, &path, &owned, gold)?;
+            if !why.is_empty() {
+                b.why = ss(format!("Choisi {why}"));
+            }
+            Some(b)
+        });
     }
     if cfg.ov_bench {
         let kills = |team: &str| players.iter().filter(|p| p["team"] == team).map(|p| p["scores"]["kills"].as_f64().unwrap_or(0.0)).sum::<f64>();
@@ -620,6 +630,29 @@ pub fn show_select(runes: OvRunes, title: &str, draft: Vec<OvPart>) {
     });
 }
 
+fn in_valo() -> bool {
+    let mut on = false;
+    with_win(|_, o| on = o.get_mode() == "valo");
+    on
+}
+
+pub fn show_valo(v: Option<crate::VLiveData>, open: bool) {
+    let s = settings();
+    let Some(v) = v.filter(|_| s.ov_enabled && s.ov_valo) else {
+        if in_valo() {
+            close_window();
+        }
+        return;
+    };
+    ensure_window();
+    with_win(|_, o| {
+        apply_pos(o);
+        o.set_mode(ss("valo"));
+        o.set_valo(v);
+        o.set_valo_open(open);
+    });
+}
+
 pub fn end_select() {
     let mut on = false;
     with_win(|_, o| on = o.get_mode() == "select");
@@ -782,7 +815,11 @@ pub fn start() {
                 idle += 1;
                 tick = 0;
                 if idle == 2 {
-                    let _ = slint::invoke_from_event_loop(close_window);
+                    let _ = slint::invoke_from_event_loop(|| {
+                        if !in_valo() {
+                            close_window();
+                        }
+                    });
                 }
                 skills = None;
                 watch = CardWatch::default();
@@ -822,7 +859,8 @@ pub fn start() {
                             items.extend(b.order.iter().filter(|i| dd.items.get(i).is_some_and(|x| x.total >= 2000)));
                             let mut seen = std::collections::HashSet::new();
                             items.retain(|i| seen.insert(*i));
-                            Skills { key: key.clone(), order: b.skills.clone(), items }
+                            let pool = b.extra.iter().flat_map(|x| x.fourth.iter().chain(&x.fifth).chain(&x.sixth)).flat_map(|o| o.ids.iter().copied()).chain(b.extra.iter().flat_map(|x| x.boots.iter().copied())).filter(|i| dd.items.contains_key(i)).collect();
+                            Skills { key: key.clone(), order: b.skills.clone(), items, pool }
                         }
                         None => Skills { key, ..Default::default() },
                     });
@@ -938,7 +976,7 @@ mod tests {
     #[test]
     fn frame() {
         let d = dd();
-        let s = Skills { key: "k".into(), order: vec![1, 2, 3, 1], items: vec![1, 2] };
+        let s = Skills { key: "k".into(), order: vec![1, 2, 3, 1], items: vec![1, 2], pool: vec![] };
         let cfg = Settings::default();
         let f = build_frame(&game(280.0, json!([])), Some(&d), Some(&s), &[], &cfg).unwrap();
         assert_eq!((f.objs[0].time.as_str(), f.objs[0].state), ("0:20", 1));

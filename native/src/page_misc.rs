@@ -401,7 +401,7 @@ pub fn render_overlays(a: &mut App) {
     let mut frame = crate::overlay::Frame::default();
     let live = demo_live();
     if mode == "game" && !tab {
-        let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157] };
+        let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157], pool: vec![3165, 3135, 3102] };
         let cfg = Settings { ov_enabled: true, ov_timers: s.ov_timers && !aram, ov_minimap: s.ov_minimap && !aram, ..s.clone() };
         frame = crate::overlay::build_frame(&live, d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
         if sel == "jungle" {
@@ -529,6 +529,7 @@ fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
         "ovScout" => &mut s.ov_scout,
         "ovRunes" => &mut s.ov_runes,
         "ovDraft" => &mut s.ov_draft,
+        "ovValo" => &mut s.ov_valo,
         "ovHead" => &mut s.ov_head,
         "ovSnap" => &mut s.ov_snap,
         "ovYield" => &mut s.ov_yield,
@@ -666,7 +667,7 @@ pub fn render_settings(a: &mut App) {
         general: ms(vec![
             gopt("autoOpenLive", "Ouvrir la partie en cours automatiquement", "Kairo passe sur la page de la partie dès la sélection des champions ou des agents.", s.auto_open_live),
             gopt("autoOpenRecap", "Ouvrir le récap à la fin de la partie", "Dès la fin d'une partie League (ARAM compris), Kairo affiche ton récap : stat phare, KDA, objets et tableau des scores.", s.auto_open_recap),
-            gopt("autoAccept", "Accepter la partie automatiquement", "Clique sur « Accepter » à ta place quand une partie League est trouvée.", s.auto_accept),
+            gopt("autoAccept", "Accepter la partie automatiquement", "Kairo accepte à ta place quand une partie League est trouvée. Tu as 2 secondes pour refuser.", s.auto_accept),
             gopt("startup", "Lancer Kairo avec Windows", "Kairo démarre à l'ouverture de ta session.", startup_enabled()),
             gopt("autoUpdate", "Mises à jour automatiques", "Au lancement, Kairo installe la nouvelle version puis redémarre. Jamais pendant une partie.", s.auto_update),
             gopt("closeToTray", "Réduire dans la zone de notification", "Fermer la fenêtre garde Kairo actif près de l'horloge, pour les overlays et l'import auto.", s.close_to_tray),
@@ -1137,6 +1138,9 @@ pub fn action(a: &mut App, key: &str) -> bool {
         save_settings(&s);
         crate::apply_look(&a.ui);
         render_settings(a);
+        if a.page() == "partie" {
+            crate::page_builds::render_live(a);
+        }
     } else if let Some(k) = key.strip_prefix("setsrc:") {
         let mut s = settings();
         s.source = k.into();

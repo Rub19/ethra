@@ -85,7 +85,7 @@ impl St {
 
 static ST: Mutex<Option<St>> = Mutex::new(None);
 
-fn cd(path: &str) -> String {
+pub fn cd(path: &str) -> String {
     match path.strip_prefix("/lol-game-data/assets/") {
         Some(r) => format!("{CDG}default/{}", r.to_lowercase()),
         None => String::new(),
@@ -236,6 +236,23 @@ fn show(gen: u64, r: Result<(std::sync::Arc<Catalog>, Owned, Owned, HashMap<i64,
             }
         });
     }
+}
+
+pub async fn champ_skins(champ: i64) -> Option<(Vec<Item>, HashMap<i64, i64>, bool)> {
+    let cat = catalog().await.ok()?;
+    let kept = tokio::task::spawn_blocking(|| disk_json(&format!("lcu:{SKINS}"))).await.ok().flatten();
+    let known = kept.is_some();
+    Some((cat.skins.iter().filter(|s| s.champ == champ).cloned().collect(), kept.map(|k| owned(&k)).unwrap_or_default(), known))
+}
+
+pub fn skin_cards(list: &[Item], have: &HashMap<i64, i64>, filter: &str) -> Vec<CollCard> {
+    let mut l: Vec<&Item> = list.iter().filter(|s| filter == "all" || have.contains_key(&s.id) == (filter == "yes")).collect();
+    l.sort_by_key(|s| (!have.contains_key(&s.id), std::cmp::Reverse(s.id)));
+    l.iter().map(|s| {
+        let (label, color) = rarity(&s.rarity);
+        let mine = have.contains_key(&s.id);
+        CollCard { title: ss(&s.name), sub: ss(if mine { format!("Possédé, {}", label.to_lowercase()) } else { label.to_string() }), pic: ss(&s.pic), gem: color, gem_on: true, idx: 0, owned: mine || have.is_empty() }
+    }).collect()
 }
 
 pub async fn refresh() {

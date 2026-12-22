@@ -341,7 +341,7 @@ pub fn picks_view(a: &App, d: &DD) -> (String, Vec<LivePick>, PickSheet) {
     (String::new(), picks, sheet)
 }
 
-fn role_of(p: &Participant) -> &'static str {
+pub fn role_of(p: &Participant) -> &'static str {
     let t = &p.timeline;
     match (t["lane"].as_str().unwrap_or_default(), t["role"].as_str().unwrap_or_default()) {
         ("TOP", _) => "top",

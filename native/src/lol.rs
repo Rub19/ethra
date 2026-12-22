@@ -233,13 +233,36 @@ pub async fn find_player(riot_id: &str) -> Result<String, String> {
     crate::public::find(name.trim(), tag.trim()).await.ok_or_else(|| "Joueur introuvable".to_string())
 }
 
+pub fn history_path(puuid: &str, count: i64) -> String {
+    format!("/lol-match-history/v1/products/lol/{puuid}/matches?begIndex=0&endIndex={}", count - 1)
+}
+
 pub async fn history(puuid: &str, count: i64) -> Result<Vec<Game>, String> {
-    let r = get(&format!("/lol-match-history/v1/products/lol/{puuid}/matches?begIndex=0&endIndex={}", count - 1)).await?;
+    let r = get(&history_path(puuid, count)).await?;
     serde_json::from_value(r["games"]["games"].clone()).map_err(|e| e.to_string())
 }
 
 pub async fn tft_history(puuid: &str, begin: usize, count: usize) -> Result<Value, String> {
     get(&format!("/lol-match-history/v1/products/tft/{puuid}/matches?begin={begin}&count={count}")).await
+}
+
+async fn finished(path: &str) -> Result<Value, String> {
+    let key = format!("lcu:{path}");
+    let k = key.clone();
+    if let Some(v) = tokio::task::spawn_blocking(move || crate::net::known_json(&k)).await.ok().flatten().filter(|v| !v.is_null()) {
+        return Ok(v);
+    }
+    let v = get(path).await?;
+    if !crate::net::faked() {
+        let copy = v.clone();
+        tokio::task::spawn_blocking(move || crate::net::write_json(&crate::images::disk(&key), &copy));
+    }
+    Ok(v)
+}
+
+pub async fn timeline(id: i64) -> Result<Vec<Value>, String> {
+    let v = finished(&format!("/lol-match-history/v1/game-timelines/{id}")).await?;
+    Ok(v["frames"].as_array().cloned().unwrap_or_default())
 }
 
 pub async fn game_details(id: i64) -> Result<Arc<Game>, String> {
@@ -248,7 +271,7 @@ pub async fn game_details(id: i64) -> Result<Arc<Game>, String> {
     if let Some(g) = cache.lock().unwrap().get(&id) {
         return Ok(g.clone());
     }
-    let g: Game = serde_json::from_value(get(&format!("/lol-match-history/v1/games/{id}")).await?).map_err(|e| e.to_string())?;
+    let g: Game = serde_json::from_value(finished(&format!("/lol-match-history/v1/games/{id}")).await?).map_err(|e| e.to_string())?;
     let g = Arc::new(g);
     cache.lock().unwrap().insert(id, g.clone());
     Ok(g)

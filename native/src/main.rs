@@ -1,5 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod analyses;
+mod aram;
+mod bilan;
+mod build_live;
 mod champ_tabs;
 mod clips;
 mod collection;
@@ -35,6 +39,7 @@ mod page_misc;
 mod page_profile;
 mod page_valo;
 mod public;
+mod riot_web;
 mod screen;
 mod store;
 mod text;
@@ -42,6 +47,7 @@ mod tft_api;
 mod tray;
 mod update;
 mod valo_api;
+mod valo_compte;
 mod valo_meta;
 
 slint::include_modules!();
@@ -124,18 +130,21 @@ pub const LAYERS: &str = "M8 2 14 5.5 8 9 2 5.5zM2 9.5l6 3.5 6-3.5";
 pub const DECKS: &str = "M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5H9z";
 pub const MAP: &str = "M2 4l4-1.5 4 1.5 4-1.5v9.5l-4 1.5-4-1.5-4 1.5zM6 2.5V12M10 4v9.5";
 pub const AIM: &str = "M8 2.8a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 1 0 0-10.4M8 1v3.2M8 11.8V15M1 8h3.2M11.8 8H15";
+pub const SHOP: &str = "M3 5h10l-.7 8.5H3.7zM5.5 5V4.2a2.5 2.5 0 0 1 5 0V5";
+pub const GROUP: &str = "M6 7.5a2.4 2.4 0 1 0 0-4.8a2.4 2.4 0 1 0 0 4.8M1.8 13.2c.4-2.4 2-3.6 4.2-3.6s3.8 1.2 4.2 3.6M10.5 3a2.2 2.2 0 0 1 0 4.2M12 9.9c1.3.5 2 1.6 2.2 3.3";
+pub const CHART: &str = "M2.5 13.5h11M4 11V8M8 11V3.5M12 11V6";
 pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
 
 pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] {
     match game {
         "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS), ("t-objets", "Objets", CROWN), ("t-augments", "Augments", STAR)],
-        "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM)],
+        "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-boutique", "Mon compte", SHOP), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM)],
         "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
         "fortnite" => &[("f-accueil", "Accueil", HOME), ("f-boutique", "Boutique", STAR), ("f-nouveautes", "Nouveautés", DECKS), ("f-carte", "Carte", MAP)],
         "cs2" => &[("c-accueil", "Accueil", HOME), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
         "apex" => &[("a-accueil", "Accueil", HOME), ("", "", ""), ("a-legendes", "Légendes", CHAMPS), ("a-armes", "Armes", AIM)],
         "rivals" => &[("r-accueil", "Accueil", HOME), ("", "", ""), ("r-heros", "Héros", CHAMPS)],
-        _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
+        _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("analyses", "Analyses", CHART), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
     }
 }
 
@@ -168,6 +177,7 @@ pub struct App {
     pub toast_timer: slint::Timer,
     pub search: page_misc::SearchState,
     pub profile: page_profile::ProfileState,
+    pub an: analyses::AnState,
     pub match_: page_profile::MatchState,
     pub tier: page_builds::TierState,
     pub champs: page_builds::ChampsState,
@@ -180,6 +190,7 @@ pub struct App {
     pub update: update::UpdateState,
     pub jeux: page_jeux::JeuxState,
     pub valo: page_valo::ValoState,
+    pub compte: valo_compte::CompteState,
     pub script: Vec<String>,
     pub here: Option<favs::Fav>,
     pub tabs: Vec<tabs::Slot>,
@@ -293,6 +304,7 @@ impl App {
                 favs::home(self);
                 clips::open(self);
             }
+            "analyses" => analyses::open(self, arg(1), arg(2)),
             "match" => page_profile::open_match(self, arg(1).and_then(|x| x.parse().ok()).unwrap_or(0), arg(2).unwrap_or_default()),
             "tierlist" => page_builds::open_tier(self),
             "favoris" => favs::open(self),
@@ -318,6 +330,7 @@ impl App {
             "v-carte" => valo_meta::open_map(self, arg(1).unwrap_or_default()),
             "v-armes" => valo_meta::open_arms(self),
             "v-collection" => valo_meta::open_coll(self),
+            "v-boutique" | "v-equipement" | "v-groupe" => valo_compte::open(self),
             _ => {}
         }
     }
@@ -336,6 +349,8 @@ impl App {
             "champions".to_string()
         } else if page == "v-agent" {
             "v-agents".to_string()
+        } else if page == "v-equipement" || page == "v-groupe" {
+            "v-boutique".to_string()
         } else if page == "d-heros-fiche" {
             "d-heros".to_string()
         } else if page == "v-carte" {
@@ -602,7 +617,7 @@ fn dispatch(a: &mut App, key: &str) {
                 });
                 return;
             }
-            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
+            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
@@ -625,7 +640,7 @@ fn poll_lcu() {
                     on_ui(move |a| {
                         let new = a.self_.as_ref().map(|x| &x.puuid) != Some(&s.puuid);
                         a.self_ = Some(s);
-                        if new && ["profil", "accueil", "t-profil", "collection"].contains(&a.page().as_str()) {
+                        if new && ["profil", "accueil", "analyses", "t-profil", "collection"].contains(&a.page().as_str()) {
                             a.reload();
                         } else {
                             a.refresh_view();
@@ -684,6 +699,9 @@ fn install_img(ui: &AppWindow) {
 }
 
 fn main() {
+    if riot_web::child() {
+        return;
+    }
     RT.set(tokio::runtime::Builder::new_multi_thread().worker_threads(3).enable_all().build().unwrap()).ok();
     slint::BackendSelector::new()
         .with_winit_window_attributes_hook(|attrs| {
@@ -727,6 +745,7 @@ fn main() {
         toast_timer: slint::Timer::default(),
         search: Default::default(),
         profile: Default::default(),
+        an: Default::default(),
         match_: Default::default(),
         tier: Default::default(),
         champs: Default::default(),
@@ -739,6 +758,7 @@ fn main() {
         update: Default::default(),
         jeux: Default::default(),
         valo: Default::default(),
+        compte: Default::default(),
         script,
         here: None,
         tabs: vec![],
@@ -773,7 +793,7 @@ fn main() {
     discord::start();
     if !offscreen() {
         spawn(async {
-            tokio::time::sleep(Duration::from_secs(4)).await;
+            tokio::time::sleep(Duration::from_secs(1)).await;
             meta_tabs::warm().await;
         });
     }

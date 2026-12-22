@@ -1,0 +1,207 @@
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, LinkBtn, Seg, Select, Strip, StatBox, Table, Skeleton, Empty, AskId, Page, Bar } from "theme.slint";
+import { Data, AnBar, AnBlock, AnCard, AnLine } from "data.slint";
+
+component Meter {
+    in property <AnBar> b;
+    VerticalLayout {
+        spacing: 5px;
+        HorizontalLayout {
+            spacing: 10px;
+            T { text: root.b.label; font-size: 14px; horizontal-stretch: 1; }
+            Num { text: root.b.text; font-size: 15px; color: Theme.tone(root.b.tone); horizontal-alignment: right; }
+        }
+        Bar { value: root.b.value; thick: 6px; fill: root.b.tone == 0 ? Theme.accent : Theme.tone(root.b.tone); }
+        if root.b.sub != "": Small { text: root.b.sub; }
+    }
+}
+
+component BlockView inherits Card {
+    in property <AnBlock> b;
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 13px;
+        alignment: start;
+        VerticalLayout {
+            spacing: 2px;
+            CardTitle { text: root.b.title; }
+            if root.b.note != "": Small { text: root.b.note; wrap: word-wrap; }
+        }
+        for x in root.b.bars: Meter { b: x; }
+    }
+}
+
+component InfoCard inherits Rectangle {
+    in property <AnCard> k;
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    min-height: max(96px, body.min-height);
+    preferred-height: max(96px, body.preferred-height);
+    border-radius: 14px;
+    background: p.hover ? Theme.panel2 : Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    animate background { duration: Motion.xfast; }
+    p := Press {
+        enabled: root.k.route != "";
+        ring-radius: 14px;
+        clicked => { Act.act("go:" + root.k.route); }
+    }
+    body := VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 12px;
+            if root.k.icon != "": Pic { url: root.k.icon; width: 40px; height: 40px; radius: 10px; back: Theme.panel2; }
+            VerticalLayout {
+                spacing: 2px;
+                if root.k.tag != "": Text { text: root.k.tag; font-size: 12.5px; font-weight: 600; color: root.k.tone == 0 ? Theme.muted : Theme.tone(root.k.tone); }
+                Text { text: root.k.title; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            }
+        }
+        if root.k.text != "": Small { text: root.k.text; wrap: word-wrap; font-size: 13.5px; }
+        if root.k.bar > 0: Bar { value: root.k.bar; thick: 5px; fill: root.k.tone == 4 ? Theme.muted : root.k.tone == 0 ? Theme.accent : Theme.tone(root.k.tone); }
+        if root.k.proof != "": Text { text: root.k.proof; wrap: word-wrap; font-size: 13px; font-weight: 600; color: Theme.text; }
+        if root.k.todo != "": Text { text: root.k.todo; wrap: word-wrap; font-size: 13.5px; color: Theme.accent; }
+        if root.k.button != "": HorizontalLayout {
+            alignment: start;
+            LinkBtn { label: root.k.button; clicked => { Act.act(root.k.key); } }
+        }
+    }
+}
+
+component CardGrid {
+    in property <[AnCard]> cards;
+    in property <int> per: 3;
+    VerticalLayout {
+        spacing: 12px;
+        for r in ceil(root.cards.length / root.per): HorizontalLayout {
+            spacing: 12px;
+            for i in root.per: VerticalLayout {
+                width: (root.width - (root.per - 1) * 12px) / root.per;
+                if r * root.per + i < root.cards.length: InfoCard { k: root.cards[r * root.per + i]; }
+            }
+        }
+    }
+}
+
+component LineCard inherits Card {
+    in property <AnLine> l;
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    height: 158px;
+    property <color> ink: root.l.tone == 4 ? Theme.muted : Theme.tone(root.l.tone);
+    VerticalLayout {
+        padding: 16px;
+        spacing: 4px;
+        Small { text: root.l.title; font-size: 13px; }
+        HorizontalLayout {
+            spacing: 8px;
+            Num { text: root.l.value; font-size: 22px; font-weight: 700; }
+            Text { text: root.l.delta; font-size: 13px; font-weight: 600; color: root.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        }
+        Small { text: root.l.sub; }
+        plot := Rectangle {
+            vertical-stretch: 1;
+            Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 300;
+                viewbox-height: 60;
+                commands: root.l.path;
+                stroke: root.ink;
+                stroke-width: 2px;
+                stroke-line-join: round;
+            }
+        }
+    }
+}
+
+export component AnalysesView inherits Rectangle {
+    property <bool> narrow: Theme.win-w < 1180px;
+    if Data.an.error != "": AskId {
+        title: Data.an.ask ? "Tes analyses" : "Analyses indisponibles";
+        text: Data.an.error;
+        ask: Data.an.ask;
+    }
+    if Data.an.error == "": Page {
+        width: 100%;
+        height: 100%;
+        VerticalLayout {
+            spacing: 16px;
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: Data.an.name; font-family: Theme.num; font-size: 26px; font-weight: 700; color: Theme.text; }
+                Text { text: Data.an.tag; font-size: 16px; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
+                if Data.an.busy != "": Small { text: Data.an.busy; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.an.tabs; pad: root.narrow ? 8px : 12px; fsize: root.narrow ? 13px : 14px; }
+            }
+            if Data.an.loading: Skeleton { rows: 6; }
+            if !Data.an.loading: VerticalLayout {
+                spacing: 16px;
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    Seg { options: Data.an.filters; fsize: 13px; }
+                    if Data.an.pick.length > 0: Select { options: Data.an.pick; label: Data.an.pick-label; }
+                    if Data.an.copy != "": Ghost { label: "Copier mon ADN"; clicked => { Act.act("an-copy"); } }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 14px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text { text: Data.an.title; font-family: Theme.num; font-size: 22px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+                            Text { text: Data.an.text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                        }
+                        if Data.an.strip.length > 1: Strip { items: Data.an.strip; item-width: 18px; }
+                        if Data.an.tiles.length > 0: HorizontalLayout {
+                            alignment: start;
+                            spacing: 36px;
+                            for s in Data.an.tiles: StatBox { s: s; size: 22px; }
+                        }
+                    }
+                }
+                if Data.an.lines.length > 0: curves := VerticalLayout {
+                    spacing: 12px;
+                    for r in ceil(Data.an.lines.length / 3): HorizontalLayout {
+                        spacing: 12px;
+                        for i in 3: VerticalLayout {
+                            width: (curves.width - 24px) / 3;
+                            if r * 3 + i < Data.an.lines.length: LineCard { l: Data.an.lines[r * 3 + i]; }
+                        }
+                    }
+                }
+                if Data.an.cards.length > 0: CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : 3; }
+                if Data.an.blocks.length > 0: HorizontalLayout {
+                    spacing: 12px;
+                    for b in Data.an.blocks: BlockView { b: b; }
+                }
+                if Data.an.more-title != "": VerticalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        CardTitle { text: Data.an.more-title; }
+                        if Data.an.more-text != "": Small { text: Data.an.more-text; wrap: word-wrap; }
+                    }
+                    CardGrid { cards: Data.an.more; per: root.narrow ? 2 : 3; }
+                }
+                for t in Data.an.tables: VerticalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        CardTitle { text: t.title; }
+                        if t.note != "": Small { text: t.note; wrap: word-wrap; }
+                    }
+                    Table { cols: t.cols; rows: t.rows; row-height: 48px; }
+                }
+            }
+        }
+    }
+}

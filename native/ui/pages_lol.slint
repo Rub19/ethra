@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
+import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
 import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, PickSheet } from "data.slint";
 
 component PlayerName {
@@ -35,10 +35,44 @@ component PlayerName {
     }
 }
 
+component DayHead {
+    in property <MatchRow> m;
+    height: 30px;
+    HorizontalLayout {
+        spacing: 10px;
+        padding-left: 4px;
+        Text { text: root.m.day; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        Small { text: root.m.day-sub; vertical-alignment: center; horizontal-stretch: 1; }
+        if root.m.day-lp != "": Num { text: root.m.day-lp; font-size: 14px; vertical-alignment: center; color: root.m.day-good ? Theme.teal : Theme.loss; }
+        Rectangle { width: 4px; }
+    }
+}
+
+component NoteView {
+    in property <MatchRow> m;
+    property <color> ink: root.m.note-tone == 0 ? Theme.text : Theme.tone(root.m.note-tone);
+    width: 46px;
+    height: 52px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 46;
+        viewbox-height: 52;
+        commands: "M23 2 43 13.5V38.5L23 50 3 38.5V13.5z";
+        stroke: root.ink;
+        stroke-width: 1.6px;
+        stroke-line-join: round;
+        fill: root.ink.transparentize(0.9);
+    }
+    Num { y: 7px; width: 100%; text: root.m.letter; font-size: 18px; font-weight: 700; color: root.ink; horizontal-alignment: center; }
+    Num { y: 28px; width: 100%; text: root.m.note; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
+}
+
 export component MatchLine inherits Rectangle {
     in property <MatchRow> m;
     in property <int> index;
     in property <length> avail;
+    property <bool> tight: root.width < 860px;
     height: 86px;
     Reveal {
         index: root.index;
@@ -120,6 +154,13 @@ export component MatchLine inherits Rectangle {
                         }
                     }
                 }
+                if root.avail > 900px && (root.m.role != "" || root.m.foe != ""): VerticalLayout {
+                    alignment: center;
+                    width: 26px;
+                    spacing: 5px;
+                    if root.m.role != "": Pic { url: root.m.role; width: 20px; height: 20px; radius: 0px; }
+                    if root.m.foe != "": Pic { url: root.m.foe; width: 26px; height: 26px; radius: 13px; back: Theme.panel2; }
+                }
                 VerticalLayout {
                     width: 124px;
                     alignment: center;
@@ -140,7 +181,7 @@ export component MatchLine inherits Rectangle {
                         Small { text: root.m.kp; }
                     }
                 }
-                if root.avail > 820px: VerticalLayout {
+                if root.avail > 940px: VerticalLayout {
                     width: 104px;
                     alignment: center;
                     spacing: 2px;
@@ -153,8 +194,29 @@ export component MatchLine inherits Rectangle {
                 }
                 VerticalLayout {
                     alignment: center;
-                    width: 212px;
-                    HorizontalLayout {
+                    width: root.tight ? 113px : 212px;
+                    if root.tight: HorizontalLayout {
+                        spacing: 3px;
+                        alignment: start;
+                        VerticalLayout {
+                            spacing: 3px;
+                            for r in 2: HorizontalLayout {
+                                spacing: 3px;
+                                for i in 3: Pic {
+                                    url: r * 3 + i < root.m.items.length ? root.m.items[r * 3 + i] : "";
+                                    width: 26px;
+                                    height: 26px;
+                                    radius: 6px;
+                                    back: Theme.panel2;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Pic { url: root.m.trinket; width: 26px; height: 26px; radius: 13px; back: Theme.panel2; }
+                        }
+                    }
+                    if !root.tight: HorizontalLayout {
                         spacing: 3px;
                         alignment: start;
                         for u in root.m.items: Pic {
@@ -179,10 +241,17 @@ export component MatchLine inherits Rectangle {
                     spacing: 4px;
                     min-width: 60px;
                     horizontal-stretch: 1;
-                    for b in root.m.badges: HorizontalLayout {
+                    for b[i] in root.m.badges: HorizontalLayout {
                         alignment: start;
+                        spacing: 6px;
                         BadgeView { b: b; }
+                        if i == 2 && root.m.more != "": Small { text: root.m.more; vertical-alignment: center; }
                     }
+                }
+                if root.width <= 700px: Rectangle { horizontal-stretch: 1; }
+                if root.m.note != "" && root.avail > 560px: VerticalLayout {
+                    alignment: center;
+                    NoteView { m: root.m; }
                 }
                 if root.avail > 1080px: HorizontalLayout {
                     width: 236px;
@@ -393,7 +462,7 @@ export component ProfilePage inherits Rectangle {
                 }
             }
             HorizontalLayout {
-                spacing: 22px;
+                spacing: 16px;
                 height: 52px;
                 for t in Data.profile.tabs: VerticalLayout {
                     horizontal-stretch: 0;
@@ -433,24 +502,24 @@ export component ProfilePage inherits Rectangle {
                         }
                     }
                     Select {
-                        width: Data.profile.pin-label != "" ? 135px : 155px;
+                        width: Data.profile.pin-label != "" ? 120px : 145px;
                         label: Data.profile.queue-label;
                         options: Data.profile.queue-opts;
                     }
                     Select {
-                        width: Data.profile.pin-label != "" ? 170px : 182px;
+                        width: Data.profile.pin-label != "" ? 155px : 172px;
                         label: Data.profile.champ-label;
                         options: Data.profile.champ-opts;
                     }
                     Select {
-                        width: Data.profile.pin-label != "" ? 125px : 140px;
+                        width: Data.profile.pin-label != "" ? 115px : 130px;
                         label: Data.profile.period-label;
                         options: Data.profile.periods;
                     }
                     Seg {
                         options: Data.profile.results;
-                        fsize: 13.5px;
-                        pad: 11px;
+                        fsize: 13px;
+                        pad: 8px;
                     }
                 }
             }
@@ -650,10 +719,14 @@ export component ProfilePage inherits Rectangle {
                     }
                     if !Data.profile.games-loading && Data.profile.empty-title == "" && Data.profile.sub == "apercu": VerticalLayout {
                         spacing: 8px;
-                        for m[i] in Data.matches: MatchLine {
-                            m: m;
-                            index: i;
-                            avail: Theme.win-w - 372px;
+                        for m[i] in Data.matches: VerticalLayout {
+                            spacing: 6px;
+                            if m.day != "": DayHead { m: m; }
+                            MatchLine {
+                                m: m;
+                                index: i;
+                                avail: Theme.win-w - 372px;
+                            }
                         }
                     }
                     if !Data.profile.games-loading && Data.profile.empty-title == "" && (Data.profile.sub == "pool" || Data.profile.sub == "mates"): Table {
@@ -1998,7 +2071,7 @@ export component TierListView inherits Rectangle {
                     value <=> Data.tier-q;
                 }
                 if Data.tier.tab == "champions": Seg { options: Data.tier.fav; }
-                if Data.tier.tab != "duos" && Data.tier.tab != "tricks": Seg { options: Data.tier.roles; }
+                if Data.tier.tab != "duos" && Data.tier.tab != "tricks" && Data.tier.tab != "neuf": Seg { options: Data.tier.roles; }
                 if Data.tier.tab == "tricks": Select { options: Data.tier.champ-opts; label: Data.tier.champ-label; list-width: 220px; }
                 if Data.tier.tab == "tricks": Seg { options: Data.tier.region-opts; }
             }
@@ -2275,6 +2348,40 @@ component SkillOrderCard inherits Rectangle {
                 }
             }
         }
+    }
+}
+
+component SkinTile inherits Rectangle {
+    in property <CollCard> c;
+    in property <length> pic-h;
+    VerticalLayout {
+        spacing: 6px;
+        Rectangle {
+            height: root.pic-h;
+            border-radius: 12px;
+            background: Theme.panel2;
+            clip: true;
+            Pic { url: root.c.pic; radius: 12px; fit: ImageFit.cover; dim: root.c.owned ? 1 : 0.55; }
+        }
+        Text { text: root.c.title; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+        Small { text: root.c.sub; color: root.c.owned ? Theme.teal : Theme.muted; font-size: 12px; overflow: elide; }
+    }
+}
+
+export component SkinGrid inherits Rectangle {
+    in property <[CollCard]> items;
+    property <int> n: max(3, floor(root.width / 190px));
+    property <length> cw: (root.width - (root.n - 1) * 14px) / root.n;
+    property <length> ph: root.cw * 1.5;
+    property <length> rh: root.ph + 56px;
+    height: ceil(root.items.length / root.n) * root.rh;
+    for c[i] in root.items: SkinTile {
+        x: mod(i, root.n) * (root.cw + 14px);
+        y: floor(i / root.n) * root.rh;
+        width: root.cw;
+        height: root.rh - 14px;
+        pic-h: root.ph;
+        c: c;
     }
 }
 
@@ -2722,6 +2829,11 @@ export component BuildsBody inherits Rectangle {
             if Data.builds.cnote != "": Small { text: Data.builds.cnote; font-size: 12.5px; }
             if Data.builds.cloading: Skeleton { rows: 6; row-height: 56px; }
             if !Data.builds.cloading && Data.builds.cempty != "": Empty { text: Data.builds.cempty; }
+            if Data.builds.skin-opts.length > 0: HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.builds.skin-opts; }
+            }
+            if Data.builds.skins.length > 0: SkinGrid { items: Data.builds.skins; }
             if !Data.builds.cloading && Data.builds.rows.length > 0: Table {
                 cols: Data.builds.cols;
                 rows: Data.builds.rows;
@@ -2979,7 +3091,20 @@ export component WaitPanel inherits Rectangle {
     }
 }
 
-component WaitingLol inherits Rectangle {
+component WaitingLol inherits VerticalLayout {
+    alignment: start;
+    HorizontalLayout {
+      alignment: center;
+      padding-top: 24px;
+      Card {
+        width: min(1080px, Theme.win-w - 56px);
+        VerticalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            Toggle { title: "Accepter la partie automatiquement"; help: "Kairo accepte pour toi dès qu'une partie est trouvée. Tu as 2 secondes pour refuser."; key: "set:autoAccept"; on: Data.live.auto-accept; sep: false; }
+        }
+      }
+    }
     WaitPanel {
         status: "En attente d'une partie";
         title: "Lance une file dans le client League";
@@ -3184,6 +3309,27 @@ export component LiveView inherits Rectangle {
                 cols: Data.live.scout-cols;
                 rows: Data.live.scout-rows;
                 row-height: 60px;
+            }
+            if Data.live.tab != "scout" && Data.live.aram-picks.length > 0: Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    CardTitle { text: "Champions de cette ARAM"; }
+                    for r in ceil(Data.live.aram-picks.length / 5): HorizontalLayout {
+                        spacing: 10px;
+                        for i in 5: HorizontalLayout {
+                            horizontal-stretch: 1;
+                            preferred-width: 1px;
+                            spacing: 9px;
+                            if r * 5 + i < Data.live.aram-picks.length: Pic { url: Data.live.aram-picks[r * 5 + i].icon; width: 38px; height: 38px; radius: 9px; }
+                            if r * 5 + i < Data.live.aram-picks.length: VerticalLayout {
+                                alignment: center;
+                                T { text: Data.live.aram-picks[r * 5 + i].name; font-size: 13.5px; }
+                                Num { text: Data.live.aram-picks[r * 5 + i].letter; font-size: 15px; font-weight: 700; color: Data.live.aram-picks[r * 5 + i].tone == 1 ? Theme.accent : Data.live.aram-picks[r * 5 + i].tone == 2 ? Theme.teal : Data.live.aram-picks[r * 5 + i].tone == 3 ? Theme.text : Theme.muted; }
+                            }
+                        }
+                    }
+                }
             }
             if Data.live.tab != "scout" && Data.live.show-picks: PicksCard { }
             if Data.live.tab != "scout" && Data.live.show-build: Card {

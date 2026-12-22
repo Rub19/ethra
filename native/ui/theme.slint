@@ -67,7 +67,7 @@ export global Theme {
 
 export struct Opt { key: string, label: string, icon: string, on: bool, sub: string }
 export struct Stat { value: string, label: string, tone: int }
-export struct Badge { text: string, gold: bool }
+export struct Badge { text: string, gold: bool, bad: bool, icon: string }
 export struct Perf { icon: string, title: string, sub: string, right: string, right-sub: string, tone: int, route: string }
 export struct RankRow { emblem: string, has: bool, label: string, value: string, color: color, sub: string }
 export struct Cell { text: string, sub: string, icon: string, tone: int, bar: float, icons: [string], kind: int, key: string, on: bool, color: color, use-color: bool, mark: color }
@@ -651,18 +651,35 @@ export component StatBox {
 
 export component BadgeView {
     in property <Badge> b;
-    min-width: lb.preferred-width + 16px;
+    property <color> ink: root.b.gold ? Theme.accent : root.b.bad ? Theme.loss : Theme.text;
+    property <length> lead: root.b.icon != "" ? 16px : 0px;
+    min-width: lb.preferred-width + 16px + root.lead;
     height: 22px;
     horizontal-stretch: 0;
     Rectangle {
         border-radius: 5px;
-        background: root.b.gold ? Theme.accent.transparentize(0.9) : Theme.panel2;
+        background: root.b.gold ? Theme.accent.transparentize(0.9) : root.b.bad ? Theme.loss.transparentize(0.9) : Theme.panel2;
+        if root.b.icon != "": Path {
+            x: 7px;
+            y: 5px;
+            width: 12px;
+            height: 12px;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            commands: root.b.icon;
+            stroke: root.ink;
+            stroke-width: 1.4px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            fill: transparent;
+        }
         lb := Text {
+            x: 8px + root.lead;
+            height: 100%;
             text: root.b.text;
             font-size: 11px;
-            color: root.b.gold ? Theme.accent : Theme.text;
+            color: root.ink;
             vertical-alignment: center;
-            horizontal-alignment: center;
         }
     }
 }
@@ -1013,6 +1030,8 @@ export component Table inherits Rectangle {
 export component Skeleton inherits Rectangle {
     in property <int> rows: 6;
     in property <length> row-height: 76px;
+    accessible-role: groupbox;
+    accessible-label: "Page en préparation";
     property <float> pulse;
     Timer {
         interval: 700ms;

@@ -1,0 +1,16 @@
+wait 6000
+loaded Profil
+loaded Accueil
+loaded Analyses
+loaded Collection
+loaded Méta
+loaded Objets
+loaded Nouveautés
+loaded Champions
+loaded Ahri
+loaded Matchups
+loaded Favoris
+loaded Overlays
+loaded Partie en direct
+loaded Profil
+loaded Méta

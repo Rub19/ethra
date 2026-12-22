@@ -1,4 +1,5 @@
-import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, Seg, Select, Bar, Strip, StatBox, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Page } from "theme.slint";
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, Seg, Select, Bar, Strip, StatBox, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Page, Switch } from "theme.slint";
+import { VHeads, VProgress } from "valo_compte.slint";
 import { Data, VDayHead, VDot, VCallout, VRowV, VLiveRow, VLiveTeam, PlayerChip } from "data.slint";
 import { WaitPanel, LpChart } from "pages_lol.slint";
 
@@ -374,6 +375,7 @@ export component VProfileView inherits Rectangle {
                     }
                 }
             }
+            if Data.vprofile.own: VHeads { padding-top: 6px; }
             HorizontalLayout {
                 spacing: 22px;
                 height: 52px;
@@ -513,8 +515,9 @@ export component VProfileView inherits Rectangle {
                     spacing: 8px;
                     alignment: start;
                     horizontal-stretch: 1;
-                    if Data.vprofile.ids-loading: Skeleton { rows: 8; }
-                    if !Data.vprofile.ids-loading && Data.vprofile.empty != "": Card {
+                    if Data.vprofile.tab == "apercu": VProgress { }
+                    if Data.vprofile.tab != "apercu" && Data.vprofile.ids-loading: Skeleton { rows: 8; }
+                    if Data.vprofile.tab != "apercu" && !Data.vprofile.ids-loading && Data.vprofile.empty != "": Card {
                         min-height: 54px;
                         Small { x: 16px; text: Data.vprofile.empty; font-size: 14px; }
                     }
@@ -821,6 +824,32 @@ export component VMatchView inherits Rectangle {
                     }
                 }
             }
+            if Data.vmatch.tab == "analyse" && Data.vmatch.rds.length > 0: Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    CardTitle { text: "Manche par manche"; }
+                    Small { text: "Au-dessus du numéro, les éliminations de ton équipe. En dessous, celles des adversaires. En bas, ton score de combat ; le trait est la moyenne de la partie. " + Data.vmatch.rd-text; wrap: word-wrap; font-size: 13.5px; }
+                    rg := Rectangle {
+                        height: 398px;
+                        property <length> w: min(64px, self.width / max(1, Data.vmatch.rds.length));
+                        for r[i] in Data.vmatch.rds: Rectangle {
+                            x: i * rg.w;
+                            width: rg.w - 3px;
+                            height: 100%;
+                            property <length> f: min(24px, self.width - 4px);
+                            Rectangle { y: 0px; height: 136px; border-radius: 7px; background: Theme.teal.with-alpha(r.won ? 0.13 : 0.04); }
+                            Rectangle { y: 166px; height: 136px; border-radius: 7px; background: Theme.loss.with-alpha(r.won ? 0.04 : 0.13); }
+                            for u[k] in r.a: Pic { x: (parent.width - f) / 2; y: 134px - (k + 1) * (f + 1px) - 2px; width: f; height: f; radius: 6px; url: u; }
+                            for u[k] in r.b: Pic { x: (parent.width - f) / 2; y: 170px + k * (f + 1px); width: f; height: f; radius: 6px; url: u; }
+                            Num { y: 139px; height: 24px; text: r.n; font-size: 14px; font-weight: 700; color: r.won ? Theme.teal : Theme.loss; horizontal-alignment: center; vertical-alignment: center; }
+                            Rectangle { x: 3px; y: 376px - self.height; width: parent.width - 6px; height: max(2px, 58px * r.me); border-radius: 3px; background: r.me >= r.avg ? Theme.accent : Theme.accent.with-alpha(0.45); }
+                            Rectangle { x: 0px; y: 376px - 58px * r.avg; width: parent.width; height: 1px; background: Theme.text; }
+                            Small { y: 378px; text: r.value; font-size: 11.5px; horizontal-alignment: center; }
+                        }
+                    }
+                }
+            }
             if Data.vmatch.tab == "duels" || Data.vmatch.tab == "eco": Table { cols: Data.vmatch.x-cols; rows: Data.vmatch.x-rows; row-height: 52px; }
             if Data.vmatch.tab == "carte": Card {
                 VerticalLayout {
@@ -915,6 +944,15 @@ component VLiveRowView inherits Rectangle {
                     if root.p.level != "": Small { text: root.p.level; font-size: 13px; }
                 }
             }
+            if root.width > 860px: HorizontalLayout {
+                width: 236px;
+                spacing: 8px;
+                alignment: end;
+                for u in root.p.skins: VerticalLayout {
+                    alignment: center;
+                    Pic { url: u; width: 72px; height: 34px; fit: ImageFit.contain; }
+                }
+            }
             HorizontalLayout {
                 width: 190px;
                 spacing: 9px;
@@ -963,6 +1001,21 @@ export component VLiveView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
+        Card {
+            HorizontalLayout {
+                padding: 14px;
+                padding-left: 18px;
+                spacing: 14px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    T { text: "Overlay dans VALORANT"; font-size: 15px; font-weight: 600; }
+                    Small { text: "Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et quand tu gardes Tab. Mets le jeu en fenêtré plein écran."; font-size: 13.5px; }
+                }
+                VerticalLayout { alignment: center; Switch { on: Data.vlive.overlay; key: "vlive-ov"; } }
+            }
+        }
         if Data.vlive.waiting: WaitPanel {
             status: Data.vlive.status;
             title: "Lance une file dans VALORANT";
@@ -1021,6 +1074,7 @@ export component VLiveView inherits Rectangle {
                         alignment: start;
                         Text { text: Data.vlive.map; font-family: Theme.num; font-weight: 700; font-size: 32px; color: Theme.text; }
                         Text { text: Data.vlive.queue; font-family: Theme.num; font-size: 32px; color: Theme.muted; }
+                        if Data.vlive.score != "": Text { text: Data.vlive.score; font-family: Theme.num; font-weight: 700; font-size: 32px; color: Theme.accent; }
                     }
                     Small { text: Data.vlive.text; }
                 }

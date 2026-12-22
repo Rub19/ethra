@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Pic, Num, Seg, Opt, Card, Page, PageHead, Switch, Press, Ghost, Small, T, CardTitle } from "theme.slint";
-import { Data, OvPlayer, OvStat, OvObj, OvPart, OvBuy, OvPos, OvAug, OvAugs, OvMark, OvScout, OvRunes, OvRow, OvItem } from "data.slint";
+import { Data, OvPlayer, OvStat, OvObj, OvPart, OvBuy, OvPos, OvAug, OvAugs, OvMark, OvScout, OvRunes, OvRow, OvItem, VLiveData, VLiveTeam, VLiveRow } from "data.slint";
 
 export global OvG {
     in property <string> mode;
@@ -49,6 +49,8 @@ export global OvG {
     in property <OvRunes> runes;
     in property <[OvPart]> draft;
     in property <string> draft-title;
+    in property <VLiveData> valo;
+    in property <bool> valo-open;
     in property <OvPos> pos-runes;
     in property <OvPos> pos-draft;
     in property <OvPos> pos-top;
@@ -313,6 +315,7 @@ component OvBuyView inherits OvBoxed {
                 OvText { text: b.note; font-size: 11.5px; font-weight: b.ready ? 700 : 400; color: b.ready ? Ov.up : Ov.label; }
             }
         }
+        if b.why != "": OvText { text: b.why; font-size: 11.5px; color: Ov.gold; }
         Rectangle {
             height: 3px;
             border-radius: 1.5px;
@@ -578,7 +581,8 @@ component OvDraftCard inherits OvBoxed {
             spacing: 11px;
             Pic { url: p.icon; width: 36px; height: 36px; radius: 8px; }
             OvText { text: p.text; font-size: 14px; font-weight: 600; horizontal-stretch: 1; min-width: 0px; }
-            Num { text: p.state + " %"; font-size: 16px; font-weight: 700; color: p.state >= 51 ? Ov.up : Ov.text; vertical-alignment: center; }
+            if p.state < 0: VerticalLayout { alignment: center; OvLetter { text: p.state == -1 ? "S" : p.state == -2 ? "A" : p.state == -3 ? "B" : p.state == -4 ? "C" : "D"; tone: min(3, -p.state); width: 26px; height: 26px; } }
+            if p.state >= 0: Num { text: p.state + " %"; font-size: 16px; font-weight: 700; color: p.state >= 51 ? Ov.up : Ov.text; vertical-alignment: center; }
         }
     }
 }
@@ -764,6 +768,84 @@ component OvPlace inherits Rectangle {
     }
 }
 
+component OvValoRow inherits Rectangle {
+    in property <VLiveRow> p;
+    height: 46px;
+    border-radius: 7px;
+    background: root.p.me ? #ff46552e : #ffffff0a;
+    if root.p.in-party: Rectangle { x: 0; width: 3px; height: parent.height - 14px; border-radius: 2px; background: root.p.party-color; }
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 10px;
+        spacing: 9px;
+        VerticalLayout { alignment: center; Pic { url: root.p.face; width: 34px; height: 34px; radius: 7px; back: #ffffff14; dim: root.p.hover ? 0.45 : 1; } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            Text { text: root.p.name; color: #f3eee8; font-size: 15px; font-weight: 700; overflow: elide; }
+            Text { text: root.p.sub + (root.p.level != "" ? ", " + root.p.level : ""); color: #b5adb9; font-size: 12px; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: 46px;
+            Text { text: root.p.wr; color: root.p.wr-tone == 1 ? #5fd4a8 : root.p.wr-tone == 2 ? #ff7a8e : #b5adb9; font-size: 15px; font-weight: 700; horizontal-alignment: right; }
+        }
+        HorizontalLayout {
+            width: 60px;
+            alignment: center;
+            spacing: 3px;
+            for x in root.p.form: VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 2px; background: x > 0 ? #5fd4a8 : x < 0 ? #ff5470 : #ffffff33; } }
+        }
+        VerticalLayout { alignment: center; Pic { url: root.p.rank-icon; width: 30px; height: 30px; fit: ImageFit.contain; } }
+        VerticalLayout {
+            alignment: center;
+            width: 116px;
+            Text { text: root.p.loaded ? root.p.rank : "…"; color: root.p.rank-color; font-size: 13.5px; font-weight: 700; overflow: elide; }
+            Text { text: root.p.peak; color: #b5adb9; font-size: 11.5px; overflow: elide; }
+        }
+    }
+}
+
+component OvValo inherits Rectangle {
+    width: 470px;
+    height: col.preferred-height;
+    border-radius: 14px;
+    background: #121015.with-alpha(OvG.bg);
+    border-width: 1px;
+    border-color: #ffffff1a;
+    col := VerticalLayout {
+        padding: 12px;
+        spacing: 5px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: OvG.valo.map; color: #f3eee8; font-size: 17px; font-weight: 700; }
+            Text { text: OvG.valo.queue; color: #b5adb9; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; }
+            Text { text: OvG.valo.score; color: #ff4655; font-size: 17px; font-weight: 700; }
+        }
+        for team in OvG.valo.teams: VerticalLayout {
+            spacing: 4px;
+            padding-top: 4px;
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: team.title; color: team.mine ? #5fd4a8 : #ff7a8e; font-size: 13.5px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+                if team.avg != "": Text { text: "Rang moyen " + team.avg; color: #b5adb9; font-size: 12.5px; vertical-alignment: center; }
+            }
+            for p in team.rows: OvValoRow { p: p; }
+        }
+        if OvG.valo.pre && OvG.valo.picks.length > 0: Text { text: "Agents qui gagnent le plus ici"; color: #b5adb9; font-size: 12.5px; }
+        if OvG.valo.pre && OvG.valo.picks.length > 0: HorizontalLayout {
+            spacing: 6px;
+            for x in OvG.valo.picks: HorizontalLayout {
+                spacing: 6px;
+                horizontal-stretch: 1;
+                Pic { url: x.icon; width: 28px; height: 28px; radius: 6px; }
+                Text { text: x.right; color: #5fd4a8; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+            }
+        }
+    }
+}
+
 export component OvScene inherits Rectangle {
     property <length> hud-x: root.width / 2 + (-200px + (OvG.skill - 1) * 66.2px) * OvG.k;
     property <bool> game: OvG.mode == "game";
@@ -774,6 +856,7 @@ export component OvScene inherits Rectangle {
     out property <length> aug-h: aa.height;
     out property <length> runes-h: rr.height;
     out property <length> draft-h: dd.height;
+    if OvG.mode == "valo" && OvG.front && !OvG.hidden && (OvG.valo-open || OvG.tab): OvValo { x: 22px; y: (root.height - self.height) * 0.46; }
     if OvG.mode == "loading" && OvG.front && !OvG.hidden && !OvG.strips: OvLoading { }
     if OvG.mode == "loading" && OvG.front && !OvG.hidden && OvG.strips: OvStrips { }
     OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-top; iw: tt.width; ih: tt.height; visible: root.game && OvG.vis(OvG.pos-top) && (OvG.objs.length > 0 || OvG.dead.length > 0); tt := OvTop { x: 0; y: 0; } }

@@ -1,0 +1,94 @@
+# Analyses LoL : les neuf onglets, filtres, preuves, choix du contre
+wait 3000
+key Ctrl+1
+waitfor Testeur|20000
+wait 1500
+snap 00-historique
+click Analyses
+waitfor Lecture du profil|20000
+wait 4000
+expect Postes joués
+snap 01-resume
+click Débrief
+wait 700
+expect Ton plan d'action
+snap 02-debrief
+click Patterns
+wait 700
+expect Coût d'une mort selon le moment
+snap 03-patterns
+click Voir les parties
+wait 600
+expect Masquer les parties
+scrollto Les parties concernées|700,600
+snap 03b-parties
+click Accueil
+wait 600
+click Analyses
+waitfor Lecture du profil|20000
+click Progression
+wait 700
+expect Ta progression
+snap 04-progression
+scrollto Succès|700,600
+snap 04b-succes
+click Accueil
+wait 600
+click Analyses
+waitfor Lecture du profil|20000
+click Classées seulement
+wait 600
+snap 05-classees
+click Classées seulement
+click ADN
+wait 700
+expect Tes six familles
+snap 06-adn
+click Stats
+wait 700
+expect Records personnels
+snap 07-stats
+click Duo
+wait 700
+expect Tes coéquipiers
+snap 08-duo
+click Contres
+wait 500
+click Choisis l'adversaire
+wait 500
+click Akali
+waitfor Premier choix|30000
+snap 09-contres
+click Profil
+waitfor Session du jour|20000
+click 30:00
+waitfor Phase de lane|20000
+click Phase de lane
+wait 700
+expect CS à 10 min
+snap 10-lane
+click Morts
+wait 700
+expect Situation
+snap 11-morts
+click Macro
+wait 700
+expect Farm par phase
+snap 12-macro
+click Partie en direct
+waitfor Accepter la partie automatiquement|10000
+snap 12b-direct
+click Méta
+waitfor Nouveautés|20000
+click Nouveautés
+waitfor Ajoutés depuis le patch précédent|45000
+wait 1500
+snap 13-nouveautes
+click Champions
+waitfor Ahri|20000
+click Ahri
+waitfor One-tricks|20000
+click Skins
+waitfor skins pour Ahri|45000
+wait 2500
+snap 14-skins

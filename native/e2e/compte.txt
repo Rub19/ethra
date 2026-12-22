@@ -1,0 +1,42 @@
+# VALORANT : aperçu du profil, boutique, équipement, groupe
+wait 3000
+key Ctrl+2
+waitfor TesteurV|20000
+click Profil
+waitfor Niveau de compte|20000
+expect 214
+expect Passe de combat
+expect Objectif de l'acte
+expect Distinctions de l'acte
+wait 2000
+snap 01-profil
+scrollto Maîtrise d'agent|900,600
+wait 1200
+snap 02-profil-bas
+click Mon compte
+waitfor Offres du jour|20000
+expect Marché nocturne
+wait 3000
+snap 03-boutique
+scrollto Liste de souhaits|900,600
+type Ajouter un skin|faucheur
+wait 1200
+snap 04-souhaits
+click Profil
+wait 800
+click Mon compte
+waitfor Offres du jour|20000
+click Équipement
+waitfor Roue d'expression|20000
+wait 2500
+snap 05-equipement
+click Vandal
+waitfor Fermer|5000
+wait 1500
+snap 06-arme
+click Groupe
+waitfor Prêt à jouer|20000
+expect KAIRO1
+expect AmiPrêt
+wait 1500
+snap 07-groupe

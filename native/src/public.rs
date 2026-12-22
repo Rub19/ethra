@@ -318,7 +318,9 @@ pub async fn lol(path: &str) -> Option<Value> {
         }
         let read = |v: Value| serde_json::from_value::<Vec<Game>>(v).unwrap_or_default();
         let kept = disk_json(&format!("lcu:{path}")).map(|v| read(v["games"]["games"].clone())).unwrap_or_default();
-        return Some(json!({"games": {"games": merge_games(read(json!(games)), kept, 200)}}));
+        let all = json!({"games": {"games": merge_games(read(json!(games)), kept, 200)}});
+        write_json(&crate::images::disk(&format!("lcu:{path}")), &all);
+        return Some(all);
     }
     if let Some(id) = path.strip_prefix("/lol-match-history/v1/games/").and_then(|x| x.parse::<i64>().ok()).filter(|id| is_public(*id)) {
         let o = disk_json(&format!("public:game:{id}"))?;

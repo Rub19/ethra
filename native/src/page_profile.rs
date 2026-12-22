@@ -122,7 +122,7 @@ fn toggle_mini() -> bool {
     })
 }
 
-fn keep_games(puuid: &str, fresh: Vec<Game>) -> Vec<Game> {
+pub fn keep_games(puuid: &str, fresh: Vec<Game>) -> Vec<Game> {
     let key = format!("rw-games-{puuid}");
     let kept: Vec<Game> = store::load(&key).unwrap_or_default();
     let all = merge_games(fresh, kept, KEPT_GAMES);
@@ -195,6 +195,32 @@ pub fn badges(g: &Game, puuid: &str) -> Vec<&'static str> {
     if cs(&p.stats) / (g.game_duration as f64 / 60.0) >= 8.0 {
         out.push("Farmeur");
     }
+    let most = |k: &str, floor: f64| n(&p.stats, k) > floor && top(&all, &|x| n(&x.stats, k));
+    if n(&p.stats, "firstBloodKill") > 0.0 {
+        out.push("Premier sang");
+    }
+    if n(&p.stats, "largestKillingSpree") >= 5.0 {
+        out.push("Duelliste");
+    }
+    if most("damageDealtToTurrets", 3000.0) {
+        out.push("Briseur de tours");
+    }
+    if most("damageDealtToObjectives", 10000.0) {
+        out.push("Roi des objectifs");
+    }
+    if most("totalDamageTaken", 15000.0) {
+        out.push("Mur");
+    }
+    if n(&p.stats, "deaths") == 0.0 {
+        out.push("Sans mourir");
+    } else if n(&p.stats, "deaths") >= 10.0 {
+        out.push("10 morts ou plus");
+    }
+    if let Some(me) = crate::bilan::note(g, p).filter(|_| all.len() >= 6) {
+        if all.iter().filter(|x| x.participant_id != p.participant_id).all(|x| crate::bilan::note(g, x).is_some_and(|v| v > me)) {
+            out.push("Pire note");
+        }
+    }
     let multi = n(&p.stats, "largestMultiKill") as usize;
     if multi >= 2 {
         out.push(["", "", "Double", "Triple", "Quadra", "Penta"][multi.min(5)]);
@@ -202,8 +228,38 @@ pub fn badges(g: &Game, puuid: &str) -> Vec<&'static str> {
     out
 }
 
+fn badge_icon(b: &str) -> &'static str {
+    match b {
+        "MVP" | "ACE" => crate::CROWN,
+        "Penta" | "Quadra" | "Triple" => crate::STAR,
+        "Premier sang" => "M8 2C6 5.2 4 7.4 4 9.8a4 4 0 0 0 8 0C12 7.4 10 5.2 8 2z",
+        "Duelliste" => crate::CHAMPS,
+        "Vision" => "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4",
+        "Mur" => "M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z",
+        "Briseur de tours" => "M5 14V6L4 5V2h2v1.5h1V2h2v1.5h1V2h2v3l-1 1v8z",
+        _ => "",
+    }
+}
+
+fn day_marks(rows: &mut [MatchRow], vis: &[Game], puuid: &str, all: &[Game]) {
+    let day = |t: i64| crate::text::date_long(t);
+    for i in 0..vis.len() {
+        if i > 0 && day(vis[i].game_creation) == day(vis[i - 1].game_creation) {
+            continue;
+        }
+        let same: Vec<&Game> = vis.iter().filter(|g| day(g.game_creation) == day(vis[i].game_creation) && !is_remake(g)).collect();
+        let w = same.iter().filter(|g| win(g.me())).count();
+        let s = |n: usize, t: &str| format!("{n} {t}{}", if n > 1 { "s" } else { "" });
+        let lp: Vec<i64> = same.iter().filter_map(|g| lp_delta(puuid, g, all)).collect();
+        rows[i].day = ss(crate::text::day_title(vis[i].game_creation));
+        rows[i].day_sub = ss(format!("{}, {}", s(w, "victoire"), s(same.len() - w, "défaite")));
+        rows[i].day_lp = ss(if lp.is_empty() { String::new() } else { format!("{} LP", signed(lp.iter().sum())) });
+        rows[i].day_good = lp.iter().sum::<i64>() >= 0;
+    }
+}
+
 fn badge_list(list: &[&str], limit: usize) -> ModelRc<Badge> {
-    ms(list.iter().take(limit).map(|b| Badge { text: ss(b), gold: *b == "MVP" || *b == "ACE" }).collect())
+    ms(list.iter().take(limit).map(|b| Badge { text: ss(b), gold: *b == "MVP" || *b == "ACE" || *b == "Penta", bad: *b == "Pire note" || *b == "10 morts ou plus", icon: ss(badge_icon(b)) }).collect())
 }
 
 fn k1(v: f64) -> String {
@@ -250,6 +306,12 @@ fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full:
             .collect())
     };
     let bd = full.map(|f| badges(f, puuid)).unwrap_or_default();
+    let mark = full.and_then(|f| f.find(puuid).and_then(|m| crate::bilan::note(f, m)));
+    let role = crate::live_draft::role_of(full.and_then(|f| f.find(puuid)).filter(|m| !m.timeline.is_null()).unwrap_or(p));
+    let foe = full.filter(|_| g.map_id == 11 && !role.is_empty()).and_then(|f| {
+        let mine = f.find(puuid)?.team_id;
+        f.participants.iter().find(|x| x.team_id != mine && crate::live_draft::role_of(x) == role)
+    });
     MatchRow {
         route: ss(format!("match/{}/{puuid}", g.game_id)),
         result,
@@ -272,16 +334,37 @@ fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full:
         items: ms((0..6).map(item).collect()),
         trinket: item(6),
         badges: badge_list(&bd, 3),
+        more: ss(if bd.len() > 3 { format!("+{}", bd.len() - 3) } else { String::new() }),
+        note: ss(mark.map(|n| n.to_string()).unwrap_or_default()),
+        letter: ss(mark.map(crate::bilan::letter).unwrap_or_default()),
+        note_tone: mark.map(crate::bilan::letter_tone).unwrap_or(0),
+        role: ss(if g.map_id == 11 && !role.is_empty() { img_role(role) } else { String::new() }),
+        foe: ss(foe.map(|x| img_champ(d, x.champion_id)).unwrap_or_default()),
         lp: ss(lp.map(|x| format!("{}{x} LP", if x >= 0 { "+" } else { "" })).unwrap_or_default()),
         lp_good: lp.is_some_and(|x| x >= 0),
         team1: team(100),
         team2: team(200),
+        ..Default::default()
     }
 }
 
-fn show_kept(a: &mut App) {
-    let (Some(s), Some(_)) = (a.self_.clone(), &a.d) else { return };
-    let games: Vec<Game> = store::load(&format!("rw-games-{}", s.puuid)).unwrap_or_default();
+fn show_kept(a: &mut App, puuid: Option<&str>) {
+    if a.d.is_none() {
+        return;
+    }
+    let known = |path: String| crate::net::known_json(&format!("lcu:{path}"));
+    let (s, games): (Summoner, Vec<Game>) = match puuid {
+        None => {
+            let Some(s) = a.self_.clone() else { return };
+            let games = store::load(&format!("rw-games-{}", s.puuid)).unwrap_or_default();
+            (s, games)
+        }
+        Some(p) => {
+            let Some(s) = known(format!("/lol-summoner/v2/summoners/puuid/{p}")).and_then(|v| serde_json::from_value(v).ok()) else { return };
+            let Some(games) = known(crate::lol::history_path(p, PAGE as i64)).and_then(|v| serde_json::from_value(v["games"]["games"].clone()).ok()) else { return };
+            (s, games)
+        }
+    };
     if games.is_empty() {
         return;
     }
@@ -300,8 +383,8 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
     a.data().set_profile(ProfileData { loading: true, games_loading: true, ..Default::default() });
     a.data().set_matches(ms(vec![]));
     let gen = a.gen;
+    show_kept(a, puuid.as_deref());
     if puuid.is_none() {
-        show_kept(a);
         spawn(async move {
             let Ok(v) = crate::net::get("/lol-champion-mastery/v1/local-player/champion-mastery").await else { return };
             let mut list: Vec<(i64, i64, i64)> = v.as_array().into_iter().flatten().map(|m| (m["championId"].as_i64().unwrap_or(0), m["championLevel"].as_i64().unwrap_or(0), m["championPoints"].as_i64().unwrap_or(0))).collect();
@@ -318,12 +401,13 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
     }
     spawn(async move {
         let r: Result<_, String> = async {
-            let s = match &puuid {
-                Some(p) => summoner(p).await?,
-                None => me().await?,
+            let id = match &puuid {
+                Some(p) => p.clone(),
+                None => me().await?.puuid,
             };
-            let (r, h, dd, q) = tokio::join!(ranked(&s.puuid), history(&s.puuid, PAGE as i64), ddragon(), queue_names());
-            Ok((s, r.unwrap_or_default(), h?, dd?, q.unwrap_or_default()))
+            let who = async { if puuid.is_some() { summoner(&id).await } else { me().await } };
+            let (s, r, h, dd, q) = tokio::join!(who, ranked(&id), history(&id, PAGE as i64), ddragon(), queue_names());
+            Ok((s?, r.unwrap_or_default(), h?, dd?, q.unwrap_or_default()))
         }
         .await;
         on_ui(move |a| {
@@ -643,7 +727,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         tag: ss(tag),
         quick: ms(quick),
         sub: ss(&st.sub),
-        tabs: ms(vec![opt("sub:apercu", "Aperçu", st.sub == "apercu"), opt("sub:pool", "Champions", st.sub == "pool"), opt("sub:mates", "À joué avec", st.sub == "mates")]),
+        tabs: ms(vec![opt("sub:apercu", "Aperçu", st.sub == "apercu"), opt("sub:pool", "Champions", st.sub == "pool"), opt("sub:mates", "À joué avec", st.sub == "mates"), opt(if own { "go:analyses".to_string() } else { format!("go:analyses/resume/{}", st.sum.puuid) }, "Analyses", false)]),
         show_filters: !games.is_empty(),
         queue_label: ss(if st.filter.queue == 0 { "Tous les modes".to_string() } else { queue_label(st.filter.queue) }),
         queue_opts: ms(queue_opts),
@@ -735,7 +819,8 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         let st = &a.profile;
         let vis: Vec<Game> = shown.iter().take(st.visible).cloned().collect();
         let puuid = st.sum.puuid.clone();
-        let rows: Vec<MatchRow> = vis.iter().map(|g| match_row(g, &puuid, &dd, &st.queues, st.details.get(&g.game_id).map(|x| &**x), st.games.as_deref().unwrap_or(&[]))).collect();
+        let mut rows: Vec<MatchRow> = vis.iter().map(|g| match_row(g, &puuid, &dd, &st.queues, st.details.get(&g.game_id).map(|x| &**x), st.games.as_deref().unwrap_or(&[]))).collect();
+        day_marks(&mut rows, &vis, &puuid, st.games.as_deref().unwrap_or(&[]));
         let model = Rc::new(VecModel::from(rows));
         a.data().set_matches(ModelRc::from(model.clone()));
         a.profile.rows = Some(model);
@@ -800,9 +885,10 @@ fn fetch_details(a: &App, vis: Vec<Game>) {
                         let Some(dd) = a.d.clone() else { return };
                         let st = &a.profile;
                         let Some(g) = st.games.as_ref().and_then(|l| l.iter().find(|g| g.game_id == id)) else { return };
-                        let r = match_row(g, &st.sum.puuid, &dd, &st.queues, Some(&full), st.games.as_deref().unwrap_or(&[]));
+                        let mut r = match_row(g, &st.sum.puuid, &dd, &st.queues, Some(&full), st.games.as_deref().unwrap_or(&[]));
                         if let Some(m) = &st.rows {
-                            if i < m.row_count() {
+                            if let Some(old) = m.row_data(i) {
+                                (r.day, r.day_sub, r.day_lp, r.day_good) = (old.day, old.day_sub, old.day_lp, old.day_good);
                                 m.set_row_data(i, r);
                             }
                         }
@@ -873,8 +959,7 @@ pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
         });
     });
     spawn(async move {
-        if let Ok(t) = crate::net::get(&format!("/lol-match-history/v1/game-timelines/{game_id}")).await {
-            let frames = t["frames"].as_array().cloned().unwrap_or_default();
+        if let Ok(frames) = timeline(game_id).await {
             on_ui(move |a| {
                 if a.gen == gen {
                     a.match_.frames = frames;
@@ -885,7 +970,7 @@ pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
     });
 }
 
-fn frame_val(f: &Value, pid: i64, m: &str) -> i64 {
+pub fn frame_val(f: &Value, pid: i64, m: &str) -> i64 {
     let x = &f["participantFrames"][pid.to_string()];
     let i = |k: &str| x[k].as_i64().unwrap_or(0);
     match m {
@@ -1097,6 +1182,9 @@ fn render_match(a: &mut App) {
     let tab = a.match_.tab.clone();
     let extra = match tab.as_str() {
         "analyse" => crate::match_tabs::analyse(&g, p, opp, &d),
+        "lane" => crate::match_tabs::lane(&g, p, opp, frames),
+        "morts" => crate::match_tabs::deaths(&g, p, frames, &d),
+        "macro" => crate::match_tabs::macro_(&g, p, opp, frames, &d),
         "chrono" => crate::match_tabs::chrono(&g, p, frames, &d, &a.match_.filter),
         "apres" => crate::match_tabs::apres(&g, p, a.match_.recent.as_deref(), &puuid),
         _ => Default::default(),

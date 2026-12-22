@@ -55,6 +55,7 @@ pub struct Arm {
 
 #[derive(Clone, Debug, Default)]
 pub struct Skin {
+    pub id: String,
     pub name: String,
     pub pic: String,
     pub weapon: String,
@@ -169,7 +170,7 @@ pub fn parse_vd(a: &Value, m: &Value, t: &Value, w: &Value) -> VD {
         for k in x["skins"].as_array().into_iter().flatten().filter(|k| k["contentTierUuid"].is_string()) {
             let levels: Vec<String> = k["levels"].as_array().into_iter().flatten().map(|l| s(&l["uuid"]).to_lowercase()).collect();
             let pic = k["chromas"][0]["fullRender"].as_str().or(k["displayIcon"].as_str()).or(k["levels"][0]["displayIcon"].as_str()).unwrap_or_default().to_string();
-            d.skins.push(Skin { name: s(&k["displayName"]), pic, weapon: id.clone(), tier: s(&k["contentTierUuid"]).to_lowercase(), levels });
+            d.skins.push(Skin { id: s(&k["uuid"]).to_lowercase(), name: s(&k["displayName"]), pic, weapon: id.clone(), tier: s(&k["contentTierUuid"]).to_lowercase(), levels });
         }
     }
     d
@@ -372,6 +373,13 @@ pub struct VPlayer {
     pub competitive_tier: i64,
     pub account_level: i64,
     pub stats: Option<VStatsRaw>,
+    pub scores: Value,
+}
+
+impl VPlayer {
+    pub fn note(&self, key: &str) -> Option<i64> {
+        self.scores[key].as_f64().map(|x| x.round() as i64)
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -446,6 +454,7 @@ pub struct VEcon {
 #[serde(default)]
 pub struct VPlayerRound {
     pub subject: String,
+    pub score: f64,
     pub kills: Option<Vec<VKill>>,
     pub damage: Option<Vec<VDamage>>,
     pub economy: Option<VEcon>,
@@ -721,7 +730,7 @@ pub fn v_score(m: &VMatch, team: &str) -> String {
     }
 }
 
-fn decode(b64: &str) -> Option<Value> {
+pub fn decode(b64: &str) -> Option<Value> {
     let raw = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
     serde_json::from_slice(&raw).ok()
 }
@@ -786,6 +795,14 @@ pub fn phase_of(presences: &Value, puuid: &str) -> (bool, String) {
     }
     let phase = decode(&private).map(|j| j["matchPresenceData"]["sessionLoopState"].as_str().or(j["sessionLoopState"].as_str()).unwrap_or("MENUS").to_string());
     (true, phase.unwrap_or_else(|| "MENUS".into()))
+}
+
+pub fn round_score(presences: &Value, puuid: &str) -> Option<(i64, i64)> {
+    let p = presences["presences"].as_array()?.iter().find(|x| x["puuid"] == puuid && x["product"] == "valorant")?;
+    let j = decode(p["private"].as_str()?)?;
+    let g = &j["partyPresenceData"];
+    let of = |k: &str| g[k].as_i64().or(j[k].as_i64());
+    Some((of("partyOwnerMatchScoreAllyTeam")?, of("partyOwnerMatchScoreEnemyTeam")?))
 }
 
 pub async fn v_presence(puuid: &str) -> Result<(bool, String), String> {

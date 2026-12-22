@@ -591,6 +591,10 @@ pub fn open_coll(a: &mut App) {
     });
 }
 
+pub fn rarity(t: &str) -> Option<(&'static str, u32, usize)> {
+    RARITY.iter().position(|x| x.0 == t).map(|i| (RARITY[i].1, RARITY[i].2, i + 1))
+}
+
 fn rarity_rank(t: &str) -> usize {
     RARITY.iter().position(|x| x.0 == t).map(|i| i + 1).unwrap_or(0)
 }

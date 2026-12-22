@@ -216,6 +216,20 @@ async fn step<T: ComponentHandle>(ui: &T, verb: &str, arg: &str, snap: &Snap<T>)
             }
             Ok(format!("après {:.1} s", waited as f64 / 1000.0))
         }
+        "loaded" => {
+            let start = std::time::Instant::now();
+            click_on(ui, &find(ui, left).ok_or("introuvable à l'écran")?, PointerEventButton::Left, 1).await;
+            let shown = start.elapsed().as_millis();
+            loop {
+                sleep(20).await;
+                if !any_contains(ui, "Page en préparation") {
+                    return Ok(format!("ouverte {shown} ms, prête {} ms", start.elapsed().as_millis()));
+                }
+                if start.elapsed().as_secs() > 25 {
+                    return Err("encore en chargement après 25 s".into());
+                }
+            }
+        }
         "expect" => any_contains(ui, arg).then(String::new).ok_or_else(|| "absent de l'écran".to_string()),
         "absent" => (!any_contains(ui, arg)).then(String::new).ok_or_else(|| "encore à l'écran".to_string()),
         "value" => {

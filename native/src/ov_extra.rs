@@ -596,7 +596,7 @@ pub fn game_front() -> bool {
         }
         let mut pid = 0;
         GetWindowThreadProcessId(h, &mut pid);
-        crate::net::process_name(pid).is_some_and(|n| n.eq_ignore_ascii_case("League of Legends.exe"))
+        crate::net::process_name(pid).is_some_and(|n| ["League of Legends.exe", "VALORANT-Win64-Shipping.exe"].iter().any(|x| n.eq_ignore_ascii_case(x)))
     }
 }
 

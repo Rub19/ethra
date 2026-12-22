@@ -5,7 +5,7 @@ use crate::text::fr;
 use crate::{ms, opt, ss, Cell, Col, Opt, TRow};
 use serde_json::Value;
 
-pub const TABS: [(&str, &str); 4] = [("resume", "Résumé"), ("analyse", "Analyse"), ("chrono", "Chronologie"), ("apres", "Après-partie")];
+pub const TABS: [(&str, &str); 7] = [("resume", "Résumé"), ("analyse", "Analyse"), ("lane", "Phase de lane"), ("morts", "Morts"), ("macro", "Macro"), ("chrono", "Chronologie"), ("apres", "Après-partie")];
 const FILTERS: [(&str, &str); 4] = [("all", "Tout"), ("kills", "Kills"), ("objs", "Objectifs"), ("items", "Mes achats")];
 
 #[derive(Default)]
@@ -193,6 +193,196 @@ pub fn chrono(g: &Game, p: &Participant, frames: &[Value], d: &DD, filter: &str)
     out
 }
 
+fn events(frames: &[Value]) -> Vec<&Value> {
+    frames.iter().flat_map(|f| f["events"].as_array().into_iter().flatten()).collect()
+}
+
+fn no_timeline() -> String {
+    "Pas de chronologie pour cette partie. Ouvre League puis reviens ici, Kairo la garde ensuite.".into()
+}
+
+fn verdict(good: Option<bool>) -> Cell {
+    match good {
+        Some(true) => toned("Bon", 1),
+        Some(false) => toned("À revoir", 2),
+        None => toned("Correct", 4),
+    }
+}
+
+pub fn zone(x: f64, y: f64, blue: bool) -> &'static str {
+    let (x, y) = if blue { (x, y) } else { (14870.0 - x, 14980.0 - y) };
+    if x + y < 7000.0 {
+        "Ta base"
+    } else if x + y > 22800.0 {
+        "Base adverse"
+    } else if (x - y).abs() < 1700.0 {
+        "Voie du milieu"
+    } else if x < 2600.0 || y > 12300.0 || y < 2600.0 || x > 12300.0 {
+        "Voie latérale"
+    } else if (x + y - 14900.0).abs() < 1900.0 {
+        "Rivière"
+    } else if x + y < 14900.0 {
+        "Ta jungle"
+    } else {
+        "Jungle adverse"
+    }
+}
+
+pub fn deaths(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
+    let mut out = Out { cols: vec![col("Temps", 70.0), col("Tueurs", 160.0), col("Zone", 150.0), col("Situation", 0.0), col("Verdict", 120.0)], ..Default::default() };
+    if frames.is_empty() {
+        out.note = no_timeline();
+        return out;
+    }
+    let team = |pid: i64| g.participants.iter().find(|x| x.participant_id == pid).map(|x| x.team_id).unwrap_or(0);
+    let champ = |pid: i64| g.participants.iter().find(|x| x.participant_id == pid).map(|x| x.champion_id).unwrap_or(0);
+    let all = events(frames);
+    let (mut avoid, mut alone_n, mut total) = (0, 0, 0);
+    for e in all.iter().filter(|e| e["type"] == "CHAMPION_KILL" && e["victimId"].as_i64() == Some(p.participant_id)) {
+        let t = e["timestamp"].as_i64().unwrap_or(0);
+        let (x, y) = (e["position"]["x"].as_f64().unwrap_or(0.0), e["position"]["y"].as_f64().unwrap_or(0.0));
+        let mut foes: Vec<i64> = e["killerId"].as_i64().into_iter().chain(e["assistingParticipantIds"].as_array().into_iter().flatten().filter_map(|x| x.as_i64())).filter(|x| *x > 0).collect();
+        foes.dedup();
+        let near = frames.iter().min_by_key(|f| (f["timestamp"].as_i64().unwrap_or(0) - t).abs()).map(|f| {
+            g.participants.iter().filter(|q| q.team_id == p.team_id && q.participant_id != p.participant_id).filter(|q| {
+                let at = &f["participantFrames"][q.participant_id.to_string()]["position"];
+                at["x"].as_f64().zip(at["y"].as_f64()).is_some_and(|(a, b)| ((a - x).powi(2) + (b - y).powi(2)).sqrt() < 2800.0)
+            }).count()
+        }).unwrap_or(0);
+        let traded = all.iter().any(|o| {
+            let dt = o["timestamp"].as_i64().unwrap_or(0) - t;
+            let ours = team(o["killerId"].as_i64().unwrap_or(0)) == p.team_id;
+            ours && match o["type"].as_str().unwrap_or("") {
+                "CHAMPION_KILL" => (-8000..=8000).contains(&dt),
+                "ELITE_MONSTER_KILL" | "BUILDING_KILL" => (0..=20000).contains(&dt),
+                _ => false,
+            }
+        });
+        let place = if g.map_id == 11 { zone(x, y, p.team_id == 100) } else { "" };
+        let deep = matches!(place, "Jungle adverse" | "Base adverse");
+        let bad = !traded && (foes.len() >= near + 2 || (near == 0 && deep));
+        total += 1;
+        avoid += i32::from(bad);
+        alone_n += i32::from(near == 0);
+        let s = format!("{} contre {}{}", if near == 0 { "Seul".to_string() } else { format!("À {}", near + 1) }, foes.len().max(1), if traded { ", ton équipe a pris quelque chose en échange" } else { "" });
+        out.rows.push(row(vec![toned(mmss(t), 4), icons(foes.iter().map(|f| img_champ(d, champ(*f))).collect()), txt(place), txt(s), if bad { toned("Évitable", 2) } else if traded { toned("Justifiée", 1) } else { toned("Discutable", 4) }], ""));
+    }
+    out.note = if total == 0 { "Aucune mort dans cette partie.".into() } else { format!("{total} mort{}, dont {avoid} évitable{}. Alliés comptés d'après leur position la plus proche dans le temps, à une minute près.", if total > 1 { "s" } else { "" }, if avoid > 1 { "s" } else { "" }) };
+    if total > 0 && avoid * 2 >= total {
+        out.work.push("Avant d'avancer, compte les adversaires visibles : tu es souvent mort en infériorité.".into());
+    }
+    if alone_n >= 3 {
+        out.work.push(format!("{alone_n} morts sans allié proche : attends ton équipe ou pose une balise avant."));
+    }
+    if total > 0 && avoid == 0 {
+        out.good.push("Aucune mort évitable.".into());
+    }
+    out
+}
+
+pub fn lane(g: &Game, p: &Participant, opp: Option<&Participant>, frames: &[Value]) -> Out {
+    let mut out = Out { cols: vec![col("Repère", 0.0), col("Toi", 120.0), col("Adversaire direct", 150.0), col("Écart", 120.0)], ..Default::default() };
+    let Some(o) = opp.filter(|_| frames.len() > 5 && g.map_id == 11) else {
+        out.note = if frames.len() > 5 { "Pas d'adversaire direct trouvé dans cette partie.".into() } else { no_timeline() };
+        return out;
+    };
+    let mut line = |label: String, a: i64, b: i64| {
+        let diff = a - b;
+        out.rows.push(row(vec![txt(label), txt(fr(a)), txt(fr(b)), toned(format!("{}{}", if diff > 0 { "+" } else { "" }, fr(diff)), if diff > 0 { 1 } else if diff < 0 { 2 } else { 4 })], ""));
+        diff
+    };
+    let val = |at: usize, x: &Participant, k: &str| crate::page_profile::frame_val(&frames[at], x.participant_id, k);
+    let mut last = (0, 0, 0);
+    for at in [5, 10, 15].into_iter().filter(|m| *m < frames.len()) {
+        let c = line(format!("CS à {at} min"), val(at, p, "cs"), val(at, o, "cs"));
+        let m = line(format!("Or à {at} min"), val(at, p, "gold"), val(at, o, "gold"));
+        line(format!("Expérience à {at} min"), val(at, p, "xp"), val(at, o, "xp"));
+        last = (at, c, m);
+    }
+    let all = events(frames);
+    let count = |x: &Participant, kind: &str| all.iter().filter(|e| e["type"] == kind && e["killerId"].as_i64() == Some(x.participant_id)).count() as i64;
+    let duel = |a: &Participant, b: &Participant| all.iter().filter(|e| e["type"] == "CHAMPION_KILL" && e["timestamp"].as_i64().unwrap_or(0) < 900_000 && e["killerId"].as_i64() == Some(a.participant_id) && e["victimId"].as_i64() == Some(b.participant_id)).count() as i64;
+    line("Kills sur l'autre avant 15 min".into(), duel(p, o), duel(o, p));
+    line("Plaques de tour".into(), count(p, "TURRET_PLATE_DESTROYED"), count(o, "TURRET_PLATE_DESTROYED"));
+    let six = |x: &Participant| all.iter().find(|e| e["type"] == "LEVEL_UP" && e["level"].as_i64() == Some(6) && e["participantId"].as_i64() == Some(x.participant_id)).and_then(|e| e["timestamp"].as_i64());
+    if let (Some(a), Some(b)) = (six(p), six(o)) {
+        out.rows.push(row(vec![txt("Niveau 6"), txt(mmss(a)), txt(mmss(b)), toned(if a <= b { "Avant" } else { "Après" }, if a <= b { 1 } else { 2 })], ""));
+    }
+    let (at, c, m) = last;
+    let text = format!("À {at} min : {} or et {} CS d'écart.", if m >= 0 { format!("+{}", fr(m)) } else { fr(m) }, if c >= 0 { format!("+{c}") } else { c.to_string() });
+    if m >= 300 { out.good.push(format!("Tu as gagné ta phase de lane. {text}")) } else if m <= -300 { out.work.push(format!("Tu as perdu ta phase de lane. {text}")) } else { out.good.push(format!("Phase de lane équilibrée. {text}")) }
+    out.note = "Comparé minute par minute à ton adversaire direct.".into();
+    out
+}
+
+pub fn macro_(g: &Game, p: &Participant, opp: Option<&Participant>, frames: &[Value], d: &DD) -> Out {
+    let mut out = Out { cols: vec![col("Moment", 170.0), col("Indicateur", 0.0), col("Valeur", 190.0), col("Verdict", 110.0)], ..Default::default() };
+    if frames.len() < 5 {
+        out.note = no_timeline();
+        return out;
+    }
+    let val = |at: usize, x: &Participant, k: &str| crate::page_profile::frame_val(&frames[at], x.participant_id, k) as f64;
+    let end = frames.len() - 1;
+    if g.map_id == 11 {
+        for (a, b, label) in [(0, 14, "0 à 14 min"), (14, 25, "14 à 25 min"), (25, usize::MAX, "Après 25 min")] {
+            let b = b.min(end);
+            if b < a + 3 {
+                continue;
+            }
+            let rate = |x: &Participant| (val(b, x, "cs") - val(a, x, "cs")) / (b - a) as f64;
+            let (me, foe) = (rate(p), opp.map(rate));
+            out.rows.push(row(vec![txt(label), txt("CS par minute"), txt(format!("{}{}", dec(me), foe.map(|f| format!(" contre {}", dec(f))).unwrap_or_default())), verdict(foe.and_then(|f| if me >= f + 0.4 { Some(true) } else if me <= f - 0.4 { Some(false) } else { None }))], ""));
+        }
+    }
+    let all = events(frames);
+    let mut trips: Vec<(i64, i64)> = vec![];
+    let mut previous = i64::MIN / 2;
+    for e in all.iter().filter(|e| e["type"] == "ITEM_PURCHASED" && e["participantId"].as_i64() == Some(p.participant_id)) {
+        let t = e["timestamp"].as_i64().unwrap_or(0);
+        let it = d.items.get(&e["itemId"].as_i64().unwrap_or(0));
+        let cost = it.map(|x| x.total - x.from.iter().map(|f| d.items.get(f).map(|y| y.total).unwrap_or(0)).sum::<i64>()).unwrap_or(0).max(0);
+        if t - previous > 45_000 {
+            trips.push((t, 0));
+        }
+        previous = t;
+        if let Some(l) = trips.last_mut() {
+            l.1 += cost;
+        }
+    }
+    let shops: Vec<&(i64, i64)> = trips.iter().filter(|x| x.0 > 90_000).collect();
+    let weak = shops.iter().filter(|x| x.1 < 900).count();
+    for (t, spent) in shops.iter().map(|x| **x) {
+        out.rows.push(row(vec![txt(mmss(t)), txt("Retour à la base, or dépensé"), txt(fr(spent)), verdict(if spent >= 1300 { Some(true) } else if spent < 900 { Some(false) } else { None })], ""));
+    }
+    let team = |pid: i64| g.participants.iter().find(|x| x.participant_id == pid).map(|x| x.team_id).unwrap_or(0);
+    let (mut there, mut taken) = (0, 0);
+    for e in all.iter().filter(|e| e["type"] == "ELITE_MONSTER_KILL" && team(e["killerId"].as_i64().unwrap_or(0)) == p.team_id) {
+        let t = e["timestamp"].as_i64().unwrap_or(0);
+        let helped = e["killerId"].as_i64() == Some(p.participant_id) || e["assistingParticipantIds"].as_array().is_some_and(|l| l.iter().any(|x| x.as_i64() == Some(p.participant_id)));
+        let name = match e["monsterType"].as_str().unwrap_or("") {
+            "DRAGON" => format!("Dragon {}", dragon(e["monsterSubType"].as_str().unwrap_or(""))),
+            "BARON_NASHOR" => "Baron Nashor".into(),
+            "RIFTHERALD" => "Héraut de la Faille".into(),
+            "HORDE" => "Larve du Néant".into(),
+            "ATAKHAN" => "Atakhan".into(),
+            m => m.to_lowercase(),
+        };
+        taken += 1;
+        there += i32::from(helped);
+        out.rows.push(row(vec![txt(mmss(t)), txt(name.trim()), txt(if helped { "Tu y as participé" } else { "Pris sans toi" }), if helped { toned("Présent", 1) } else { toned("Absent", 4) }], ""));
+    }
+    if !shops.is_empty() && weak * 2 > shops.len() {
+        out.work.push(format!("{weak} retours sur {} avec moins de 900 or : rentre quand tu peux finir un composant.", shops.len()));
+    }
+    if taken > 0 && there * 3 >= taken * 2 {
+        out.good.push(format!("Présent sur {there} objectifs sur {taken}."));
+    } else if taken >= 3 {
+        out.work.push(format!("Présent sur {there} objectifs sur {taken} pris par ton équipe."));
+    }
+    out.note = "Farm par phase, retours à la base et objectifs de ton équipe.".into();
+    out
+}
+
 fn dragon(s: &str) -> &'static str {
     match s {
         "FIRE_DRAGON" => "infernal",
@@ -251,6 +441,22 @@ mod tests {
         let p = &g.participants[0];
         assert_eq!(chrono(&g, p, &frames, &d, "all").rows.len(), 3);
         assert_eq!(chrono(&g, p, &frames, &d, "objs").rows.len(), 2);
+        let foe = &g.participants[1];
+        let lost = vec![
+            json!({"timestamp": 0, "participantFrames": {}}),
+            json!({"timestamp": 60000, "participantFrames": {}, "events": [
+                {"type": "CHAMPION_KILL", "timestamp": 61000, "killerId": 1, "victimId": 6, "assistingParticipantIds": [], "position": {"x": 3000, "y": 6000}}
+            ]}),
+        ];
+        assert_eq!(zone(3000.0, 6000.0, true), "Ta jungle");
+        assert_eq!(zone(3000.0, 6000.0, false), "Jungle adverse");
+        let x = deaths(&g, foe, &lost, &d);
+        assert_eq!((x.rows.len(), x.work.len(), x.good.len()), (1, 1, 0));
+        assert_eq!(deaths(&g, p, &lost, &d).rows.len(), 0);
+        let long: Vec<Value> = (0..16).map(|m| json!({"timestamp": m * 60000, "participantFrames": {"1": {"minionsKilled": m * 8, "totalGold": m * 400, "xp": m * 500}, "6": {"minionsKilled": m * 6, "totalGold": m * 350, "xp": m * 450}}})).collect();
+        let l = lane(&g, p, Some(foe), &long);
+        assert!(l.good[0].starts_with("Tu as gagné") && l.rows.len() == 11);
+        assert!(!macro_(&g, p, Some(foe), &long, &d).rows.is_empty());
         let a = analyse(&g, p, Some(&g.participants[1]), &d);
         assert!(a.good.iter().any(|x| x.starts_with("KDA")));
     }

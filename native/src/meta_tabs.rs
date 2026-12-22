@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-pub const TABS: [(&str, &str); 7] = [("champions", "Champions"), ("items", "Objets"), ("runes", "Runes"), ("duos", "Duos"), ("tricks", "One-tricks"), ("stats", "Stats"), ("patch", "Patch")];
+pub const TABS: [(&str, &str); 8] = [("champions", "Champions"), ("items", "Objets"), ("runes", "Runes"), ("duos", "Duos"), ("tricks", "One-tricks"), ("stats", "Stats"), ("patch", "Patch"), ("neuf", "Nouveautés")];
 pub const REGIONS: [(&str, &str); 5] = [("euw", "EUW"), ("eune", "EUNE"), ("na", "NA"), ("kr", "KR"), ("br", "BR")];
 const SAMPLE: usize = 6;
 
@@ -37,6 +37,7 @@ struct Cache {
     builds: Option<Vec<(i64, Build)>>,
     duos: Option<Vec<Duo>>,
     tricks: HashMap<String, Vec<Trick>>,
+    fresh: Option<Vec<Fresh>>,
     busy: Vec<String>,
 }
 
@@ -44,6 +45,65 @@ static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 
 fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
     f(CACHE.lock().unwrap().get_or_insert_with(Default::default))
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fresh {
+    pub kind: &'static str,
+    pub name: String,
+    pub icon: String,
+    pub sub: String,
+    pub route: String,
+}
+
+pub fn news(kind: &'static str, now: &Value, old: &Value) -> Vec<Fresh> {
+    let list = |v: &Value| -> Vec<Value> { v.as_array().cloned().unwrap_or_else(|| v.as_object().into_iter().flat_map(|m| m.values().cloned()).collect()) };
+    let was: std::collections::HashSet<i64> = list(old).iter().filter_map(|x| x["id"].as_i64()).collect();
+    if was.is_empty() {
+        return vec![];
+    }
+    let s = |x: &Value, k: &str| x[k].as_str().unwrap_or_default().trim().to_string();
+    let mut seen = std::collections::HashSet::new();
+    let mut out: Vec<Fresh> = list(now)
+        .iter()
+        .filter(|x| x["id"].as_i64().is_some_and(|id| id > 0 && !was.contains(&id)) && x["isBase"] != true)
+        .map(|x| {
+            let id = x["id"].as_i64().unwrap_or(0);
+            let champ = match kind {
+                "Skin" => id / 1000,
+                "Champion" => id,
+                _ => 0,
+            };
+            let icon = ["tilePath", "squarePortraitPath", "augmentSmallIconPath", "iconPath"].iter().map(|k| s(x, k)).find(|p| !p.is_empty()).unwrap_or_default();
+            let sub = if kind == "Augment" { crate::ov_extra::RARITIES.iter().find(|r| x["rarity"] == r.0).map(|r| r.1.to_string()).unwrap_or_default() } else if kind == "Objet" { x["priceTotal"].as_i64().filter(|p| *p > 0).map(|p| format!("{} or", fr(p))).unwrap_or_default() } else { String::new() };
+            Fresh { kind, name: ["name", "nameTRA"].iter().map(|k| s(x, k)).find(|p| !p.is_empty()).unwrap_or_default(), icon: crate::collection::cd(&icon), sub, route: if champ > 0 { format!("champion/{champ}") } else { String::new() } }
+        })
+        .filter(|f| !f.name.is_empty() && !f.name.contains('@') && seen.insert(f.name.clone()))
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+pub fn before(list: &Value, v: &str) -> Option<String> {
+    let short = |x: &str| x.split('.').take(2).collect::<Vec<_>>().join(".");
+    list.as_array()?.iter().filter_map(|x| x.as_str()).map(short).find(|x| *x != short(v) && x.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+async fn load_fresh(d: &Arc<DD>) -> Vec<Fresh> {
+    let Ok(all) = crate::net::json_url("https://ddragon.leagueoflegends.com/api/versions.json").await else { return vec![] };
+    let Some(old) = before(&all, &d.v) else { return vec![] };
+    let mut set = tokio::task::JoinSet::new();
+    for (i, (kind, file)) in [("Champion", "champion-summary"), ("Augment", "cherry-augments"), ("Objet", "items"), ("Skin", "skins")].into_iter().enumerate() {
+        let url = |p: &str| format!("https://raw.communitydragon.org/{p}/plugins/rcp-be-lol-game-data/global/fr_fr/v1/{file}.json");
+        let (a, b) = (url("latest"), url(&old));
+        set.spawn(async move {
+            let (now, was) = tokio::join!(crate::net::json_url(&a), crate::net::json_url(&b));
+            (i, now.and_then(|n| was.map(|w| news(kind, &n, &w))).unwrap_or_default())
+        });
+    }
+    let mut parts = set.join_all().await;
+    parts.sort_by_key(|x| x.0);
+    parts.into_iter().flat_map(|x| x.1).collect()
 }
 
 pub struct Out {
@@ -116,6 +176,10 @@ pub async fn warm() {
     let Ok(rows) = crate::opgg::meta(&d).await else { return };
     let _ = tokio::join!(crate::page_matchups::warm(&d), crate::collection::catalog(), load_duos(&d, &rows), call("tft_list_meta_decks", json!({})), call("valorant_list_agent_statistics", json!({})));
     load_builds(&d, &rows).await;
+    let fresh = load_fresh(&d).await;
+    if !fresh.is_empty() {
+        with(|c| c.fresh = Some(fresh));
+    }
 }
 
 fn fetch(a: &App, what: &str, rows: &[MetaRow], champ: i64, region: &str) {
@@ -132,6 +196,10 @@ fn fetch(a: &App, what: &str, rows: &[MetaRow], champ: i64, region: &str) {
             "builds" => {
                 let out = load_builds(&d, &rows).await;
                 with(|c| c.builds = Some(out));
+            }
+            "neuf" => {
+                let out = load_fresh(&d).await;
+                with(|c| c.fresh = Some(out));
             }
             "duos" => {
                 let out = load_duos(&d, &rows).await;
@@ -317,6 +385,17 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
             (out.cols, out.rows) = trick_table(&d, champ, &list);
             out.note = format!("Les meilleurs joueurs {} de {} sur ce champion, d'après OP.GG.", REGIONS.iter().find(|r| r.0 == region).map(|r| r.1).unwrap_or(""), name(champ));
         }
+        "neuf" => {
+            let Some(list) = with(|c| c.fresh.clone()) else {
+                out.loading = true;
+                fetch(a, "neuf", rows, 0, "");
+                return out;
+            };
+            let count = |k: &str| list.iter().filter(|f| f.kind == k).count();
+            out.cols = vec![col("Type", 120.0), col("Nom", 0.0), col("Détail", 180.0)];
+            out.rows = list.iter().take(150).map(|f| row(vec![toned(f.kind, 4), iconed(&f.name, &f.icon), txt(if f.sub.is_empty() { f.route.strip_prefix("champion/").and_then(|c| c.parse().ok()).map(&name).unwrap_or_default() } else { f.sub.clone() })], &f.route)).collect();
+            out.note = if list.is_empty() { "Rien de nouveau trouvé par rapport au patch précédent.".into() } else { format!("Ajoutés depuis le patch précédent : {} champions, {} augments, {} objets, {} skins. La liste se met à jour toute seule.", count("Champion"), count("Augment"), count("Objet"), count("Skin")) };
+        }
         "stats" => {
             let list: Vec<&MetaRow> = rows.iter().filter(in_pos).filter(|r| r.champ != 0 && r.pick_rate >= 0.005).collect();
             let best = |f: &dyn Fn(&MetaRow) -> f64, low: bool| -> Option<&MetaRow> { list.iter().copied().max_by(|a, b| if low { f(b).total_cmp(&f(a)) } else { f(a).total_cmp(&f(b)) }) };
@@ -366,6 +445,18 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn new_things() {
+        use serde_json::json;
+        assert_eq!(super::before(&json!(["16.24.1", "16.23.1"]), "16.24.1").as_deref(), Some("16.23"));
+        assert_eq!(super::before(&json!(["17.1.1", "16.24.1"]), "17.1.1").as_deref(), Some("16.24"));
+        let now = json!({"1000": {"id": 1000, "isBase": true, "name": "Annie"}, "1001": {"id": 1001, "name": "Vieux"}, "1002": {"id": 1002, "name": "Neuf", "tilePath": "/lol-game-data/assets/A.jpg"}});
+        let n = super::news("Skin", &now, &json!({"1001": {"id": 1001}}));
+        assert_eq!((n.len(), n[0].name.as_str(), n[0].route.as_str()), (1, "Neuf", "champion/1"));
+        assert!(n[0].icon.ends_with("default/a.jpg"));
+        assert!(super::news("Skin", &now, &json!({})).is_empty());
+    }
+
     #[test]
     fn leaderboard_names() {
         for (id, key) in [("Ahri", "AHRI"), ("MissFortune", "MISS_FORTUNE"), ("JarvanIV", "JARVAN_IV"), ("KSante", "KSANTE"), ("KogMaw", "KOGMAW"), ("MonkeyKing", "WUKONG"), ("Nunu", "NUNU_WILLUMP")] {

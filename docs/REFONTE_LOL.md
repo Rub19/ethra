@@ -111,6 +111,15 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [x] Accueil et profil LoL et VALORANT avec le Riot ID seul (`src/public.rs`, données OP.GG converties au format du client). Le client reste prioritaire quand il est ouvert. Limites : 20 parties LoL et 10 parties VALORANT par recherche, pas de RR ni de détail des manches.
 - [x] Collection LoL et VALORANT gardée sur le disque, mise à jour au lancement du jeu.
 
+## Analyses (d'après LegendsTracker)
+
+- [x] Page `analyses` : résumé, débrief, patterns, progression, champions, ADN, stats, duo, contres (`src/analyses.rs`, calculs dans `src/bilan.rs`, `ui/analyses.slint`). Règles fixes, sans IA.
+- [x] Historique par jour, note sur 100, badges. Détail de partie : Phase de lane, Morts, Macro.
+- [x] Build adapté à la partie (`src/build_live.rs`), lettres des champions en ARAM (`src/aram.rs`, pas posées sur le client lui-même), skins par champion, nouveautés du patch (`news` dans `src/meta_tabs.rs`).
+- [x] Acceptation automatique après 2 secondes (`accept_match` dans `src/page_builds.rs`). Pas essayée avec une vraie file.
+- [x] Outils du menu sur le site seulement (`site/public/outils.js`) : comparer, créer une tier list, tester un build, stratégie, chiffres de la méta, styles de jeu.
+- [ ] Accepter depuis le téléphone, comme League Companion.
+
 ## Autres jeux (tous ceux de Blitz)
 
 - [x] Accueil par jeu : bannière, joueurs en ligne sur Steam, meilleurs héros, actualités (`src/page_jeux.rs`, `src/jeux_plus.rs`, `ui/jeux.slint`).

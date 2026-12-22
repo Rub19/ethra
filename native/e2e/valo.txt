@@ -13,14 +13,12 @@ snap 01b-accueil-bas
 click Profil
 waitfor Où tu touches|10000
 wait 1000
-expect Aujourd'hui
 expect Score éco
 expect Meilleure victoire : Diamant 1
 click Tous les actes
 click V26 acte V
 wait 800
 expect Meilleure victoire : Or 2
-absent Aujourd'hui
 click V26 acte V
 click Tous les actes
 wait 800
@@ -70,9 +68,11 @@ click Fusils
 wait 500
 absent Operator
 click Collection
-waitfor Catalogue complet|20000
+waitfor Exclusive|20000
 wait 2500
 snap 07-collection
+click Tout
+wait 500
 type Chercher un skin|faucheur
 wait 1200
 expect Faucheur

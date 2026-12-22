@@ -6,11 +6,32 @@ Trois vraies pages, sans lancer le jeu. Écris ton pseudo et ton tag une fois : 
 ### Collection gardée sur ce PC
 Tes skins restent visibles même client fermé. Ils se mettent à jour à chaque lancement du jeu.
 
+### Ton compte VALORANT
+Boutique, missions, passe de combat, équipement et maîtrise d'agents, sans lancer le jeu. Tu te connectes sur le site de Riot : Kairo ne voit jamais ton mot de passe.
+
 ### Chercher un joueur VALORANT
 Écris Nom#TAG dans la recherche pour ouvrir son profil, même si tu ne l'as jamais croisé.
 
 ### Pages plus rapides
-Matchups s'affiche dès les premiers chiffres, et les pages les plus lentes se préparent au démarrage.
+Chaque page montre tout de suite ce que Kairo connaît déjà, puis se met à jour derrière. Les pages les plus lentes se préparent au démarrage.
+
+### Accepter la partie automatiquement
+Un interrupteur dans Partie en direct. Kairo accepte pour toi quand une partie League est trouvée, et te laisse 2 secondes pour refuser.
+
+### Analyses
+Une page qui lit tes parties : débrief de la dernière, habitudes qui te font gagner ou perdre, plan d'action, courbes, style de jeu, duo et contres. Gratuit, sans IA : chaque phrase vient d'un chiffre.
+
+### Une note sur 100 par partie
+L'historique est rangé par jour, avec une note de S à D et des badges. Le détail d'une partie gagne trois onglets : Phase de lane, Morts et Macro.
+
+### Le build suit ta partie
+Le prochain achat change selon l'équipe d'en face : dégâts physiques ou magiques, tanks, soins, adversaire en avance. Kairo dit pourquoi.
+
+### ARAM : la lettre de chaque champion
+Pendant la sélection, Kairo note de S à D les champions disponibles.
+
+### Skins et nouveautés du patch
+Tous les skins de chaque champion, avec un tri possédé ou non. Dans Méta, l'onglet Nouveautés montre ce que le dernier patch a ajouté.
 
 ### Tier des augments sur les cartes
 Dans l'ARAM du chaos, un petit cadre en bas de chaque carte montre ton champion et la lettre S, A ou B.

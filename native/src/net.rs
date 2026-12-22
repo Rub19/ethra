@@ -19,6 +19,7 @@ struct Valo {
 
 pub struct Net {
     pub http: reqwest::Client,
+    pub web: reqwest::Client,
     lcu: Mutex<Option<Lcu>>,
     valo: Mutex<Option<Valo>>,
 }
@@ -30,6 +31,7 @@ pub fn net() -> &'static Net {
     static NET: OnceLock<Net> = OnceLock::new();
     NET.get_or_init(|| Net {
         http: reqwest::Client::builder().danger_accept_invalid_certs(true).user_agent("Kairo").connect_timeout(std::time::Duration::from_secs(6)).read_timeout(std::time::Duration::from_secs(20)).build().unwrap(),
+        web: reqwest::Client::builder().user_agent("Kairo").connect_timeout(std::time::Duration::from_secs(6)).timeout(std::time::Duration::from_secs(20)).build().unwrap(),
         lcu: Mutex::new(None),
         valo: Mutex::new(None),
     })
@@ -166,7 +168,7 @@ pub async fn get(path: &str) -> Result<Value, String> {
     r
 }
 
-fn faked() -> bool {
+pub fn faked() -> bool {
     std::env::var("KAIRO_FAKE").is_ok()
 }
 
@@ -241,7 +243,7 @@ pub async fn json_url(url: &str) -> Result<Value, String> {
 }
 
 const FRESH: u64 = 6 * 3600;
-const STALE: u64 = 3 * 86400;
+const STALE: u64 = 14 * 86400;
 
 pub async fn cached<F>(key: &str, fetch: F) -> Result<Value, String>
 where
@@ -282,8 +284,7 @@ async fn valo_conn() -> Result<Valo, String> {
         return Ok(v);
     }
     let (port, password, region, shard) = tokio::task::spawn_blocking(find_valo_files).await.ok().flatten().ok_or("VALO_CLOSED")?;
-    let ver = json_url("https://valorant-api.com/v1/version").await?;
-    let version = ver["data"]["riotClientVersion"].as_str().unwrap_or_default().to_string();
+    let version = valo_version().await?;
     let v = Valo { port, password, region, shard, version };
     *n.valo.lock().unwrap() = Some(v.clone());
     Ok(v)
@@ -305,52 +306,76 @@ pub async fn valo(host: &str, method: &str, path: &str, body: Option<Value>) -> 
 }
 
 async fn valo_now(host: &str, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
-    if method != "GET" && !path.starts_with("/name-service/") && readonly() {
+    if method != "GET" && !path.starts_with("/name-service/") && !path.starts_with("/store/v3/storefront/") && readonly() {
         return Err("LECTURE_SEULE".into());
     }
     if let Some(r) = fake(&format!("valo:{host}:{path}")) {
         return r;
     }
+    let n = net();
+    let m = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
+    let (v, ent) = match valo_local().await {
+        Ok((v, _)) if host == "local" => {
+            let mut req = n.http.request(m, format!("https://127.0.0.1:{}{path}", v.port)).basic_auth("riot", Some(&v.password));
+            if let Some(b) = body {
+                req = req.json(&b);
+            }
+            return read(req.send().await.map_err(|e| e.to_string())?).await;
+        }
+        Ok(x) => x,
+        Err(e) if host == "local" => return Err(e),
+        Err(_) => {
+            let s = crate::riot_web::session().await?;
+            let version = valo_version().await?;
+            let v = Valo { port: String::new(), password: String::new(), shard: crate::riot_web::shard_of(&s.account.region).into(), region: s.account.region, version };
+            (v, json!({"accessToken": s.access, "token": s.entitlements, "subject": s.account.puuid}))
+        }
+    };
+    if host == "session" {
+        return Ok(json!({"puuid": ent["subject"], "region": v.region, "shard": v.shard}));
+    }
+    let base = match host {
+        "pd" => format!("https://pd.{}.a.pvp.net", v.shard),
+        "glz" => format!("https://glz-{}-1.{}.a.pvp.net", v.region, v.shard),
+        "shared" => format!("https://shared.{}.a.pvp.net", v.shard),
+        h => return Err(format!("host inconnu {h}")),
+    };
+    let mut req = n
+        .web
+        .request(m, format!("{base}{path}"))
+        .bearer_auth(ent["accessToken"].as_str().unwrap_or_default())
+        .header("X-Riot-Entitlements-JWT", ent["token"].as_str().unwrap_or_default())
+        .header("X-Riot-ClientVersion", &v.version)
+        .header("X-Riot-ClientPlatform", VALO_PLATFORM);
+    if let Some(b) = body {
+        req = req.json(&b);
+    }
+    let r = read(req.send().await.map_err(|e| e.to_string())?).await;
+    if v.port.is_empty() && r.as_ref().is_err_and(|e| e.starts_with("401") || e.contains("BAD_CLAIMS")) {
+        crate::riot_web::expire();
+    }
+    r
+}
+
+async fn valo_version() -> Result<String, String> {
+    let ver = json_url("https://valorant-api.com/v1/version").await?;
+    Ok(ver["data"]["riotClientVersion"].as_str().unwrap_or_default().to_string())
+}
+
+async fn valo_local() -> Result<(Valo, Value), String> {
     if VALO_DOWN.lock().unwrap().is_some_and(|t| t.elapsed().as_secs() < 5) {
         return Err("VALO_CLOSED".into());
     }
     let n = net();
     let v = valo_conn().await?;
-    let local = format!("https://127.0.0.1:{}", v.port);
-    let ent = match n.http.get(format!("{local}/entitlements/v1/token")).basic_auth("riot", Some(&v.password)).send().await {
-        Ok(r) => read(r).await?,
+    match n.http.get(format!("https://127.0.0.1:{}/entitlements/v1/token", v.port)).basic_auth("riot", Some(&v.password)).send().await {
+        Ok(r) => Ok((v, read(r).await?)),
         Err(e) => {
             *n.valo.lock().unwrap() = None;
             *VALO_DOWN.lock().unwrap() = Some(std::time::Instant::now());
-            return Err(format!("VALO_CLOSED {e}"));
+            Err(format!("VALO_CLOSED {e}"))
         }
-    };
-    let puuid = ent["subject"].as_str().unwrap_or_default();
-    if host == "session" {
-        return Ok(json!({"puuid": puuid, "region": v.region, "shard": v.shard}));
     }
-    let m = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
-    let mut req = match host {
-        "local" => n.http.request(m, format!("{local}{path}")).basic_auth("riot", Some(&v.password)),
-        _ => {
-            let base = match host {
-                "pd" => format!("https://pd.{}.a.pvp.net", v.shard),
-                "glz" => format!("https://glz-{}-1.{}.a.pvp.net", v.region, v.shard),
-                "shared" => format!("https://shared.{}.a.pvp.net", v.shard),
-                h => return Err(format!("host inconnu {h}")),
-            };
-            n.http
-                .request(m, format!("{base}{path}"))
-                .bearer_auth(ent["accessToken"].as_str().unwrap_or_default())
-                .header("X-Riot-Entitlements-JWT", ent["token"].as_str().unwrap_or_default())
-                .header("X-Riot-ClientVersion", &v.version)
-                .header("X-Riot-ClientPlatform", VALO_PLATFORM)
-        }
-    };
-    if let Some(b) = body {
-        req = req.json(&b);
-    }
-    read(req.send().await.map_err(|e| e.to_string())?).await
 }
 
 pub fn game_icon(game: &str) -> Option<Vec<u8>> {

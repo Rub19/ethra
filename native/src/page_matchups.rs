@@ -24,7 +24,7 @@ impl Foe {
     }
 }
 
-fn parse_foes(v: &Value) -> Vec<Foe> {
+pub fn parse_foes(v: &Value) -> Vec<Foe> {
     let i = |x: &Value| x.as_i64().unwrap_or(0);
     v.as_array().into_iter().flatten().map(|x| Foe { champ: i(&x["champion_id"]), play: i(&x["play"]), win: i(&x["win"]) }).filter(|f| f.play > 0).collect()
 }
@@ -80,7 +80,10 @@ pub async fn warm(d: &DD) {
 }
 
 pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i64>) {
-    a.data().set_matchups(MatchupsData { loading: true, ..Default::default() });
+    let same = champ.and_then(|c| a.d.as_ref()?.champs.get(&c).map(|c| c.name.clone())).is_some_and(|n| a.data().get_matchups().champ_name == n.as_str());
+    if !same {
+        a.data().set_matchups(MatchupsData { loading: true, ..Default::default() });
+    }
     let gen = a.gen;
     spawn(async move {
         let r: Result<_, String> = async {

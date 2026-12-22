@@ -694,6 +694,7 @@ pub struct LiveState {
     pub asked: std::collections::HashSet<String>,
     pub aram: bool,
     pub bans: Vec<i64>,
+    pub bench: Vec<i64>,
     pub mine: (i64, String),
     pub running: bool,
 }
@@ -728,6 +729,7 @@ fn load_live(a: &App) {
     spawn(async move {
         let mut aram = false;
         let mut bans = vec![];
+        let mut bench = vec![];
         let mut teams: [Vec<Slot>; 2] = Default::default();
         if phase == "ChampSelect" {
             let Ok(s) = net::get("/lol-champ-select/v1/session").await else { return };
@@ -735,6 +737,7 @@ fn load_live(a: &App) {
                 aram = f["map"]["id"].as_i64().or(f["gameData"]["queue"]["mapId"].as_i64()) == Some(12);
             }
             bans = crate::live_draft::bans(&s);
+            bench = bench_of(&s);
             let cell = s["localPlayerCellId"].as_i64();
             let slot = |m: &serde_json::Value| Slot {
                 puuid: m["puuid"].as_str().unwrap_or_default().into(),
@@ -764,6 +767,10 @@ fn load_live(a: &App) {
             let was_cs = a.live.mine.clone();
             a.live.aram = aram;
             a.live.bans = bans;
+            a.live.bench = bench;
+            if aram {
+                crate::aram::ask(&a.live.bench);
+            }
             if let Some(me_) = teams[0].iter().find(|x| x.me).filter(|x| x.champion != 0) {
                 a.live.mine = (me_.champion, position_key(&me_.position).to_string());
             }
@@ -786,6 +793,16 @@ fn load_live(a: &App) {
             render_live(a);
         });
     });
+}
+
+pub fn bench_of(s: &serde_json::Value) -> Vec<i64> {
+    let cell = s["localPlayerCellId"].as_i64();
+    let ids = |l: &serde_json::Value| l.as_array().into_iter().flatten().filter_map(|x| x["championId"].as_i64()).collect::<Vec<_>>();
+    let mine = s["myTeam"].as_array().into_iter().flatten().filter(|m| m["cellId"].as_i64() == cell).filter_map(|m| m["championId"].as_i64());
+    let mut out: Vec<i64> = mine.chain(ids(&s["benchChampions"])).chain(ids(&s["myTeam"])).filter(|x| *x > 0).collect();
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|x| seen.insert(*x));
+    out
 }
 
 pub async fn player_info(puuid: &str) -> Option<PlayerInfo> {
@@ -897,7 +914,7 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(usize, usize)>) -> Pla
 pub fn render_live(a: &mut App) {
     let phase = a.phase.clone().unwrap_or_default();
     if !LIVE.contains(&phase.as_str()) {
-        a.data().set_live(LiveData { waiting: true, ..Default::default() });
+        a.data().set_live(LiveData { waiting: true, auto_accept: settings().auto_accept, ..Default::default() });
         return;
     }
     let Some(d) = a.d.clone() else { return };
@@ -912,8 +929,9 @@ pub fn render_live(a: &mut App) {
     let (picks_note, picks, sheet) = if show_picks { crate::live_draft::picks_view(a, &d) } else { Default::default() };
     if cs_phase && crate::overlay::selecting() {
         let me = a.live.mine.clone();
-        let title = format!("Champions conseillés, {}", pos_label(&a.draft.pos).to_lowercase());
+        let title = if a.live.aram { "Champions de cette ARAM".to_string() } else { format!("Champions conseillés, {}", pos_label(&a.draft.pos).to_lowercase()) };
         let picks: Vec<crate::OvPart> = picks.iter().take(5).map(|p| crate::OvPart { icon: p.icon.clone(), text: p.name.clone(), state: p.win.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0) }).collect();
+        let picks = if a.live.aram { crate::aram::picks(&d, &a.live.bench).into_iter().take(8).map(|x| crate::OvPart { icon: x.icon, text: x.name, state: if x.letter.is_empty() { -5 } else { -(x.rank as i32) } }).collect() } else { picks };
         let (dd, aram, src) = (d.clone(), a.live.aram, settings().source);
         spawn(async move {
             let pos = position_key(&me.1);
@@ -924,8 +942,11 @@ pub fn render_live(a: &mut App) {
             });
         });
     }
+    let aram_picks = if cs_phase && a.live.aram { crate::aram::picks(&d, &a.live.bench).into_iter().map(|x| crate::OvAug { icon: x.icon, name: x.name, letter: ss(x.letter), tone: x.rank as i32 }).collect() } else { vec![] };
     let data = LiveData {
+        aram_picks: ms(aram_picks),
         waiting: false,
+        auto_accept: settings().auto_accept,
         title: ss(if cs_phase { "Sélection des champions" } else { "Partie en cours" }),
         tabs: ms(crate::live_draft::tabs(a, cs_phase)),
         tab: ss(if a.draft.tab.is_empty() { "draft" } else { a.draft.tab.as_str() }),
@@ -944,6 +965,25 @@ pub fn render_live(a: &mut App) {
         team2: ms(cards[1].clone()),
     };
     a.data().set_live(data);
+}
+
+pub fn unanswered(check: &serde_json::Value) -> bool {
+    check["state"] == "InProgress" && check["playerResponse"] == "None"
+}
+
+async fn accept_match() {
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    for _ in 0..3 {
+        let Ok(check) = net::get("/lol-matchmaking/v1/ready-check").await else { return };
+        if !unanswered(&check) || !settings().auto_accept {
+            return;
+        }
+        if net::lcu("POST", "/lol-matchmaking/v1/ready-check/accept", None).await.is_ok() {
+            on_ui(|a| a.toast("Partie acceptée automatiquement"));
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
 }
 
 pub fn on_phase(a: &mut App, p: Option<String>) {
@@ -978,10 +1018,8 @@ pub fn on_phase(a: &mut App, p: Option<String>) {
             });
         }
     }
-    if p.as_deref() == Some("ReadyCheck") && cfg.auto_accept {
-        spawn(async {
-            let _ = net::lcu("POST", "/lol-matchmaking/v1/ready-check/accept", None).await;
-        });
+    if p.as_deref() == Some("ReadyCheck") && old.as_deref() != Some("ReadyCheck") && cfg.auto_accept {
+        spawn(accept_match());
     }
     if p.as_deref() != Some("ChampSelect") {
         if old.as_deref() == Some("ChampSelect") {
@@ -1149,6 +1187,15 @@ mod tests {
 
     fn g(champ: i64, w: bool) -> Game {
         serde_json::from_value(json!({"participants": [{"championId": champ, "stats": {"win": w}}]})).unwrap()
+    }
+
+    #[test]
+    fn accepts_only_unanswered() {
+        let check = |state: &str, answer: &str| super::unanswered(&serde_json::json!({"state": state, "playerResponse": answer}));
+        assert!(check("InProgress", "None"));
+        assert!(!check("InProgress", "Declined"));
+        assert!(!check("InProgress", "Accepted"));
+        assert!(!check("Invalid", "None"));
     }
 
     #[test]
