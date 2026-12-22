@@ -1,3 +1,5 @@
+import outils from "/outils.js";
+
 const DD = "https://ddragon.leagueoflegends.com";
 const CD = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/";
 const ROLES = { top: "Top", jungle: "Jungle", mid: "Mid", adc: "Bot", support: "Support" };
@@ -143,9 +145,9 @@ async function home() {
 async function tierList(_, q) {
   const role = q.get("role") in ROLES ? q.get("role") : "";
   const all = (await meta()).filter((x) => !role || x.role === role);
-  const main = q.get("principal") === "1";
+  const main = q.get("principal") === "1", mur = q.get("vue") === "mur";
   const m = all.filter((x) => !main || x.role_rate >= 0.5);
-  const link = (r, p) => "/tier-list?" + new URLSearchParams({ ...(r && { role: r }), ...(p && { principal: 1 }) });
+  const link = (r, p, v = mur) => "/tier-list?" + new URLSearchParams({ ...(r && { role: r }), ...(p && { principal: 1 }), ...(v && { vue: "mur" }) });
   const dots = top(m, (x) => x.pick_rate, role ? 24 : 34);
   const px = Math.max(...dots.map((x) => x.pick_rate)) * 1.06, w = dots.map((x) => x.win_rate);
   const lo = Math.min(...w) - 0.004, hi = Math.max(...w) + 0.004;
@@ -162,10 +164,10 @@ async function tierList(_, q) {
   ];
   return ["Tier list", h`
   <div class="head"><div><h1>Tier list</h1><p class="sub">Patch ${S.patch}, classé Solo/Duo, tous les serveurs.</p></div></div>
-  <div class="tools">${roles(role, (r) => link(r, main), true)}${seg([["", "Tous les rôles joués"], ["1", "Rôle principal"]], main ? "1" : "", (p) => link(role, p), "Filtre")}</div>
-  <div class="cols" data-wide><section class="box"><h2>Victoires et popularité <small>Les ${dots.length} plus joués</small></h2><div class="cloud">${[0.25, 0.5, 0.75].map((k) => h`<hr style="bottom:${k * 100}%"><span class="y" style="bottom:${k * 100}%">${pct(lo + (hi - lo) * k, 1)}</span>`)}${[0.25, 0.5, 0.75, 1].map((k) => h`<span class="x" style="left:${k * 100}%">${pct(px * k)}</span>`)}${dots.map((x) => h`<a href="/champion/${x.c.slug}/${x.role}" style="left:${(x.pick_rate / px) * 100}%;bottom:${((x.win_rate - lo) / (hi - lo)) * 100}%" aria-label="${x.c.name}, ${pct(x.win_rate)} de victoires, choisi ${pct(x.pick_rate)}">${face(x.c, "s")}</a>`)}</div></section>
+  <div class="tools">${roles(role, (r) => link(r, main), true)}${seg([["", "Tous les rôles joués"], ["1", "Rôle principal"]], main ? "1" : "", (p) => link(role, p), "Filtre")}${seg([["", "Liste"], ["mur", "Mur"]], mur ? "mur" : "", (v) => link(role, main, v), "Affichage")}</div>
+  ${mur ? extra.wall(m.filter((x) => x.tier <= 5)) : h`  <div class="cols" data-wide><section class="box"><h2>Victoires et popularité <small>Les ${dots.length} plus joués</small></h2><div class="cloud">${[0.25, 0.5, 0.75].map((k) => h`<hr style="bottom:${k * 100}%"><span class="y" style="bottom:${k * 100}%">${pct(lo + (hi - lo) * k, 1)}</span>`)}${[0.25, 0.5, 0.75, 1].map((k) => h`<span class="x" style="left:${k * 100}%">${pct(px * k)}</span>`)}${dots.map((x) => h`<a href="/champion/${x.c.slug}/${x.role}" style="left:${(x.pick_rate / px) * 100}%;bottom:${((x.win_rate - lo) / (hi - lo)) * 100}%" aria-label="${x.c.name}, ${pct(x.win_rate)} de victoires, choisi ${pct(x.pick_rate)}">${face(x.c, "s")}</a>`)}</div></section>
   <section class="box"><h2>Ça bouge <small>Rang dans le rôle</small></h2>${top(known, moved, 3).map(moveRow)}${top(known, (x) => -moved(x), 3).map(moveRow)}</section></div>
-  <section class="part">${table(cols, m, "tier")}</section>`];
+  <section class="part">${table(cols, m, "tier")}</section>`}`];
 }
 
 const picks = (l) => l.filter(Boolean).map((x) => h`<div class="pickrow">${x.ids.map((i, k) => h`${k ? h`<span class="muted">›</span>` : ""}${item(i, "")}`)}<span class="end2"><span>${pct(x.pick_rate)} choisi</span><span class="${tone(x.win / x.play)}">${pct(x.win / x.play)} de victoires</span></span></div>`);
@@ -347,13 +349,14 @@ async function news() {
 
 const privacy = async () => ["Confidentialité", h`<div class="text"><h1>Confidentialité</h1><p class="sub">Ce site n'a ni compte, ni publicité, ni outil de suivi.</p><h2>Ce qui reste chez toi</h2><p>Ta dernière région et ton thème sont gardés dans ton navigateur.</p><h2>Ce qui part ailleurs</h2><p>Quand tu cherches un joueur, son nom est envoyé à OP.GG, qui fournit les statistiques. La réponse est gardée deux minutes sur notre serveur. Les images viennent de Riot Games, de CommunityDragon et d'OP.GG : ces services voient ton adresse IP, comme pour toute image. La page de l'app demande à GitHub le numéro de la dernière version.</p></div>`];
 
-const PAGES = { "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets, nouveautes: news, confidentialite: privacy };
+const extra = outils({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, norm, cur, face, champ, splash, tier, pic, item, rankText, regions, profile, crest, meta, api, json, find, ROLES, TIERS, go: (u, stay) => go(u, stay), later: (f) => after.push(f) });
+const PAGES = { ...extra.pages, "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets, nouveautes: news, confidentialite: privacy };
 let after = [], turn = 0;
 
 async function render() {
   const my = ++turn, parts = location.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   const page = PAGES[parts[0] || ""];
-  document.querySelectorAll(".bar nav a").forEach((a) => { const on = a.pathname.slice(1) === (parts[0] === "meilleurs" ? "pros" : parts[0]); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  document.querySelectorAll(".bar nav a").forEach((a) => { const on = a.pathname.slice(1) === (parts[0] === "meilleurs" ? "pros" : ["comparer", "ma-tier-list", "theorie", "strategie", "donnees", "profils", "multi"].includes(parts[0]) ? "outils" : parts[0]); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   const wait = setTimeout(() => { if (my === turn) vue.innerHTML = '<p class="wait" role="status">Chargement…</p>'; }, 250);
   after = [];
   try {
@@ -374,9 +377,9 @@ async function render() {
   }
 }
 
-function go(url) {
-  history.pushState(null, "", url);
-  scrollTo(0, 0);
+function go(url, stay) {
+  history[stay ? "replaceState" : "pushState"](null, "", url);
+  if (!stay) scrollTo(0, 0);
   render();
 }
 
