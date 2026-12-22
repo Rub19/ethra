@@ -857,7 +857,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
     let open = mine.iter().map(|x| &x.0.stats()[&who]).fold((0, 0), |o, s| (o.0 + s.fk, o.1 + s.fd));
     let named: Vec<(String, f64, f64)> = maps.iter().filter_map(|(k, x)| d.maps.get(k).map(|m| (m.0.clone(), x.g, x.w))).collect();
     let advice = tips(&named, sides, open, agg.kast / n);
-    let side_stats = [("Attaque", sides[0]), ("Défense", sides[1])].iter().filter(|x| x.1 .1 > 0).map(|(l, (w, t))| stat(pct(*w as f64 / *t as f64), *l, good(*w * 2 >= *t))).chain((open.0 + open.1 > 0).then(|| stat(format!("{} / {}", open.0, open.1), "Premiers duels", good(open.0 >= open.1)))).collect();
+    let side_stats = [("Attaque", sides[0]), ("Défense", sides[1])].iter().filter(|x| x.1 .1 > 0).map(|(l, (w, t))| stat(pct(*w as f64 / *t as f64), *l, good(*w * 2 >= *t))).chain((open.0 + open.1 > 0 && sides[0].1 + sides[1].1 > 0).then(|| stat(format!("{} / {}", open.0, open.1), "Premiers duels", good(open.0 >= open.1)))).collect();
     let mut curve: Vec<LpPt> = st.rr.values().filter(|r| r.at > 0 && r.total > 300).map(|r| LpPt { t: r.at, v: r.total }).collect();
     curve.sort_by_key(|p| p.t);
     let tab = st.tab.clone();

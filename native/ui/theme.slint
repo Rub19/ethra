@@ -1097,8 +1097,12 @@ export component Empty inherits Rectangle {
     in property <string> text;
     in property <string> button;
     in property <string> key;
+    background: Theme.panel;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Theme.line-soft;
     VerticalLayout {
-        padding: 60px;
+        padding: 48px;
         spacing: 8px;
         alignment: center;
         HorizontalLayout {
@@ -1110,12 +1114,14 @@ export component Empty inherits Rectangle {
             text: root.title;
             font-family: Theme.num;
             font-weight: 700;
-            font-size: 26px;
+            font-size: 22px;
+            wrap: word-wrap;
             color: Theme.text;
             horizontal-alignment: center;
         }
         if root.text != "": Text {
             text: root.text;
+            font-size: 14.5px;
             color: Theme.muted;
             wrap: word-wrap;
             horizontal-alignment: center;

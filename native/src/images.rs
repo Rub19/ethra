@@ -112,6 +112,8 @@ async fn fetch(asked: String) -> Option<Decoded> {
             "valo" => include_bytes!("../assets/games/valo.webp").to_vec(),
             "deadlock" => include_bytes!("../assets/games/deadlock.webp").to_vec(),
             "fortnite" => include_bytes!("../assets/games/fortnite.webp").to_vec(),
+            "apex" => include_bytes!("../assets/games/apex.webp").to_vec(),
+            "rivals" => include_bytes!("../assets/games/rivals.webp").to_vec(),
             "cs2" => include_bytes!("../assets/games/cs2.webp").to_vec(),
             _ => include_bytes!("../assets/games/tft.webp").to_vec(),
         }

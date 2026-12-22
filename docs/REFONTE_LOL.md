@@ -111,6 +111,15 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [x] Accueil et profil LoL et VALORANT avec le Riot ID seul (`src/public.rs`, données OP.GG converties au format du client). Le client reste prioritaire quand il est ouvert. Limites : 20 parties LoL et 10 parties VALORANT par recherche, pas de RR ni de détail des manches.
 - [x] Collection LoL et VALORANT gardée sur le disque, mise à jour au lancement du jeu.
 
+## Autres jeux (tous ceux de Blitz)
+
+- [x] Accueil par jeu : bannière, joueurs en ligne sur Steam, meilleurs héros, actualités (`src/page_jeux.rs`, `src/jeux_plus.rs`, `ui/jeux.slint`).
+- [x] Marvel Rivals : winrate, présence et bannissements par rang, lus dans la page officielle `marvelrivals.com/heroes_data`. Si NetEase change cette page, la lecture est à revoir.
+- [x] Apex Legends : légendes par classe et armes, d'après le wiki Fandom (CC BY-SA, source affichée). Pas d'images : le wiki les refuse aux applications.
+- [x] Deadlock : fiche par héros (duels, meilleurs objets). CS2 : skins et caisses. Fortnite : boutique, nouveautés, carte. TFT : decks, objets, augments.
+- [ ] Profils de joueurs Apex, Marvel Rivals, CS2 et Fortnite : clé d'API nécessaire.
+- [ ] Overlays en jeu pour ces jeux.
+
 ## Wrapped
 
 - [x] Story verticale (10 cartes) : intro, parties et jour le plus chargé, top 3 à deviner puis révélation, champions, rôle favori, duo, meilleure partie avec score, heure de jeu, carte finale. Copier l'image, enregistrer en PNG, clavier, barre de progression. Lit tout l'historique de l'année dans le client. Reste : rang de l'année (le client ne garde pas l'historique des rangs).

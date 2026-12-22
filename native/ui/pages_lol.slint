@@ -700,8 +700,9 @@ export component ClipsView inherits Rectangle {
             spacing: 16px;
             Text {
                 text: "Clips";
+                font-family: Theme.num;
                 font-size: 26px;
-                font-weight: 800;
+                font-weight: 700;
                 color: Theme.text;
             }
             Rectangle {
@@ -841,8 +842,9 @@ export component FavsView inherits Rectangle {
             spacing: 16px;
             Text {
                 text: "Favoris";
+                font-family: Theme.num;
                 font-size: 26px;
-                font-weight: 800;
+                font-weight: 700;
                 color: Theme.text;
             }
             if Data.favs.empty: Empty {
@@ -942,8 +944,9 @@ export component MatchupsView inherits Rectangle {
                     horizontal-stretch: 0;
                     Text {
                         text: "Matchups";
+                        font-family: Theme.num;
                         font-size: 26px;
-                        font-weight: 800;
+                        font-weight: 700;
                         color: Theme.text;
                     }
                     Small { text: Data.matchups.champ-name + ", " + Data.matchups.pos-name; }
@@ -1213,7 +1216,7 @@ export component HomeView inherits Rectangle {
                 background: @linear-gradient(100deg, Theme.accent 0%, #c2410c 60%, #2a1206 100%);
                 wp := Press { ring-radius: 16px; clicked => { Act.act("wrapped"); } }
                 Text {
-                    x: parent.width - 330px;
+                    x: parent.width - 420px;
                     y: -18px;
                     text: Data.wrap-year;
                     font-family: Theme.num;
@@ -3318,8 +3321,9 @@ export component CollectionView inherits Rectangle {
                 spacing: 12px;
                 Text {
                     text: "Collection";
+                    font-family: Theme.num;
                     font-size: 26px;
-                    font-weight: 800;
+                    font-weight: 700;
                     color: Theme.text;
                     vertical-alignment: center;
                 }
@@ -3349,8 +3353,8 @@ export component CollectionView inherits Rectangle {
             }
             if Data.coll.loading: Skeleton { rows: 6; row-height: 120px; }
             if Data.coll.error != "": Empty {
-                title: Data.coll.error;
-                text: "Kairo lit tes skins et tes balises dans le client. Rien n'y est modifié.";
+                title: "Collection indisponible";
+                text: Data.coll.error;
                 button: "Réessayer";
                 key: "coll-retry";
             }

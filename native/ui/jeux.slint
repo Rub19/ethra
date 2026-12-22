@@ -1,18 +1,16 @@
 import { Theme, Motion, Act, Press, Pic, T, Small, Num, Seg, Select, SearchBox, StatBox, Table, Skeleton, Empty, PageHead, Page } from "theme.slint";
-import { Data, JeuxCard } from "data.slint";
+import { Data, JeuxCard, JeuxGroup } from "data.slint";
 
 component Tile inherits Rectangle {
     in property <JeuxCard> c;
     in property <bool> near;
     background: Theme.panel;
     border-radius: 14px;
-    border-width: 1px;
-    border-color: Theme.line-soft;
     clip: true;
     Rectangle {
         y: 0;
         height: root.height - 74px;
-        background: @linear-gradient(180deg, c.color.with-alpha(0.34) 0%, c.color.with-alpha(0.06) 100%);
+        background: c.color.alpha > 0 ? @linear-gradient(180deg, c.color.with-alpha(0.34) 0%, c.color.with-alpha(0.06) 100%) : @linear-gradient(180deg, Theme.panel2 0%, Theme.panel 100%);
         if root.near && c.image != "": Pic {
             url: c.image;
             width: parent.width - 20px;
@@ -20,7 +18,7 @@ component Tile inherits Rectangle {
             fit: contain;
         }
     }
-    Rectangle { y: root.height - 75px; height: 2px; background: c.color; }
+    if c.color.alpha > 0: Rectangle { y: root.height - 75px; height: 2px; background: c.color; }
     VerticalLayout {
         y: root.height - 73px;
         height: 73px;
@@ -39,11 +37,147 @@ component Tile inherits Rectangle {
     }
 }
 
+component Plate inherits Rectangle {
+    in property <JeuxCard> c;
+    background: Theme.panel;
+    border-radius: 14px;
+    clip: true;
+    Rectangle { background: @linear-gradient(120deg, c.color.with-alpha(0.30) 0%, c.color.with-alpha(0.03) 70%); }
+    Rectangle { x: 0; width: 4px; background: c.color; }
+    HorizontalLayout {
+        padding: 14px;
+        padding-left: 20px;
+        spacing: 14px;
+        if Data.jeux.wide && c.image != "": VerticalLayout {
+            alignment: center;
+            Pic { url: c.image; width: 52px; height: 52px; radius: 10px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text { text: c.value; font-size: 12.5px; font-weight: 600; color: Theme.legible(c.color); overflow: elide; }
+            Text { text: c.title; font-family: Theme.num; font-size: Data.jeux.wide ? 19px : 24px; font-weight: 700; color: Theme.text; overflow: elide; }
+            Text { text: c.sub; font-size: 13px; color: Theme.muted; wrap: Data.jeux.wide ? word-wrap : no-wrap; overflow: elide; }
+        }
+    }
+}
+
+component Lift inherits Rectangle {
+    in property <string> route;
+    in property <length> radius: 14px;
+    @children
+    p := Press {
+        enabled: root.route != "";
+        ring-radius: root.radius;
+        clicked => { Act.act(root.route); }
+    }
+    Rectangle {
+        border-radius: root.radius;
+        border-width: 1px;
+        border-color: root.route != "" && p.hover ? Theme.accent : Theme.line-soft;
+        animate border-color { duration: Motion.fast; }
+    }
+}
+
+component Banner inherits Rectangle {
+    height: Data.jeux.home ? 250px : 210px;
+    border-radius: 18px;
+    clip: true;
+    background: #14121a;
+    Pic { url: Data.jeux.banner; width: 100%; height: 100%; }
+    Rectangle { background: @linear-gradient(90deg, #0d0c10f2 0%, #0d0c10b0 38%, #0d0c1000 78%); }
+    Rectangle { background: @linear-gradient(0deg, #0d0c10b0 0%, #0d0c1000 55%); }
+    HorizontalLayout {
+        padding: 26px;
+        spacing: 20px;
+        alignment: start;
+        if Data.jeux.portrait != "": VerticalLayout {
+            alignment: end;
+            Pic { url: Data.jeux.portrait; width: 112px; height: 150px; radius: 12px; crop-top: true; }
+        }
+        VerticalLayout {
+            alignment: end;
+            spacing: 6px;
+            Text { text: Data.jeux.title; font-family: Theme.num; font-size: 40px; font-weight: 700; color: Theme.on-dark; }
+            if Data.jeux.text != "": Text { text: Data.jeux.text; width: min(560px, root.width * 0.55); font-size: 14.5px; color: Theme.on-dark.with-alpha(0.82); wrap: word-wrap; }
+            if Data.jeux.tags.length > 0: HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                padding-top: 4px;
+                for t in Data.jeux.tags: Rectangle {
+                    height: 26px;
+                    border-radius: 13px;
+                    background: #ffffff24;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text { text: t; font-size: 12.5px; color: Theme.on-dark; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Group inherits Rectangle {
+    in property <JeuxGroup> g;
+    VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: g.title; font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+            if g.route != "": Rectangle {
+                horizontal-stretch: 0;
+                min-width: 76px;
+                height: 28px;
+                Text { text: "Tout voir"; font-size: 13.5px; font-weight: 600; color: Theme.accent; vertical-alignment: center; horizontal-alignment: right; }
+                Press { ring-radius: 6px; clicked => { Act.act(g.route); } }
+            }
+        }
+        box := Rectangle {
+            property <int> n: max(1, g.cards.length);
+            property <length> cw: (self.width - (n - 1) * 12px) / n;
+            height: 196px;
+            for c[i] in g.cards: Lift {
+                x: i * (box.cw + 12px);
+                width: box.cw;
+                height: 196px;
+                route: c.route;
+                Tile { c: c; near: true; }
+            }
+        }
+    }
+}
+
+component NewsCard inherits Rectangle {
+    in property <JeuxCard> n;
+    background: Theme.panel;
+    border-radius: 16px;
+    clip: true;
+    Rectangle {
+        y: 0;
+        height: root.width * 0.5;
+        background: Theme.panel2;
+        Pic { url: n.image; width: 100%; height: 100%; }
+    }
+    VerticalLayout {
+        y: root.width * 0.5;
+        height: root.height - root.width * 0.5;
+        padding: 14px;
+        spacing: 5px;
+        alignment: start;
+        if n.value != "": Small { text: n.value; font-size: 12.5px; }
+        Text { text: n.title; font-size: 15.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; overflow: elide; max-height: 42px; }
+        Text { text: n.sub; font-size: 13px; color: Theme.muted; wrap: word-wrap; overflow: elide; max-height: 54px; }
+    }
+}
+
 export component JeuxView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        HorizontalLayout {
+        if Data.jeux.banner != "": Banner { }
+        if Data.jeux.banner == "": HorizontalLayout {
             spacing: 14px;
             if Data.jeux.badge != "": Pic { url: Data.jeux.badge; width: 64px; height: 64px; fit: contain; }
             PageHead { title: Data.jeux.title; text: Data.jeux.text; horizontal-stretch: 1; }
@@ -57,13 +191,7 @@ export component JeuxView inherits Rectangle {
         }
         if !Data.jeux.loading && Data.jeux.error == "": VerticalLayout {
             spacing: 16px;
-            if Data.jeux.search: HorizontalLayout {
-                spacing: 10px;
-                alignment: start;
-                SearchBox { width: 240px; placeholder: "Rechercher"; key: "jq:"; value <=> Data.jeux-q; }
-                if Data.jeux.cats.length > 0: Seg { options: Data.jeux.cats; }
-                if Data.jeux.pick.length > 0: Select { options: Data.jeux.pick; label: Data.jeux.pick-label; list-width: 300px; }
-            }
+            padding-top: Data.jeux.banner != "" ? 18px : 0px;
             if Data.jeux.stats.length > 0: HorizontalLayout {
                 spacing: 34px;
                 alignment: start;
@@ -72,18 +200,27 @@ export component JeuxView inherits Rectangle {
                     Small { text: s.label; font-size: 13px; }
                 }
             }
+            for g in Data.jeux.groups: Group { g: g; }
+            if Data.jeux.search: HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                SearchBox { width: 240px; placeholder: "Rechercher"; key: "jq:"; value <=> Data.jeux-q; }
+                if Data.jeux.cats.length > 0: Seg { options: Data.jeux.cats; }
+                if Data.jeux.pick.length > 0: Select { options: Data.jeux.pick; label: Data.jeux.pick-label; list-width: 300px; }
+            }
             if Data.jeux.rows.length > 0: Table { cols: Data.jeux.cols; rows: Data.jeux.rows; }
             if Data.jeux.cards.length > 0: g := Rectangle {
-                property <int> cols: max(1, floor(self.width / 210px));
+                property <int> cols: max(1, floor(self.width / (Data.jeux.wide ? 340px : 210px)));
                 property <length> cw: (self.width - (cols - 1) * 14px) / cols;
-                height: ceil(Data.jeux.cards.length / cols) * 244px;
+                property <length> ch: Data.jeux.wide ? 148px : Data.jeux.flat ? 108px : 230px;
+                height: ceil(Data.jeux.cards.length / cols) * (ch + 14px);
                 for c[i] in Data.jeux.cards: Rectangle {
                     x: mod(i, g.cols) * (g.cw + 14px);
-                    y: floor(i / g.cols) * 244px;
+                    y: floor(i / g.cols) * (g.ch + 14px);
                     width: g.cw;
-                    height: 230px;
+                    height: g.ch;
                     property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
-                    if near: Tile { c: c; near: true; }
+                    if near: Lift { route: c.route; if !Data.jeux.flat: Tile { c: c; near: true; } if Data.jeux.flat: Plate { c: c; } }
                 }
             }
             if Data.jeux.search && Data.jeux.rows.length == 0 && Data.jeux.cards.length == 0: Small { text: "Aucun résultat. Essaie un autre mot ou une autre catégorie."; font-size: 14px; }
@@ -91,20 +228,20 @@ export component JeuxView inherits Rectangle {
                 height: min(self.width, 860px);
                 Pic { url: Data.jeux.picture; width: parent.height; height: parent.height; radius: 16px; fit: contain; }
             }
-            for n in Data.jeux.news: Rectangle {
-                background: Theme.panel;
-                border-radius: 16px;
-                clip: true;
-                HorizontalLayout {
-                    spacing: 18px;
-                    Pic { url: n.image; width: 320px; height: 180px; }
-                    VerticalLayout {
-                        alignment: center;
-                        padding-right: 18px;
-                        spacing: 6px;
-                        Text { text: n.title; font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
-                        Text { text: n.sub; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
-                    }
+            if Data.jeux.news-title != "" && Data.jeux.news.length > 0: Text { text: Data.jeux.news-title; font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; }
+            if Data.jeux.news.length > 0: ng := Rectangle {
+                property <int> cols: max(1, floor(self.width / 300px));
+                property <length> cw: (self.width - (cols - 1) * 14px) / cols;
+                property <length> ch: cw * 0.5 + 150px;
+                height: ceil(Data.jeux.news.length / cols) * (ch + 14px);
+                for n[i] in Data.jeux.news: Lift {
+                    x: mod(i, ng.cols) * (ng.cw + 14px);
+                    y: floor(i / ng.cols) * (ng.ch + 14px);
+                    width: ng.cw;
+                    height: ng.ch;
+                    radius: 16px;
+                    route: n.route;
+                    NewsCard { n: n; }
                 }
             }
         }

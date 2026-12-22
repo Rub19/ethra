@@ -579,7 +579,7 @@ export component TftDecksView inherits Rectangle {
         if !Data.tft-decks.loading && Data.tft-decks.error == "": grid := Rectangle {
             property <int> cols: max(1, floor((self.width + 16px) / 636px));
             property <length> cw: (self.width - (cols - 1) * 16px) / cols;
-            property <length> ch: 380px;
+            property <length> ch: 336px;
             height: ceil(Data.tft-decks.decks.length / cols) * (ch + 16px);
             for k[i] in Data.tft-decks.decks: Reveal {
                 index: i;

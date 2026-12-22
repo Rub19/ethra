@@ -130,7 +130,7 @@ fn render_tier(a: &mut App) {
             c
         }
     });
-    let moves = rows.iter().any(|r| r.rank_prev != 0 && r.rank_prev != r.rank);
+    let moves = list.iter().filter(|r| r.rank_prev != 0 && r.rank_prev != r.rank).count() * 5 > list.len();
     let th = |k: &str, l: &str, px: f32| sort_col(l, px, format!("tsort:{k}"), st.sort == k, st.desc);
     let mut cols = vec![col("#", 44.0), col("Rôle", 110.0), col("Champion", 0.0), th("tier", "Tier", 80.0), th("winRate", "Winrate", 90.0), th("pickRate", "Pick", 80.0), th("banRate", "Ban", 80.0), th("kda", "KDA", 70.0), th("play", "Parties", 100.0)];
     if moves {

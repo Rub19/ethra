@@ -24,8 +24,14 @@ Une page par bloc, avec un grand aperçu du jeu : déplace, agrandis, choisis qu
 ### Discord
 Ton profil Discord peut montrer ta file, ta sélection, ta partie et ton champion. À activer dans les paramètres.
 
-### Trois nouveaux jeux
-Deadlock : ton profil, les héros, les objets et le classement. Fortnite : la boutique du jour, la carte et les actualités. Counter-Strike 2 : tous les skins.
+### Cinq nouveaux jeux
+Deadlock : ton profil, une fiche par héros, les objets et le classement. Marvel Rivals : les chiffres officiels de chaque héros, rang par rang. Apex Legends : les légendes et les armes. Fortnite : la boutique du jour, les nouveautés et la carte. Counter-Strike 2 : tous les skins et toutes les caisses.
+
+### Un accueil pour chaque jeu
+Une grande bannière, le nombre de joueurs en ce moment, les meilleurs héros et les dernières actualités.
+
+### TFT : objets et augments
+Chaque objet avec sa recette et son effet, et tous les augments du set, avec une recherche.
 
 #### Nouveau
 - Profil : la bande Performances, avec ton score et tes courbes.

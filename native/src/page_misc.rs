@@ -70,12 +70,14 @@ pub fn avatar_or(fallback: &str) -> String {
 
 pub fn render_games(a: &App) {
     let list = [
-        ("lol", "League of Legends", "Profil, builds, overlays"),
-        ("valo", "VALORANT", "Rangs en direct, agents"),
-        ("tft", "Teamfight Tactics", "Decks méta du set"),
-        ("deadlock", "Deadlock", "Héros, objets, profil"),
-        ("fortnite", "Fortnite", "Boutique, carte, actus"),
-        ("cs2", "Counter-Strike 2", "Tous les skins"),
+        ("lol", "League of Legends", "Profil et builds"),
+        ("valo", "VALORANT", "Rangs et agents"),
+        ("tft", "Teamfight Tactics", "Decks et objets"),
+        ("deadlock", "Deadlock", "Héros et objets"),
+        ("rivals", "Marvel Rivals", "Tier list officielle"),
+        ("apex", "Apex Legends", "Légendes, armes"),
+        ("cs2", "Counter-Strike 2", "Skins et caisses"),
+        ("fortnite", "Fortnite", "Boutique, carte"),
     ];
     let d = a.data();
     d.set_games(ms(list.iter().map(|(k, n, s)| GameCard { key: ss(k), name: ss(n), sub: ss(s), art: ss(format!("cover:{k}")), on: a.game == *k }).collect::<Vec<_>>()));

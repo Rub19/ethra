@@ -28,6 +28,7 @@ mod opgg;
 mod opgg_parse;
 mod overlay;
 mod page_builds;
+mod jeux_plus;
 mod page_jeux;
 mod page_matchups;
 mod page_misc;
@@ -127,11 +128,13 @@ pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8
 
 pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] {
     match game {
-        "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS)],
+        "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS), ("t-objets", "Objets", CROWN), ("t-augments", "Augments", STAR)],
         "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM)],
-        "deadlock" => &[("d-profil", "Profil", PROFIL), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
-        "fortnite" => &[("f-boutique", "Boutique", STAR), ("f-carte", "Carte", MAP), ("f-actus", "Actualités", META)],
-        "cs2" => &[("c-skins", "Skins", AIM)],
+        "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
+        "fortnite" => &[("f-accueil", "Accueil", HOME), ("f-boutique", "Boutique", STAR), ("f-nouveautes", "Nouveautés", DECKS), ("f-carte", "Carte", MAP)],
+        "cs2" => &[("c-accueil", "Accueil", HOME), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
+        "apex" => &[("a-accueil", "Accueil", HOME), ("", "", ""), ("a-legendes", "Légendes", CHAMPS), ("a-armes", "Armes", AIM)],
+        "rivals" => &[("r-accueil", "Accueil", HOME), ("", "", ""), ("r-heros", "Héros", CHAMPS)],
         _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
     }
 }
@@ -304,7 +307,7 @@ impl App {
             "reglages" => page_misc::open_settings(self, arg(1)),
             "t-profil" => page_misc::open_tft_profile(self),
             "t-decks" => page_misc::open_tft_decks(self),
-            v if page_jeux::game_of(v).is_some() => page_jeux::open(self, v),
+            v if page_jeux::game_of(v).is_some() => page_jeux::open(self, v, arg(1)),
             "v-profil" => page_valo::open_profile(self, arg(1)),
             "v-match" => page_valo::open_match(self, arg(1).unwrap_or_default(), arg(2).unwrap_or_default()),
             "v-partie" => page_valo::open_live(self),
@@ -333,6 +336,8 @@ impl App {
             "champions".to_string()
         } else if page == "v-agent" {
             "v-agents".to_string()
+        } else if page == "d-heros-fiche" {
+            "d-heros".to_string()
         } else if page == "v-carte" {
             "v-cartes".to_string()
         } else if foreign {

@@ -171,13 +171,14 @@ fn label(a: &App, route: &str) -> (String, String, String) {
         }
         "v-agent" => a.valo.d.as_ref().and_then(|d| d.agents.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Agent".into(), String::new(), PROFIL.into())),
         "v-carte" => a.valo.d.as_ref().and_then(|d| d.places.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Carte".into(), String::new(), crate::MAP.into())),
+        "d-heros-fiche" => ("Héros".into(), String::new(), crate::CHAMPS.into()),
         "nouveautes" => ("Nouveautés".into(), String::new(), crate::STAR.into()),
         "match" | "v-match" => ("Partie".into(), String::new(), crate::LIVE.into()),
         "reglages" => {
             let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
             (sub.map(|x| x.1).unwrap_or("Paramètres").into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
         }
-        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2"]
+        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals"]
             .iter()
             .flat_map(|g| nav(g).iter())
             .find(|x| x.0 == page)
