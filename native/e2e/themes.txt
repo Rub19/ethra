@@ -1,0 +1,46 @@
+wait 3000
+act game:lol
+click Paramètres
+wait 800
+click Apparence
+wait 600
+click Thème Minuit
+wait 600
+expect Thème Minuit, choisi
+snap Minuit-reglages
+go accueil
+wait 2500
+snap Minuit-accueil
+click Paramètres
+wait 800
+click Apparence
+wait 600
+click Thème Améthyste
+wait 600
+expect Thème Améthyste, choisi
+snap Amthyste-reglages
+go accueil
+wait 2500
+snap Amthyste-accueil
+click Paramètres
+wait 800
+click Apparence
+wait 600
+click Thème Forêt
+wait 600
+expect Thème Forêt, choisi
+snap Fort-reglages
+go accueil
+wait 2500
+snap Fort-accueil
+click Paramètres
+wait 800
+click Apparence
+wait 600
+click Thème Sakura
+wait 600
+expect Thème Sakura, choisi
+snap Sakura-reglages
+go accueil
+wait 2500
+snap Sakura-accueil

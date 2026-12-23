@@ -54,7 +54,7 @@ click Paramètres
 wait 1200
 click Apparence
 wait 1200
-click Clair
+click Thème Clair
 wait 800
 go accueil
 wait 1500

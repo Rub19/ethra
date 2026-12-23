@@ -22,6 +22,18 @@
 - [~] Questions au coach, avec des règles fixes, sans IA.
 - [ ] Pas prévu : rapport par e-mail et chat avec une vraie IA, car ils coûteraient de l'argent à faire tourner.
 
+## Demandes du 23 décembre au soir
+
+- [~] Sélection ARAM façon Blitz : banc, échanges, styles, build, fiches de joueur refaites.
+- [~] En ARAM, seulement les overlays ARAM, fond invisible, lettre générale quand un augment est peu joué.
+- [~] Overlay de sélection fermé avec Espace ou la croix.
+- [~] Suivi du jeu lancé, écran de bienvenue pour chaque jeu.
+- [~] Équipement VALORANT rangé comme dans le jeu, logos « Non classé ».
+- [~] Changement de compte Riot ou Steam détecté.
+- [~] Quatre thèmes : Minuit, Améthyste, Forêt, Sakura.
+- [ ] Images plus nettes pour la bienvenue TFT et Fortnite.
+- [ ] Builds de pros et objets par style en ARAM (aucune source trouvée pour l'instant).
+
 ## Règles à respecter
 
 - Pas de MMR caché, pas de taux de victoire des augments, pas de temps de recharge ennemis, pas de lecture de la mémoire du jeu.
@@ -38,6 +50,10 @@
 - [ ] Langues, thèmes, sons, serveur MCP.
 - [ ] Publier la 0.7.0 et mettre le site en ligne (accord de Rub19, inscription sur le portail développeur de Riot).
 
+- [x] Overlays : mêmes réglages de base que Blitz, les autres gardés mais coupés (ordre d'achat, compétence, cartes des joueurs, liste des augments), fonds à 50 %, réglages existants mis à jour une seule fois.
+- [x] Or avec Tab : flèche verte pour nous, rouge pour eux, montant au milieu du tableau.
+
 ## Journal
 
 - 23 décembre 2026, 16 h 30 : reprise après le premier Claude. Relecture d'avant : 15 bugs corrigés (carte de build, overlays, sauvegarde, VALORANT), dans `b083917`. En cours : écrire `otp.rs` et `bande.rs`, brancher les six idées, vérifier le déplacement de l'historique.
+- 23 décembre 2026, nuit : demandes du soir codées et testées avec de fausses parties, 166 tests et 11 scénarios. À vérifier en vraie partie.

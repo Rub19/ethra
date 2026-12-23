@@ -22,7 +22,7 @@ click Paramètres
 wait 1000
 click Apparence
 wait 800
-click Clair
+click Thème Clair
 wait 600
 go partie
 wait 2500

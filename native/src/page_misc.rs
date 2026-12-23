@@ -256,14 +256,14 @@ const OVERLAYS: [(&str, &[OvDef]); 5] = [
     ("En jeu", &[
         ov("top", "Objectifs", "Dragon, larves, Héraut, Nashor, dragons pris et ennemis morts.", "ovTimers", false),
         ov("perf", "Performances", "Tes stats en direct, comparées à ton adversaire ou à ta moyenne.", "ovBench", false),
-        ov("buy", "Ordre d'achat", "L'objet suivant de ton build, ses composants et l'or qu'il te manque.", "ovItem", false),
+        ov("buy", "Ordre d'achat", "L'objet suivant de ton build et l'or qu'il te manque. Coupé de base.", "ovItem", false),
         ov("skill", "Prochaine compétence", "La case à monter, selon le build de ton champion.", "ovSkill", true),
         ov("map", "Timers de la minicarte", "Le retour de chaque inhibiteur, à sa place.", "ovMinimap", true),
         ov("scout", "Analyse d'un joueur", "La fiche de ton adversaire de lane. Une touche l'ouvre et la ferme.", "ovScout", true),
         ov("jungle", "Trajet de jungle", "Ton premier tour, camp par camp, si tu joues jungle.", "ovJungle", false),
     ]),
     ("Quand Tab est enfoncée", &[
-        ov("gold", "Or du tableau des scores", "La valeur des objets de chaque équipe, et l'écart poste par poste.", "ovWorth", true),
+        ov("gold", "Or du tableau des scores", "L'écart d'or entre chaque joueur et son adversaire : flèche verte pour nous, rouge pour eux.", "ovWorth", true),
         ov("tab", "Cartes des joueurs", "Le rang et deux stats, à côté de chaque ligne.", "ovTab", true),
     ]),
     ("ARAM du chaos", &[
@@ -322,6 +322,7 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
             if sel == "aram" {
                 v.insert(0, sw("Fond derrière les lettres", "Remet le cadre sombre sous chaque carte.", "ovCardsBack", s.ov_cards_back));
                 v.push(only());
+                v.push(sw("Liste des augments à gauche", "Les meilleurs augments de ton champion, si Kairo ne lit pas les cartes.", "ovAramList", s.ov_aram_list));
             }
             v.push(size());
             v
@@ -344,7 +345,7 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
         }
         "all" => vec![
             sw("Activer les overlays", "Ctrl Maj O les coupe ou les remet, même en jeu.", "ovEnabled", s.ov_enabled),
-            slide("Fond", "ovbg", s.ov_bg, 40.0, 100.0),
+            slide("Fond", "ovbg", s.ov_bg, 20.0, 100.0),
             sw("Magnétisme au déplacement", "Un bloc se colle aux bords et au milieu de l'écran.", "ovSnap", s.ov_snap),
             sw("Laisser la place au tableau des scores", "Les blocs disparaissent tant que tu gardes Tab appuyée.", "ovYield", s.ov_yield),
             hot("Tout masquer avec une touche", "Une fois pour cacher, une fois pour remettre.", "hide", &s.ov_hide_key),
@@ -409,7 +410,7 @@ pub fn render_overlays(a: &mut App) {
     let live = demo_live();
     if mode == "game" && !tab {
         let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157], pool: vec![3165, 3135, 3102], ..Default::default() };
-        let cfg = Settings { ov_enabled: true, ov_timers: s.ov_timers && !aram, ov_minimap: s.ov_minimap && !aram, ..s.clone() };
+        let cfg = Settings { ov_enabled: true, ov_timers: s.ov_timers && !aram, ov_minimap: s.ov_minimap && !aram, ov_soon: false, ..s.clone() };
         let cfg = crate::overlay::in_map(cfg, if aram { 12 } else { 11 });
         frame = crate::overlay::build_frame(&live, d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
         if sel == "jungle" {
@@ -435,14 +436,14 @@ pub fn render_overlays(a: &mut App) {
     let relics = crate::screen::RELICS.iter().zip(["1:12", "0:48", "0:09", "0:31"]).map(|((x, y), t)| mark(area.x + x * area.w, area.y + (y + 0.065) * area.h, t, i32::from(t == "0:09"))).collect();
     let face = d.as_ref().map(|d| crate::lol::img_champ(d, champ)).unwrap_or_default();
     crate::overlay::set_marks(&g, &name, &face, cards, relics);
-    if sel != "aram" {
+    if sel != "aram" || !s.ov_aram_list {
         g.set_augs(ms(vec![]));
         return;
     }
     spawn(async move {
         let (list, art) = tokio::join!(crate::ov_extra::augments(champ), crate::ov_extra::aug_art());
         on_ui(move |a| {
-            if a.ov_tab == "aram" {
+            if a.ov_tab == "aram" && settings().ov_aram_list {
                 crate::overlay::set_augs(&a.ui.global::<crate::OvG>(), crate::ov_extra::aug_groups(&list, &art, 4));
             }
         });
@@ -473,7 +474,7 @@ pub fn ov_action(a: &mut App, key: &str) -> bool {
         ["ovsize", k, n] => {
             s.ov_size.insert(k.into(), n.parse::<i64>().unwrap_or(100).clamp(70, 160));
         }
-        ["ovbg", n] => s.ov_bg = n.parse::<i64>().unwrap_or(85).clamp(40, 100),
+        ["ovbg", n] => s.ov_bg = n.parse::<i64>().unwrap_or(50).clamp(20, 100),
         ["ovshow", k, w] => {
             s.ov_show.insert(k.into(), w.into());
         }
@@ -551,6 +552,7 @@ fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
         "ovLoading" => &mut s.ov_loading,
         "ovTab" => &mut s.ov_tab,
         "ovAram" => &mut s.ov_aram,
+        "ovAramList" => &mut s.ov_aram_list,
         "ovRelics" => &mut s.ov_relics,
         "ovAramOnly" => &mut s.ov_aram_only,
         "ovCardsBack" => &mut s.ov_cards_back,
@@ -688,7 +690,7 @@ pub fn render_settings(a: &mut App) {
         ]),
         sub: ss(&a.settings.sub),
         onboard: setrow("Écran de bienvenue".into(), "Revoir le premier lancement : compte, runes, overlays et clips.".into(), "Revoir", "onboard", true),
-        theme_opts: ms([("dark", "Sombre"), ("light", "Clair")].iter().map(|(k, l)| opt(format!("settheme:{k}"), l, s.theme == *k)).collect()),
+        theme_opts: ms(crate::THEMES.iter().map(|(k, l)| opt(format!("settheme:{k}"), l, s.theme == *k)).collect()),
         scale_opts: ms([90, 100, 110, 125].iter().map(|k| opt(format!("setscale:{k}"), format!("{k} %"), s.ui_scale == *k)).collect()),
         look: ms(vec![gopt("reducedMotion", "Animations réduites", "Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", s.reduced_motion)]),
         acc_on: acc.is_some(),
@@ -1328,9 +1330,9 @@ mod tests {
 
     #[test]
     fn overlay_reset_keeps_the_rest() {
-        let s = Settings { ov_bg: 50, ov_scout: false, theme: "light".into(), ..Default::default() };
+        let s = Settings { ov_bg: 85, ov_scout: false, theme: "light".into(), ..Default::default() };
         let r = reset_overlays(&s);
-        assert_eq!((r.ov_bg, r.ov_scout, r.theme.as_str()), (85, true, "light"));
+        assert_eq!((r.ov_bg, r.ov_scout, r.theme.as_str()), (50, true, "light"));
     }
 
     #[test]

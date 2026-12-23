@@ -6,7 +6,7 @@ click Paramètres
 wait 1200
 click Apparence
 wait 1200
-click Clair
+click Thème Clair
 wait 500
 click Accueil
 waitfor Score Kairo|20000

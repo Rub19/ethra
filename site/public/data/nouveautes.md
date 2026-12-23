@@ -3,6 +3,9 @@
 ### Sélection ARAM
 Ton équipe et le banc en grand, avec la note de chaque champion. Clique pour demander un échange ou prendre un champion du banc. En dessous : les styles joués, le build, les dégâts de l'équipe et la fiche de chaque joueur.
 
+### Overlays allégés
+De base, Kairo ne garde que l'utile : rappel juste avant un objectif, trois stats, trajet de jungle, minicarte, écran de chargement et écart d'or avec Tab (flèche verte pour nous, rouge pour eux). Les autres restent dans la page Overlays, coupés. Les fonds sont plus translucides.
+
 ### Overlays ARAM
 En ARAM, seuls les overlays ARAM s'affichent. Leur fond est invisible, tu peux le remettre dans les réglages. Une carte d'augment peu jouée sur ton champion montre sa note générale au lieu de « Pas de données ».
 
@@ -11,6 +14,12 @@ Appuie sur Espace ou clique sur la croix.
 
 ### Kairo suit ton jeu
 Quand tu ouvres un jeu, Kairo passe tout seul sur sa page, avec un écran de bienvenue pour chaque jeu. Ça se coupe dans Paramètres, Général.
+
+### Quatre nouveaux thèmes
+Minuit, Améthyste, Forêt et Sakura, dans Paramètres, Apparence.
+
+### Changement de compte
+Si tu changes de compte Riot ou Steam, Kairo le voit et recharge ton profil et ta collection.
 
 ### Équipement VALORANT
 Rangé comme dans le jeu : les armes par famille, ta carte de joueur et la roue d'expression à droite.

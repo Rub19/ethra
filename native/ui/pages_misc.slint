@@ -1,6 +1,35 @@
 import { AboutSlint } from "std-widgets.slint";
-import { Theme, Motion, Act, Stars, PerfRow, Press, Pic, T, Small, Num, Card, CardTitle, Ghost, Primary, LinkBtn, Select, Seg, SearchBox, Toggle, Bar, StatBox, RankView, Skeleton, Empty, Notice, PageHead, Page, Reveal } from "theme.slint";
+import { Theme, Opt, Motion, Act, Stars, PerfRow, Press, Pic, T, Small, Num, Card, CardTitle, Ghost, Primary, LinkBtn, Select, Seg, SearchBox, Toggle, Bar, StatBox, RankView, Skeleton, Empty, Notice, PageHead, Page, Reveal } from "theme.slint";
 import { Data, SetRow, TftDeckV, TftUnitV, TftTraitV, TftRow } from "data.slint";
+
+component ThemeCard inherits Rectangle {
+    in property <Opt> o;
+    in property <int> i;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 0px;
+    border-radius: 12px;
+    background: Theme.bgs[root.i];
+    clip: true;
+    Rectangle { x: 0px; width: parent.width * 0.26; background: Theme.sides[root.i]; }
+    Rectangle { x: parent.width * 0.09; y: 14px; width: parent.width * 0.09; height: self.width; border-radius: self.width / 2; background: Theme.accents[root.i]; }
+    Rectangle { x: parent.width * 0.33; y: 12px; width: parent.width * 0.59; height: 44px; border-radius: 7px; background: Theme.panels[root.i]; border-width: 1px; border-color: Theme.lines[root.i]; }
+    Rectangle { x: parent.width * 0.39; y: 22px; width: parent.width * 0.3; height: 6px; border-radius: 3px; background: Theme.accents[root.i]; }
+    Rectangle { x: parent.width * 0.39; y: 36px; width: parent.width * 0.44; height: 5px; border-radius: 2.5px; background: Theme.muteds[root.i].with-alpha(0.6); }
+    Text { x: 6px; y: 66px; width: parent.width - 12px; text: root.o.label; font-size: 13px; font-weight: 600; color: Theme.light-of(root.i) ? #1d1820 : #f3eee8; horizontal-alignment: center; overflow: elide; }
+    p := Press {
+        ring-radius: 12px;
+        accessible-role: button;
+        accessible-label: "Thème " + root.o.label + (root.o.on ? ", choisi" : "");
+        clicked => { Act.act(root.o.key); }
+    }
+    Rectangle {
+        border-radius: 12px;
+        border-width: root.o.on ? 2px : 1px;
+        border-color: root.o.on ? Theme.accents[root.i] : p.hover ? Theme.muted : Theme.line;
+        animate border-color { duration: Motion.fast; }
+    }
+}
 
 component SetLine {
     in property <SetRow> r;
@@ -245,8 +274,12 @@ export component SettingsView inherits Rectangle {
                 title: "Thème";
                 Field {
                     title: "Couleurs";
-                    help: "Sombre pour jouer le soir, clair en plein jour. Les overlays en jeu restent sombres.";
-                    Seg { options: Data.settings.theme-opts; }
+                    help: "Six ambiances. Les overlays en jeu restent sombres.";
+                }
+                HorizontalLayout {
+                    height: 96px;
+                    spacing: 10px;
+                    for o[i] in Data.settings.theme-opts: ThemeCard { o: o; i: i; }
                 }
                 Toggle {
                     title: "Thème de saison";

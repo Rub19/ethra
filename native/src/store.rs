@@ -260,6 +260,9 @@ pub struct Settings {
     pub ov_loading: bool,
     pub ov_tab: bool,
     pub ov_aram: bool,
+    pub ov_aram_list: bool,
+    #[serde(default = "i64::default")]
+    pub ov_rev: i64,
     pub ov_relics: bool,
     pub ov_aram_only: bool,
     pub ov_cards_back: bool,
@@ -319,13 +322,15 @@ impl Default for Settings {
             ov_enabled: true,
             ov_alerts: true,
             ov_bench: true,
-            ov_skill: true,
-            ov_deaths: true,
-            ov_item: true,
+            ov_skill: false,
+            ov_deaths: false,
+            ov_item: false,
             ov_jungle: true,
             ov_loading: true,
-            ov_tab: true,
+            ov_tab: false,
             ov_aram: true,
+            ov_aram_list: false,
+            ov_rev: 1,
             ov_relics: true,
             ov_aram_only: true,
             ov_cards_back: false,
@@ -338,7 +343,7 @@ impl Default for Settings {
             ov_runes: false,
             ov_draft: false,
             ov_valo: true,
-            ov_soon: false,
+            ov_soon: true,
             ov_next_first: false,
             ov_real_sides: false,
             ov_arrows: false,
@@ -346,7 +351,7 @@ impl Default for Settings {
             ov_strips: false,
             ov_snap: true,
             ov_yield: true,
-            ov_bg: 85,
+            ov_bg: 50,
             ov_skill_color: "braise".into(),
             ov_show: HashMap::new(),
             ov_size: HashMap::new(),
@@ -357,7 +362,7 @@ impl Default for Settings {
             focus_lock: true,
             auto_update: true,
             ov_load_stats: ["wr", "champ", "kda", "mastery"].map(String::from).to_vec(),
-            ov_perf: ["csm", "cs", "gpm", "kp", "kda", "lvl"].map(String::from).to_vec(),
+            ov_perf: ["csm", "gpm", "kda"].map(String::from).to_vec(),
             ov_goal: "lane".into(),
             rank_filter: "emerald_plus".into(),
             jungle_route: "red".into(),
@@ -379,6 +384,14 @@ pub fn settings() -> Settings {
     load("rw-settings").unwrap_or_default()
 }
 
+pub fn lean(s: Settings) -> Settings {
+    if s.ov_rev > 0 {
+        return s;
+    }
+    let d = Settings::default();
+    Settings { ov_rev: d.ov_rev, ov_skill: d.ov_skill, ov_deaths: d.ov_deaths, ov_item: d.ov_item, ov_tab: d.ov_tab, ov_runes: d.ov_runes, ov_draft: d.ov_draft, ov_soon: d.ov_soon, ov_bg: d.ov_bg, ov_perf: d.ov_perf, ..s }
+}
+
 pub fn save_settings(s: &Settings) {
     save("rw-settings", s);
 }
@@ -386,6 +399,14 @@ pub fn save_settings(s: &Settings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_overlays_become_lean_once() {
+        let old: Settings = serde_json::from_str(r#"{"ovItem":true,"ovSkill":true,"theme":"light"}"#).unwrap();
+        let s = lean(old);
+        assert!(!s.ov_item && !s.ov_skill && s.ov_soon && s.theme == "light");
+        assert!(lean(Settings { ov_item: true, ..s }).ov_item);
+    }
 
     #[test]
     fn games_live_in_their_own_file() {

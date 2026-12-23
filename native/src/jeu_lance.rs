@@ -41,12 +41,25 @@ pub fn start() {
     }
     spawn(async {
         let mut before: Vec<&'static str> = vec![];
+        let mut steam: Option<i64> = None;
         loop {
             let now = tokio::task::spawn_blocking(running).await.unwrap_or_default();
             if let Some(g) = opened(&before, &now) {
                 on_ui(move |a| follow(a, g));
             }
             before = now;
+            let user = tokio::task::spawn_blocking(crate::page_jeux::steam_id).await.unwrap_or_default();
+            if user.is_some() && user != steam {
+                if steam.is_some() {
+                    on_ui(|a| {
+                        if ["deadlock", "cs2"].contains(&a.game.as_str()) {
+                            a.toast("Nouveau compte Steam détecté");
+                            a.reload();
+                        }
+                    });
+                }
+                steam = user;
+            }
             tokio::time::sleep(Duration::from_secs(3)).await;
         }
     });

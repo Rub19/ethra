@@ -350,7 +350,7 @@ export component ScoreRing inherits Rectangle {
         viewbox-width: 80;
         viewbox-height: 80;
         commands: root.arc;
-        stroke: @linear-gradient(135deg, #ffc061 0%, #ff6a3d 100%);
+        stroke: @linear-gradient(135deg, Theme.skin > 1 ? Theme.accent.brighter(0.4) : #ffc061 0%, Theme.skin > 1 ? Theme.accent : #ff6a3d 100%);
         stroke-width: 7px;
         stroke-line-cap: round;
         fill: transparent;
@@ -812,7 +812,7 @@ export component ClipsView inherits Rectangle {
                 border-radius: 18px;
                 border-width: 1px;
                 border-color: Theme.line-soft;
-                background: @linear-gradient(120deg, Theme.light ? #ffe3cc : #2a1608 0%, Theme.panel 55%);
+                background: @linear-gradient(120deg, Theme.skin == 0 ? #2a1608 : Theme.skin == 1 ? #ffe3cc : Theme.accent.with-alpha(0.2) 0%, Theme.panel 55%);
                 HorizontalLayout {
                     padding: 24px;
                     spacing: 20px;
@@ -1335,7 +1335,7 @@ export component HomeView inherits Rectangle {
                 height: 96px;
                 border-radius: 16px;
                 clip: true;
-                background: @linear-gradient(100deg, Theme.accent 0%, #c2410c 60%, #2a1206 100%);
+                background: @linear-gradient(100deg, Theme.accent 0%, Theme.skin > 1 ? Theme.accent.darker(0.7) : #c2410c 60%, Theme.skin > 1 ? Theme.accent.darker(4) : #2a1206 100%);
                 wp := Press { ring-radius: 16px; clicked => { Act.act("wrapped"); } }
                 Text {
                     x: parent.width - 420px;

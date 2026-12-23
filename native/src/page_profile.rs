@@ -1401,7 +1401,7 @@ fn share_image(a: &mut App) {
     };
     win.global::<crate::Api>().on_img(|u, _| crate::images::img(&u));
     win.global::<crate::Theme>().set_game(ss(&a.game));
-    win.global::<crate::Theme>().set_light(crate::store::settings().theme == "light");
+    win.global::<crate::Theme>().set_skin(crate::skin(&crate::store::settings().theme));
     win.set_share(share);
     crate::OVERLAY_NEXT.store(true, std::sync::atomic::Ordering::SeqCst);
     win.window().set_position(slint::PhysicalPosition::new(-20000, -20000));

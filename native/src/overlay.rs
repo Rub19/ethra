@@ -300,7 +300,7 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
         }
         out.objs = timers
             .iter()
-            .filter(|x| !cfg.ov_soon || x.1 - t <= cfg.ov_alert_sec as f64)
+            .filter(|x| !cfg.ov_soon || (-15.0..=cfg.ov_alert_sec as f64).contains(&(x.1 - t)))
             .map(|x| {
                 let left = x.1 - t;
                 let soon = cfg.ov_alerts && left > 0.0 && left <= cfg.ov_alert_sec as f64 && !x.0.starts_with("Inhib");
@@ -1146,7 +1146,7 @@ mod tests {
     fn frame() {
         let d = dd();
         let s = Skills { key: "k".into(), order: vec![1, 2, 3, 1], items: vec![1, 2], ..Default::default() };
-        let cfg = Settings::default();
+        let cfg = Settings { ov_soon: false, ov_item: true, ov_skill: true, ov_deaths: true, ov_perf: ["csm", "cs", "gpm", "kp", "kda", "lvl"].map(String::from).to_vec(), ..Default::default() };
         let f = build_frame(&game(280.0, json!([])), Some(&d), Some(&s), &[], &cfg).unwrap();
         assert_eq!((f.objs[0].time.as_str(), f.objs[0].state), ("0:20", 1));
         assert_eq!(f.skill, 1);
@@ -1168,10 +1168,10 @@ mod tests {
     #[test]
     fn aram_keeps_only_its_own_overlays() {
         let on = in_map(Settings::default(), 11);
-        assert!(on.ov_timers && on.ov_item && on.ov_bench);
+        assert!(on.ov_timers && on.ov_bench && !on.ov_item);
         let s = in_map(Settings::default(), 12);
         assert!(s.ov_aram && s.ov_relics && !(s.ov_timers || s.ov_deaths || s.ov_item || s.ov_bench || s.ov_skill || s.ov_jungle || s.ov_minimap));
-        assert!(in_map(Settings { ov_aram_only: false, ..Default::default() }, 12).ov_item);
+        assert!(in_map(Settings { ov_aram_only: false, ..Default::default() }, 12).ov_bench);
     }
 
     #[test]

@@ -119,6 +119,10 @@ pub fn poll() {
                 on_ui(move |a| {
                     let old = a.valo_phase();
                     let found = a.vself != puuid && puuid.is_some();
+                    if found {
+                        a.compte = Default::default();
+                        crate::valo_api::forget();
+                    }
                     let opened = !a.vopen && presence.as_ref().is_some_and(|x| x.0);
                     if let (true, Some(p)) = (opened, puuid.clone()) {
                         on_open(p);

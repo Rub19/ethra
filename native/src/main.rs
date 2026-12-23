@@ -468,9 +468,15 @@ fn page_is(route: &str, page: &str) -> bool {
     route.split('/').next() == Some(page)
 }
 
+pub const THEMES: [(&str, &str); 6] = [("dark", "Sombre"), ("light", "Clair"), ("minuit", "Minuit"), ("amethyste", "Améthyste"), ("foret", "Forêt"), ("sakura", "Sakura")];
+
+pub fn skin(theme: &str) -> i32 {
+    THEMES.iter().position(|t| t.0 == theme).unwrap_or(0) as i32
+}
+
 pub fn apply_look(ui: &AppWindow) {
     let s = store::settings();
-    ui.global::<Theme>().set_light(s.theme == "light");
+    ui.global::<Theme>().set_skin(skin(&s.theme));
     ui.global::<Motion>().set_reduced(s.reduced_motion || reduced_motion() || std::env::var("KAIRO_REDUCED").is_ok());
     let zoom = s.ui_scale.clamp(80, 150) as f32 / 100.0;
     let win = ui.window();
@@ -665,8 +671,12 @@ fn poll_lcu() {
                     }
                     on_ui(move |a| {
                         let new = a.self_.as_ref().map(|x| &x.puuid) != Some(&s.puuid);
+                        let changed = new && a.self_.is_some();
+                        if changed {
+                            a.toast(format!("Compte League : {}#{}", s.game_name, s.tag_line));
+                        }
                         a.self_ = Some(s);
-                        if new && ["profil", "accueil", "analyses", "t-profil", "collection"].contains(&a.page().as_str()) {
+                        if changed || (new && ["profil", "accueil", "analyses", "t-profil", "collection"].contains(&a.page().as_str())) {
                             a.reload();
                         } else {
                             a.refresh_view();
@@ -742,6 +752,10 @@ fn main() {
         .unwrap();
     let ui = AppWindow::new().unwrap();
     install_img(&ui);
+    let saved = store::settings();
+    if saved.ov_rev == 0 {
+        store::save_settings(&store::lean(saved));
+    }
     apply_look(&ui);
     let game = store::get("rw-game").filter(|g| g == "valo" || g == "tft" || page_jeux::home(g).is_some()).unwrap_or_else(|| "lol".to_string());
     ui.global::<Theme>().set_game(ss(&game));
@@ -916,5 +930,6 @@ mod tests {
         assert_eq!(normalize_route(r#"{"page":"champion","champ":7,"role":"mid"}"#), "champion/7/mid");
         assert_eq!(normalize_route(r#"{"page":"v-match","id":"a","puuid":"b"}"#), "v-match/a/b");
         assert_eq!(normalize_route("tierlist"), "tierlist");
+        assert_eq!((skin("dark"), skin("sakura"), skin("inconnu")), (0, 5, 0));
     }
 }

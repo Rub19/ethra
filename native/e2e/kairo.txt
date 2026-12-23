@@ -115,6 +115,8 @@ wait 800
 expect Client League of Legends
 snap 04c-overlays-select
 click Tier des augments
+scrollto Liste des augments à gauche|1000,600
+click Liste des augments à gauche
 waitfor Prismatique|15000
 snap 04d-overlays-aram
 scroll Soins de l'ARAM|-400

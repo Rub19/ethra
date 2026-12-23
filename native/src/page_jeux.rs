@@ -66,7 +66,7 @@ pub fn steam_dir() -> Option<String> {
     winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam").ok()?.get_value("SteamPath").ok()
 }
 
-fn steam_id() -> Option<i64> {
+pub fn steam_id() -> Option<i64> {
     if let Ok(v) = std::env::var("KAIRO_STEAM_ID") {
         return v.parse().ok();
     }

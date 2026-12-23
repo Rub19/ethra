@@ -34,22 +34,32 @@ export global Theme {
     in property <string> game: "lol";
     in-out property <length> win-w: 1360px;
     in-out property <length> win-h: 860px;
-    in property <bool> light;
-    out property <color> bg: light ? #f6f1ec : #0d0c10;
-    out property <color> side: light ? #ede5de : #0a090d;
+    in property <int> skin;
+    pure public function light-of(s: int) -> bool { return s == 1 || s == 5; }
+    out property <bool> light: light-of(skin);
+    out property <[color]> bgs: [#0d0c10, #f6f1ec, #0a0f1a, #110c1c, #0b120f, #fbf0f3];
+    out property <[color]> sides: [#0a090d, #ede5de, #070b14, #0c0815, #080d0b, #f5e2e8];
+    out property <[color]> panels: [#1a1720, #ffffff, #131b2b, #1c1530, #14201a, #ffffff];
+    out property <[color]> panels2: [#221e29, #f2ece6, #1a2438, #261c40, #1b2b23, #f8e9ee];
+    out property <[color]> lines: [#2b2633, #ddd3ca, #24314a, #332752, #26392f, #ecd0d9];
+    out property <[color]> muteds: [#9d95a3, #6c6370, #8f9bb3, #a397ba, #93a69b, #7a5f6a];
+    out property <[color]> accents: [#ff8a3d, #e8711f, #5aa9ff, #b07cff, #c3d95b, #c93a70];
+    out property <[color]> on-accents: [#2a1000, #2a1000, #04172e, #1b0938, #1a2100, #ffffff];
+    out property <color> bg: bgs[skin];
+    out property <color> side: sides[skin];
     out property <color> ink: light ? #1d1820 : #ffffff;
-    out property <color> panel: light ? #ffffff : #1a1720;
-    out property <color> panel2: light ? #f2ece6 : #221e29;
-    out property <color> line: light ? #ddd3ca : #2b2633;
+    out property <color> panel: panels[skin];
+    out property <color> panel2: panels2[skin];
+    out property <color> line: lines[skin];
     out property <color> line-soft: light ? #1d18201a : Theme.ink.with-alpha(0.055);
     out property <color> text: light ? #1d1820 : #f3eee8;
     out property <color> on-dark: #f3eee8;
-    out property <color> muted: light ? #6c6370 : #9d95a3;
+    out property <color> muted: muteds[skin];
     out property <color> teal: light ? #12996a : #5fd4a8;
     out property <color> loss: light ? #e0294a : #ff5470;
     out property <color> bad-soft: light ? #d0435a : #ff7a8e;
-    out property <color> accent: game == "valo" ? #ff4655 : game == "tft" ? (light ? #8a5cf0 : #b48cff) : (light ? #e8711f : #ff8a3d);
-    out property <color> on-accent: game == "valo" ? #ffffff : game == "tft" ? #170c2b : #2a1000;
+    out property <color> accent: skin > 1 ? accents[skin] : game == "valo" ? #ff4655 : game == "tft" ? (light ? #8a5cf0 : #b48cff) : accents[skin];
+    out property <color> on-accent: skin > 1 ? on-accents[skin] : game == "valo" ? #ffffff : game == "tft" ? #170c2b : #2a1000;
     out property <string> num: "Barlow Semi Condensed";
     pure public function legible(c: color) -> color {
         if (c.alpha == 0) { return text; }

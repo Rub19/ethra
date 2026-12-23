@@ -429,7 +429,7 @@ component OvGold inherits Rectangle {
         viewbox-height: 26;
         commands: "M13 1L25 13L13 25L1 13Z";
         fill: m.tone == 1 ? #12304a : #46171b;
-        stroke: m.tone == 1 ? OvG.side-a : OvG.side-b;
+        stroke: m.tone == 1 ? Ov.up : Ov.down;
         stroke-width: 1.5px;
     }
     Path {
@@ -440,9 +440,9 @@ component OvGold inherits Rectangle {
         viewbox-width: 8;
         viewbox-height: 9;
         commands: m.tone == 1 ? "M8 0L0 4.5L8 9Z" : "M0 0L8 4.5L0 9Z";
-        fill: m.tone == 1 ? OvG.side-a : OvG.side-b;
+        fill: m.tone == 1 ? Ov.up : Ov.down;
     }
-    Num { y: root.d * 1.3; height: 16px; text: m.text; font-size: root.big ? 15px : 13.5px; font-weight: 700; color: m.tone == 1 ? OvG.side-a : OvG.side-b; }
+    Num { y: root.d * 1.3; height: 16px; text: m.text; font-size: root.big ? 15px : 13.5px; font-weight: 700; color: m.tone == 1 ? Ov.up : Ov.down; }
 }
 
 component OvGoldTotal inherits Rectangle {
@@ -455,8 +455,8 @@ component OvGoldTotal inherits Rectangle {
         background: #0b1a20f0;
         border-width: 1px;
         border-color: #7a6a4266;
-        Num { x: 14px; text: OvG.gold-a; font-size: 17px; font-weight: 700; color: OvG.side-a; }
-        Num { x: parent.width - self.width - 14px; text: OvG.gold-b; font-size: 17px; font-weight: 700; color: OvG.side-b; }
+        Num { x: 14px; text: OvG.gold-a; font-size: 17px; font-weight: 700; color: Ov.up; }
+        Num { x: parent.width - self.width - 14px; text: OvG.gold-b; font-size: 17px; font-weight: 700; color: Ov.down; }
     }
     OvGold { x: (parent.width - self.width) / 2; y: 0; big: true; m: OvG.gold-gap; }
 }
