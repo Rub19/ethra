@@ -188,3 +188,18 @@ button.slot{cursor:pointer}button.slot:hover{border-color:var(--rouge)}
 .wall small{color:#c9c1cd;font-weight:400}.wall em{font-style:normal}
 .wall .good{color:#5fd4a8}.wall .bad{color:#ff7a7a}
 @media(max-width:760px){.cmp{grid-template-columns:1fr minmax(110px,auto) 1fr;gap:8px;font-size:.92rem}.tr{grid-template-columns:70px 1fr 34px}}
+
+.part{margin-bottom:8px}.part .game{margin:0;cursor:pointer;list-style:none}.part .game::-webkit-details-marker{display:none}
+.part .game:before{grid-row:1/span 2}.part .game:hover{background:var(--champ)}
+.part[open] .game{border-radius:12px 12px 0 0}
+.marks{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:600;font-size:.82rem}
+.more{background:var(--suie);border-radius:0 0 12px 12px;border-top:1px solid var(--fil);padding:16px 20px;display:grid;gap:14px}
+.says{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 22px}.says small{display:block;color:var(--cendre)}
+.curve{width:100%;height:110px;display:block}.curve path{fill:none;stroke:var(--braise);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}.curve .mid{stroke:var(--trait);stroke-width:1}
+.filters{display:flex;flex-wrap:wrap;gap:10px}.filters select{background:var(--suie);color:var(--os);border:1px solid var(--trait);border-radius:10px;padding:9px 12px;font:600 .89rem Sora}
+.day{font-size:1.02rem;margin:20px 0 10px}.day:first-letter{text-transform:uppercase}.day small{color:var(--cendre);font-weight:400;margin-left:8px}
+.habits{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:14px}.hab{display:grid;grid-template-columns:1fr auto 62px;gap:0 12px;align-items:baseline;margin-bottom:14px}.hab small{color:var(--cendre);text-align:right}.hab .meter{grid-column:1/-1}
+.tip{border-top:1px solid var(--fil);padding-top:12px;font-size:.92rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:14px}.tiles .box{display:grid;gap:4px;padding:16px 18px}.tiles b{font-size:1.5rem}.tiles small:first-child{color:var(--cendre)}
+.part .game:after{content:none!important}
+@media(max-width:1130px){.lead{order:-1;min-width:0}}

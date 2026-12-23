@@ -73,6 +73,7 @@ const word = (q, key, re) => {
 };
 const CHAMP = /^[A-Z_]{2,24}$/;
 
+const goals = (s) => s && { d: s.dragon_kill || 0, t: s.tower_kill || 0, b: s.baron_kill || 0 };
 async function player(region, game_name, tag_line, full) {
   const who = { region, game_name, tag_line, lang: "fr_FR" };
   const s = "data.summoner.";
@@ -88,6 +89,8 @@ async function player(region, game_name, tag_line, full) {
     const st = me?.stats || {};
     return me && {
       at: g.created_at, type: g.game_type, sec: g.game_length_second, champ: me.champion_id, role: me.position, items: me.items, rune: me.rune, spells: me.spells,
+      multi: st.largest_multi_kill || 0, spree: st.largest_killing_spree || 0, taken: st.total_damage_taken || 0, wards: st.ward_place || 0, teamGold: t(true)?.gold_earned,
+      line: (st.op_score_timeline || []).map((x) => x.score), us: goals(t(true)), them: goals(t(false)),
       k: st.kill, d: st.death, a: st.assist, cs: (st.minion_kill || 0) + (st.neutral_minion_kill || 0), gold: st.gold_earned, dmg: st.total_damage_dealt_to_champions, lvl: st.champion_level, res: st.result, score: st.op_score, place: st.op_score_rank, team: t(true)?.champion_kill,
     };
   }).filter(Boolean);

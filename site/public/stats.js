@@ -1,4 +1,5 @@
 import outils from "/outils.js";
+import analyses from "/analyses.js";
 
 const DD = "https://ddragon.leagueoflegends.com";
 const CD = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/";
@@ -28,7 +29,7 @@ const json = (u) => (memo[u] ||= fetch(u).then(async (r) => {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || "Donnée introuvable.");
   return r.json();
 }).catch((e) => { delete memo[u]; throw e; }));
-const api = (path, args = {}) => json("/api/" + path + "?" + new URLSearchParams({ ...args, v: 2 }));
+const api = (path, args = {}) => json("/api/" + path + "?" + new URLSearchParams({ ...args, v: 3 }));
 
 let S;
 async function base() {
@@ -251,7 +252,7 @@ const ago = (d) => {
 
 function gameRow(g) {
   const w = g.res === "WIN", re = g.sec < 300 && g.res !== "WIN" && g.res !== "LOSE";
-  return h`<div class="game ${w ? "w" : ""}"><span><b class="${w ? "good" : "bad"}">${re ? "Annulée" : w ? "Victoire" : "Défaite"}</b><small>${QUEUES[g.type] || "Autre mode"}</small><small>${ago(g.at)}</small></span><span class="duo">${face(S.byId[g.champ], "l")}<span>${(g.spells || []).map((s) => spell(s))}</span></span><span><b class="n">${g.k} / <span class="bad">${g.d}</span> / ${g.a}</b><small>${((g.k + g.a) / Math.max(1, g.d)).toFixed(2).replace(".", ",")} KDA</small></span><span class="opt"><b class="n">${num(g.cs)} CS</b><small>${(g.cs / (g.sec / 60)).toFixed(1).replace(".", ",")} par min</small></span><span class="items">${(g.items || []).slice(0, 7).map((i) => item(i))}</span></div>`;
+  return h`<details class="part"><summary class="game ${w ? "w" : ""}"><span><b class="${w ? "good" : "bad"}">${re ? "Annulée" : w ? "Victoire" : "Défaite"}</b><small>${QUEUES[g.type] || "Autre mode"}</small><small>${ago(g.at)}</small></span><span class="duo">${face(S.byId[g.champ], "l")}<span>${(g.spells || []).map((s) => spell(s))}</span></span><span><b class="n">${g.k} / <span class="bad">${g.d}</span> / ${g.a}</b><small>${((g.k + g.a) / Math.max(1, g.d)).toFixed(2).replace(".", ",")} KDA</small></span><span class="opt"><b class="n">${num(g.cs)} CS</b><small>${(g.cs / (g.sec / 60)).toFixed(1).replace(".", ",")} par min</small></span><span class="items">${(g.items || []).slice(0, 7).map((i) => item(i))}</span>${an.marks(g)}</summary>${an.debrief(g)}</details>`;
 }
 
 const rankBox = (s, t) => {
@@ -259,13 +260,29 @@ const rankBox = (s, t) => {
   return h`<div class="li">${s.tier_info?.tier ? crest(s.tier_info.tier) : ""}<span style="flex:1"><b>${rankText(s.tier_info)}</b><small class="muted" style="display:block">${t}</small></span>${g ? h`<span style="text-align:right"><b class="n ${tone(s.win / g)}">${pct(s.win / g)}</b><small class="muted" style="display:block">${s.win}V ${s.lose}D</small></span>` : ""}</div>`;
 };
 
-async function joueur([region, id]) {
+const VIEWS = [["", "Parties"], ["habitudes", "Habitudes"], ["progression", "Progression"], ["champions", "Champions"]];
+function partyList(G, q, here) {
+  const f = { type: q.get("mode") || "", champ: q.get("champion") || "", res: q.get("resultat") || "" };
+  const url = (k, v) => { const p = new URLSearchParams(q); v ? p.set(k, v) : p.delete(k); return `${here}${p.size ? "?" + p : ""}`; };
+  const pickBox = (name, label, list, on) => h`<select data-go aria-label="${label}">${[["", label], ...list].map(([v, l]) => h`<option value="${url(name, v)}" ${new Html(String(v) === on ? "selected" : "")}>${l}</option>`)}</select>`;
+  const uniq = (k) => [...new Set(G.map((g) => g[k]))];
+  const list = G.filter((g) => (!f.type || g.type === f.type) && (!f.champ || String(g.champ) === f.champ) && (!f.res || (g.res === "WIN") === (f.res === "victoires")));
+  const days = [];
+  for (const g of list) {
+    const d = new Date(g.at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    if (days.at(-1)?.d !== d) days.push({ d, l: [] });
+    days.at(-1).l.push(g);
+  }
+  return h`<div class="filters">${pickBox("mode", "Tous les modes", uniq("type").map((t) => [t, QUEUES[t] || "Autre mode"]), f.type)}${pickBox("champion", "Tous les champions", uniq("champ").map((c) => [c, S.byId[c]?.name || "?"]), f.champ)}${pickBox("resultat", "Toutes", [["victoires", "Victoires"], ["defaites", "Défaites"]], f.res)}</div>${days.length ? days.map(({ d, l }) => { const v = l.filter((g) => g.res === "WIN").length; return h`<h3 class="day">${d} <small>${v}V ${l.length - v}D</small></h3>${l.map(gameRow)}`; }) : h`<p class="muted">Aucune partie avec ces filtres.</p>`}`;
+}
+
+async function joueur([region, id], q) {
   const at = (id || "").lastIndexOf("-");
   if (at < 1) throw new Error("Écris le nom complet, avec son tag : Nom#TAG.");
   const p = await api("player", { region, name: id.slice(0, at), tag: id.slice(at + 1) });
   const champs = p.most_champions?.champion_stats || [], G = p.games || [], w = G.filter((g) => g.res === "WIN").length;
   const avg = (f) => G.reduce((a, g) => a + f(g), 0) / G.length;
-  const fav = S.byId[champs[0]?.id];
+  const fav = S.byId[champs[0]?.id], here = profile(region, p.game_name, p.tagline), view = VIEWS.some(([k]) => k === q.get("vue")) ? q.get("vue") : "";
   localStorage.region = region;
   return [`${p.game_name}#${p.tagline}`, h`
   <section class="cover">${fav ? h`<img src="${splash(fav)}" alt="">` : ""}<div class="who" style="gap:20px">${pic(p.profile_image_url, "", "l")}<span><h1>${p.game_name} <span class="muted" style="font-weight:400">#${p.tagline}</span></h1><small style="font-size:.95rem">Niveau ${p.level}, ${region.toUpperCase()}${p.ladder_rank?.rank ? `, ${num(p.ladder_rank.rank)}e du serveur` : ""}</small></span></div>
@@ -274,7 +291,7 @@ async function joueur([region, id]) {
     <section class="box"><h2>Rangs</h2>${["SOLORANKED", "FLEXRANKED"].map((k) => rankBox(p.league_stats?.find((s) => s.game_type === k) || {}, QUEUES[k]))}</section>
     ${champs.length ? h`<section class="box"><h2>Champions <small>Cette saison</small></h2>${champs.slice(0, 8).map((c) => h`<div class="li">${champ(S.byId[c.id], `${c.play} parties`)}<span style="text-align:right"><b class="n ${tone(c.win / c.play)}">${pct(c.win / c.play)}</b><small class="muted" style="display:block">${((c.kill + c.assist) / Math.max(1, c.death)).toFixed(2).replace(".", ",")} KDA</small></span></div>`)}</section>` : ""}
     ${p.previous_seasons?.length ? h`<section class="box"><h2>Avant</h2>${p.previous_seasons.slice(0, 5).map((s) => h`<div class="li">${s.tier_info?.tier ? crest(s.tier_info.tier) : ""}<span style="flex:1">${rankText(s.tier_info)}</span></div>`)}</section>` : ""}
-  </div><section><h2 style="font-size:1.35rem;margin-bottom:14px">Dernières parties</h2>${G.length ? G.map(gameRow) : h`<p class="muted">Aucune partie récente trouvée.</p>`}</section></div>`];
+  </div><section class="lead">${G.length ? h`${seg(VIEWS, view, (k) => here + (k ? "?vue=" + k : ""), "Analyses")}<div style="margin-top:16px">${view ? an.tabs[view](G) : partyList(G, q, here)}</div>` : h`<p class="muted">Aucune partie récente trouvée.</p>`}</section></div>`];
 }
 
 const day = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
@@ -351,6 +368,7 @@ async function news() {
 
 const privacy = async () => ["Confidentialité", h`<div class="text"><h1>Confidentialité</h1><p class="sub">Ce site n'a ni compte, ni publicité, ni outil de suivi.</p><h2>Ce qui reste chez toi</h2><p>Ta dernière région, ton thème et ta tier list sont gardés dans ton navigateur.</p><h2>Ce qui part ailleurs</h2><p>Quand tu cherches un joueur, son nom est envoyé à OP.GG, qui fournit les statistiques. La réponse est gardée deux minutes sur notre serveur. Les images viennent de Riot Games, de CommunityDragon et d'OP.GG : ces services voient ton adresse IP, comme pour toute image. La page de l'app demande à GitHub le numéro de la dernière version.</p></div>`];
 
+const an = analyses({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, champ, face });
 const extra = outils({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, norm, cur, face, champ, splash, tier, pic, item, rankText, regions, profile, crest, meta, api, json, find, ROLES, TIERS, go: (u, stay) => go(u, stay), later: (f) => after.push(f) });
 const PAGES = { ...extra.pages, "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets, nouveautes: news, confidentialite: privacy };
 const FIXED = ["outils", "profils", "faq", "nouveautes", "confidentialite"], META = ["", "tier-list", "champion", "duos", "donnees", "patch", "ma-tier-list"];
@@ -397,6 +415,7 @@ document.querySelector(".theme").onclick = () => {
   localStorage.theme = d.theme || "";
 };
 addEventListener("popstate", render);
+document.addEventListener("change", (e) => { if (e.target.dataset.go !== undefined) go(e.target.value, true); });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a");
   if (!a || a.origin !== location.origin || a.dataset.hard !== undefined || a.hash || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
