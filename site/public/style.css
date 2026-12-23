@@ -21,7 +21,7 @@ main>section,.bar,footer{width:min(1240px,100% - 40px);margin-inline:auto}
 .bar nav{display:flex;gap:26px;margin-right:auto}
 .bar nav a{color:var(--cendre);text-decoration:none;font-size:.93rem}
 .bar nav a:hover{color:var(--os)}
-.btn{display:inline-block;background:linear-gradient(135deg,var(--flamme),#ff7a3d);color:#2a1000;font-weight:700;text-decoration:none;padding:15px 26px;border-radius:13px;white-space:nowrap;transition:transform .16s cubic-bezier(.23,1,.32,1),filter .16s}
+.btn{display:inline-block;border:0;cursor:pointer;font-family:inherit;background:linear-gradient(135deg,var(--flamme),#ff7a3d);color:#2a1000;font-weight:700;text-decoration:none;padding:15px 26px;border-radius:13px;white-space:nowrap;transition:transform .16s cubic-bezier(.23,1,.32,1),filter .16s}
 .btn:hover{filter:brightness(1.07)}
 .btn:active{transform:scale(.97)}
 .btn.small{padding:9px 17px;font-size:.9rem;border-radius:10px}
@@ -40,7 +40,7 @@ main>section,.bar,footer{width:min(1240px,100% - 40px);margin-inline:auto}
 .objs{display:flex;justify-content:space-around;gap:calc(18*var(--u));padding:calc(7*var(--u)) calc(16*var(--u))}
 .objs span{display:flex;align-items:center;gap:calc(7*var(--u))}
 .objs img{width:calc(22*var(--u));height:calc(22*var(--u));object-fit:contain}
-.objs b{font-size:calc(19*var(--u))}
+.objs b{white-space:nowrap;font-size:calc(19*var(--u))}
 .soon b{color:var(--flamme)}
 .live b{color:var(--vert);font-size:calc(15*var(--u))}
 .drakes{display:flex;justify-content:space-between;border-top:1px solid #ffffff14;padding:calc(5*var(--u)) calc(12*var(--u))}

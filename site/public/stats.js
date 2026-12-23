@@ -17,7 +17,7 @@ const de = (n) => (/^[AEIOUÉ]/.test(n) ? "d'" : "de ") + n;
 const flat = (v) => (Array.isArray(v) ? v.map(flat).join("") : v instanceof Html ? v : v === false || v == null ? "" : esc(v));
 const h = (s, ...v) => new Html(s.reduce((a, x, i) => a + flat(v[i - 1]) + x));
 const vue = document.getElementById("vue");
-const pct = (v, d = 0) => (v * 100).toFixed(d).replace(".", ",") + " %";
+const pct = (v, d = 0) => (v * 100).toFixed(d).replace(".", ",") + "\u00a0%";
 const num = (v) => Math.round(v).toLocaleString("fr-FR");
 const norm = (s) => s.normalize("NFD").replace(/[^a-z0-9]/gi, "").toLowerCase();
 const cur = (on) => new Html(on ? ' aria-current="true"' : "");
@@ -60,7 +60,7 @@ const splash = (c) => `${DD}/cdn/img/champion/splash/${c.slug}_0.jpg`;
 const crest = (t) => pic(`${CD}${t.toLowerCase()}.svg`, "", "o s");
 const tier = (t) => h`<span class="tier t${t}">${TIERS[t] ?? "?"}</span>`;
 const champ = (c, sub, role) => (c ? h`<a class="who" href="/champion/${c.slug}${role ? "/" + role : ""}">${face(c)}<span>${c.name}${sub ? h`<small>${sub}</small>` : ""}</span></a>` : "");
-const rankText = (t) => (t?.tier ? `${RANKS[t.tier] || t.tier}${["MASTER", "GRANDMASTER", "CHALLENGER"].includes(t.tier) ? "" : " " + t.division}, ${num(t.lp)} LP` : "Non classé");
+const rankText = (t) => (t?.tier ? `${RANKS[t.tier] || t.tier}${["MASTER", "GRANDMASTER", "CHALLENGER"].includes(t.tier) ? "" : " " + t.division}, ${num(t.lp)}\u00a0LP` : "Non classé");
 const profile = (r, n, t) => `/joueur/${r}/${encodeURIComponent(n)}-${encodeURIComponent(t)}`;
 const regions = (on) => h`<select name="region" aria-label="Région">${REGIONS.map((r) => h`<option value="${r}" ${new Html(r === on ? "selected" : "")}>${r.toUpperCase()}</option>`)}</select>`;
 const seg = (list, on, href, label) => h`<div class="seg" role="navigation" aria-label="${label}">${list.map(([k, l]) => h`<a href="${href(k)}"${cur(k === on)}>${l}</a>`)}</div>`;
@@ -177,9 +177,11 @@ async function champion([slug, role], q) {
   if (!c) throw new Error("Ce champion n'existe pas.");
   const mode = q.get("mode") === "aram" ? "aram" : "ranked";
   const rank = q.get("rang") || "emerald_plus";
-  const mine = (await meta()).filter((x) => x.c.id === c.id).sort((a, b) => b.play - a.play);
+  const get = (r) => api("champion", { name: opKey(c), role: r, mode, rank });
+  const [l, early] = await Promise.all([meta(), role in ROLES ? get(role) : null]);
+  const mine = l.filter((x) => x.c.id === c.id).sort((a, b) => b.play - a.play);
   role = role in ROLES ? role : mine[0]?.role || "mid";
-  const d = await api("champion", { name: opKey(c), role, mode, rank });
+  const d = early || await get(role);
   const st = d.summary?.average_stats || {}, row = mine.find((x) => x.role === role);
   const link = (o) => { const x = { role, mode, rank, ...o }; const p = new URLSearchParams({ ...(x.mode === "aram" && { mode: "aram" }), ...(x.rank !== "emerald_plus" && { rang: x.rank }) }); return `/champion/${c.slug}/${x.role}${p.size ? "?" + p : ""}`; };
   const R = d.runes, order = d.skills?.order || [];
@@ -201,7 +203,7 @@ async function champion([slug, role], q) {
   <p class="sub" style="margin-top:34px"><a href="/duos/${c.slug}/${role}">Ses meilleurs duos</a>, <a href="/meilleurs/${c.slug}">ses meilleurs joueurs</a></p>`];
 }
 
-const chooser = (path, c) => { after.push(() => { document.getElementById("who").onchange = (e) => go(`/${path}/${e.target.value}`); }); return h`<select id="who" aria-label="Champion">${[...S.champs].sort((a, b) => a.name.localeCompare(b.name)).map((x) => h`<option value="${x.slug}" ${new Html(x === c ? "selected" : "")}>${x.name}</option>`)}</select>`; };
+const chooser = (path, c, end = "") => { after.push(() => { document.getElementById("who").onchange = (e) => go(`/${path}/${e.target.value}${end}`); }); return h`<select id="who" aria-label="Champion">${[...S.champs].sort((a, b) => a.name.localeCompare(b.name)).map((x) => h`<option value="${x.slug}" ${new Html(x === c ? "selected" : "")}>${x.name}</option>`)}</select>`; };
 
 async function duos([slug, role, other]) {
   const c = find(slug || "Jinx") || find("Jinx");
@@ -237,7 +239,7 @@ async function leaders([slug, region]) {
   const m = (x) => x.most_champion_stat || {}, wr = (x) => m(x).win / m(x).play;
   after.push(() => { document.querySelector(".head [name=region]").onchange = (e) => go(`/meilleurs/${c.slug}/${e.target.value}`); });
   return [`Meilleurs joueurs ${de(c.name)}`, h`
-  <div class="head"><div><h1>Meilleurs joueurs ${de(c.name)}</h1><p class="sub">Les joueurs qui comptent le plus sur ce champion, cette saison.</p></div><div class="tools" style="margin:0">${chooser("meilleurs", c)}${regions(region)}</div></div>
+  <div class="head"><div><h1>Meilleurs joueurs ${de(c.name)}</h1><p class="sub">Les joueurs qui comptent le plus sur ce champion, cette saison.</p></div><div class="tools" style="margin:0">${chooser("meilleurs", c, "/" + region)}${regions(region)}</div></div>
   <div class="tools">${boards("meilleurs")}</div>
   ${l.length ? table([{ t: "", l: 1, f: (x) => h`<span class="n muted">${x.rank}</span>` }, { t: "Joueur", l: 1, f: (x) => h`<a class="who" href="${profile(region, x.summoner.game_name, x.summoner.tagline)}">${pic(x.summoner.profile_image_url)}<span>${x.summoner.game_name}<small>#${x.summoner.tagline}</small></span></a>` }, { t: "Rang", f: (x) => rankText(x.summoner.league_stats?.find((s) => s.game_type === "SOLORANKED")?.tier_info) }, { t: "Victoires", k: "w", v: wr, f: (x) => h`<span class="n ${tone(wr(x))}">${pct(wr(x))}</span>` }, { t: "Parties", k: "p", v: (x) => m(x).play, hide: 1, f: (x) => h`<span class="n">${num(m(x).play)}</span>` }, { t: "KDA", k: "k", v: (x) => (m(x).kill + m(x).assist) / Math.max(1, m(x).death), hide: 1, f: (x) => h`<span class="n">${((m(x).kill + m(x).assist) / Math.max(1, m(x).death)).toFixed(2).replace(".", ",")}</span>` }], l) : h`<p class="muted">Aucun joueur trouvé dans cette région.</p>`}`];
 }
@@ -347,26 +349,31 @@ async function news() {
   return ["Nouveautés de l'app", h`<div class="text"><h1>Nouveautés de l'app</h1>${t.split("\n").map((l) => l.trim()).filter((l) => l && !/^# /.test(l)).map((l) => (l.startsWith("#### ") ? h`<h4>${l.slice(5)}</h4>` : l.startsWith("### ") ? h`<h3>${l.slice(4)}</h3>` : l.startsWith("## ") ? h`<h2>${l.slice(3)}</h2>` : h`<p>${l.replace(/^[-*] /, "").replace(/\*\*/g, "")}</p>`))}</div>`];
 }
 
-const privacy = async () => ["Confidentialité", h`<div class="text"><h1>Confidentialité</h1><p class="sub">Ce site n'a ni compte, ni publicité, ni outil de suivi.</p><h2>Ce qui reste chez toi</h2><p>Ta dernière région et ton thème sont gardés dans ton navigateur.</p><h2>Ce qui part ailleurs</h2><p>Quand tu cherches un joueur, son nom est envoyé à OP.GG, qui fournit les statistiques. La réponse est gardée deux minutes sur notre serveur. Les images viennent de Riot Games, de CommunityDragon et d'OP.GG : ces services voient ton adresse IP, comme pour toute image. La page de l'app demande à GitHub le numéro de la dernière version.</p></div>`];
+const privacy = async () => ["Confidentialité", h`<div class="text"><h1>Confidentialité</h1><p class="sub">Ce site n'a ni compte, ni publicité, ni outil de suivi.</p><h2>Ce qui reste chez toi</h2><p>Ta dernière région, ton thème et ta tier list sont gardés dans ton navigateur.</p><h2>Ce qui part ailleurs</h2><p>Quand tu cherches un joueur, son nom est envoyé à OP.GG, qui fournit les statistiques. La réponse est gardée deux minutes sur notre serveur. Les images viennent de Riot Games, de CommunityDragon et d'OP.GG : ces services voient ton adresse IP, comme pour toute image. La page de l'app demande à GitHub le numéro de la dernière version.</p></div>`];
 
 const extra = outils({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, norm, cur, face, champ, splash, tier, pic, item, rankText, regions, profile, crest, meta, api, json, find, ROLES, TIERS, go: (u, stay) => go(u, stay), later: (f) => after.push(f) });
 const PAGES = { ...extra.pages, "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets, nouveautes: news, confidentialite: privacy };
+const FIXED = ["outils", "profils", "faq", "nouveautes", "confidentialite"], META = ["", "tier-list", "champion", "duos", "donnees", "patch", "ma-tier-list"];
 let after = [], turn = 0;
 
 async function render() {
-  const my = ++turn, parts = location.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  const my = ++turn;
+  let parts = location.pathname.split("/").filter(Boolean);
+  try { parts = parts.map(decodeURIComponent); } catch { parts = ["introuvable"]; }
   const page = PAGES[parts[0] || ""];
   document.querySelectorAll(".bar nav a").forEach((a) => { const on = a.pathname.slice(1) === (parts[0] === "meilleurs" ? "pros" : ["comparer", "ma-tier-list", "theorie", "strategie", "donnees", "profils", "multi"].includes(parts[0]) ? "outils" : parts[0]); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   const wait = setTimeout(() => { if (my === turn) vue.innerHTML = '<p class="wait" role="status">Chargement…</p>'; }, 250);
   after = [];
   try {
     if (!page) throw new Error("Cette page n'existe pas.");
-    await base();
+    if (META.includes(parts[0] || "")) api("meta").catch(() => {});
+    if (!FIXED.includes(parts[0])) await base();
     const [title, body] = await page(parts.slice(1), new URLSearchParams(location.search));
     if (my !== turn) return;
     document.title = title + " | Kairo";
     vue.innerHTML = body;
     after.forEach((f) => f());
+    document.querySelectorAll(".seg [aria-current], .bar nav [aria-current]").forEach((a) => (a.parentElement.scrollLeft = a.offsetLeft - a.parentElement.offsetLeft - 20));
   } catch (e) {
     if (my !== turn) return;
     document.title = "Introuvable | Kairo";
@@ -379,7 +386,7 @@ async function render() {
 
 function go(url, stay) {
   history[stay ? "replaceState" : "pushState"](null, "", url);
-  if (!stay) scrollTo(0, 0);
+  if (!stay) { scrollTo(0, 0); vue.focus({ preventScroll: true }); }
   render();
 }
 

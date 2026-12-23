@@ -76,10 +76,12 @@ export default (k) => {
     let held = 0, role = "", text = "";
     const chip = (c) => h`<button type="button" class="chip" draggable="true" data-c="${c.id}" aria-pressed="${held === c.id}" title="${c.name}">${face(c)}</button>`;
     const draw = () => {
+      const f = document.activeElement?.dataset, back = f && ["c", "name", "del"].find((x) => f[x]), sel = back && `[data-${back}="${f[back]}"]`;
       localStorage[KEY] = JSON.stringify(st);
       const used = new Set(st.rows.flatMap((r) => r.l)), t = norm(text);
       $("rows").innerHTML = st.rows.map((r, i) => h`<div class="tr" data-row="${i}"><input class="tn" style="background:${COLORS[i % COLORS.length]}" value="${r.n}" maxlength="12" aria-label="Nom de la ligne ${i + 1}" data-name="${i}"><div class="drop">${r.l.map((id) => k.S.byId[id]).filter(Boolean).map(chip)}</div><button type="button" class="x" data-del="${i}" aria-label="Supprimer la ligne ${r.n}">×</button></div>`).join("");
       $("pool").innerHTML = k.S.champs.filter((c) => !used.has(c.id) && (!role || inRole[role]?.has(c.id)) && (c.n.includes(t) || c.k.includes(t))).map(chip).join("") || "<p class='muted'>Aucun champion.</p>";
+      if (sel) $("maker").querySelector(sel)?.focus({ preventScroll: true });
     };
     const put = (id, row, before) => {
       st.rows.forEach((r) => (r.l = r.l.filter((x) => x !== id)));
@@ -105,11 +107,12 @@ export default (k) => {
         const c = e.target.closest("[data-c]"), row = e.target.closest("[data-row]"), del = e.target.closest("[data-del]"), r = e.target.closest("[data-role]");
         if (del) { st.rows.splice(+del.dataset.del, 1); return draw(); }
         if (r) { role = r.dataset.role; box.querySelectorAll("[data-role]").forEach((x) => (x === r ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"))); return draw(); }
-        if (e.target.matches("[data-name]")) return;
+        if (e.target.matches("[data-name]") && !held) return;
         if (held && row) return put(held, +row.dataset.row, c ? +c.dataset.c : 0);
         if (c) { held = held === +c.dataset.c ? 0 : +c.dataset.c; return draw(); }
         if (held && e.target.closest("#pool")) return put(held, -1);
       };
+      box.onkeydown = (e) => { if (e.key === "Enter" && held && e.target.dataset.name) put(held, +e.target.dataset.name); };
       box.oninput = (e) => {
         if (e.target.dataset.name) st.rows[+e.target.dataset.name].n = e.target.value;
         if (e.target.id === "tt") st.title = e.target.value;
@@ -124,13 +127,13 @@ export default (k) => {
         cv.width = w;
         cv.height = 90 + hs.reduce((a, b) => a + b + 6, 0) + 40;
         g.fillStyle = "#0b0a0f"; g.fillRect(0, 0, w, cv.height);
-        g.fillStyle = "#f6f1ea"; g.font = "700 34px Sora, sans-serif"; g.fillText(st.title, 20, 56);
+        g.fillStyle = "#f6f1ea"; g.font = "700 34px Sora, sans-serif"; g.fillText(st.title, 20, 56, w - 40);
         let y = 90;
         for (const [i, r] of st.rows.entries()) {
           g.fillStyle = "#1b1822"; g.fillRect(0, y, w, hs[i]);
           g.fillStyle = COLORS[i % COLORS.length]; g.fillRect(0, y, 144, hs[i]);
           g.fillStyle = "#1a1016"; g.font = "700 24px Sora, sans-serif"; g.textAlign = "center"; g.fillText(r.n, 72, y + hs[i] / 2 + 9, 130); g.textAlign = "left";
-          const im = await Promise.all(r.l.map((id) => load(square(k.S.byId[id]))));
+          const im = await Promise.all(r.l.map((id) => k.S.byId[id] && load(square(k.S.byId[id]))));
           im.forEach((m, j) => m && g.drawImage(m, 150 + (j % per) * z, y + Math.floor(j / per) * z + 2, z - 4, z - 4));
           y += hs[i] + 6;
         }
@@ -149,6 +152,7 @@ export default (k) => {
     }
     return out;
   };
+  let back = null;
   const theorie = async (_, q) => {
     const c = find(q.get("champion")) || find("Ahri"), lvl = Math.min(18, Math.max(1, +q.get("niveau") || 13));
     const full = (await k.json(`https://ddragon.leagueoflegends.com/cdn/${k.S.v}/data/fr_FR/champion/${c.slug}.json`)).data[c.slug].stats;
@@ -184,7 +188,11 @@ export default (k) => {
       let to = q.get("vers") === "b" ? "b" : "a";
       const mark = () => box.querySelectorAll("[data-to]").forEach((x) => { x.setAttribute("aria-pressed", x.dataset.to === to); x.textContent = x.dataset.to === to ? "Les objets vont ici" : "Ajouter ici"; });
       mark();
-      const move = (x) => k.go(url(x), true);
+      const move = (x) => {
+        const [key, v] = Object.entries(document.activeElement?.dataset || {})[0] || ["", ""];
+        back = { text: $("fi").value, sel: key ? `[data-${key}="${v}"]` : `[name="${document.activeElement?.name}"]` };
+        k.go(url(x), true);
+      };
       box.onclick = (e) => {
         const r = e.target.closest("[data-rm]"), t = e.target.closest("[data-to]"), i = e.target.closest("[data-i]");
         if (t) { to = t.dataset.to; mark(); }
@@ -193,6 +201,12 @@ export default (k) => {
       };
       box.onchange = (e) => { if (e.target.name) move({ [e.target.name]: e.target.value, vers: to }); };
       $("fi").oninput = (e) => { const t = norm(e.target.value); box.querySelectorAll("[data-i]").forEach((x) => (x.hidden = !norm(x.title).includes(t))); };
+      if (back) {
+        $("fi").value = back.text;
+        $("fi").oninput({ target: $("fi") });
+        box.querySelector(back.sel)?.focus({ preventScroll: true });
+        back = null;
+      }
     });
     return ["Tester un build", h`${head("Tester un build", `Valeurs de base du patch ${k.S.patch}. Les effets passifs des objets ne sont pas comptés.`)}<div id="theo"><div class="tools"><select name="champion" aria-label="Champion">${k.S.champs.map((x) => h`<option value="${x.slug}" ${x === c ? k.raw("selected") : ""}>${x.name}</option>`)}</select><label>Niveau <input class="field nb" name="niveau" type="number" min="1" max="18" value="${lvl}"></label><label>Armure adverse <input class="field nb" name="armure" type="number" min="0" max="500" value="${foe.armor}"></label><label>Résistance adverse <input class="field nb" name="rm" type="number" min="0" max="500" value="${foe.mr}"></label></div><div class="two">${slot("a", "Build 1")}${slot("b", "Build 2")}</div><section class="box part2"><h2>${c.name}, niveau ${lvl} <small>Le meilleur est en vert</small></h2>${rows.map(([t, f, show, low]) => { const w = Math.abs(A[f] - B[f]) < 0.005 ? -1 : (A[f] > B[f]) !== !!low ? 0 : 1; return h`<div class="cmp"><b class="n ${w === 0 ? "good" : ""}">${show(A[f])}</b><span class="muted">${t}</span><b class="n ${w === 1 ? "good" : ""}">${show(B[f])}</b></div>`; })}</section><section class="box part2"><h2>Objets <input class="field" id="fi" type="search" placeholder="Chercher un objet" aria-label="Chercher un objet"></h2><div class="pool">${shop.map(([i, x]) => h`<button type="button" class="chip" data-i="${i}" title="${x.name}">${item(i, "")}</button>`)}</div></section></div>`];
   };
