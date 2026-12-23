@@ -1,8 +1,10 @@
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
+static FROZEN: AtomicBool = AtomicBool::new(false);
 static STORE: OnceLock<Mutex<BTreeMap<String, String>>> = OnceLock::new();
 
 pub fn data_dir() -> PathBuf {
@@ -18,8 +20,7 @@ fn file() -> PathBuf {
 
 fn map() -> &'static Mutex<BTreeMap<String, String>> {
     STORE.get_or_init(|| {
-        let loaded = std::fs::read_to_string(file()).ok().and_then(|t| serde_json::from_str(&t).ok());
-        Mutex::new(loaded.unwrap_or_else(|| {
+        Mutex::new(read_or(&file(), || {
             let src = std::env::var("KAIRO_MIGRATE_FROM").map(PathBuf::from).unwrap_or_else(|_| Path::new(&std::env::var("LOCALAPPDATA").unwrap_or_default()).join("dev.ethone.ethra").join("EBWebView").join("Default").join("Local Storage").join("leveldb"));
             let m = migrate(&src).unwrap_or_default();
             write(&m);
@@ -28,7 +29,36 @@ fn map() -> &'static Mutex<BTreeMap<String, String>> {
     })
 }
 
+fn read_or(path: &Path, fresh: impl FnOnce() -> BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let gone = |r: &std::io::Result<Vec<u8>>| r.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    let mut read = std::fs::read(path);
+    for _ in 0..10 {
+        if read.is_ok() || gone(&read) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        read = std::fs::read(path);
+    }
+    if gone(&read) {
+        return fresh();
+    }
+    let Ok(bytes) = read else {
+        FROZEN.store(true, Ordering::SeqCst);
+        return BTreeMap::new();
+    };
+    serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+        let bad = (0..).map(|i| path.with_extension(if i == 0 { "json.bad".to_string() } else { format!("json.{i}.bad") })).find(|p| !p.exists()).unwrap_or_default();
+        if std::fs::copy(path, &bad).is_err() && std::fs::rename(path, &bad).is_err() {
+            FROZEN.store(true, Ordering::SeqCst);
+        }
+        BTreeMap::new()
+    })
+}
+
 fn write(m: &BTreeMap<String, String>) {
+    if FROZEN.load(Ordering::SeqCst) {
+        return;
+    }
     let dir = data_dir();
     let _ = std::fs::create_dir_all(&dir);
     let tmp = dir.join("store.json.tmp");
@@ -186,9 +216,9 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            auto_runes: true,
-            auto_spells: true,
-            auto_items: true,
+            auto_runes: false,
+            auto_spells: false,
+            auto_items: false,
             auto_accept: false,
             source: "auto".into(),
             ov_timers: true,
@@ -269,8 +299,27 @@ mod tests {
     #[test]
     fn settings_merge_defaults() {
         let s: Settings = serde_json::from_str(r#"{"autoAccept":true,"rankFilter":"all"}"#).unwrap();
-        assert!(s.auto_accept && s.auto_runes);
+        assert!(s.auto_accept && !s.auto_runes && !s.auto_spells && !s.auto_items);
         assert_eq!(s.rank_filter, "all");
+    }
+
+    #[test]
+    fn broken_file_is_kept_aside() {
+        let dir = std::env::temp_dir().join(format!("kairo-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store.json");
+        let old = || BTreeMap::from([("a".to_string(), "ancien".to_string())]);
+        assert_eq!(read_or(&path, old), old());
+        std::fs::write(&path, r#"{"a":"neuf"}"#).unwrap();
+        assert_eq!(read_or(&path, old)["a"], "neuf");
+        assert!(!dir.join("store.json.bad").exists());
+        std::fs::write(&path, r#"{"a":"ne"#).unwrap();
+        assert!(read_or(&path, old).is_empty());
+        assert_eq!(std::fs::read_to_string(dir.join("store.json.bad")).unwrap(), r#"{"a":"ne"#);
+        std::fs::write(&path, "x").unwrap();
+        assert!(read_or(&path, old).is_empty() && std::fs::read_to_string(dir.join("store.json.1.bad")).unwrap() == "x");
+        assert_eq!(std::fs::read_to_string(dir.join("store.json.bad")).unwrap(), r#"{"a":"ne"#);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 

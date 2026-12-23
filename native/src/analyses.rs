@@ -41,6 +41,17 @@ pub struct AnState {
     open: Option<&'static str>,
 }
 
+impl AnState {
+    fn keeps(&self, f: &Fact) -> bool {
+        (!self.ranked || matches!(f.queue, 420 | 440)) && (self.role.is_empty() || f.role == self.role)
+    }
+
+    fn forget_duels(&mut self) {
+        self.asked = 0;
+        self.versus.clear();
+    }
+}
+
 fn role_name(r: &str) -> &'static str {
     match r {
         "top" => "Top",
@@ -180,6 +191,7 @@ fn deepen(run: u64, puuid: String, games: Vec<Game>, ids: Vec<i64>) {
             }
             a.an.facts = facts;
             a.an.todo = 0;
+            a.an.asked = 0;
             render(a);
         });
     });
@@ -284,7 +296,7 @@ pub fn render(a: &mut App) {
     let Some(d) = a.d.clone() else { return };
     let tab = current(a);
     let st = &a.an;
-    let list: Vec<Fact> = st.facts.iter().filter(|f| (!st.ranked || matches!(f.queue, 420 | 440)) && (st.role.is_empty() || f.role == st.role)).cloned().collect();
+    let list: Vec<Fact> = st.facts.iter().filter(|f| st.keeps(f)).cloned().collect();
     let mut filters = vec![opt("an-ranked", "Classées seulement", st.ranked)];
     for r in ["top", "jungle", "middle", "bottom", "utility"] {
         if st.facts.iter().any(|f| f.role == r) {
@@ -509,6 +521,10 @@ fn patterns(c: &Ctx, out: &mut AnData) {
     }
 }
 
+fn change(now: f64, old: f64) -> f64 {
+    if old.abs() < 1e-9 { 0.0 } else { (now - old) / old.abs() * 100.0 }
+}
+
 fn progression(c: &Ctx, out: &mut AnData) {
     let all: Vec<&Fact> = c.f.iter().collect();
     let half = (all.len() / 2).min(20);
@@ -519,7 +535,7 @@ fn progression(c: &Ctx, out: &mut AnData) {
         let vals: Vec<f64> = all.iter().take(40).rev().filter_map(|x| f(x)).collect();
         let smooth: Vec<f64> = vals.windows(5.min(vals.len().max(1))).map(|w| w.iter().sum::<f64>() / w.len() as f64).collect();
         let (a, b) = (avg(now.iter().filter_map(|x| f(x)))?, avg(old.iter().filter_map(|x| f(x))));
-        let gap = b.map(|b| if b.abs() < 1e-9 { 0.0 } else { (a / b - 1.0) * 100.0 }).unwrap_or(0.0);
+        let gap = b.map(|b| change(a, b)).unwrap_or(0.0);
         Some(AnLine { title: ss(title), value: ss(fmt(a)), sub: ss(b.map(|b| format!("{} avant", fmt(b))).unwrap_or_default()), path: ss(spark(&smooth, 300.0, 60.0)), tone: if gap.abs() < 3.0 { 4 } else { good((gap > 0.0) != low) }, delta: ss(if gap.abs() < 3.0 { "stable".into() } else { format!("{} %", signed(gap.round() as i64)) }) })
     };
     let mut lines: Vec<AnLine> = [
@@ -832,7 +848,9 @@ fn ask_foe(a: &mut App) {
         return;
     }
     a.an.asked = foe;
-    let (pool, role) = pool_for(&a.an.facts);
+    let list: Vec<Fact> = a.an.facts.iter().filter(|f| a.an.keeps(f)).cloned().collect();
+    let (pool, role) = pool_for(&list);
+    let filter = (a.an.ranked, a.an.role.clone());
     let pos = match role.as_str() {
         "middle" | "" => "mid",
         "bottom" => "adc",
@@ -843,11 +861,12 @@ fn ask_foe(a: &mut App) {
     let key = move |id: i64| d.champs.get(&id).map(|c| crate::meta_tabs::board_key(&c.id)).unwrap_or_default();
     for p in pool.into_iter().filter(|p| p.champ != foe) {
         let args = json!({"my_champion": key(p.champ), "opponent_champion": key(foe), "position": pos, "lang": "fr_FR"});
+        let filter = filter.clone();
         spawn(async move {
             let v = crate::opgg::call("lol_get_lane_matchup_guide", args).await.unwrap_or(Value::Null);
             let hit = crate::page_matchups::parse_foes(&v["data"]["counters"]).into_iter().find(|f| f.champ == foe).map(|f| (f.play, f.win)).unwrap_or((0, 0));
             on_ui(move |a| {
-                if a.an.run == run {
+                if a.an.run == run && (a.an.ranked, &a.an.role) == (filter.0, &filter.1) {
                     a.an.versus.insert((p.champ, foe), hit);
                     render(a);
                 }
@@ -859,8 +878,10 @@ fn ask_foe(a: &mut App) {
 pub fn action(a: &mut App, key: &str) -> bool {
     if key == "an-ranked" {
         a.an.ranked = !a.an.ranked;
+        a.an.forget_duels();
     } else if let Some(r) = key.strip_prefix("an-role:") {
         a.an.role = if a.an.role == r { String::new() } else { r.into() };
+        a.an.forget_duels();
     } else if let Some(k) = key.strip_prefix("an-foe:") {
         a.an.foe = k.parse().unwrap_or(0);
         a.an.asked = 0;
@@ -876,4 +897,15 @@ pub fn action(a: &mut App, key: &str) -> bool {
     }
     render(a);
     true
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn change_follows_the_sign() {
+        assert_eq!(super::change(-200.0, -500.0), 60.0);
+        assert_eq!(super::change(300.0, -300.0), 200.0);
+        assert_eq!(super::change(5.0, 10.0), -50.0);
+        assert_eq!(super::change(5.0, 0.0), 0.0);
+    }
 }

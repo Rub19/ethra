@@ -4,7 +4,6 @@ use serde_json::Value;
 use slint::Color;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
-use tokio::sync::OnceCell;
 
 const CDG: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/";
 const CAP: usize = 240;
@@ -173,17 +172,32 @@ fn owned(v: &Value) -> HashMap<i64, i64> {
 }
 
 pub async fn catalog() -> Result<std::sync::Arc<Catalog>, String> {
-    static C: OnceCell<std::sync::Arc<Catalog>> = OnceCell::const_new();
-    C.get_or_try_init(|| async {
-        let f = |x: &str| format!("{CDG}fr_fr/v1/{x}.json");
-        let (us, uw, ul) = (f("skins"), f("ward-skins"), f("skinlines"));
-        let (s, w, l, d) = tokio::join!(json_url(&us), json_url(&uw), json_url(&ul), crate::lol::ddragon());
-        let d = d?;
-        let lines = l.unwrap_or(Value::Null).as_array().into_iter().flatten().filter_map(|x| Some((x["id"].as_i64()?, x["name"].as_str()?.to_string()))).filter(|x| !x.1.is_empty()).collect();
-        Ok::<_, String>(std::sync::Arc::new(Catalog { skins: parse_skins(&s?), wards: parse_wards(&w.unwrap_or(Value::Null)), lines, champs: d.champs.iter().map(|(id, c)| (*id, c.name.clone())).collect() }))
-    })
-    .await
-    .cloned()
+    static KEPT: tokio::sync::Mutex<Option<(String, std::sync::Arc<Catalog>)>> = tokio::sync::Mutex::const_new(None);
+    let mut kept = KEPT.lock().await;
+    let d = crate::lol::ddragon().await?;
+    if let Some((_, c)) = kept.as_ref().filter(|x| x.0 == d.v) {
+        return Ok(c.clone());
+    }
+    let f = |x: &str| format!("{CDG}fr_fr/v1/{x}.json");
+    let (us, uw, ul) = (f("skins"), f("ward-skins"), f("skinlines"));
+    let renew = kept.is_some();
+    let get = |u: &str| {
+        let u = u.to_string();
+        async move {
+            match renew {
+                true => match crate::net::json_now(u.clone()).await {
+                    Err(_) => json_url(&u).await,
+                    ok => ok,
+                },
+                false => json_url(&u).await,
+            }
+        }
+    };
+    let (s, w, l) = tokio::join!(get(&us), get(&uw), get(&ul));
+    let lines = l.unwrap_or(Value::Null).as_array().into_iter().flatten().filter_map(|x| Some((x["id"].as_i64()?, x["name"].as_str()?.to_string()))).filter(|x| !x.1.is_empty()).collect();
+    let c = std::sync::Arc::new(Catalog { skins: parse_skins(&s?), wards: parse_wards(&w.unwrap_or(Value::Null)), lines, champs: d.champs.iter().map(|(id, c)| (*id, c.name.clone())).collect() });
+    *kept = Some((d.v.clone(), c.clone()));
+    Ok(c)
 }
 
 pub fn open(a: &mut App) {

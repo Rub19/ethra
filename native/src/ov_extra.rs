@@ -235,6 +235,10 @@ pub fn lobby() -> Lobby {
     LOBBY.lock().unwrap().clone().unwrap_or_default()
 }
 
+fn same_game(a: &str, b: &str) -> bool {
+    a.split('-').next() == b.split('-').next()
+}
+
 pub async fn refresh_lobby() {
     let Ok(s) = crate::net::get("/lol-gameflow/v1/session").await else { return };
     let my = crate::net::get("/lol-summoner/v1/current-summoner").await.ok().and_then(|m| m["puuid"].as_str().map(String::from)).unwrap_or_default();
@@ -245,8 +249,10 @@ pub async fn refresh_lobby() {
     }
     for p in list.iter_mut().filter(|p| !p.puuid.is_empty()) {
         if let Some(o) = old.list.iter().find(|o| o.puuid == p.puuid) {
-            p.info = o.info.clone();
-            p.done = o.info.is_some();
+            if same_game(&old.key, &key) {
+                p.info = o.info.clone();
+                p.done = o.info.is_some();
+            }
             if p.name.is_empty() {
                 p.name = o.name.clone();
             }
@@ -705,7 +711,9 @@ mod tests {
             {"puuid": "x", "championId": 1, "summonerName": "", "selectedPosition": "UTILITY"},
             {"puuid": "y", "championId": 2, "summonerName": "Yo", "selectedPosition": "TOP"}
         ], "teamTwo": [{"puuid": "me", "championId": 3, "gameName": "Moi", "selectedPosition": ""}]}});
-        let (_, l) = parse_lobby(&s, "me");
+        let (key, l) = parse_lobby(&s, "me");
+        let key_of = |id: i64, champ: i64| parse_lobby(&json!({"gameData": {"gameId": id, "teamOne": [{"puuid": "x-1", "championId": champ}]}}), "me").0;
+        assert!(same_game(&key, &key_of(5, 9)) && !same_game(&key, &key_of(6, 1)) && !same_game("", &key));
         assert!(l.iter().find(|p| p.puuid == "me").unwrap().ally);
         let foes: Vec<(&str, &str)> = l.iter().filter(|p| !p.ally).map(|p| (p.puuid.as_str(), p.name.as_str())).collect();
         assert_eq!(foes, [("y", "Yo"), ("x", "")]);

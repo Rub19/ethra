@@ -137,7 +137,7 @@ pub async fn fetch(d: std::sync::Arc<DD>, pos: String, allies: Vec<(i64, String)
     lane.sort_by(|a, b| a.tier.cmp(&b.tier).then(b.win_rate.total_cmp(&a.win_rate)));
     let mut cands: Vec<i64> = lane.iter().take(6).map(|r| r.champ).collect();
     let mut played: HashMap<i64, (usize, usize)> = HashMap::new();
-    for g in &mine {
+    for g in mine.iter().filter(|g| !crate::history::is_remake(g)) {
         let e = played.entry(g.me().champion_id).or_default();
         e.0 += 1;
         e.1 += win(g.me()) as usize;
@@ -347,7 +347,7 @@ pub fn role_of(p: &Participant) -> &'static str {
         ("TOP", _) => "top",
         ("JUNGLE", _) => "jungle",
         ("MIDDLE" | "MID", _) => "middle",
-        ("BOTTOM" | "BOT", "DUO_SUPPORT") => "utility",
+        ("BOTTOM" | "BOT", r) if r.contains("SUPPORT") => "utility",
         ("BOTTOM" | "BOT", _) => "bottom",
         _ => "",
     }
@@ -472,6 +472,12 @@ mod tests {
         assert_eq!(on(64, ""), ["Première fois sur ce champion"]);
         assert_eq!(on(1, "middle"), Vec::<String>::new());
         assert_eq!(marks(None, &Slot::default())[0].0, "Profil masqué");
+    }
+
+    #[test]
+    fn bottom_lane_roles() {
+        let role = |r: &str| role_of(&Participant { timeline: json!({"lane": "BOTTOM", "role": r}), ..Default::default() });
+        assert_eq!(["SUPPORT", "DUO_SUPPORT", "CARRY", "DUO_CARRY"].map(role), ["utility", "utility", "bottom", "bottom"]);
     }
 
     #[test]

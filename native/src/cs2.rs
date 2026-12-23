@@ -5,7 +5,8 @@ use serde_json::Value;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::{Mutex, Once};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const PORT: u16 = 47931;
@@ -44,26 +45,33 @@ fn linked() -> Option<String> {
 }
 
 pub fn listen() {
-    static ONCE: Once = Once::new();
-    let Some(token) = linked() else { return };
-    ONCE.call_once(|| {
-        std::thread::spawn(move || {
-            let Ok(server) = std::net::TcpListener::bind(("127.0.0.1", PORT)) else { return };
-            for mut s in server.incoming().flatten() {
-                let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
-                let got = body(&mut s);
-                let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-                if let Some(v) = got.filter(|v| v["auth"]["token"] == token.as_str()) {
-                    keep(v);
-                    on_ui(|a| {
-                        if a.page() == "c-direct" {
-                            crate::page_jeux::render(a);
-                        }
-                    });
-                }
+    static ON: AtomicBool = AtomicBool::new(false);
+    if linked().is_none() || ON.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let Ok(server) = std::net::TcpListener::bind(("127.0.0.1", PORT)) else {
+            ON.store(false, Ordering::SeqCst);
+            return;
+        };
+        for mut s in server.incoming().flatten() {
+            let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+            let got = body(&mut s);
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            if let Some(v) = got.filter(|v| trusted(v, linked().as_deref())) {
+                keep(v);
+                on_ui(|a| {
+                    if a.page() == "c-direct" {
+                        crate::page_jeux::render(a);
+                    }
+                });
             }
-        });
+        }
     });
+}
+
+fn trusted(v: &Value, token: Option<&str>) -> bool {
+    token.is_some_and(|t| v["auth"]["token"] == t)
 }
 
 fn body(s: &mut impl Read) -> Option<Value> {
@@ -222,6 +230,13 @@ pub fn link(a: &mut App) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_the_current_token_is_trusted() {
+        let v = json!({"auth": {"token": "neuf"}});
+        assert!(trusted(&v, token(&config("neuf")).as_deref()));
+        assert!(!trusted(&v, Some("ancien")) && !trusted(&v, None) && !trusted(&json!({}), Some("neuf")));
+    }
 
     #[test]
     fn game_state_is_read_and_shown() {

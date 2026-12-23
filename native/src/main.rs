@@ -644,6 +644,9 @@ fn poll_lcu() {
                     if back {
                         public::remember("lol", &s.game_name, &s.tag_line);
                         spawn(collection::refresh());
+                        if let Ok(dd) = lol::ddragon().await {
+                            on_ui(move |a| a.d = Some(dd));
+                        }
                     }
                     on_ui(move |a| {
                         let new = a.self_.as_ref().map(|x| &x.puuid) != Some(&s.puuid);

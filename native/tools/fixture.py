@@ -40,7 +40,7 @@ for i in range(1, 10):
 d["lcu:/lol-summoner/v2/summoners/puuid/me"] = d["lcu:/lol-summoner/v1/current-summoner"]
 d["lcu:/lol-champ-select/v1/session"] = {"localPlayerCellId": 0, "myTeam": [{"cellId": i, "puuid": "me" if i == 0 else f"p{i}", "championId": ids[i], "assignedPosition": ["middle", "jungle", "top", "bottom", "utility"][i], "gameName": ""} for i in range(5)], "theirTeam": [{"cellId": 5 + i, "puuid": "", "championId": ids[5 + i], "assignedPosition": "", "gameName": ""} for i in range(5)]}
 d["lcu:/lol-champ-select/v1/current-champion"] = 103
-d["lcu:/lol-gameflow/v1/session"] = {"map": {"id": 11}}
+d["lcu:/lol-gameflow/v1/session"] = {"map": {"id": 11}, "gameData": {"teamOne": [{"puuid": "me" if i == 0 else f"p{i}", "championId": ids[i]} for i in range(5)], "teamTwo": [{"puuid": f"p{i}", "championId": ids[i]} for i in range(5, 10)]}}
 J, O = "add6443a-41bd-e414-f6ad-e58d267f4e95", "eb93336a-449b-9c1b-0a54-a891f7921d69"
 priv = base64.b64encode(json.dumps({"matchPresenceData": {"sessionLoopState": vphase}, "partyPresenceData": {"partyId": "party1"}}).encode()).decode()
 d["valo:session:"] = {"puuid": "vme", "region": "eu", "shard": "eu"}

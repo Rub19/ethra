@@ -205,7 +205,7 @@ fn search_pick(a: &mut App, i: usize) {
 
 fn demo_player(i: usize, name: &str, champ: i64) -> crate::ov_extra::Pl {
     let g = |k: usize| -> Game {
-        serde_json::from_value(serde_json::json!({"gameId": k, "gameDuration": 1800, "mapId": 11, "participants": [{"championId": if (k + i) % 3 == 0 { champ } else { 1 }, "stats": {"win": (k * 7 + i * 3) % 5 < 3 - i % 2, "kills": 4 + (k + i) % 7, "deaths": 3 + (k * i) % 5, "assists": 5 + (k + 2 * i) % 6, "totalMinionsKilled": 150 + 9 * ((i * 5 + k) % 9), "goldEarned": 11000 + 300 * i, "totalDamageDealtToChampions": 15000 + 1300 * i, "visionScore": 18 + 2 * i}}]})).unwrap_or_default()
+        serde_json::from_value(serde_json::json!({"gameId": 100 * [0, 1, 2, 2, 4, 5, 5, 7, 8, 8][i] + k, "gameDuration": 1800, "mapId": 11, "participants": [{"championId": if (k + i) % 3 == 0 { champ } else { 1 }, "stats": {"win": (k * 7 + i * 3) % 5 < 3 - i % 2, "kills": 4 + (k + i) % 7, "deaths": 3 + (k * i) % 5, "assists": 5 + (k + 2 * i) % 6, "totalMinionsKilled": 150 + 9 * ((i * 5 + k) % 9), "goldEarned": 11000 + 300 * i, "totalDamageDealtToChampions": 15000 + 1300 * i, "visionScore": 18 + 2 * i}}]})).unwrap_or_default()
     };
     let (tier, division) = [("EMERALD", "II"), ("PLATINUM", "I"), ("DIAMOND", "IV"), ("EMERALD", "IV"), ("GOLD", "I")][i % 5];
     crate::ov_extra::Pl {
@@ -401,7 +401,7 @@ pub fn render_overlays(a: &mut App) {
     let mut frame = crate::overlay::Frame::default();
     let live = demo_live();
     if mode == "game" && !tab {
-        let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157], pool: vec![3165, 3135, 3102] };
+        let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157], pool: vec![3165, 3135, 3102], ..Default::default() };
         let cfg = Settings { ov_enabled: true, ov_timers: s.ov_timers && !aram, ov_minimap: s.ov_minimap && !aram, ..s.clone() };
         frame = crate::overlay::build_frame(&live, d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
         if sel == "jungle" {

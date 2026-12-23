@@ -3365,6 +3365,30 @@ export component LiveView inherits Rectangle {
                     }
                 }
             }
+            if Data.live.tab != "scout" && Data.live.now-items.length > 0: Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    CardTitle { text: "Ton build pour cette partie"; }
+                    Small { text: Data.live.now-note + "."; }
+                    for r in ceil(Data.live.now-items.length / 3): HorizontalLayout {
+                        spacing: 14px;
+                        for i in 3: HorizontalLayout {
+                            horizontal-stretch: 1;
+                            preferred-width: 1px;
+                            spacing: 11px;
+                            opacity: r * 3 + i < Data.live.now-items.length && Data.live.now-items[r * 3 + i].tone == 1 ? 0.5 : 1;
+                            if r * 3 + i < Data.live.now-items.length: Pic { url: Data.live.now-items[r * 3 + i].icon; width: 42px; height: 42px; radius: 9px; }
+                            if r * 3 + i < Data.live.now-items.length: VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                T { text: Data.live.now-items[r * 3 + i].name; font-size: 14px; overflow: elide; }
+                                Small { text: Data.live.now-items[r * 3 + i].letter; font-size: 12.5px; overflow: elide; }
+                            }
+                        }
+                    }
+                }
+            }
             if Data.live.tab != "scout" && Data.live.show-picks: PicksCard { }
             if Data.live.tab != "scout" && Data.live.show-build: Card {
                 VerticalLayout {

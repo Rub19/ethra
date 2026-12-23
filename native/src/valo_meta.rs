@@ -7,7 +7,7 @@ use crate::{Ability, Opt, VAgentPage, VAgentsData, VArms, VCallout, VCollData, V
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use tokio::sync::OnceCell;
+use tokio::sync::Mutex;
 
 const REGIONS: [(&str, &str); 6] = [("eu", "Europe"), ("na", "Amérique du Nord"), ("latam", "Amérique latine"), ("br", "Brésil"), ("kr", "Corée"), ("ap", "Asie-Pacifique")];
 const RARITY: [(&str, &str, u32); 5] = [
@@ -118,36 +118,42 @@ pub fn parse_comps(r: &Value) -> Vec<Comp> {
 }
 
 async fn by_map(d: &VD) -> Result<Arc<ByMap>, String> {
-    static CELL: OnceCell<Arc<ByMap>> = OnceCell::const_new();
-    CELL.get_or_try_init(|| async {
-        let jobs: Vec<_> = d
-            .places
-            .keys()
-            .cloned()
-            .map(|id| {
-                tokio::spawn(async move {
-                    let r = opgg::call("valorant_list_agent_statistics", json!({"map_id": id.to_uppercase()})).await;
-                    (id, r)
-                })
+    static KEPT: Mutex<Option<Arc<ByMap>>> = Mutex::const_new(None);
+    let mut kept = KEPT.lock().await;
+    if let Some(m) = kept.as_ref() {
+        return Ok(m.clone());
+    }
+    let jobs: Vec<_> = d
+        .places
+        .keys()
+        .cloned()
+        .map(|id| {
+            tokio::spawn(async move {
+                let r = opgg::call("valorant_list_agent_statistics", json!({"map_id": id.to_uppercase()})).await;
+                (id, r)
             })
-            .collect();
-        let mut out = ByMap::new();
-        for j in jobs {
-            if let Ok((id, Ok(r))) = j.await {
-                let rows = parse_agents(&r);
-                if !rows.is_empty() {
-                    out.insert(id, rows);
-                }
-            }
+        })
+        .collect();
+    let mut out = ByMap::new();
+    let mut whole = true;
+    for j in jobs {
+        let Ok((id, Ok(r))) = j.await else {
+            whole = false;
+            continue;
+        };
+        let rows = parse_agents(&r);
+        if !rows.is_empty() {
+            out.insert(id, rows);
         }
-        if out.is_empty() {
-            Err("OP.GG ne donne aucune carte".to_string())
-        } else {
-            Ok(Arc::new(out))
-        }
-    })
-    .await
-    .cloned()
+    }
+    if out.is_empty() {
+        return Err("OP.GG ne donne aucune carte".to_string());
+    }
+    let out = Arc::new(out);
+    if whole {
+        *kept = Some(out.clone());
+    }
+    Ok(out)
 }
 
 fn with_meta(a: &mut App, then: fn(&mut App), fail: fn(&mut App, String)) {
@@ -174,13 +180,20 @@ fn with_meta(a: &mut App, then: fn(&mut App), fail: fn(&mut App, String)) {
                 then(a);
             }
         });
-        if let Ok(m) = by_map(&maps).await {
-            on_ui(move |a| {
-                a.valo.meta.by_map = m;
+        match by_map(&maps).await {
+            Ok(m) => on_ui(move |a| {
+                if m.len() >= a.valo.meta.by_map.len() {
+                    a.valo.meta.by_map = m;
+                }
                 if a.gen == gen {
                     then(a);
                 }
-            });
+            }),
+            Err(e) => on_ui(move |a| {
+                if a.gen == gen && a.page() == "v-cartes" && a.valo.meta.by_map.is_empty() {
+                    fail(a, friendly_error(&e));
+                }
+            }),
         }
     });
 }

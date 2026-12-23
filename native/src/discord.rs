@@ -44,16 +44,21 @@ fn connect() -> Option<File> {
     })
 }
 
-pub fn activity(game: &str, phase: &str, champ: Option<(&str, &str)>, since: i64) -> Value {
+pub fn activity(game: &str, phase: &str, champ: Option<(&str, &str)>, score: &str, since: i64) -> Value {
     let (title, state) = match (game, phase) {
         ("valo", "PREGAME") => ("VALORANT", "Sélection des agents"),
         ("valo", "INGAME") => ("VALORANT", "En partie"),
         ("valo", _) => ("VALORANT", "Dans les menus"),
-        (_, "ChampSelect") => ("League of Legends", "Sélection des champions"),
-        (_, "InProgress" | "GameStart" | "Reconnect") => ("League of Legends", "En partie"),
-        (_, "Matchmaking" | "ReadyCheck") => ("League of Legends", "En file d'attente"),
-        (_, "Lobby") => ("League of Legends", "Dans le salon"),
+        ("lol" | "tft", "ChampSelect") => ("League of Legends", "Sélection des champions"),
+        ("lol" | "tft", "InProgress" | "GameStart" | "Reconnect") => ("League of Legends", "En partie"),
+        ("lol" | "tft", "Matchmaking" | "ReadyCheck") => ("League of Legends", "En file d'attente"),
+        ("lol" | "tft", "Lobby") => ("League of Legends", "Dans le salon"),
         ("tft", _) => ("Teamfight Tactics", "Regarde ses parties"),
+        ("deadlock", _) => ("Deadlock", "Regarde les héros"),
+        ("rivals", _) => ("Marvel Rivals", "Regarde les héros"),
+        ("apex", _) => ("Apex Legends", "Regarde les légendes"),
+        ("cs2", _) => ("Counter-Strike 2", "Regarde les skins"),
+        ("fortnite", _) => ("Fortnite", "Regarde la boutique"),
         _ => ("League of Legends", "Regarde ses stats"),
     };
     let mut a = json!({"details": title, "state": state, "timestamps": {"start": since}});
@@ -61,15 +66,41 @@ pub fn activity(game: &str, phase: &str, champ: Option<(&str, &str)>, since: i64
         a["state"] = json!(format!("{state}, {name}"));
         a["assets"] = json!({"large_image": icon, "large_text": name});
     }
+    if !score.is_empty() {
+        a["state"] = json!(format!("{}, {score}", a["state"].as_str().unwrap_or_default()));
+    }
     a
 }
 
-fn wanted(a: &App) -> (String, String, Option<(String, String)>) {
-    let phase = if a.game == "valo" { a.vph.clone().filter(|_| a.vopen) } else { a.phase.clone() }.unwrap_or_default();
-    let busy = a.game != "valo" && ["ChampSelect", "InProgress", "GameStart"].contains(&phase.as_str());
+type Wanted = (String, String, Option<(String, String)>, String);
+
+fn wanted(a: &App) -> Wanted {
+    let lol = a.phase.clone().unwrap_or_default();
+    let valo = a.vph.clone().filter(|_| a.vopen).unwrap_or_default();
+    let game = if ["ChampSelect", "InProgress", "GameStart", "Reconnect"].contains(&lol.as_str()) {
+        if a.game == "tft" { "tft" } else { "lol" }
+    } else if ["PREGAME", "INGAME"].contains(&valo.as_str()) {
+        "valo"
+    } else {
+        &a.game
+    }
+    .to_string();
+    if game == "valo" {
+        let live = a.valo.live.as_ref().filter(|_| ["PREGAME", "INGAME"].contains(&valo.as_str()));
+        let agent = live.zip(a.valo.d.as_ref()).and_then(|(l, d)| {
+            let me = l.players.iter().find(|p| Some(&p.puuid) == a.vself.as_ref())?;
+            let x = d.agents.get(&me.agent.to_lowercase())?;
+            Some((x.name.clone(), x.icon.clone()))
+        });
+        let score = live.and_then(|l| l.score).filter(|_| valo == "INGAME").map(|(x, y)| format!("{x} à {y}")).unwrap_or_default();
+        return (game, valo, agent, score);
+    }
+    let phase = lol;
+    let busy = ["ChampSelect", "InProgress", "GameStart"].contains(&phase.as_str());
     let id = crate::ov_extra::lobby().list.iter().find(|p| p.me).map(|p| p.champ).filter(|c| *c > 0 && phase != "ChampSelect");
     let champ = id.filter(|_| busy).zip(a.d.as_ref()).and_then(|(id, d)| Some((d.champs.get(&id)?.name.clone(), crate::lol::img_champ(d, id))));
-    (a.game.clone(), phase, champ)
+    let score = crate::overlay::now().filter(|_| champ.is_some()).map(|n| n.score).unwrap_or_default();
+    (game, phase, champ, score)
 }
 
 pub fn start() {
@@ -98,8 +129,8 @@ pub fn start() {
             }
             STATE.store(if pipe.is_some() { 1 } else { 2 }, Ordering::SeqCst);
             let Some(p) = pipe.as_mut().filter(|_| last.as_ref() != Some(&now)) else { continue };
-            since = if last.is_none() || last.as_ref().is_some_and(|l: &(String, String, _)| l.1 != now.1) { chrono::Local::now().timestamp() } else { since };
-            let act = activity(&now.0, &now.1, now.2.as_ref().map(|c| (c.0.as_str(), c.1.as_str())), since);
+            since = if last.is_none() || last.as_ref().is_some_and(|l: &Wanted| l.1 != now.1) { chrono::Local::now().timestamp() } else { since };
+            let act = activity(&now.0, &now.1, now.2.as_ref().map(|c| (c.0.as_str(), c.1.as_str())), &now.3, since);
             let msg = json!({"cmd": "SET_ACTIVITY", "nonce": since.to_string(), "args": {"pid": std::process::id(), "activity": act}});
             if p.write_all(&frame(1, &msg)).is_ok() && reply(p).is_some() {
                 last = Some(now);
@@ -118,8 +149,9 @@ mod tests {
     fn frames_and_text() {
         let f = frame(1, &json!({"a": 1}));
         assert_eq!((&f[..8], &f[8..]), (&[1, 0, 0, 0, 7, 0, 0, 0][..], &b"{\"a\":1}"[..]));
-        let a = activity("lol", "InProgress", Some(("Ahri", "https://x/a.png")), 5);
-        assert_eq!((a["state"].as_str(), a["assets"]["large_image"].as_str()), (Some("En partie, Ahri"), Some("https://x/a.png")));
-        assert_eq!(activity("valo", "PREGAME", None, 1)["state"], "Sélection des agents");
+        let a = activity("lol", "InProgress", Some(("Ahri", "https://x/a.png")), "3/1/7", 5);
+        assert_eq!((a["state"].as_str(), a["assets"]["large_image"].as_str()), (Some("En partie, Ahri, 3/1/7"), Some("https://x/a.png")));
+        assert_eq!(activity("valo", "PREGAME", None, "", 1)["state"], "Sélection des agents");
+        assert_eq!(activity("deadlock", "", None, "", 1)["details"], "Deadlock");
     }
 }

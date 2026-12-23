@@ -98,7 +98,7 @@ pub fn build_from_games(d: &DD, ps: &[Participant]) -> Option<Build> {
 pub async fn my_build(d: &DD, champ: i64, map: i64) -> Result<Option<Build>, String> {
     let self_ = me().await?;
     let games = history(&self_.puuid, 100).await?;
-    let ps: Vec<Participant> = games.iter().filter(|g| g.me().champion_id == champ && (g.map_id == 0 || g.map_id == map)).map(|g| g.me().clone()).collect();
+    let ps: Vec<Participant> = games.iter().filter(|g| g.me().champion_id == champ && (g.map_id == 0 || g.map_id == map) && !crate::history::is_remake(g)).map(|g| g.me().clone()).collect();
     Ok(build_from_games(d, &ps))
 }
 
@@ -202,41 +202,60 @@ pub fn flash_side(spells: &[i64], left: bool) -> (i64, i64) {
     }
 }
 
+async fn send_runes(name: &str, b: &Build) -> Result<(), String> {
+    let pages = get("/lol-perks/v1/pages").await?;
+    let old = pages.as_array().into_iter().flatten().find(|p| {
+        let n = p["name"].as_str().unwrap_or_default();
+        n.starts_with("Kairo") || n.starts_with("Ethra")
+    });
+    if let Some(id) = old.and_then(|p| p["id"].as_i64()) {
+        lcu("DELETE", &format!("/lol-perks/v1/pages/{id}"), None).await?;
+    }
+    let page = json!({"name": name, "primaryStyleId": b.primary, "subStyleId": b.sub, "selectedPerkIds": b.perks, "current": true});
+    let Err(e) = lcu("POST", "/lol-perks/v1/pages", Some(page)).await else { return Ok(()) };
+    let full = get("/lol-perks/v1/inventory").await.is_ok_and(|v| v["canAddCustomPage"] == false);
+    Err(if full { "toutes tes pages de runes sont prises, supprimes-en une dans le client".into() } else { e })
+}
+
+async fn send_items(name: &str, champ: i64, b: &Build) -> Result<(), String> {
+    let path = format!("/lol-item-sets/v1/item-sets/{}/sets", me().await?.summoner_id);
+    let mut sets = get(&path).await?;
+    let mut list: Vec<Value> = sets["itemSets"].as_array().cloned().unwrap_or_default();
+    list.retain(|s| {
+        let t = s["title"].as_str().unwrap_or_default();
+        !t.starts_with("Kairo") && !t.starts_with("Ethra")
+    });
+    list.push(json!({"title": name, "associatedChampions": [champ], "associatedMaps": [], "map": "any", "mode": "any", "type": "custom", "sortrank": 0, "uid": uuid(), "blocks": item_blocks(b)}));
+    sets["itemSets"] = Value::Array(list);
+    lcu("PUT", &path, Some(sets)).await.map(|_| ())
+}
+
+pub const PARTIAL: &str = "le reste est importé";
+
+pub fn outcome(list: Vec<(&'static str, Result<(), String>)>) -> Result<Vec<&'static str>, String> {
+    let done: Vec<&str> = list.iter().filter(|x| x.1.is_ok()).map(|x| x.0).collect();
+    let bad: Vec<String> = list.iter().filter_map(|(k, r)| Some(format!("{k} : {}", r.as_ref().err()?))).collect();
+    match (bad.is_empty(), done.is_empty()) {
+        (true, _) => Ok(done),
+        (_, true) => Err(bad.join(", ")),
+        _ => Err(format!("{} ({PARTIAL} : {})", bad.join(", "), done.join(", "))),
+    }
+}
+
 pub async fn apply_build(d: &DD, champ: i64, b: &Build, o: ApplyOpts<'_>) -> Result<Vec<&'static str>, String> {
     let name = page_name(d, champ, b, o.role, o.aram);
-    let mut done = vec![];
+    let mut list = vec![];
     if o.runes && b.perks.len() >= 9 {
-        let pages = get("/lol-perks/v1/pages").await?;
-        let old = pages.as_array().into_iter().flatten().find(|p| {
-            let n = p["name"].as_str().unwrap_or_default();
-            n.starts_with("Kairo") || n.starts_with("Ethra")
-        });
-        if let Some(id) = old.and_then(|p| p["id"].as_i64()) {
-            lcu("DELETE", &format!("/lol-perks/v1/pages/{id}"), None).await?;
-        }
-        lcu("POST", "/lol-perks/v1/pages", Some(json!({"name": name, "primaryStyleId": b.primary, "subStyleId": b.sub, "selectedPerkIds": b.perks, "current": true}))).await?;
-        done.push("runes");
+        list.push(("runes", send_runes(&name, b).await));
     }
     if o.spells && b.spells.len() == 2 {
         let (d, f) = flash_side(&b.spells, o.flash_left);
-        lcu("PATCH", "/lol-champ-select/v1/session/my-selection", Some(json!({"spell1Id": d, "spell2Id": f}))).await?;
-        done.push("sorts");
+        list.push(("sorts", lcu("PATCH", "/lol-champ-select/v1/session/my-selection", Some(json!({"spell1Id": d, "spell2Id": f}))).await.map(|_| ())));
     }
     if o.items && !(b.order.is_empty() && b.core.is_empty()) {
-        let self_ = me().await?;
-        let path = format!("/lol-item-sets/v1/item-sets/{}/sets", self_.summoner_id);
-        let mut sets = get(&path).await?;
-        let mut list: Vec<Value> = sets["itemSets"].as_array().cloned().unwrap_or_default();
-        list.retain(|s| {
-            let t = s["title"].as_str().unwrap_or_default();
-            !t.starts_with("Kairo") && !t.starts_with("Ethra")
-        });
-        list.push(json!({"title": name, "associatedChampions": [champ], "associatedMaps": [], "map": "any", "mode": "any", "type": "custom", "sortrank": 0, "uid": uuid(), "blocks": item_blocks(b)}));
-        sets["itemSets"] = Value::Array(list);
-        lcu("PUT", &path, Some(sets)).await?;
-        done.push("items");
+        list.push(("items", send_items(&name, champ, b).await));
     }
-    Ok(done)
+    outcome(list)
 }
 
 #[cfg(test)]
@@ -248,9 +267,9 @@ mod tests {
         let mut d = DD::default();
         d.champs.insert(1, Champ { id: "Annie".into(), name: "Annie".into(), ..Default::default() });
         for id in [10, 20, 30] {
-            d.items.insert(id, Item { name: id.to_string(), total: 3000, into: false, from: vec![], tags: vec![] });
+            d.items.insert(id, Item { name: id.to_string(), total: 3000, ..Default::default() });
         }
-        d.items.insert(99, Item { name: "potion".into(), total: 50, into: false, from: vec![], tags: vec!["Consumable".into()] });
+        d.items.insert(99, Item { name: "potion".into(), total: 50, tags: vec!["Consumable".into()], ..Default::default() });
         d
     }
 
@@ -269,6 +288,13 @@ mod tests {
         assert_eq!(b.core[0], 10);
         assert!(!b.core.contains(&99));
         assert!(build_from_games(&d, &[]).is_none());
+    }
+
+    #[test]
+    fn one_failure_does_not_hide_the_rest() {
+        assert_eq!(outcome(vec![("runes", Ok(())), ("items", Ok(()))]), Ok(vec!["runes", "items"]));
+        assert_eq!(outcome(vec![("runes", Err("pleines".into())), ("sorts", Ok(()))]), Err("runes : pleines (le reste est importé : sorts)".into()));
+        assert_eq!(outcome(vec![("runes", Err("pleines".into()))]), Err("runes : pleines".into()));
     }
 
     #[test]

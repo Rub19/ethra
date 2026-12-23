@@ -1,0 +1,6 @@
+wait 2500
+go partie
+waitfor Ton build pour cette partie|40000
+expect Leurs dégâts
+wait 1500
+snap 01-build

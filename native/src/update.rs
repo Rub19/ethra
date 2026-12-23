@@ -72,14 +72,14 @@ pub fn clean_notes(body: &str) -> String {
 }
 
 async fn check() {
-    let signed = match net().http.get(ENDPOINT).send().await {
+    let signed = match net().web.get(ENDPOINT).send().await {
         Ok(r) if r.status().is_success() => r.json::<Value>().await.ok().as_ref().and_then(parse_latest),
         _ => None,
     };
     let fallback = if signed.is_some() {
         None
     } else {
-        match net().http.get("https://api.github.com/repos/Rub19/ethra/releases/latest").send().await {
+        match net().web.get("https://api.github.com/repos/Rub19/ethra/releases/latest").send().await {
             Ok(r) if r.status().is_success() => r.json::<Value>().await.ok().and_then(|j| Some((j["tag_name"].as_str()?.trim_start_matches('v').to_string(), j["html_url"].as_str()?.to_string()))),
             _ => None,
         }

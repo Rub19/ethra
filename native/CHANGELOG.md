@@ -37,7 +37,19 @@ Une page qui lit tes parties : débrief de la dernière, habitudes qui te font g
 L'historique est rangé par jour, avec une note de S à D et des badges. Le détail d'une partie gagne trois onglets : Phase de lane, Morts et Macro.
 
 ### Le build suit ta partie
-Le prochain achat change selon l'équipe d'en face : dégâts physiques ou magiques, tanks, soins, adversaire en avance. Kairo dit pourquoi.
+Le prochain achat change selon l'équipe d'en face : dégâts physiques ou magiques, tanks, soins, adversaire en avance. Kairo dit pourquoi. La liste complète, avec une raison par objet, est dans Partie en direct. Si l'équipe d'en face l'exige et que ton build n'en a pas, Kairo ajoute un objet anti-soin, d'armure ou de résistance magique adapté à ton champion.
+
+### Plus solide en partie
+Kairo redemande ton build si le premier essai échoue, et utilise tes propres parties en attendant. Les overlays s'ouvrent sur l'écran du jeu, et ceux de la sélection marchent même si tu es sur une autre page. Si une page de runes ne passe pas, les sorts et les objets sont quand même importés. L'import automatique est désactivé au départ : tu l'actives dans les réglages.
+
+### Des chiffres plus justes
+VALORANT : ton rang se met à jour après chaque partie, les manches abandonnées et les égalités ne faussent plus tes stats. League : les parties annulées ne comptent plus, et les supports ne sont plus pris pour des tireurs quand le client est fermé.
+
+### Nouveau patch sans relancer
+Champions, objets et skins se mettent à jour même si Kairo reste ouvert.
+
+### Discord montre le bon jeu
+Ton agent et le score sur VALORANT, ton champion et ton KDA sur League.
 
 ### ARAM : la lettre de chaque champion
 Pendant la sélection, Kairo note de S à D les champions disponibles.

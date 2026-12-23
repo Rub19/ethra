@@ -77,7 +77,7 @@ export struct RadarAxis { label: string, value: string, x: float, y: float }
 export struct PickAxis { label: string, mine: string, other: string, tone: int }
 export struct LivePick { key: string, icon: string, name: string, win: string, tags: [Chip], on: bool }
 export struct PickSheet { name: string, icon: string, win: string, sub: string, grid: string, shape: string, other-shape: string, other-name: string, other-icon: string, axes: [RadarAxis], compare: [PickAxis], reasons: [string] }
-export struct LiveData { waiting: bool, auto-accept: bool, title: string, tabs: [Opt], tab: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard], show-picks: bool, picks-title: string, picks-note: string, picks: [LivePick], sheet: PickSheet, scout-cols: [Col], scout-rows: [TRow], aram-picks: [OvAug] }
+export struct LiveData { waiting: bool, auto-accept: bool, title: string, tabs: [Opt], tab: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard], show-picks: bool, picks-title: string, picks-note: string, picks: [LivePick], sheet: PickSheet, scout-cols: [Col], scout-rows: [TRow], aram-picks: [OvAug], now-items: [OvAug], now-note: string }
 export struct OvStat { label: string, value: string, goal: string, tone: int }
 export struct OvObj { icon: string, name: string, time: string, state: int, bar: float }
 export struct OvPart { icon: string, text: string, state: int }

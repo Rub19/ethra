@@ -388,8 +388,12 @@ pub fn game_icon(game: &str) -> Option<Vec<u8>> {
     std::fs::read(std::path::Path::new(&base).join("Riot Games").join("Metadata").join(format!("{id}.live")).join(format!("{id}.live.ico"))).ok()
 }
 
+fn allowed(url: &str) -> bool {
+    ["https://github.com/Rub19/ethra", "https://store.steampowered.com/news/"].iter().any(|p| url.starts_with(p)) && url.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~:/?=#".contains(&b)) && !url.contains("..")
+}
+
 pub fn open_url(url: &str) -> Result<(), String> {
-    if !url.starts_with("https://github.com/Rub19/ethra") {
+    if !allowed(url) {
         return Err("lien refusé".into());
     }
     std::process::Command::new("cmd").args(["/C", "start", "", url]).creation_flags(NO_WINDOW).spawn().map(|_| ()).map_err(|e| e.to_string())
@@ -399,6 +403,16 @@ pub fn open_url(url: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_known_and_plain_links_open() {
+        assert!(allowed("https://github.com/Rub19/ethra/releases/latest"));
+        assert!(allowed("https://store.steampowered.com/news/app/730/view/123456"));
+        assert!(!allowed("https://github.com/Rub19/ethra&calc"));
+        assert!(!allowed("https://store.steampowered.com/news/app/730|calc"));
+        assert!(!allowed("https://github.com/Rub19/ethra/%PATH%") && !allowed("https://github.com/Rub19/ethra/ \"x\""));
+        assert!(!allowed("https://exemple.fr/") && !allowed("https://github.com/Rub19/ethra/../../x/y"));
+    }
 
     #[test]
     fn cache_answers_without_network() {

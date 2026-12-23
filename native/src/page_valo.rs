@@ -47,6 +47,7 @@ pub struct ValoState {
     pub forms: HashMap<String, Vec<i64>>,
     pub parties: HashMap<String, String>,
     pub tick: u32,
+    pub last: String,
 }
 
 #[derive(Clone, Default)]
@@ -98,7 +99,17 @@ pub fn poll() {
                 });
                 rx.await.unwrap_or_default()
             };
-            if game == "valo" || (settings().ov_valo && tokio::task::spawn_blocking(|| crate::net::process_running("VALORANT-Win64-Shipping.exe")).await.unwrap_or(false)) {
+            let running = game != "valo" && tokio::task::spawn_blocking(|| crate::net::process_running("VALORANT-Win64-Shipping.exe")).await.unwrap_or(false);
+            if game != "valo" && !running {
+                on_ui(|a| {
+                    if a.vopen || a.vph.is_some() {
+                        a.vopen = false;
+                        a.vph = None;
+                        a.valo.live = None;
+                    }
+                });
+            }
+            if game == "valo" || (settings().ov_valo && running) {
                 let s = valo("session", "GET", "", None).await.ok();
                 let puuid = s.and_then(|v| v["puuid"].as_str().map(String::from)).filter(|x| !x.is_empty());
                 let presence = match &puuid {
@@ -119,6 +130,15 @@ pub fn poll() {
                         a.go("v-partie");
                     }
                     let changed = old != a.vph;
+                    if changed && old.as_deref() == Some("INGAME") {
+                        crate::valo_api::forget();
+                        a.valo.ranks.clear();
+                        a.valo.forms.clear();
+                        reload_later(a.route());
+                    }
+                    if changed && a.vph.as_deref() == Some("INGAME") {
+                        a.valo.last.clear();
+                    }
                     if found && ["v-accueil", "v-profil", "v-collection", "v-boutique", "v-equipement", "v-groupe"].contains(&a.route().as_str()) {
                         a.reload();
                     } else if a.game == "valo" {
@@ -130,7 +150,8 @@ pub fn poll() {
                     a.valo.ticks = a.valo.ticks.wrapping_add(1);
                     let busy = matches!(a.vph.as_deref(), Some("PREGAME" | "INGAME"));
                     let due = busy && settings().ov_valo && a.page() != "v-partie" && (a.vph.as_deref() == Some("PREGAME") || a.valo.ticks % 5 == 0);
-                    if changed || due {
+                    let lost = a.vph.as_deref() == Some("INGAME") && a.valo.last.is_empty();
+                    if changed || due || lost {
                         match a.valo.d.is_some() {
                             true => load_live(a),
                             false => vdata_ready(a, load_live),
@@ -143,16 +164,38 @@ pub fn poll() {
     });
 }
 
-fn recap(a: &mut App) {
-    let (Some(me), from) = (a.vself.clone(), a.route()) else { return };
+fn reload_later(from: String) {
+    if !["v-accueil", "v-profil"].contains(&from.as_str()) {
+        return;
+    }
     spawn(async move {
-        tokio::time::sleep(Duration::from_secs(8)).await;
-        let Some(id) = crate::valo_api::v_history(&me, 1, "", 0).await.ok().and_then(|l| l.into_iter().next()) else { return };
+        tokio::time::sleep(Duration::from_secs(15)).await;
+        crate::valo_api::forget();
         on_ui(move |a| {
-            if a.game == "valo" && a.route() == from {
-                a.go(&format!("v-match/{id}/{me}"));
+            if a.route() == from {
+                a.reload();
             }
         });
+    });
+}
+
+fn recap(a: &mut App) {
+    let (Some(me), from, id) = (a.vself.clone(), a.route(), a.valo.last.clone()) else { return };
+    if id.is_empty() {
+        return;
+    }
+    spawn(async move {
+        for _ in 0..6 {
+            tokio::time::sleep(Duration::from_secs(6)).await;
+            if v_history(&me, 3, "", 0).await.is_ok_and(|l| l.contains(&id)) {
+                on_ui(move |a| {
+                    if a.game == "valo" && a.route() == from {
+                        a.go(&format!("v-match/{id}/{me}"));
+                    }
+                });
+                return;
+            }
+        }
     });
 }
 
@@ -264,6 +307,7 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
         });
         return;
     }
+    crate::valo_api::forget();
     if own && page == "v-profil" {
         crate::valo_compte::open(a);
     }
@@ -364,14 +408,14 @@ fn day_heads(st: &ValoState, d: &VD) -> HashMap<String, VDayHead> {
             let sum: i64 = rr.iter().sum();
             let head = VDayHead {
                 title: ss(title),
-                record: ss(format!("{}V {}D", t.w, t.g - t.w)),
-                wr: ss(pct(t.w / t.g)),
-                tone: good(t.w / t.g >= 0.5),
+                record: ss(t.record()),
+                wr: ss(pct(t.rate())),
+                tone: good(t.rate() >= 0.5),
                 kda: ss(format!("{} KDA", d2((t.k + t.a) / t.d.max(1.0)))),
                 hs: ss(format!("{} HS", pct(t.hs / t.g))),
                 rr: ss(if rr.is_empty() { String::new() } else { format!("{} RR", signed(sum)) }),
                 rr_tone: good(sum >= 0),
-                agents: ms(group(&list, &st.who, |_, p| p.character_id.to_lowercase()).into_iter().take(5).map(|(k, x)| VDayAgent { icon: ss(agent_icon(d, &k)), text: ss(format!("{}V {}D", x.w, x.g - x.w)) }).collect()),
+                agents: ms(group(&list, &st.who, |_, p| p.character_id.to_lowercase()).into_iter().take(5).map(|(k, x)| VDayAgent { icon: ss(agent_icon(d, &k)), text: ss(x.record()) }).collect()),
             };
             (id, head)
         })
@@ -435,11 +479,11 @@ fn v_row(a: &App, id: &str, d: &VD) -> VRowV {
     let dm = m.match_info.queue_id == "deathmatch";
     let kills_of = |x: &VPlayer| x.stats.as_ref().map(|s| s.kills).unwrap_or(0);
     let won = if dm && m.lite.is_none() { m.players.iter().max_by_key(|x| kills_of(x)).is_some_and(|x| &x.subject == who) } else { v_team_won(m, &p.team_id) };
-    let draw = !dm && m.teams.as_ref().is_some_and(|t| t.iter().all(|x| !x.won));
+    let draw = v_draw(m);
     let mut ranked: Vec<&VPlayer> = m.players.iter().collect();
-    ranked.sort_by(|x, y| stats[&y.subject].acs.total_cmp(&stats[&x.subject].acs));
+    ranked.sort_by(|x, y| if dm && m.lite.is_none() { kills_of(y).cmp(&kills_of(x)) } else { stats[&y.subject].acs.total_cmp(&stats[&x.subject].acs) });
     let place = ranked.iter().position(|x| &x.subject == who).unwrap_or(0) + 1;
-    let team_best = ranked.iter().find(|x| x.team_id == p.team_id).is_some_and(|x| &x.subject == who);
+    let team_best = !dm && ranked.iter().find(|x| x.team_id == p.team_id).is_some_and(|x| &x.subject == who);
     let map = d.maps.get(&m.match_info.map_id);
     let rr = st.rr.get(id);
     let chip = |x: &VPlayer| {
@@ -499,6 +543,7 @@ fn v_row(a: &App, id: &str, d: &VD) -> VRowV {
 struct Sum {
     g: f64,
     w: f64,
+    e: f64,
     k: f64,
     d: f64,
     a: f64,
@@ -513,6 +558,16 @@ struct Sum {
     rw: f64,
 }
 
+impl Sum {
+    fn rate(&self) -> f64 {
+        self.w / (self.g - self.e).max(1.0)
+    }
+
+    fn record(&self) -> String {
+        format!("{}V {}D", self.w, self.g - self.e - self.w)
+    }
+}
+
 fn tally(list: &[(&Arc<VMatch>, &VPlayer)], who: &str) -> Sum {
     let mut a = Sum::default();
     let mut timed = 0.0;
@@ -521,6 +576,7 @@ fn tally(list: &[(&Arc<VMatch>, &VPlayer)], who: &str) -> Sum {
         let ps = p.stats.as_ref().unwrap();
         a.g += 1.0;
         a.w += if v_team_won(m, &p.team_id) { 1.0 } else { 0.0 };
+        a.e += if v_draw(m) { 1.0 } else { 0.0 };
         a.k += ps.kills as f64;
         a.d += ps.deaths as f64;
         a.a += ps.assists as f64;
@@ -536,7 +592,7 @@ fn tally(list: &[(&Arc<VMatch>, &VPlayer)], who: &str) -> Sum {
             a.adr += s.adr;
             a.kast += s.kast;
             a.r += ps.rounds_played as f64;
-            a.rw += m.teams.iter().flatten().find(|t| t.team_id == p.team_id).map(|t| t.rounds_won).unwrap_or(0) as f64;
+            a.rw += v_rounds_won(m, &p.team_id) as f64;
         }
     }
     if timed > 0.0 {
@@ -583,7 +639,7 @@ pub fn my_stats(a: &App, keep: impl Fn(&VMatch, &VPlayer) -> bool) -> Vec<crate:
     let t = tally(&list, &me);
     vec![
         stat(t.g.to_string(), if t.g > 1.0 { "Parties" } else { "Partie" }, 0),
-        stat(pct(t.w / t.g), "Winrate", good(t.w / t.g >= 0.5)),
+        stat(pct(t.rate()), "Winrate", good(t.rate() >= 0.5)),
         stat(d2(t.k / t.d.max(1.0)), "K/D", good(t.k >= t.d)),
         stat(((t.acs / t.g).round() as i64).to_string(), "ACS", 0),
         stat(pct(t.hs / t.g), "Headshots", 0),
@@ -598,7 +654,7 @@ pub fn map_record(a: &App, url: &str) -> String {
         return String::new();
     }
     let t = tally(&list, &me);
-    format!("Toi : {}V {}D", t.w, t.g - t.w)
+    format!("Toi : {}", t.record())
 }
 
 pub fn my_weapon_kills(a: &App) -> HashMap<String, i64> {
@@ -623,7 +679,7 @@ pub fn score_of(vals: &[f64], win: f64) -> i64 {
     (parts.iter().sum::<f64>() / parts.len() as f64).round() as i64
 }
 
-fn home_view(mine: &Mine, who: &str, wins: f64) -> HomeData {
+fn home_view(mine: &Mine, who: &str, all: &Sum) -> HomeData {
     let long: Mine = mine.iter().filter(|x| x.1.stats.as_ref().is_some_and(|s| s.rounds_played > 1)).copied().collect();
     let recent: Vec<&VStat> = if long.is_empty() { mine } else { &long }.iter().take(20).rev().map(|x| &x.0.stats()[who]).collect();
     if recent.is_empty() {
@@ -650,14 +706,14 @@ fn home_view(mine: &Mine, who: &str, wins: f64) -> HomeData {
         })
         .collect();
     let n = mine.len() as f64;
-    let score = score_of(&avgs, wins / n);
+    let score = score_of(&avgs, all.rate());
     HomeData {
         ready: true,
         count: ss(crate::text::last_games(mine.len())),
         queues: Default::default(),
         score: ss(score.to_string()),
         score_arc: ss(score_arc(score)),
-        score_title: ss(format!("{wins}V {}D, {}", n - wins, pct(wins / n))),
+        score_title: ss(format!("{}, {}", all.record(), pct(all.rate()))),
         score_sub: ss(format!("{}, sur {n} parties", crate::page_profile::grade(score))),
         metrics: ms(metrics),
     }
@@ -694,26 +750,27 @@ pub fn tips(maps: &[(String, f64, f64)], sides: [(i64, i64); 2], open: (i64, i64
 }
 
 fn mates(a: &App, d: &VD, mine: &Mine) -> Vec<crate::TRow> {
-    let mut g: HashMap<&str, (i64, i64, f64, f64, &VPlayer)> = HashMap::new();
+    let mut g: HashMap<&str, (i64, i64, f64, f64, &VPlayer, i64)> = HashMap::new();
     for (m, p) in mine.iter().filter(|x| x.0.lite.is_none()) {
         for x in m.players.iter().filter(|x| x.team_id == p.team_id && x.subject != p.subject) {
             let s = &m.stats()[&x.subject];
-            let e = g.entry(&x.subject).or_insert((0, 0, 0.0, 0.0, x));
+            let e = g.entry(&x.subject).or_insert((0, 0, 0.0, 0.0, x, 0));
             e.0 += 1;
             e.1 += v_team_won(m, &p.team_id) as i64;
             e.2 += s.acs;
             e.3 += s.kd;
+            e.5 += v_draw(m) as i64;
         }
     }
     let mut list: Vec<_> = g.into_iter().filter(|x| x.1 .0 > 1).collect();
     list.sort_by(|x, y| y.1 .0.cmp(&x.1 .0).then(x.0.cmp(y.0)));
     list.iter()
         .take(40)
-        .map(|(id, (n, w, acs, kd, p))| {
+        .map(|(id, (n, w, acs, kd, p, even))| {
             let (name, tag) = name_of(a, id, &p.game_name, &p.tag_line);
             let mut c = iconed(if name.is_empty() { "…".to_string() } else { name }, agent_icon(d, &p.character_id));
             c.sub = ss(if tag.is_empty() { String::new() } else { format!("#{tag}") });
-            let wr = *w as f64 / *n as f64;
+            let wr = *w as f64 / (n - even).max(1) as f64;
             row(vec![c, txt(n.to_string()), toned(pct(wr), good(wr >= 0.5)), txt(((acs / *n as f64).round() as i64).to_string()), txt(d2(kd / *n as f64))], format!("v-profil/{id}"))
         })
         .collect()
@@ -731,6 +788,14 @@ fn tier_rank(d: &VD, tier: i64, rr: Option<i64>, label: &str, sub: String) -> Ra
         }),
         color: t.map(|x| hex_color(&x.color)).unwrap_or(crate::lol::plain_color()),
         sub: ss(sub),
+    }
+}
+
+fn outcome(m: &VMatch, team: &str) -> (&'static str, i32) {
+    match (v_draw(m), v_team_won(m, team)) {
+        (true, _) => ("Égalité", 0),
+        (_, true) => ("Victoire", good(true)),
+        _ => ("Défaite", good(false)),
     }
 }
 
@@ -760,7 +825,7 @@ pub fn export_csv(a: &mut App) {
                 d.maps.get(&m.match_info.map_id).map(|y| y.0.clone()).unwrap_or_else(|| m.match_info.map_id.clone()),
                 d.agents.get(&p.character_id.to_lowercase()).map(|y| y.name.clone()).unwrap_or_default(),
                 queue_label(&m.match_info.queue_id),
-                if v_team_won(m, &p.team_id) { "Victoire".into() } else { "Défaite".into() },
+                outcome(m, &p.team_id).0.into(),
                 v_score(m, &p.team_id),
                 ps.kills.to_string(),
                 ps.deaths.to_string(),
@@ -808,7 +873,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
     let kd = |x: &Sum| d2(x.k / x.d.max(1.0));
     let mut quick = vec![];
     if !mine.is_empty() {
-        quick.push(stat(pct(agg.w / n), "Winrate", good(agg.w / n >= 0.5)));
+        quick.push(stat(pct(agg.rate()), "Winrate", good(agg.rate() >= 0.5)));
         quick.push(stat(kd(&agg), "K/D", 0));
         quick.push(stat(((agg.acs / n).round() as i64).to_string(), "ACS moyen", 0));
         quick.push(stat(((agg.adr / n).round() as i64).to_string(), "ADR moyen", 0));
@@ -822,7 +887,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
     let ta = tally(&today, &who);
     let today_rr: i64 = today.iter().filter_map(|x| st.rr.get(&x.0.match_info.match_id)).map(|r| r.earned).sum();
     let has_rr = today.iter().any(|x| st.rr.contains_key(&x.0.match_info.match_id));
-    let mut session = vec![stat(format!("{}V {}D", ta.w, ta.g - ta.w), format!("{} de victoires", pct(ta.w / ta.g.max(1.0))), 0), stat(kd(&ta), "K/D", 0)];
+    let mut session = vec![stat(ta.record(), format!("{} de victoires", pct(ta.rate())), 0), stat(kd(&ta), "K/D", 0)];
     if has_rr {
         session.push(stat(format!("{} RR", signed(today_rr)), "Compétition", good(today_rr >= 0)));
     }
@@ -866,9 +931,9 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
             icon: ss(d.agents.get(k).map(|y| y.icon.clone()).unwrap_or_default()),
             title: ss(d.agents.get(k).map(|y| y.name.clone()).unwrap_or_else(|| "?".into())),
             sub: ss(format!("{} K/D, {} ACS", kd(x), (x.acs / x.g).round())),
-            right: ss(pct(x.w / x.g)),
+            right: ss(pct(x.rate())),
             right_sub: ss(format!("{} {}", x.g, if x.g > 1.0 { "parties" } else { "partie" })),
-            tone: good(x.w / x.g >= 0.5),
+            tone: good(x.rate() >= 0.5),
             route: ss(format!("v-agent/{k}")),
         })
         .collect();
@@ -880,15 +945,15 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
             icon: ss(d.maps.get(k).map(|y| y.1.clone()).unwrap_or_default()),
             title: ss(d.maps.get(k).map(|y| y.0.clone()).unwrap_or_else(|| "?".into())),
             sub: ss(format!("{} K/D, {} ACS", kd(x), (x.acs / x.g).round())),
-            right: ss(pct(x.w / x.g)),
-            right_sub: ss(format!("{}V {}D", x.w, x.g - x.w)),
-            tone: good(x.w / x.g >= 0.5),
+            right: ss(pct(x.rate())),
+            right_sub: ss(x.record()),
+            tone: good(x.rate() >= 0.5),
             route: ss(place(k)),
         })
         .collect();
     let sides = sides_of(&mine);
     let open = mine.iter().map(|x| &x.0.stats()[&who]).fold((0, 0), |o, s| (o.0 + s.fk, o.1 + s.fd));
-    let named: Vec<(String, f64, f64)> = maps.iter().filter_map(|(k, x)| d.maps.get(k).map(|m| (m.0.clone(), x.g, x.w))).collect();
+    let named: Vec<(String, f64, f64)> = maps.iter().filter_map(|(k, x)| d.maps.get(k).map(|m| (m.0.clone(), x.g - x.e, x.w))).collect();
     let advice = tips(&named, sides, open, agg.kast / n);
     let side_stats = [("Attaque", sides[0]), ("Défense", sides[1])].iter().filter(|x| x.1 .1 > 0).map(|(l, (w, t))| stat(pct(*w as f64 / *t as f64), *l, good(*w * 2 >= *t))).chain((open.0 + open.1 > 0 && sides[0].1 + sides[1].1 > 0).then(|| stat(format!("{} / {}", open.0, open.1), "Premiers duels", good(open.0 >= open.1)))).collect();
     let mut curve: Vec<LpPt> = st.rr.values().filter(|r| r.at > 0 && r.total > 300).map(|r| LpPt { t: r.at, v: r.total }).collect();
@@ -925,7 +990,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
             } else {
                 iconed(d.maps.get(k).map(|y| y.0.clone()).unwrap_or_else(|| "?".into()), d.maps.get(k).map(|y| y.1.clone()).unwrap_or_default())
             };
-            row(vec![c0, txt(x.g.to_string()), toned(pct(x.w / x.g), good(x.w / x.g >= 0.5)), txt(kd(x)), txt(((x.acs / x.g).round() as i64).to_string()), txt(((x.adr / x.g).round() as i64).to_string()), txt(pct(x.hs / x.g)), txt(if x.r > 0.0 { pct(x.rw / x.r) } else { "–".to_string() }), rr.get(k).map_or_else(|| txt("–".to_string()), |v| toned(signed(*v), good(*v >= 0)))], route(k))
+            row(vec![c0, txt(x.g.to_string()), toned(pct(x.rate()), good(x.rate() >= 0.5)), txt(kd(x)), txt(((x.acs / x.g).round() as i64).to_string()), txt(((x.adr / x.g).round() as i64).to_string()), txt(pct(x.hs / x.g)), txt(if x.r > 0.0 { pct(x.rw / x.r) } else { "–".to_string() }), rr.get(k).map_or_else(|| txt("–".to_string()), |v| toned(signed(*v), good(*v >= 0)))], route(k))
         })
         .collect::<Vec<_>>();
     let mut kills: HashMap<String, i64> = HashMap::new();
@@ -986,7 +1051,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
         hs_text: ss(format!("HS sur {} parties", trend.len())),
         hs_delta: ss(hs_delta.map(|x| format!("{x:+.0} pts")).unwrap_or_default()),
         hs_tone: hs_delta.map(|x| good(x >= 0.0)).unwrap_or(0),
-        home: home_view(&mine, &who, agg.w),
+        home: home_view(&mine, &who, &agg),
         has_rr: curve.len() > 1,
         rr: lp_data(&curve, "RR"),
         tips: ms(advice.iter().map(ss).collect()),
@@ -1007,11 +1072,11 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
         me: a.vself.as_deref() == Some(who.as_str()),
         session_text: ss(if today.is_empty() { format!("Aucune partie aujourd'hui{}.", if st.queue.is_empty() { "" } else { " dans ce mode" }) } else { String::new() }),
         session: ms(session),
-        session_strip: ms(today.iter().take(14).rev().map(|x| v_team_won(x.0, &x.1.team_id)).collect()),
+        session_strip: ms(today.iter().filter(|x| !v_draw(x.0)).take(14).collect::<Vec<_>>().into_iter().rev().map(|x| v_team_won(x.0, &x.1.team_id)).collect()),
         ranks: ms(ranks),
         title: ss(if agg.g > 1.0 { format!("{} parties analysées", agg.g) } else { format!("{} partie analysée", agg.g) }),
-        wr: (agg.w / n) as f32,
-        wr_text: ss(format!("{}V, {}D, {} de manches gagnées", agg.w, agg.g - agg.w, if agg.r > 0.0 { pct(agg.rw / agg.r) } else { "0%".to_string() })),
+        wr: agg.rate() as f32,
+        wr_text: ss(format!("{}V, {}D, {} de manches gagnées", agg.w, agg.g - agg.e - agg.w, if agg.r > 0.0 { pct(agg.rw / agg.r) } else { "0%".to_string() })),
         perfs: ms(perfs),
         ids_loading: st.ids.is_none(),
         empty: ss(if st.ids.is_some() && shown(st).is_empty() { format!("Aucune partie récente{}.", if !st.act.is_empty() { " de cet acte dans celles que Riot garde" } else if st.queue.is_empty() { "" } else { " dans ce mode" }) } else { String::new() }),
@@ -1104,7 +1169,7 @@ fn eco_rows(eco: &[(i64, &'static str)], other: &[(i64, &'static str)], rounds: 
     ["Pistolet", "Éco", "Semi-éco", "Semi", "Full"]
         .iter()
         .filter_map(|kind| {
-            let list: Vec<usize> = (0..rounds.len().min(eco.len())).filter(|i| eco[*i].1 == *kind).collect();
+            let list: Vec<usize> = (0..rounds.len().min(eco.len())).filter(|i| eco[*i].1 == *kind && rounds[*i].played()).collect();
             if list.is_empty() {
                 return None;
             }
@@ -1123,9 +1188,10 @@ pub fn render_match(a: &mut App) {
     let st = m.stats();
     let me = m.players.iter().find(|x| x.subject == puuid);
     let my_team = me.map(|x| x.team_id.clone()).unwrap_or_else(|| "Blue".into());
+    let dm = m.match_info.queue_id == "deathmatch";
     let mut teams = vec![my_team.clone()];
     for p in &m.players {
-        if !teams.contains(&p.team_id) {
+        if !dm && !teams.contains(&p.team_id) {
             teams.push(p.team_id.clone());
         }
     }
@@ -1137,8 +1203,8 @@ pub fn render_match(a: &mut App) {
     let mut quick = vec![];
     let score = v_score(&m, &my_team);
     if me.is_some() && !score.is_empty() {
-        let w = v_team_won(&m, &my_team);
-        quick.push(stat(score, if w { "Victoire" } else { "Défaite" }, good(w)));
+        let (word, tone) = outcome(&m, &my_team);
+        quick.push(stat(score, word, tone));
     }
     quick.push(stat(mmss(m.match_info.game_length_millis.unwrap_or(0) as f64 / 1000.0), "Durée", 0));
     quick.push(stat(date_short_time(m.match_info.game_start_millis), "Date", 0));
@@ -1163,7 +1229,7 @@ pub fn render_match(a: &mut App) {
             }
         })
         .collect::<Vec<_>>();
-    let half = if m.match_info.queue_id == "swiftplay" { 4 } else { 12 };
+    let half = half_of(&m.match_info.queue_id);
     let groups = crate::valo_api::match_parties(&m.players, &puuid);
     let player = |id: &str| m.players.iter().find(|x| x.subject == id);
     let label = |id: &str| {
@@ -1187,8 +1253,8 @@ pub fn render_match(a: &mut App) {
         map: ss(map.map(|x| x.0.clone()).unwrap_or_else(|| "Carte".into())),
         queue: ss(queue_label(&m.match_info.queue_id)),
         quick: ms(quick),
-        has_rounds: !rounds.is_empty(),
-        halves: ms(split_halves(btns, half)),
+        has_rounds: !rounds.is_empty() && half.is_some(),
+        halves: ms(half.map(|h| split_halves(btns, h)).unwrap_or_default()),
         selected: false,
         ..Default::default()
     };
@@ -1230,11 +1296,12 @@ pub fn render_match(a: &mut App) {
     data.cols = ms(vec![col("", 0.0), col("Rang", 60.0), col("Score", 66.0), col("ACS", 130.0), col("K / D / A", 120.0), col("+/-", 60.0), col("ADR", 70.0), col("HS", 70.0), col("FK", 54.0), col("FD", 54.0), col("Multi", 96.0)]);
     let mut rows = vec![];
     for t in &teams {
-        let mut list: Vec<&VPlayer> = m.players.iter().filter(|x| &x.team_id == t).collect();
-        list.sort_by(|x, y| st[&y.subject].acs.total_cmp(&st[&x.subject].acs));
+        let mut list: Vec<&VPlayer> = m.players.iter().filter(|x| dm || &x.team_id == t).collect();
+        let frags = |x: &VPlayer| x.stats.as_ref().map_or(0, |s| s.kills);
+        list.sort_by(|x, y| if dm && m.lite.is_none() { frags(y).cmp(&frags(x)) } else { st[&y.subject].acs.total_cmp(&st[&x.subject].acs) });
         if teams.len() > 1 {
-            let w = v_team_won(&m, t);
-            let mut head = toned(if w { "Victoire" } else { "Défaite" }, good(w));
+            let (word, tone) = outcome(&m, t);
+            let mut head = toned(word, tone);
             head.sub = ss(if *t == my_team { "Ton équipe" } else { "Adversaires" });
             let mut hr = row(vec![head, txt(""), txt(""), txt(""), txt(""), txt(""), txt(""), txt(""), txt(""), txt(""), txt("")], "");
             hr.header = true;
@@ -1287,7 +1354,7 @@ pub fn render_match(a: &mut App) {
         tabs.extend([("temps", "Temps forts"), ("analyse", "Analyse"), ("duels", "Duels"), ("carte", "Carte des duels"), ("eco", "Économie")]);
     }
     let tab = a.valo.mtab.clone();
-    data.tabs = ms(tabs.iter().filter(|t| t.0 != "carte" || place.is_some()).map(|(k, l)| opt(format!("vmtab:{k}"), l, tab == *k)).collect());
+    data.tabs = ms(tabs.iter().filter(|t| (t.0 != "carte" || place.is_some()) && (half.is_some() || !["temps", "eco"].contains(&t.0))).map(|(k, l)| opt(format!("vmtab:{k}"), l, tab == *k)).collect());
     data.tab = ss(&tab);
     match tab.as_str() {
         "analyse" => {
@@ -1308,8 +1375,9 @@ pub fn render_match(a: &mut App) {
                     crate::VRd { n: ss((i + 1).to_string()), won: r.winning_team == my_team, a: of(true), b: of(false), value: ss((mine.round() as i64).to_string()), me: (mine / top) as f32, avg: (avg / top) as f32 }
                 })
                 .collect());
-            let n = scores.len().max(1) as f64;
-            data.rd_text = ss(format!("Ta moyenne : {}. Moyenne de la partie : {}.", (scores.iter().map(|x| x.0).sum::<f64>() / n).round(), (scores.iter().map(|x| x.1).sum::<f64>() / n).round()));
+            let kept: Vec<(f64, f64)> = rounds.iter().zip(&scores).filter(|x| x.0.played()).map(|x| *x.1).collect();
+            let n = kept.len().max(1) as f64;
+            data.rd_text = ss(format!("Ta moyenne : {}. Moyenne de la partie : {}.", (kept.iter().map(|x| x.0).sum::<f64>() / n).round(), (kept.iter().map(|x| x.1).sum::<f64>() / n).round()));
             let all: Vec<&VStat> = st.values().collect();
             let mine = &st[&puuid];
             let (mut scores, mut up, mut down) = (vec![], vec![], vec![]);
@@ -1441,8 +1509,10 @@ pub fn open_live(a: &mut App) {
             on_ui(move |a| {
                 let alive = a.gen == gen;
                 let pre = a.vph.as_deref() == Some("PREGAME");
-                if alive {
+                if alive && a.valo.d.is_some() {
                     load_live(a);
+                } else if alive {
+                    vdata_ready(a, load_live);
                 }
                 let _ = tx.send((alive, pre));
             });
@@ -1523,16 +1593,25 @@ pub fn load_live(a: &mut App) {
                 a.valo.since = crate::text::now_ms();
             }
             a.valo.pre = pre;
+            if !pre {
+                a.valo.last = id;
+            }
             a.valo.parties = parties;
             a.valo.live = Some(game);
             ask_names(a, ids.clone());
-            let st = &a.valo;
-            let need: Vec<String> = ids.iter().filter(|p| !st.ranks.contains_key(*p)).cloned().collect();
+            let need: Vec<String> = ids.iter().filter(|p| !a.valo.ranks.contains_key(*p) && a.valo.asked.insert(format!("rang:{p}"))).cloned().collect();
             for p in need {
                 spawn(async move {
-                    let (r, u) = tokio::join!(v_rank(&p), v_rr_updates(&p));
+                    let (r, u) = tokio::join!(try_rank(&p), v_rr_updates(&p));
                     let form: Vec<i64> = u.iter().take(5).map(|x| x.1.earned).collect();
+                    let Some(r) = r else {
+                        tokio::time::sleep(Duration::from_secs(20)).await;
+                        return on_ui(move |a| {
+                            a.valo.asked.remove(&format!("rang:{p}"));
+                        });
+                    };
                     on_ui(move |a| {
+                        a.valo.asked.remove(&format!("rang:{p}"));
                         a.valo.ranks.insert(p.clone(), r);
                         a.valo.forms.insert(p, form);
                         render_live(a);
@@ -1679,7 +1758,7 @@ fn load_more(a: &mut App) {
     spawn(async move {
         let r = v_history(&who, PAGE, &queue, ids.len()).await;
         on_ui(move |a| {
-            if a.gen != gen {
+            if a.gen != gen || a.valo.queue != queue {
                 return;
             }
             match r {
@@ -1763,6 +1842,15 @@ mod tests {
         assert_eq!((standing(3.0, &[1.0, 2.0, 3.0]), standing(1.0, &[1.0, 2.0, 3.0]), standing(1.0, &[1.0, 1.0, 1.0])), (100, 0, 50));
         let h = split_halves(vec![VRoundBtn::default(); 26], 12);
         assert_eq!(h.iter().map(|x| x.rounds.row_count()).collect::<Vec<_>>(), vec![12, 12, 2]);
+    }
+
+    #[test]
+    fn draws_are_neither_won_nor_lost() {
+        let s = Sum { g: 5.0, w: 2.0, e: 1.0, ..Default::default() };
+        assert_eq!((s.record().as_str(), s.rate()), ("2V 2D", 0.5));
+        assert_eq!(Sum::default().rate(), 0.0);
+        let m = |blue: bool| serde_json::from_value::<VMatch>(json!({"matchInfo": {"queueID": "competitive"}, "teams": [{"teamId": "Blue", "won": blue}, {"teamId": "Red", "won": false}]})).unwrap();
+        assert_eq!((outcome(&m(false), "Blue").0, outcome(&m(true), "Blue").0, outcome(&m(true), "Red").0), ("Égalité", "Victoire", "Défaite"));
     }
 
     #[test]

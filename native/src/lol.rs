@@ -29,6 +29,8 @@ pub struct Item {
     pub into: bool,
     pub from: Vec<i64>,
     pub tags: Vec<String>,
+    pub wounds: bool,
+    pub shop: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -95,6 +97,8 @@ pub fn parse_dd(v: String, c: &Value, i: &Value, st: &Value, s: &Value, perks: &
                 into: x["into"].as_array().is_some_and(|a| !a.is_empty()),
                 from: strs(&x["from"]).iter().map(|k| to_i(k)).collect(),
                 tags: strs(&x["tags"]),
+                wounds: x["description"].as_str().is_some_and(|t| t.contains("Hémorragie")),
+                shop: x["maps"]["11"] == true && x["gold"]["purchasable"] != false && x["inStore"] != false && x["requiredChampion"].is_null() && x["requiredAlly"].is_null() && to_i(k) < 10_000,
             },
         );
     }
@@ -118,17 +122,30 @@ pub fn parse_dd(v: String, c: &Value, i: &Value, st: &Value, s: &Value, perks: &
 }
 
 pub async fn ddragon() -> Result<Arc<DD>, String> {
-    static DDC: OnceCell<Arc<DD>> = OnceCell::const_new();
-    DDC.get_or_try_init(|| async {
-        let vs = json_url("https://ddragon.leagueoflegends.com/api/versions.json").await?;
-        let v = vs[0].as_str().ok_or("version Data Dragon absente")?.to_string();
-        let file = |f: &str| format!("{CDN}/{v}/data/fr_FR/{f}.json");
-        let (uc, ui, us, uz, up) = (file("champion"), file("item"), file("runesReforged"), file("summoner"), format!("{CD}v1/perks.json"));
-        let (c, i, st, s, perks) = tokio::join!(json_url(&uc), json_url(&ui), json_url(&us), json_url(&uz), json_url(&up));
-        Ok::<_, String>(Arc::new(parse_dd(v.clone(), &c?, &i?, &st?, &s?, &perks.unwrap_or(Value::Null))))
-    })
-    .await
-    .cloned()
+    static KEPT: tokio::sync::Mutex<Option<(std::time::Instant, Arc<DD>)>> = tokio::sync::Mutex::const_new(None);
+    let mut kept = KEPT.lock().await;
+    let old = kept.as_ref().map(|x| x.1.clone());
+    if let Some((_, d)) = kept.as_ref().filter(|x| x.0.elapsed().as_secs() < 1800) {
+        return Ok(d.clone());
+    }
+    let d = match (load_dd(old.as_ref()).await, old) {
+        (Ok(d), _) | (Err(_), Some(d)) => d,
+        (Err(e), None) => return Err(e),
+    };
+    *kept = Some((std::time::Instant::now(), d.clone()));
+    Ok(d)
+}
+
+async fn load_dd(old: Option<&Arc<DD>>) -> Result<Arc<DD>, String> {
+    let vs = json_url("https://ddragon.leagueoflegends.com/api/versions.json").await?;
+    let v = vs[0].as_str().ok_or("version Data Dragon absente")?.to_string();
+    if let Some(d) = old.filter(|d| d.v == v) {
+        return Ok(d.clone());
+    }
+    let file = |f: &str| format!("{CDN}/{v}/data/fr_FR/{f}.json");
+    let (uc, ui, us, uz, up) = (file("champion"), file("item"), file("runesReforged"), file("summoner"), format!("{CD}v1/perks.json"));
+    let (c, i, st, s, perks) = tokio::join!(json_url(&uc), json_url(&ui), json_url(&us), json_url(&uz), json_url(&up));
+    Ok(Arc::new(parse_dd(v.clone(), &c?, &i?, &st?, &s?, &perks.unwrap_or(Value::Null))))
 }
 
 pub fn img_champ(d: &DD, id: i64) -> String {

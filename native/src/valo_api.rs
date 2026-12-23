@@ -290,9 +290,13 @@ pub fn parse_rank(r: &Value, act: &str) -> VRank {
 static RANKS: OnceLock<Mutex<HashMap<String, VRank>>> = OnceLock::new();
 
 pub async fn v_rank(puuid: &str) -> VRank {
+    try_rank(puuid).await.unwrap_or_default()
+}
+
+pub async fn try_rank(puuid: &str) -> Option<VRank> {
     let cache = RANKS.get_or_init(Default::default);
     if let Some(r) = cache.lock().unwrap().get(puuid) {
-        return *r;
+        return Some(*r);
     }
     let path = format!("/mmr/v1/players/{puuid}");
     let (r, a) = tokio::join!(valo("pd", "GET", &path, None), current_act());
@@ -301,10 +305,10 @@ pub async fn v_rank(puuid: &str) -> VRank {
             ACTS.get_or_init(Default::default).lock().unwrap().insert(puuid.to_string(), (a.clone(), parse_act_ranks(&r)));
             parse_rank(&r, &a)
         }
-        _ => VRank::default(),
+        _ => return None,
     };
     cache.lock().unwrap().insert(puuid.to_string(), out);
-    out
+    Some(out)
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -475,6 +479,21 @@ pub struct VRound {
     pub player_economies: Option<Vec<VEcon>>,
 }
 
+impl VRound {
+    pub fn played(&self) -> bool {
+        self.round_result != "Surrendered"
+    }
+}
+
+pub fn half_of(queue: &str) -> Option<usize> {
+    match queue {
+        "deathmatch" | "hurm" | "ggteam" => None,
+        "swiftplay" | "onefa" => Some(4),
+        "spikerush" => Some(3),
+        _ => Some(12),
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct VLite {
@@ -542,7 +561,7 @@ pub async fn v_rr_updates(puuid: &str) -> Vec<(String, VRR)> {
     if let Some(r) = cache.lock().unwrap().get(puuid) {
         return r.clone();
     }
-    let r = valo("pd", "GET", &format!("/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive"), None).await.unwrap_or(Value::Null);
+    let Ok(r) = valo("pd", "GET", &format!("/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive"), None).await else { return vec![] };
     let out: Vec<(String, VRR)> = r["Matches"]
         .as_array()
         .into_iter()
@@ -636,7 +655,7 @@ pub fn v_sides(m: &VMatch, team: &str) -> [(i64, i64); 2] {
     if !matches!(m.match_info.queue_id.as_str(), "competitive" | "unrated" | "premier") {
         return out;
     }
-    for r in m.round_results.iter().flatten().filter(|r| r.round_num < 24) {
+    for r in m.round_results.iter().flatten().filter(|r| r.round_num < 24 && r.played()) {
         let attack = (team == "Red") == (r.round_num < 12);
         let side = &mut out[if attack { 0 } else { 1 }];
         side.1 += 1;
@@ -659,7 +678,9 @@ pub fn v_duels(m: &VMatch, who: &str) -> HashMap<String, (i64, i64)> {
 
 pub fn v_stats(m: &VMatch) -> HashMap<String, VStat> {
     let mut acc: HashMap<String, Acc> = HashMap::new();
-    for r in m.round_results.iter().flatten() {
+    let by_round = half_of(&m.match_info.queue_id).is_some();
+    let played = m.round_results.iter().flatten().filter(|r| r.played()).count().max(1) as f64;
+    for r in m.round_results.iter().flatten().filter(|r| r.played()) {
         let kills = round_kills(r);
         for p in m.players.iter().filter(|p| useful(&kills, &p.subject)) {
             acc.entry(p.subject.clone()).or_default().kast += 1;
@@ -673,7 +694,7 @@ pub fn v_stats(m: &VMatch) -> HashMap<String, VStat> {
             *per.entry(k.killer.as_str()).or_default() += 1;
         }
         for (who, c) in per {
-            if c >= 3 {
+            if c >= 3 && by_round {
                 acc.entry(who.to_string()).or_default().mk[c.min(5) as usize] += 1;
             }
         }
@@ -705,7 +726,7 @@ pub fn v_stats(m: &VMatch) -> HashMap<String, VStat> {
                 fk: a.fk,
                 fd: a.fd,
                 mk: a.mk,
-                kast: a.kast as f64 / m.round_results.as_ref().map(|r| r.len()).unwrap_or(0).max(1) as f64,
+                kast: a.kast as f64 / played,
                 kd: st.kills as f64 / st.deaths.max(1) as f64,
             },
         );
@@ -722,7 +743,20 @@ pub fn v_team_won(m: &VMatch, team: &str) -> bool {
     m.teams.iter().flatten().find(|t| t.team_id == team).is_some_and(|t| t.won)
 }
 
+pub fn v_draw(m: &VMatch) -> bool {
+    m.match_info.queue_id != "deathmatch" && m.teams.as_ref().is_some_and(|t| t.iter().all(|x| !x.won))
+}
+
+pub fn v_rounds_won(m: &VMatch, team: &str) -> i64 {
+    let won = m.teams.iter().flatten().find(|t| t.team_id == team).map(|t| t.rounds_won).unwrap_or(0);
+    let given = m.round_results.iter().flatten().filter(|r| !r.played() && r.winning_team == team).count() as i64;
+    (won - given).max(0)
+}
+
 pub fn v_score(m: &VMatch, team: &str) -> String {
+    if m.match_info.queue_id == "deathmatch" {
+        return String::new();
+    }
     let list = m.teams.as_deref().unwrap_or(&[]);
     match (list.iter().find(|t| t.team_id == team), list.iter().find(|t| t.team_id != team)) {
         (Some(a), Some(b)) => format!("{} - {}", a.rounds_won, b.rounds_won),
@@ -842,6 +876,7 @@ pub fn v_weapon_kills(m: &VMatch, puuid: &str) -> HashMap<String, i64> {
 
 pub fn v_economy(m: &VMatch, team: &str) -> Vec<(i64, &'static str)> {
     let members: HashSet<&str> = m.players.iter().filter(|p| p.team_id == team).map(|p| p.subject.as_str()).collect();
+    let half = half_of(&m.match_info.queue_id);
     m.round_results
         .iter()
         .flatten()
@@ -850,7 +885,7 @@ pub fn v_economy(m: &VMatch, team: &str) -> Vec<(i64, &'static str)> {
                 Some(e) => e.iter().filter(|x| members.contains(x.subject.as_str())).map(|x| x.loadout_value).sum(),
                 None => r.player_stats.iter().filter(|p| members.contains(p.subject.as_str())).map(|p| p.economy.as_ref().map(|e| e.loadout_value).unwrap_or(0)).sum(),
             };
-            let kind = if r.round_num == 0 || r.round_num == 12 {
+            let kind = if r.round_num == 0 || Some(r.round_num as usize) == half {
                 "Pistolet"
             } else if v < 5000 {
                 "Éco"
@@ -922,6 +957,46 @@ mod tests {
         assert_eq!(mk_label(&st["a"].mk), vec!["3K"]);
         assert!(v_team_won(&m, "Blue"));
         assert_eq!(v_score(&m, "Red"), "0 - 2");
+    }
+
+    #[test]
+    fn surrendered_rounds_do_not_count() {
+        let kill = json!({"killer": "a", "victim": "b", "roundTime": 5});
+        let given = |n: i64| json!({"roundNum": n, "winningTeam": "Blue", "roundResult": "Surrendered", "playerStats": [{"subject": "a"}, {"subject": "b"}]});
+        let m: VMatch = serde_json::from_value(json!({
+            "matchInfo": {"queueID": "unrated"},
+            "players": [{"subject": "a", "teamId": "Blue"}, {"subject": "b", "teamId": "Red"}],
+            "teams": [{"teamId": "Blue", "won": true, "roundsWon": 3, "roundsPlayed": 3}, {"teamId": "Red", "won": false, "roundsWon": 0, "roundsPlayed": 3}],
+            "roundResults": [{"roundNum": 0, "winningTeam": "Blue", "roundResult": "Eliminated", "playerStats": [{"subject": "a", "kills": [kill]}]}, given(1), given(2)]
+        }))
+        .unwrap();
+        let st = v_stats(&m);
+        assert_eq!((st["a"].kast, st["b"].kast), (1.0, 0.0));
+        assert_eq!(v_sides(&m, "Blue"), [(0, 0), (1, 1)]);
+        assert_eq!((v_rounds_won(&m, "Blue"), v_rounds_won(&m, "Red")), (1, 0));
+        assert_eq!(v_score(&m, "Blue"), "3 - 0");
+    }
+
+    #[test]
+    fn modes_have_their_own_halves() {
+        assert_eq!(["competitive", "swiftplay", "spikerush", "deathmatch", "hurm"].map(half_of), [Some(12), Some(4), Some(3), None, None]);
+        let mut m = sample();
+        m.match_info.queue_id = "swiftplay".into();
+        m.round_results.as_mut().unwrap()[1].round_num = 4;
+        assert_eq!(v_economy(&m, "Blue")[1].1, "Pistolet");
+        m.match_info.queue_id = "deathmatch".into();
+        assert_eq!(v_stats(&m)["a"].mk, [0; 6]);
+        assert_eq!(v_score(&m, "Blue"), "");
+    }
+
+    #[test]
+    fn draws_have_no_winner() {
+        let mut m = sample();
+        assert!(!v_draw(&m));
+        m.teams.as_mut().unwrap()[0].won = false;
+        assert!(v_draw(&m));
+        m.match_info.queue_id = "deathmatch".into();
+        assert!(!v_draw(&m));
     }
 
     #[test]

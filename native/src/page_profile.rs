@@ -416,9 +416,10 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
             }
             match r {
                 Ok((s, ranks, h, dd, queues)) => {
+                    let live = a.phase.is_some();
                     let st = &mut a.profile;
                     let games = if st.puuid.is_some() { h } else { keep_games(&s.puuid, h) };
-                    st.lp = lp_history(&s.puuid, ranks.get("RANKED_SOLO_5x5"));
+                    st.lp = lp_history(&s.puuid, ranks.get("RANKED_SOLO_5x5").filter(|_| live));
                     st.sum = s;
                     st.ranks = ranks;
                     st.queues = queues;
@@ -1070,10 +1071,6 @@ pub fn grade(s: i64) -> &'static str {
 
 fn hex(v: u32) -> Color {
     Color::from_argb_encoded(0xff000000 | v)
-}
-
-pub fn scoreboard(g: &Game, d: &DD, puuid: &str) -> (Vec<Col>, Vec<TRow>) {
-    scoreboard_with(g, d, puuid, &HashMap::new())
 }
 
 pub fn scoreboard_with(g: &Game, d: &DD, puuid: &str, histories: &HashMap<String, Vec<i64>>) -> (Vec<Col>, Vec<TRow>) {

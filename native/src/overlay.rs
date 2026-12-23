@@ -34,6 +34,30 @@ pub struct Skills {
     pub order: Vec<i64>,
     pub items: Vec<i64>,
     pub pool: Vec<i64>,
+    pub tries: u32,
+    pub again: u32,
+}
+
+#[derive(Clone, Default)]
+pub struct Now {
+    pub items: Vec<(i64, String)>,
+    pub note: String,
+    pub score: String,
+}
+
+static NOW: std::sync::Mutex<Option<Now>> = std::sync::Mutex::new(None);
+
+pub fn now() -> Option<Now> {
+    NOW.lock().unwrap().clone()
+}
+
+pub fn now_of(g: &Value, d: &DD, k: &Skills) -> Option<Now> {
+    let me = g["allPlayers"].as_array()?.iter().find(|p| p["riotId"] == g["activePlayer"]["riotId"])?;
+    let owned: Vec<i64> = me["items"].as_array().into_iter().flatten().filter_map(|i| i["itemID"].as_i64()).collect();
+    let t = crate::build_live::threat(g, d);
+    let plan = crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t);
+    let s = |x: &str| me["scores"][x].as_i64().unwrap_or(0);
+    Some(Now { items: plan.path.into_iter().zip(plan.notes).collect(), note: crate::build_live::words(&t), score: format!("{}/{}/{}", s("kills"), s("deaths"), s("assists")) })
 }
 
 pub fn icon_dragon() -> String {
@@ -158,10 +182,6 @@ fn my_champ(g: &Value) -> Option<String> {
 }
 
 pub fn wants_of(g: &Value) -> Option<(String, String, i64)> {
-    let cfg = settings();
-    if !(cfg.ov_skill || cfg.ov_item) {
-        return None;
-    }
     let players = g["allPlayers"].as_array()?;
     let me = players.iter().find(|p| !g["activePlayer"]["riotId"].is_null() && p["riotId"] == g["activePlayer"]["riotId"])?;
     let champ = me["championName"].as_str().unwrap_or_default().to_string();
@@ -307,10 +327,10 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
         let owned: Vec<i64> = me["items"].as_array().into_iter().flatten().filter_map(|i| i["itemID"].as_i64()).collect();
         let t = crate::build_live::threat(g, d);
         out.buy = skills.and_then(|k| {
-            let (path, why) = crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t);
-            let mut b = buy_view(d, &path, &owned, gold)?;
-            if !why.is_empty() {
-                b.why = ss(format!("Choisi {why}"));
+            let plan = crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t);
+            let mut b = buy_view(d, &plan.path, &owned, gold)?;
+            if !plan.why.is_empty() {
+                b.why = ss(format!("Choisi {}", plan.why));
             }
             Some(b)
         });
@@ -488,11 +508,60 @@ async fn read_scale() {
     }
 }
 
+type Place = (i32, i32, u32, u32);
+static PLACE: std::sync::Mutex<Option<Place>> = std::sync::Mutex::new(None);
+
+fn game_screen() -> Option<Place> {
+    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic};
+    let wide = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    [("RiotWindowClass", None), ("VALORANTUnrealWindow", None), ("RCLIENT", Some("League of Legends"))].into_iter().find_map(|(class, title)| unsafe {
+        let (class, title) = (wide(class), title.map(wide));
+        let h = FindWindowW(class.as_ptr(), title.as_ref().map_or(std::ptr::null(), |t| t.as_ptr()));
+        if h.is_null() || IsIconic(h) != 0 {
+            return None;
+        }
+        let mut m = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..std::mem::zeroed() };
+        let r = (GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTOPRIMARY), &mut m) != 0).then_some(m.rcMonitor)?;
+        Some((r.left, r.top, (r.right - r.left) as u32, (r.bottom - r.top) as u32))
+    })
+}
+
+fn put(win: &OverlayWindow, p: Place) {
+    win.window().with_winit_window(|w: &winit::window::Window| {
+        w.set_outer_position(winit::dpi::PhysicalPosition::new(p.0, p.1));
+        let _ = w.request_inner_size(winit::dpi::PhysicalSize::new(p.2, p.3));
+    });
+}
+
+fn follow_game(win: &OverlayWindow) {
+    let Some(p) = game_screen().filter(|_| !crate::offscreen()) else { return };
+    if PLACE.lock().unwrap().replace(p) == Some(p) {
+        return;
+    }
+    put(win, p);
+    let weak = win.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(75), move || {
+        let p = *PLACE.lock().unwrap();
+        if let (Some(win), Some(p)) = (weak.upgrade(), p) {
+            put(&win, p);
+        }
+    });
+    let weak = win.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(150), move || {
+        if let Some(win) = weak.upgrade() {
+            fit(&win);
+        }
+    });
+}
+
 fn ensure_window() {
     WIN.with(|w| {
-        if w.borrow().is_some() {
+        if let Some(win) = w.borrow().as_ref() {
+            follow_game(win);
             return;
         }
+        *PLACE.lock().unwrap() = None;
         crate::OVERLAY_NEXT.store(true, Ordering::SeqCst);
         let Ok(win) = OverlayWindow::new() else { return };
         win.global::<crate::Api>().on_img(|u, _| crate::images::img(&u));
@@ -519,6 +588,8 @@ fn ensure_window() {
                 }
             });
             make_click_through(&win);
+            *PLACE.lock().unwrap() = None;
+            follow_game(&win);
         });
         *w.borrow_mut() = Some(win);
         crate::ov_extra::OPEN.store(true, Ordering::SeqCst);
@@ -822,6 +893,8 @@ pub fn start() {
                     });
                 }
                 skills = None;
+                d = None;
+                *NOW.lock().unwrap() = None;
                 watch = CardWatch::default();
                 relics = Default::default();
                 tokio::time::sleep(Duration::from_secs(1)).await;
@@ -846,26 +919,36 @@ pub fn start() {
                 continue;
             };
             if let (Some(dd), Some((key, champ_name, map))) = (&d, wants_of(&g)) {
-                if skills.as_ref().map(|s| s.key.as_str()) != Some(key.as_str()) {
+                let same = skills.as_ref().filter(|s| s.key == key);
+                let tries = same.map_or(0, |s| s.tries);
+                if same.is_none_or(|s| s.order.is_empty() && s.tries < 8 && tick >= s.again) {
                     let champ = champ_id(dd, &champ_name);
                     let aram = map == 12;
                     let pos = g["allPlayers"].as_array().and_then(|l| l.iter().find(|p| p["riotId"] == g["activePlayer"]["riotId"])).and_then(|p| p["position"].as_str()).unwrap_or_default().to_string();
                     let b = opgg_build(dd, champ, if aram { Some("mid") } else if pos.is_empty() { None } else { Some(&pos) }, if aram { "aram" } else { "ranked" }, &settings().rank_filter).await.ok().flatten();
+                    let b = match b {
+                        None if same.is_some_and(|s| s.items.is_empty()) => crate::build_data::my_build(dd, champ, map).await.ok().flatten(),
+                        b => b,
+                    };
+                    let (tries, again) = (tries + 1, tick + 15);
+                    let before = skills.take().filter(|s| s.key == key);
                     skills = Some(match b {
                         Some(b) => {
-                            let mut items: Vec<i64> = b.core.first().copied().into_iter().collect();
+                            let (first, then) = if b.source == "opgg" { (&b.order, &b.core) } else { (&b.core, &b.order) };
+                            let mut items: Vec<i64> = first.first().copied().into_iter().collect();
                             items.extend(b.extra.as_ref().and_then(|x| x.boots.first()).copied());
-                            items.extend(b.core.iter().skip(1));
-                            items.extend(b.order.iter().filter(|i| dd.items.get(i).is_some_and(|x| x.total >= 2000)));
+                            items.extend(first.iter().skip(1));
+                            items.extend(then.iter().filter(|i| dd.items.get(i).is_some_and(|x| x.total >= 2000)));
                             let mut seen = std::collections::HashSet::new();
                             items.retain(|i| seen.insert(*i));
                             let pool = b.extra.iter().flat_map(|x| x.fourth.iter().chain(&x.fifth).chain(&x.sixth)).flat_map(|o| o.ids.iter().copied()).chain(b.extra.iter().flat_map(|x| x.boots.iter().copied())).filter(|i| dd.items.contains_key(i)).collect();
-                            Skills { key: key.clone(), order: b.skills.clone(), items, pool }
+                            Skills { key: key.clone(), order: b.skills.clone(), items, pool, tries, again }
                         }
-                        None => Skills { key, ..Default::default() },
+                        None => Skills { key, tries, again, ..before.unwrap_or_default() },
                     });
                 }
             }
+            *NOW.lock().unwrap() = d.as_ref().zip(skills.as_ref()).and_then(|(d, k)| now_of(&g, d, k));
             let cfg = settings();
             let mayhem = g["gameData"]["mapNumber"].as_i64() == Some(12) && g["gameData"]["gameMode"].as_str().is_some_and(|m| m != "ARAM");
             let me = g["allPlayers"].as_array().and_then(|l| l.iter().find(|p| p["riotId"] == g["activePlayer"]["riotId"]));
@@ -976,7 +1059,7 @@ mod tests {
     #[test]
     fn frame() {
         let d = dd();
-        let s = Skills { key: "k".into(), order: vec![1, 2, 3, 1], items: vec![1, 2], pool: vec![] };
+        let s = Skills { key: "k".into(), order: vec![1, 2, 3, 1], items: vec![1, 2], ..Default::default() };
         let cfg = Settings::default();
         let f = build_frame(&game(280.0, json!([])), Some(&d), Some(&s), &[], &cfg).unwrap();
         assert_eq!((f.objs[0].time.as_str(), f.objs[0].state), ("0:20", 1));

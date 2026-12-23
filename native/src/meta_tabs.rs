@@ -39,12 +39,26 @@ struct Cache {
     tricks: HashMap<String, Vec<Trick>>,
     fresh: Option<Vec<Fresh>>,
     busy: Vec<String>,
+    gen: u64,
 }
 
 static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 
 fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
     f(CACHE.lock().unwrap().get_or_insert_with(Default::default))
+}
+
+impl Cache {
+    fn forget_empty(&mut self, gen: u64) {
+        if self.gen == gen {
+            return;
+        }
+        self.gen = gen;
+        self.builds.take_if(|v| v.is_empty());
+        self.duos.take_if(|v| v.is_empty());
+        self.fresh.take_if(|v| v.is_empty());
+        self.tricks.retain(|_, v| !v.is_empty());
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -283,6 +297,7 @@ pub fn trick_table(d: &DD, champ: i64, list: &[Trick]) -> (Vec<Col>, Vec<TRow>) 
 }
 
 pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, region: &str) -> Out {
+    with(|c| c.forget_empty(a.gen));
     let d = a.d.clone().expect("dd");
     let name = |id: i64| d.champs.get(&id).map(|c| c.name.clone()).unwrap_or_default();
     let in_pos = |r: &&MetaRow| pos == "all" || r.position == pos;
@@ -445,6 +460,15 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn empty_answers_are_retried_on_the_next_page() {
+        let mut c = super::Cache { duos: Some(vec![]), builds: Some(vec![(1, Default::default())]), gen: 4, ..Default::default() };
+        c.forget_empty(4);
+        assert!(c.duos.is_some());
+        c.forget_empty(5);
+        assert!(c.duos.is_none() && c.builds.is_some());
+    }
+
     #[test]
     fn new_things() {
         use serde_json::json;

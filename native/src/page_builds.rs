@@ -10,6 +10,7 @@ use crate::text::*;
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, App};
 use crate::{BuildsData, Cell, ChampionsData, Chip, CounterCell, DmgBar, GridChamp, IOpt, IOptRow, ItemStep, ItemsPlain, JungleData, JungleStep, LiveData, Opt, PlayerCard, RuneCell, RuneSlot, RuneTree, SkillCell, SkillRow, SkillVariant, TierData};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 pub fn fav_champs() -> Vec<i64> {
     store::load("rw-fav-champs").unwrap_or_default()
@@ -222,25 +223,29 @@ pub fn open_champs(a: &mut App) {
     spawn(async move {
         let d = ddragon().await;
         on_ui(move |a| {
-            if let Ok(d) = d {
-                a.d = Some(d);
-                if a.gen == gen {
-                    render_champs(a);
-                }
+            let fail = d.as_ref().err().map(|e| crate::text::friendly_error(e));
+            a.d = d.ok().or(a.d.take());
+            if a.gen != gen {
+                return;
+            }
+            match fail {
+                Some(e) if a.d.is_none() => a.data().set_champions(ChampionsData { text: ss(e), ..Default::default() }),
+                _ => render_champs(a),
             }
         });
-        if let Ok(rows) = async { let d = ddragon().await?; meta(&d).await }.await {
+        if let Ok((d, rows)) = async { let d = ddragon().await?; meta(&d).await.map(|r| (d, r)) }.await {
             let mut lanes: HashMap<i64, Vec<String>> = HashMap::new();
             rows.iter().for_each(|r| lanes.entry(r.champ).or_default().push(r.position.clone()));
             on_ui(move |a| {
+                a.d.get_or_insert(d);
                 if a.gen == gen {
                     a.champs.lanes = lanes;
                     render_champs(a);
                 }
             });
         }
-        let games = match me().await {
-            Ok(s) => history(&s.puuid, 100).await.unwrap_or_default(),
+        let games: Vec<Game> = match me().await {
+            Ok(s) => history(&s.puuid, 100).await.unwrap_or_default().into_iter().filter(|g| !crate::history::is_remake(g)).collect(),
             Err(_) => vec![],
         };
         on_ui(move |a| {
@@ -371,7 +376,16 @@ pub fn load_builds(a: &mut App) {
     let gen = (a.gen, a.builds.gen);
     let (champ, src, mode, role, rank) = (a.builds.champ, a.builds.src.clone(), a.builds.mode.clone(), a.builds.role.clone(), a.builds.rank.clone());
     spawn(async move {
-        let Ok(d) = ddragon().await else { return };
+        let Ok(d) = ddragon().await else {
+            on_ui(move |a| {
+                if (a.gen, a.builds.gen) == gen {
+                    a.builds.b = None;
+                    a.builds.loaded = true;
+                    a.data().set_builds(BuildsData { none: true, compact: a.builds.compact, ctab: ss("build"), ..Default::default() });
+                }
+            });
+            return;
+        };
         let map = if mode == "aram" { 12 } else { 11 };
         let (b, picked_role): (Result<Option<Build>, String>, Option<String>) = match src.as_str() {
             "opgg" if mode == "aram" => (opgg_build(&d, champ, Some("mid"), "aram", "all").await, None),
@@ -783,7 +797,7 @@ fn load_live(a: &App) {
             for pu in wanted {
                 fetch_player(gen, pu);
             }
-            if a.phase.as_deref() == Some("ChampSelect") && a.live.mine.0 != 0 && (a.live.mine != was_cs || a.builds.champ != a.live.mine.0) {
+            if a.page() == "partie" && a.phase.as_deref() == Some("ChampSelect") && a.live.mine.0 != 0 && (a.live.mine != was_cs || a.builds.champ != a.live.mine.0) {
                 let (c, r) = a.live.mine.clone();
                 let mode = if aram { "aram" } else { "ranked" };
                 open_builds(a, c, r, true, mode);
@@ -810,7 +824,7 @@ pub async fn player_info(puuid: &str) -> Option<PlayerInfo> {
     Some(PlayerInfo {
         name: s.ok()?.game_name,
         q: r.ok().and_then(|mut m| m.remove("RANKED_SOLO_5x5")),
-        games: h.unwrap_or_default(),
+        games: h.unwrap_or_default().into_iter().filter(|g| !crate::history::is_remake(g)).collect(),
         mastered: m.ok().and_then(|v| v.as_array().map(|l| l.iter().filter_map(|x| Some((x["championId"].as_i64()?, x["championPoints"].as_i64().unwrap_or(0)))).collect())),
     })
 }
@@ -937,14 +951,21 @@ pub fn render_live(a: &mut App) {
         spawn(async move {
             let pos = position_key(&me.1);
             let b = if me.0 > 0 { best_build(&dd, me.0, pos, if aram { 12 } else { 11 }, &src).await } else { None };
-            let _ = slint::invoke_from_event_loop(move || {
+            on_ui(move |a| {
+                if a.phase.as_deref() != Some("ChampSelect") {
+                    return;
+                }
                 let role = if aram { "ARAM" } else { opgg_pos(pos).map(pos_label).unwrap_or_default() };
                 crate::overlay::show_select(b.map(|b| crate::ov_extra::runes_card(&dd, me.0, role, &b)).unwrap_or_default(), &title, picks);
             });
         });
     }
     let aram_picks = if cs_phase && a.live.aram { crate::aram::picks(&d, &a.live.bench).into_iter().map(|x| crate::OvAug { icon: x.icon, name: x.name, letter: ss(x.letter), tone: x.rank as i32 }).collect() } else { vec![] };
+    let now = if cs_phase { None } else { crate::overlay::now() }.unwrap_or_default();
+    let now_items = now.items.iter().filter_map(|(id, why)| Some(crate::OvAug { icon: ss(crate::lol::img_item(&d, *id)), name: ss(&d.items.get(id)?.name), letter: ss(why), tone: i32::from(why == "Déjà acheté") })).collect::<Vec<_>>();
     let data = LiveData {
+        now_note: ss(&now.note),
+        now_items: ms(now_items),
         aram_picks: ms(aram_picks),
         waiting: false,
         auto_accept: settings().auto_accept,
@@ -991,10 +1012,13 @@ pub fn on_phase(a: &mut App, p: Option<String>) {
     let old = a.phase.clone();
     a.phase = p.clone();
     let cfg = settings();
-    if p.as_deref() == Some("ChampSelect") && old.as_deref() != Some("ChampSelect") && cfg.auto_open_live && a.game == "lol" {
-        a.go("partie");
-    }
     if p.as_deref() == Some("ChampSelect") && old.as_deref() != Some("ChampSelect") {
+        a.live.mine = (0, "NONE".into());
+        a.live.teams = Default::default();
+        if cfg.auto_open_live {
+            a.switch_game("lol");
+            a.go("partie");
+        }
         crate::page_profile::record_lp();
     }
     if p.as_deref() == Some("EndOfGame") && old.as_deref() != Some("EndOfGame") {
@@ -1027,6 +1051,7 @@ pub fn on_phase(a: &mut App, p: Option<String>) {
             crate::overlay::end_select();
         }
         a.imported = 0;
+        IMPORT_TRIES.store(0, Ordering::SeqCst);
     }
     if old != p {
         a.live.asked.clear();
@@ -1038,7 +1063,8 @@ pub fn on_phase(a: &mut App, p: Option<String>) {
         a.render_tabs();
         a.render_shell();
     }
-    if a.page() == "partie" && a.key.starts_with("partie|") {
+    let shown = a.page() == "partie" && a.key.starts_with("partie|");
+    if shown || (a.page() != "partie" && p.as_deref() == Some("ChampSelect") && crate::overlay::selecting()) {
         a.live.running = !a.live.running;
         if a.live.running {
             load_live(a);
@@ -1049,12 +1075,17 @@ pub fn on_phase(a: &mut App, p: Option<String>) {
     }
 }
 
+static IMPORT_TRIES: AtomicU32 = AtomicU32::new(0);
+
 fn auto_import(a: &mut App, s: crate::store::Settings) {
     let done = a.imported;
     spawn(async move {
         let champ = net::get("/lol-champ-select/v1/current-champion").await.ok().and_then(|v| v.as_i64()).unwrap_or(0);
         if champ == 0 || champ == done {
             return;
+        }
+        if done != 0 {
+            IMPORT_TRIES.store(0, Ordering::SeqCst);
         }
         on_ui(move |a| a.imported = champ);
         let r: Result<String, String> = async {
@@ -1069,7 +1100,11 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
             let Some(b) = best_build(&dd, champ, key, map, &s.source).await else {
                 return Ok(format!("Pas de build trouvé pour {name}"));
             };
-            let list = apply_build(&dd, champ, &b, ApplyOpts { runes: s.auto_runes, spells: s.auto_spells, items: s.auto_items, flash_left: s.flash_left, role: if key == "NONE" { "" } else { key }, aram: map == 12 }).await?;
+            let sent = apply_build(&dd, champ, &b, ApplyOpts { runes: s.auto_runes, spells: s.auto_spells, items: s.auto_items, flash_left: s.flash_left, role: if key == "NONE" { "" } else { key }, aram: map == 12 }).await;
+            let list = match sent {
+                Err(e) if e.contains(PARTIAL) => return Ok(format!("Import incomplet : {e}")),
+                r => r?,
+            };
             let origin = match b.source {
                 "toi" => format!("tes {} parties", b.games),
                 "opgg" => "méta OP.GG".to_string(),
@@ -1078,6 +1113,15 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
             Ok(format!("{name} : {} importés ({origin})", list.join(", ")))
         }
         .await;
+        if r.is_err() && IMPORT_TRIES.fetch_add(1, Ordering::SeqCst) < 2 {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            on_ui(move |a| {
+                if a.imported == champ {
+                    a.imported = 0;
+                }
+            });
+            return;
+        }
         let msg = r.unwrap_or_else(|e| format!("Import impossible : {e}"));
         on_ui(move |a| {
             a.toast(msg);

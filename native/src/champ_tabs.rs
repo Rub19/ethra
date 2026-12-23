@@ -64,6 +64,15 @@ struct Cache {
     skins: HashMap<i64, (Vec<crate::collection::Item>, HashMap<i64, i64>, bool)>,
     skin_filter: String,
     busy: Vec<String>,
+    gen: u64,
+}
+
+impl Cache {
+    fn forget_empty(&mut self) {
+        self.tricks.retain(|_, v| !v.is_empty());
+        self.skills.retain(|_, v| !v.is_null());
+        self.augs.retain(|_, v| v.as_array().is_some_and(|l| !l.is_empty()));
+    }
 }
 
 static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
@@ -186,6 +195,14 @@ fn best_augments(v: &Value) -> Vec<&Value> {
 }
 
 pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
+    with(|c| {
+        if c.gen != a.gen {
+            c.gen = a.gen;
+            c.forget_empty();
+            c.mine.retain(|_, v| !v.is_empty());
+            c.skins.retain(|_, v| !v.0.is_empty());
+        }
+    });
     let st = &a.builds;
     let tab = if st.tab.is_empty() { "build" } else { st.tab.as_str() };
     let champ = st.champ;
@@ -305,9 +322,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         with(|c| {
             c.mine.clear();
             c.skins.clear();
-            c.tricks.retain(|_, v| !v.is_empty());
-            c.skills.retain(|_, v| !v.is_null());
-            c.augs.retain(|_, v| v.as_array().is_some_and(|l| !l.is_empty()));
+            c.forget_empty();
         });
         if (k == "aram") != was_aram {
             a.builds.mode = if k == "aram" { "aram" } else { "ranked" }.into();

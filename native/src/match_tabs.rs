@@ -1,4 +1,4 @@
-use crate::history::{cs, kda, n, Game, Participant};
+use crate::history::{cs, is_remake, kda, n, Game, Participant};
 use crate::lol::*;
 use crate::page_profile::{col, row, toned, txt};
 use crate::text::fr;
@@ -408,19 +408,23 @@ pub fn apres(g: &Game, p: &Participant, recent: Option<&[Game]>, puuid: &str) ->
         out.note = "Chargement de tes parties récentes…".into();
         return out;
     };
-    let mine: Vec<(&Game, &Participant)> = recent.iter().filter(|x| x.game_id != g.game_id && (x.map_id == 12) == aram).filter_map(|x| x.find(puuid).or_else(|| (x.participants.len() == 1).then(|| x.me())).map(|p| (x, p))).collect();
+    let mine: Vec<(&Game, &Participant)> = recent.iter().filter(|x| x.game_id != g.game_id && !is_remake(x) && (x.map_id == 12) == aram).filter_map(|x| x.find(puuid).or_else(|| (x.participants.len() == 1).then(|| x.me())).map(|p| (x, p))).collect();
+    if mine.is_empty() {
+        out.note = "Pas d'autre partie de ce mode dans tes parties récentes.".into();
+        return out;
+    }
     let solo = |m: &Metric| !matches!(m.label, "Participation aux kills" | "Part des dégâts de l'équipe");
     let mut scored = vec![];
     for m in metrics(aram).iter().filter(|m| mine.iter().all(|(x, _)| x.participants.len() > 1) || solo(m)) {
         let me = (m.val)(g, p);
-        let avg = mine.iter().map(|(x, q)| (m.val)(x, q)).sum::<f64>() / mine.len().max(1) as f64;
+        let avg = mine.iter().map(|(x, q)| (m.val)(x, q)).sum::<f64>() / mine.len() as f64;
         let r = ratio(me, avg, m.low_good);
-        scored.push((m.label, r, (m.fmt)(avg)));
+        scored.push((m.label, r, (m.fmt)(avg), m.low_good));
         out.rows.push(row(vec![txt(m.label), toned((m.fmt)(me), tone(r)), txt((m.fmt)(avg)), toned(gap(r), tone(r))], ""));
     }
     scored.sort_by(|a, b| b.1.total_cmp(&a.1));
     out.good = scored.iter().take(2).filter(|x| x.1 >= 1.05).map(|x| format!("{} : mieux que d'habitude ({})", x.0, gap(x.1))).collect();
-    out.work = scored.iter().rev().take(2).filter(|x| x.1 <= 0.95).map(|x| format!("Prochaine partie, vise au moins {} en {}", x.2, x.0.to_lowercase())).collect();
+    out.work = scored.iter().rev().take(2).filter(|x| x.1 <= 0.95).map(|x| if x.3 { format!("Prochaine partie, vise {} {} au plus", x.2, if x.2 == "1" { "mort" } else { "morts" }) } else { format!("Prochaine partie, vise au moins {} en {}", x.2, x.0.to_lowercase()) }).collect();
     out.note = format!("Comparée à {} {}.", if mine.len() == 1 { "ta dernière partie".to_string() } else { format!("tes {} dernières parties", mine.len()) }, if aram { "d'ARAM" } else { "sur la Faille" });
     out
 }
@@ -464,5 +468,17 @@ mod tests {
         assert!(!macro_(&g, p, Some(foe), &long, &d).rows.is_empty());
         let a = analyse(&g, p, Some(&g.participants[1]), &d);
         assert!(a.good.iter().any(|x| x.starts_with("KDA")));
+    }
+
+    #[test]
+    fn after_game_compares_real_games() {
+        let game = |id: i64, secs: i64, deaths: i64| -> Game { serde_json::from_value(json!({"gameId": id, "mapId": 11, "gameDuration": secs, "participants": [{"participantId": 1, "teamId": 100, "stats": {"kills": 5, "deaths": deaths, "assists": 5}}]})).unwrap() };
+        let g = game(1, 1800, 9);
+        let p = &g.participants[0];
+        let alone = apres(&g, p, Some(&[game(1, 1800, 9), game(2, 120, 0)]), "x");
+        assert!(alone.rows.is_empty() && alone.good.is_empty() && alone.note.starts_with("Pas d'autre partie"));
+        let o = apres(&g, p, Some(&[game(2, 120, 0), game(3, 1800, 4)]), "x");
+        assert!(o.note.contains("ta dernière partie"));
+        assert!(o.work.iter().any(|x| x == "Prochaine partie, vise 4 morts au plus"), "{:?}", o.work);
     }
 }

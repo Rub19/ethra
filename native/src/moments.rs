@@ -2,7 +2,7 @@ use crate::history::{Game, Participant};
 use crate::lol::{img_champ, DD};
 use crate::match_tabs::{events, icons, mmss, no_timeline, objective, zone, Out};
 use crate::page_profile::{col, row, toned, txt};
-use crate::valo_api::{VKill, VMatch};
+use crate::valo_api::{half_of, VKill, VMatch};
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -51,7 +51,7 @@ pub fn highlights(m: &VMatch, who: &str) -> Vec<Moment> {
     let Some(me) = m.players.iter().find(|p| p.subject == who) else { return vec![] };
     let ours: HashSet<&str> = m.players.iter().filter(|p| p.team_id == me.team_id).map(|p| p.subject.as_str()).collect();
     let theirs: HashSet<&str> = m.players.iter().filter(|p| p.team_id != me.team_id).map(|p| p.subject.as_str()).collect();
-    if ours.len() < 2 {
+    if ours.len() < 2 || half_of(&m.match_info.queue_id).is_none() {
         return vec![];
     }
     let mut out = vec![];
@@ -85,11 +85,11 @@ pub fn highlights(m: &VMatch, who: &str) -> Vec<Moment> {
 
 pub fn halves(m: &VMatch, who: &str) -> Vec<Half> {
     let Some(me) = m.players.iter().find(|p| p.subject == who) else { return vec![] };
-    let half = if m.match_info.queue_id == "swiftplay" { 4 } else { 12 };
+    let Some(half) = half_of(&m.match_info.queue_id) else { return vec![] };
     let red = me.team_id == "Red";
     let side = |attack: bool| if attack { "Attaque" } else { "Défense" };
     let mut out = vec![Half { name: "1re mi-temps", side: side(red), ..Default::default() }, Half { name: "2e mi-temps", side: side(!red), ..Default::default() }, Half { name: "Prolongations", ..Default::default() }];
-    for r in m.round_results.iter().flatten() {
+    for r in m.round_results.iter().flatten().filter(|r| r.played()) {
         let h = &mut out[(r.round_num as usize / half).min(2)];
         h.rounds += 1;
         h.won += i64::from(r.winning_team == me.team_id);
@@ -246,6 +246,19 @@ mod tests {
         assert_eq!(p.len(), 2);
         assert_eq!((p[0].side, p[0].rounds, p[0].won, p[0].kda), ("Défense", 2, 2, [5, 0, 0]));
         assert_eq!((p[1].side, p[1].kda[1], p[1].dmg), ("Attaque", 1, 150));
+    }
+
+    #[test]
+    fn halves_follow_the_mode_and_skip_given_rounds() {
+        let round = |n: i64, how: &str| json!({"roundNum": n, "winningTeam": "Blue", "roundResult": how, "playerStats": [{"subject": "a", "score": 200}]});
+        let mut m = valo(json!([round(0, "Eliminated"), round(3, "Eliminated"), round(4, "Surrendered"), round(5, "Surrendered")]));
+        let h = halves(&m, "a");
+        assert_eq!((h.len(), h[0].rounds, h[0].won, h[0].score), (1, 2, 2, 400.0));
+        m.match_info.queue_id = "spikerush".into();
+        let h = halves(&m, "a");
+        assert_eq!((h.len(), h[0].side, h[1].side, h[1].rounds), (2, "Défense", "Attaque", 1));
+        m.match_info.queue_id = "hurm".into();
+        assert!(halves(&m, "a").is_empty() && highlights(&m, "a").is_empty());
     }
 
     #[test]

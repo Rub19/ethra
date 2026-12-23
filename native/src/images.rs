@@ -94,6 +94,7 @@ fn rounded(bytes: &[u8], [w, h, r]: [u32; 3]) -> Option<SharedPixelBuffer<Rgba8P
 }
 
 async fn fetch(asked: String) -> Option<Decoded> {
+    let key = hash(&asked);
     let (dims, full) = match parse_round(&asked) {
         Some((d, u)) => (Some(d), u.to_string()),
         None => (None, asked),
@@ -132,7 +133,10 @@ async fn fetch(asked: String) -> Option<Decoded> {
                 if let Some(dir) = p.parent() {
                     let _ = std::fs::create_dir_all(dir);
                 }
-                let _ = std::fs::write(&p, &b);
+                let tmp = p.with_extension(format!("{key:016x}"));
+                if std::fs::write(&tmp, &b).is_ok() {
+                    let _ = std::fs::rename(&tmp, &p);
+                }
                 b
             }
         }
@@ -140,7 +144,11 @@ async fn fetch(asked: String) -> Option<Decoded> {
     if looks_svg(&bytes) {
         return Some(Decoded::Svg(bytes));
     }
-    tokio::task::spawn_blocking(move || dims.map_or_else(|| decode_bytes(&bytes), |d| rounded(&bytes, d)).map(|b| Decoded::Rgba(if gray { grayscale(&b) } else { b }))).await.ok().flatten()
+    let made = tokio::task::spawn_blocking(move || dims.map_or_else(|| decode_bytes(&bytes), |d| rounded(&bytes, d)).map(|b| Decoded::Rgba(if gray { grayscale(&b) } else { b }))).await.ok().flatten();
+    if made.is_none() {
+        let _ = std::fs::remove_file(disk(&url));
+    }
+    made
 }
 
 pub fn img(url: &str) -> Image {
@@ -154,6 +162,13 @@ pub fn img(url: &str) -> Image {
         let u = url.to_string();
         crate::spawn(async move {
             let d = fetch(u.clone()).await;
+            if d.is_none() {
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                let _ = slint::invoke_from_event_loop(move || {
+                    PENDING.with(|p| p.borrow_mut().remove(&u));
+                });
+                return;
+            }
             let _ = slint::invoke_from_event_loop(move || {
                 let image = match d {
                     Some(Decoded::Rgba(b)) => {
