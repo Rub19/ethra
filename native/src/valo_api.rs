@@ -767,21 +767,24 @@ pub async fn v_parties(puuids: &[String], self_id: &str) -> HashMap<String, Stri
     out
 }
 
-pub const PARTY_LABEL: [&str; 6] = ["", "", "Duo", "Trio", "Quatuor", "Five stack"];
 
-pub fn match_parties(players: &[VPlayer]) -> HashMap<String, (String, usize)> {
+pub fn match_parties(players: &[VPlayer], me: &str) -> crate::history::Marks {
+    party_marks(&players.iter().map(|p| (p.subject.as_str(), p.party_id.as_str(), p.team_id.as_str())).collect::<Vec<_>>(), me)
+}
+
+pub fn party_marks(list: &[(&str, &str, &str)], me: &str) -> crate::history::Marks {
+    let home = list.iter().find(|p| p.0 == me).or(list.first()).map(|p| p.2).unwrap_or_default();
     let mut groups: Vec<(&str, &str, Vec<&str>)> = Vec::new();
-    for p in players.iter().filter(|p| !p.party_id.is_empty()) {
-        match groups.iter_mut().find(|g| g.0 == p.party_id && g.1 == p.team_id) {
-            Some(g) => g.2.push(&p.subject),
-            None => groups.push((&p.party_id, &p.team_id, vec![&p.subject])),
+    for (id, party, team) in list.iter().filter(|p| !p.1.is_empty()) {
+        match groups.iter_mut().find(|g| g.0 == *party && g.1 == *team) {
+            Some(g) => g.2.push(id),
+            None => groups.push((party, team, vec![id])),
         }
     }
     let mut out = HashMap::new();
-    for (n, (_, _, members)) in groups.iter().filter(|g| g.2.len() >= 2).enumerate() {
-        for m in members {
-            out.insert(m.to_string(), (PARTY_LABEL[members.len().min(5)].to_string(), n));
-        }
+    for ally in [true, false] {
+        let found = groups.iter().filter(|g| g.2.len() >= 2 && (g.1 == home) == ally).enumerate().flat_map(|(n, g)| g.2.iter().map(move |id| (id.to_string(), (n, g.2.len())))).collect();
+        out.extend(crate::history::party_marks(&found, me, ally));
     }
     out
 }
@@ -875,7 +878,7 @@ mod tests {
     fn match_party_ids_become_labels_per_team() {
         let p = |id: &str, party: &str, team: &str| VPlayer { subject: id.into(), party_id: party.into(), team_id: team.into(), ..Default::default() };
         let players = vec![p("a", "x", "Blue"), p("b", "x", "Blue"), p("c", "y", "Blue"), p("d", "z", "Red"), p("e", "z", "Red"), p("f", "z", "Red"), p("g", "w", "Red")];
-        let found = match_parties(&players);
+        let found = match_parties(&players, "b");
         assert_eq!(found["a"].0, "Duo");
         assert_eq!(found["d"].0, "Trio");
         assert_ne!(found["a"].1, found["d"].1);

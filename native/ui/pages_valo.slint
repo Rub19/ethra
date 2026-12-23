@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, Seg, Select, Bar, Strip, StatBox, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Page, Switch } from "theme.slint";
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, Seg, Select, Bar, Strip, StatBox, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Page, Switch, PartyTag } from "theme.slint";
 import { VHeads, VProgress } from "valo_compte.slint";
 import { Data, VDayHead, VDot, VCallout, VRowV, VLiveRow, VLiveTeam, PlayerChip } from "data.slint";
 import { WaitPanel, LpChart } from "pages_lol.slint";
@@ -889,10 +889,10 @@ component VLiveRowView inherits Rectangle {
         animate background { duration: Motion.xfast; }
         if root.p.in-party: Rectangle {
             x: 0px;
-            y: 10px;
-            width: 3px;
-            height: parent.height - 20px;
-            border-radius: 2px;
+            y: 8px;
+            width: 5px;
+            height: parent.height - 16px;
+            border-radius: 2.5px;
             background: root.p.party-color;
         }
         lp := Press {
@@ -943,6 +943,8 @@ component VLiveRowView inherits Rectangle {
                     alignment: start;
                     T { text: root.p.name; font-weight: 700; }
                     if root.p.tag != "": Small { text: "#" + root.p.tag; }
+                    if root.p.in-party: Rectangle { width: 6px; }
+                    if root.p.in-party: VerticalLayout { alignment: center; PartyTag { text: root.p.party; tint: Theme.legible(root.p.party-color); } }
                 }
                 HorizontalLayout {
                     spacing: 8px;

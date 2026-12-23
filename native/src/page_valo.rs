@@ -6,7 +6,7 @@ use crate::valo_api::*;
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, App};
 use crate::{HomeData, HomeMetric, Opt, Perf, PlayerChip, RankRow, VDayAgent, VDayHead, VDot, VHalf, VKillV, VLiveData, VLiveRow, VLiveTeam, VMatchData, VParty, VProfileData, VRoundBtn, VRowV, VTri, VWeapon};
 use serde_json::Value;
-use slint::{Color, Model, ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -1164,7 +1164,7 @@ pub fn render_match(a: &mut App) {
         })
         .collect::<Vec<_>>();
     let half = if m.match_info.queue_id == "swiftplay" { 4 } else { 12 };
-    let groups = crate::valo_api::match_parties(&m.players);
+    let groups = crate::valo_api::match_parties(&m.players, &puuid);
     let player = |id: &str| m.players.iter().find(|x| x.subject == id);
     let label = |id: &str| {
         player(id)
@@ -1253,9 +1253,8 @@ pub fn render_match(a: &mut App) {
             let mut c0 = iconed(if name.is_empty() { "…".to_string() } else { name }, agent_icon(&d, &x.character_id));
             let group = groups.get(&x.subject);
             c0.sub = ss(if tag.is_empty() { String::new() } else { format!("#{tag}") });
-            if let Some((_, n)) = group {
-                c0.mark = Color::from_argb_encoded(0xff000000 | crate::history::party_rgb(*n));
-            }
+            c0.mark = crate::history::mark_color(group);
+            c0.label = crate::history::mark_label(group);
             let mut rk = txt(if tier.is_some() { "" } else { "–" });
             if let Some(t) = tier {
                 rk.kind = 2;
@@ -1545,10 +1544,6 @@ pub fn load_live(a: &mut App) {
     });
 }
 
-fn party_color(c: usize) -> Color {
-    Color::from_argb_encoded(0xff000000 | [0xf6c867, 0x6fa8ff, 0xc58cff, 0xff9a62, 0x5fe0c8][c % 5])
-}
-
 pub fn render_live(a: &mut App) {
     let st = &a.valo;
     let phase = a.vph.clone().unwrap_or_default();
@@ -1566,21 +1561,7 @@ pub fn render_live(a: &mut App) {
             teams.push(p.team.clone());
         }
     }
-    let mut groups: Vec<(String, Vec<String>)> = vec![];
-    for p in &game.players {
-        if let Some(id) = st.parties.get(&p.puuid) {
-            match groups.iter_mut().find(|g| &g.0 == id) {
-                Some(g) => g.1.push(p.puuid.clone()),
-                None => groups.push((id.clone(), vec![p.puuid.clone()])),
-            }
-        }
-    }
-    let mut party: HashMap<String, (&'static str, usize)> = HashMap::new();
-    for (i, g) in groups.iter().filter(|g| g.1.len() > 1).enumerate() {
-        for id in &g.1 {
-            party.insert(id.clone(), (PARTY_LABEL[g.1.len().min(5)], i % 5));
-        }
-    }
+    let party = crate::valo_api::party_marks(&game.players.iter().map(|p| (p.puuid.as_str(), st.parties.get(&p.puuid).map_or("", |x| x.as_str()), p.team.as_str())).collect::<Vec<_>>(), &self_);
     let pre = phase == "PREGAME";
     let locked = game.players.iter().filter(|p| p.locked == Some(true)).count();
     let tlist: Vec<VLiveTeam> = teams
@@ -1597,7 +1578,7 @@ pub fn render_live(a: &mut App) {
                 if let Some(x) = party.get(&p.puuid) {
                     if !seen.contains(&x.1) {
                         seen.push(x.1);
-                        parties.push(VParty { text: ss(x.0), color: party_color(x.1) });
+                        parties.push(VParty { text: ss(&x.0), color: crate::history::mark_color(Some(x)) });
                     }
                 }
             }
@@ -1624,8 +1605,8 @@ pub fn render_live(a: &mut App) {
                         name: ss(if hidden { "Joueur masqué".to_string() } else { name.map(|n| n.game_name.clone()).unwrap_or_else(|| "…".into()) }),
                         tag: ss(if hidden { String::new() } else { name.map(|n| n.tag_line.clone()).unwrap_or_default() }),
                         sub: ss(ag.map(|x| x.name.clone()).unwrap_or_else(|| "Pas encore choisi".into())),
-                        party: ss(pinfo.map(|x| x.0).unwrap_or("")),
-                        party_color: pinfo.map(|x| party_color(x.1)).unwrap_or_default(),
+                        party: crate::history::mark_label(pinfo),
+                        party_color: crate::history::mark_color(pinfo),
                         in_party: pinfo.is_some(),
                         locked: p.locked == Some(true),
                         level: ss(if p.level > 0 { format!("niv. {}", p.level) } else { String::new() }),

@@ -1085,7 +1085,7 @@ pub fn scoreboard_with(g: &Game, d: &DD, puuid: &str, histories: &HashMap<String
     for t in [my_team, if my_team == 100 { 200 } else { 100 }] {
         let list: Vec<&Participant> = g.participants.iter().filter(|x| x.team_id == t).collect();
         let team_ids: Vec<(String, Vec<i64>)> = list.iter().map(|x| g.who(x.participant_id).map(|w| w.puuid.clone()).unwrap_or_default()).map(|p| { let ids = histories.get(&p).cloned().unwrap_or_default(); (p, ids) }).collect();
-        let groups = crate::history::parties(&team_ids, g.game_id);
+        let groups = crate::history::party_marks(&crate::history::parties(&team_ids, g.game_id), puuid, t == my_team);
         let won = list.first().is_some_and(|p| win(p));
         let sum = |k: &str| list.iter().map(|x| n(&x.stats, k)).sum::<f64>() as i64;
         let (k, de, asst) = (sum("kills"), sum("deaths"), sum("assists"));
@@ -1101,9 +1101,8 @@ pub fn scoreboard_with(g: &Game, d: &DD, puuid: &str, histories: &HashMap<String
             let mut c0 = iconed(who.map(|w| w.game_name.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| "?".into()), img_champ(d, x.champion_id));
             let group = who.and_then(|w| groups.get(&w.puuid));
             c0.sub = ss(format!("#{}", who.map(|w| w.tag_line.clone()).unwrap_or_default()));
-            if let Some((n, _)) = group {
-                c0.mark = Color::from_argb_encoded(0xff000000 | crate::history::party_rgb(*n));
-            }
+            c0.mark = crate::history::mark_color(group);
+            c0.label = crate::history::mark_label(group);
             let mut c1 = txt(format!("{} / {} / {}", n(&x.stats, "kills"), n(&x.stats, "deaths"), n(&x.stats, "assists")));
             c1.sub = ss(format!("{} KDA", d2(kda(&x.stats))));
             let mut c3 = txt((cs(&x.stats) as i64).to_string());

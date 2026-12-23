@@ -18,6 +18,9 @@ Deadlock : les parties à regarder en ce moment, et la tienne si elle y est. Cou
 ### Temps forts et combats
 Dans une partie VALORANT : tes stats par mi-temps, et tes meilleures manches (aces, manches gagnées seul contre plusieurs), à ouvrir d'un clic. Dans une partie League : tous les combats d'équipe, avec le résultat, ton rôle et ce qui a été pris juste après.
 
+### Qui joue ensemble
+Dans les parties League et VALORANT, chaque groupe a sa couleur et son étiquette (Duo, Trio…). Vert pour le tien, bleu ou violet pour les autres de ton équipe, orange ou rouge en face. Sur League, Kairo le déduit des parties récentes jouées ensemble.
+
 ### Chercher un joueur VALORANT
 Écris Nom#TAG dans la recherche pour ouvrir son profil, même si tu ne l'as jamais croisé.
 

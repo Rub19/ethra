@@ -604,6 +604,16 @@ component OvBigCard inherits Rectangle {
         background: #0b0a0fcc;
         Pic { url: p.role; width: 22px; height: 22px; fit: contain; }
     }
+    if p.party != "": Rectangle { x: 0; width: 5px; background: p.party-color; }
+    if p.party != "": Rectangle {
+        x: 12px;
+        y: 54px;
+        width: ptx.preferred-width + 16px;
+        height: 22px;
+        border-radius: 7px;
+        background: #0b0a0fd9;
+        ptx := Text { text: p.party; font-size: 12.5px; font-weight: 700; color: p.party-color; horizontal-alignment: center; vertical-alignment: center; }
+    }
     HorizontalLayout {
         x: parent.width - self.preferred-width - 12px;
         y: 18px;
@@ -650,6 +660,7 @@ component OvBigCard inherits Rectangle {
 component OvStrip inherits OvBoxed {
     in property <OvPlayer> p;
     border-color: p.me ? Ov.gold : Ov.edge;
+    if p.party != "": Rectangle { x: 2px; width: 5px; height: parent.height - 14px; border-radius: 2.5px; background: p.party-color; }
     VerticalLayout {
         padding: 6px;
         padding-left: 10px;
@@ -717,6 +728,7 @@ component OvTabCard inherits OvBoxed {
     height: 70px;
     background: #0b0a0ff5;
     border-color: p.me ? Ov.gold : Ov.edge;
+    if p.party != "": Rectangle { x: 2px; width: 5px; height: parent.height - 14px; border-radius: 2.5px; background: p.party-color; }
     HorizontalLayout {
         padding: 8px;
         spacing: 9px;
@@ -773,7 +785,7 @@ component OvValoRow inherits Rectangle {
     height: 46px;
     border-radius: 7px;
     background: root.p.me ? #ff46552e : #ffffff0a;
-    if root.p.in-party: Rectangle { x: 0; width: 3px; height: parent.height - 14px; border-radius: 2px; background: root.p.party-color; }
+    if root.p.in-party: Rectangle { x: 0; width: 5px; height: parent.height - 10px; border-radius: 2.5px; background: root.p.party-color; }
     HorizontalLayout {
         padding-left: 9px;
         padding-right: 10px;

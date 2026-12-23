@@ -9,7 +9,6 @@ use crate::store::{self, save_settings, settings};
 use crate::text::*;
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, App};
 use crate::{BuildsData, Cell, ChampionsData, Chip, CounterCell, DmgBar, GridChamp, IOpt, IOptRow, ItemStep, ItemsPlain, JungleData, JungleStep, LiveData, Opt, PlayerCard, RuneCell, RuneSlot, RuneTree, SkillCell, SkillRow, SkillVariant, TierData};
-use slint::Color;
 use std::collections::HashMap;
 
 pub fn fav_champs() -> Vec<i64> {
@@ -863,12 +862,13 @@ fn damage(team: &[Slot], d: &DD, label: &str) -> DmgBar {
     DmgBar { label: ss(label), ad: (ad / tot) as f32, ap: (ap / tot) as f32, ad_text: ss(format!("{}% AD", (ad / tot * 100.0).round())), ap_text: ss(format!("{}% AP", (ap / tot * 100.0).round())), show: true }
 }
 
-fn team_parties(a: &App, team: &[Slot]) -> HashMap<String, (usize, usize)> {
+fn team_parties(a: &App, team: &[Slot], ally: bool) -> crate::history::Marks {
     let list: Vec<(String, Vec<i64>)> = team.iter().map(|s| (s.puuid.clone(), a.live.info.get(&s.puuid).map(|i| i.games.iter().map(|g| g.game_id).collect()).unwrap_or_default())).collect();
-    crate::history::parties(&list, 0)
+    let me = team.iter().find(|s| s.me).map(|s| s.puuid.as_str()).unwrap_or_default();
+    crate::history::party_marks(&crate::history::parties(&list, 0), me, ally)
 }
 
-fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(usize, usize)>) -> PlayerCard {
+fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(String, u32)>) -> PlayerCard {
     let info = a.live.info.get(&s.puuid);
     let g: &[Game] = info.map(|i| i.games.as_slice()).unwrap_or(&[]);
     let c = d.champs.get(&s.champion);
@@ -881,7 +881,8 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(usize, usize)>) -> Pla
     let wr = if g.is_empty() { 0.0 } else { wins as f64 / g.len() as f64 };
     PlayerCard {
         art: ss(c.map(|x| img_loading(&x.id)).unwrap_or_default()),
-        party_color: party.map(|(n, _)| Color::from_argb_encoded(0xff000000 | crate::history::party_rgb(*n))).unwrap_or(Color::from_argb_encoded(0)),
+        party_color: crate::history::mark_color(party),
+        party: crate::history::mark_label(party),
         tags: ms(info.map(|i| player_tags(i, s.champion)).unwrap_or_default().iter().map(ss).collect()),
         rank: ss(match tier {
             Some(q) => {
@@ -921,7 +922,7 @@ pub fn render_live(a: &mut App) {
     let cs_phase = phase == "ChampSelect";
     let t = &a.live.teams;
     let cards: [Vec<PlayerCard>; 2] = [0, 1].map(|i| {
-        let p = team_parties(a, &t[i]);
+        let p = team_parties(a, &t[i], i == 0);
         t[i].iter().map(|s| player_card(s, a, &d, p.get(&s.puuid))).collect()
     });
     let scout_rows = [0, 1].iter().flat_map(|i| t[*i].iter().zip(cards[*i].iter()).map(|(s, c)| crate::live_draft::scout_row(s, a.live.info.get(&s.puuid), &d, *i == 0, &c.name))).collect();

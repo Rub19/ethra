@@ -52,6 +52,7 @@ click XP
 click CS
 snap 02-partie
 scrollto Joueur3|900,700
+expect Trio
 snap 02b-groupes
 click Joueur3
 waitfor Épingler ce joueur|20000
@@ -158,7 +159,8 @@ wait 1500
 click Ascent
 waitfor Manches|20000
 snap 07-valo-match
-scrollto Valo1|900,700
+scrollto Valo9|900,700
+expect Duo
 snap 07b-valo-groupes
 click Paramètres
 wait 1500

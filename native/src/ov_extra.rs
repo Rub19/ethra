@@ -400,12 +400,17 @@ pub fn team_rank(list: &[Pl], ally: bool) -> String {
 
 pub fn to_ov(d: Option<&DD>, list: &[Pl], ally: bool) -> Vec<OvPlayer> {
     let keys = settings().ov_load_stats;
+    let team: Vec<(String, Vec<i64>)> = list.iter().filter(|p| p.ally == ally).map(|p| (p.puuid.clone(), p.info.as_ref().map(|i| i.games.iter().map(|g| g.game_id).collect()).unwrap_or_default())).collect();
+    let me = list.iter().find(|p| p.me).map(|p| p.puuid.as_str()).unwrap_or_default();
+    let marks = crate::history::party_marks(&crate::history::parties(&team, 0), me, ally);
     list.iter()
         .filter(|p| p.ally == ally)
         .map(|p| {
             let c = d.and_then(|d| d.champs.get(&p.champ));
             let q = p.info.as_ref().and_then(ranked_q);
             OvPlayer {
+                party: crate::history::mark_label(marks.get(&p.puuid)),
+                party_color: crate::history::mark_color(marks.get(&p.puuid)),
                 name: ss(match (p.name.is_empty(), p.done) {
                     (false, _) => p.name.as_str(),
                     (true, false) => "Recherche du nom…",

@@ -460,8 +460,31 @@ pub fn party_label(size: usize) -> String {
     .to_string()
 }
 
-pub fn party_rgb(index: usize) -> u32 {
-    [0xf6c867, 0x6fa8ff, 0xc58cff, 0xff9a62, 0x5fe0c8][index % 5]
+pub type Marks = std::collections::HashMap<String, (String, u32)>;
+
+const MINE: u32 = 0x3fd17f;
+const ALLIES: [u32; 2] = [0x4f9dff, 0xb887ff];
+const FOES: [u32; 2] = [0xff9a3c, 0xff4d5e];
+
+pub fn party_marks(found: &std::collections::HashMap<String, (usize, usize)>, me: &str, ally: bool) -> Marks {
+    let mine = found.get(me).map(|x| x.0);
+    let mut others: Vec<usize> = found.values().map(|x| x.0).filter(|n| Some(*n) != mine).collect();
+    others.sort_unstable();
+    others.dedup();
+    let set = if ally { ALLIES } else { FOES };
+    let rgb = |n: usize| match others.iter().position(|o| *o == n) {
+        Some(i) => set[i % 2],
+        None => MINE,
+    };
+    found.iter().map(|(id, (n, size))| (id.clone(), (party_label(*size), rgb(*n)))).collect()
+}
+
+pub fn mark_color(mark: Option<&(String, u32)>) -> slint::Color {
+    slint::Color::from_argb_encoded(mark.map_or(0, |x| 0xff000000 | x.1))
+}
+
+pub fn mark_label(mark: Option<&(String, u32)>) -> slint::SharedString {
+    mark.map(|x| x.0.as_str().into()).unwrap_or_default()
 }
 
 pub const PINS: usize = 10;
@@ -587,7 +610,11 @@ mod tests {
         assert_eq!(party_label(parties(&five, 0)["e"].1), "Five stack");
         assert!(parties(&five, 1).is_empty());
         assert_eq!(party_label(3), "Trio");
-        assert_ne!(party_rgb(0), party_rgb(1));
+        let marks = party_marks(&found, "a", true);
+        assert_eq!((marks["a"].1, marks["b"].1, marks["c"].1), (MINE, MINE, ALLIES[0]));
+        assert_eq!(marks["a"].0, "Duo");
+        let foes = party_marks(&found, "", false);
+        assert_eq!([foes["a"].1, foes["c"].1], FOES);
     }
 
     #[test]

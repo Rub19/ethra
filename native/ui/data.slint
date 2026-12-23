@@ -71,7 +71,7 @@ export struct BuildsData { augs: [OvAugs], skins: [CollCard], skin-opts: [Opt],
     has-counters: bool, weak: [CounterCell], strong: [CounterCell],
     ctabs: [Opt], ctab: string, cloading: bool, cempty: string, cnote: string, cols: [Col], rows: [TRow], region-opts: [Opt], abilities: [Ability], base-stats: [Stat], tips: [string],
 }
-export struct PlayerCard { party-color: color, art: string, tags: [string], rank: string, rank-color: color, record: string, name: string, sub: string, wr: string, wr-tone: int, champ-line: string, route: string, me: bool }
+export struct PlayerCard { party: string, party-color: color, art: string, tags: [string], rank: string, rank-color: color, record: string, name: string, sub: string, wr: string, wr-tone: int, champ-line: string, route: string, me: bool }
 export struct DmgBar { label: string, ad: float, ap: float, ad-text: string, ap-text: string, show: bool }
 export struct RadarAxis { label: string, value: string, x: float, y: float }
 export struct PickAxis { label: string, mine: string, other: string, tone: int }
@@ -88,7 +88,7 @@ export struct OvRunes { champ: string, art: string, role: string, main: [string]
 export struct OvRow { kind: int, label: string, help: string, key: string, on: bool, opts: [Opt], value: float, low: float, high: float, text: string }
 export struct OvItem { head: bool, key: string, label: string, on: bool, sel: bool }
 export struct OvMark { x: float, y: float, text: string, tone: int }
-export struct OvPlayer { name: string, named: bool, champ: string, champ-name: string, art: string, role: string, rank: string, division: string, emblem: string, color: color, stats: [OvStat], tags: [string], me: bool, ready: bool }
+export struct OvPlayer { party: string, party-color: color, name: string, named: bool, champ: string, champ-name: string, art: string, role: string, rank: string, division: string, emblem: string, color: color, stats: [OvStat], tags: [string], me: bool, ready: bool }
 export struct OverlaysData { items: [OvItem], sel: string, title: string, help: string, key: string, on: bool, locked: bool, moved: bool, undo: bool, back: string, rows: [OvRow] }
 export struct KeyLine { key: string, text: string }
 export struct SetRow { title: string, help: string, btn: string, key: string, enabled: bool, armed: bool }

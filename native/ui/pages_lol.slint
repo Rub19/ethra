@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip } from "theme.slint";
+import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip, PartyTag } from "theme.slint";
 import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, PickSheet } from "data.slint";
 
 component PlayerName {
@@ -2927,7 +2927,7 @@ component PCard inherits Rectangle {
         if root.c.party-color.alpha > 0: Rectangle {
             x: 0px;
             y: 0px;
-            width: 4px;
+            width: 5px;
             height: parent.height;
             background: root.c.party-color;
         }
@@ -2942,6 +2942,7 @@ component PCard inherits Rectangle {
                 spacing: 4px;
                 height: 20px;
                 alignment: start;
+                if root.c.party != "": PartyTag { height: 20px; text: root.c.party; tint: root.c.party-color; background: #0b0a0fd9; }
                 for t in root.c.tags: ChipView { c: { text: t, tone: 3, pill: true }; }
             }
             Rectangle { vertical-stretch: 1; }

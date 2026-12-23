@@ -70,7 +70,7 @@ export struct Stat { value: string, label: string, tone: int }
 export struct Badge { text: string, gold: bool, bad: bool, icon: string }
 export struct Perf { icon: string, title: string, sub: string, right: string, right-sub: string, tone: int, route: string }
 export struct RankRow { emblem: string, has: bool, label: string, value: string, color: color, sub: string }
-export struct Cell { text: string, sub: string, icon: string, tone: int, bar: float, icons: [string], kind: int, key: string, on: bool, color: color, use-color: bool, mark: color }
+export struct Cell { text: string, sub: string, icon: string, tone: int, bar: float, icons: [string], kind: int, key: string, on: bool, color: color, use-color: bool, mark: color, label: string }
 export struct Col { label: string, px: length, sort: string, active: bool, desc: bool }
 export struct TRow { cells: [Cell], route: string, me: bool, header: bool }
 export struct Chip { text: string, tone: int, pill: bool }
@@ -785,6 +785,16 @@ export component PerfRow {
     }
 }
 
+export component PartyTag inherits Rectangle {
+    in property <string> text;
+    in property <color> tint;
+    width: pt.preferred-width + 14px;
+    height: 18px;
+    border-radius: 6px;
+    background: root.tint.with-alpha(0.2);
+    pt := Text { text: root.text; font-size: 11.5px; font-weight: 700; color: root.tint; horizontal-alignment: center; vertical-alignment: center; }
+}
+
 component CellView inherits Rectangle {
     in property <Cell> c;
     in property <bool> centered;
@@ -797,9 +807,9 @@ component CellView inherits Rectangle {
         if root.c.kind == 0 && (root.c.icon != "" || root.c.mark.alpha > 0): VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 3px;
-                height: 30px;
-                border-radius: 2px;
+                width: root.c.label != "" ? 5px : 3px;
+                height: root.c.label != "" ? 36px : 30px;
+                border-radius: self.width / 2;
                 background: root.c.mark;
             }
         }
@@ -834,6 +844,10 @@ component CellView inherits Rectangle {
                 thick: 4px;
                 fill: root.c.use-color ? Theme.legible(root.c.color) : Theme.accent;
             }
+        }
+        if root.c.label != "": VerticalLayout {
+            alignment: center;
+            PartyTag { text: root.c.label; tint: Theme.legible(root.c.mark); }
         }
         if root.c.kind == 1: VerticalLayout {
             alignment: center;
