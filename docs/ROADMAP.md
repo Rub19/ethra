@@ -48,7 +48,8 @@
 - [ ] Choix du rang dans la tier list.
 - [ ] Accepter une partie depuis le téléphone.
 - [ ] Langues, thèmes, sons, serveur MCP.
-- [ ] Publier la 0.7.0 et mettre le site en ligne (accord de Rub19, inscription sur le portail développeur de Riot).
+- [x] Publier la 0.7.0 : https://github.com/Rub19/ethra/releases/tag/v0.7.0
+- [ ] Mettre le site en ligne (accord de Rub19, inscription sur le portail développeur de Riot).
 
 - [x] Overlays : mêmes réglages de base que Blitz, les autres gardés mais coupés (ordre d'achat, compétence, cartes des joueurs, liste des augments), fonds à 50 %, réglages existants mis à jour une seule fois.
 - [x] Or avec Tab : flèche verte pour nous, rouge pour eux, montant au milieu du tableau.
