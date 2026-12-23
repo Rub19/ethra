@@ -393,6 +393,11 @@ pub fn load_builds(a: &mut App) {
                 let p = if role.is_empty() { main_position(&d, champ).await.ok() } else { Some(role.clone()) };
                 (opgg_build(&d, champ, p.as_deref(), "ranked", &rank).await, p)
             }
+            "otp" if mode == "aram" => (Ok(None), None),
+            "otp" => {
+                let p = if role.is_empty() { main_position(&d, champ).await.ok() } else { Some(role.clone()) };
+                (Ok(crate::otp::build(&d, champ, p.as_deref().unwrap_or_default()).await), p)
+            }
             "toi" => (my_build(&d, champ, map).await, None),
             _ => {
                 let pos = if mode == "aram" { "NONE" } else { riot_pos(&role) };
@@ -411,11 +416,19 @@ pub fn load_builds(a: &mut App) {
             }
             match b {
                 Ok(Some(x)) => {
+                    if !x.players.is_empty() {
+                        a.builds.msg = format!("Rune principale seulement, pas importée. Joueurs : {}", x.players.join(", "));
+                    }
                     a.builds.b = Some(x);
                     a.builds.loaded = true;
                     render_builds(a);
                 }
                 _ => match a.builds.src.as_str() {
+                    "otp" => {
+                        a.builds.src = "opgg".into();
+                        load_builds(a);
+                        a.builds.msg = "Pas assez de parties de spécialistes trouvées : voici la méta OP.GG.".into();
+                    }
                     "opgg" => {
                         a.builds.src = "toi".into();
                         load_builds(a);
@@ -524,6 +537,10 @@ pub fn render_builds(a: &mut App) {
             roles.push(x);
         }
     }
+    let mut sources = vec![opt("bsrc:opgg", "Méta OP.GG", st.src == "opgg"), opt("bsrc:toi", "Tes parties", st.src == "toi"), opt("bsrc:riot", "Reco Riot", st.src == "riot")];
+    if !aram {
+        sources.insert(1, opt("bsrc:otp", "Spécialistes", st.src == "otp"));
+    }
     let ranks = if st.src == "opgg" && !aram { RANK_FILTERS.iter().map(|(k, l)| opt(format!("brank:{k}"), l, st.rank == *k)).collect() } else { vec![] };
     let mut data = BuildsData {
         loading: !st.loaded,
@@ -534,7 +551,7 @@ pub fn render_builds(a: &mut App) {
         tags: ss(c.map(|x| x.tags.join(", ")).unwrap_or_default()),
         splash: ss(c.map(|x| img_splash(&x.id)).unwrap_or_default()),
         route: ss(format!("champion/{}/{}", st.champ, st.role)),
-        sources: ms(vec![opt("bsrc:opgg", "Méta OP.GG", st.src == "opgg"), opt("bsrc:toi", "Tes parties", st.src == "toi"), opt("bsrc:riot", "Reco Riot", st.src == "riot")]),
+        sources: ms(sources),
         modes: ms(vec![opt("bmode:ranked", "Faille", !aram), opt("bmode:aram", "ARAM", aram)]),
         roles: ms(roles),
         ranks: ms(ranks),
@@ -556,7 +573,13 @@ pub fn render_builds(a: &mut App) {
             vec![chip(format!("{} victoires", pct1(x.rune_win)), good(x.rune_win >= 0.5)), chip(format!("{} des joueurs", pct1(x.rune_pick)), 4), chip(format!("{} parties", fr(x.rune_play)), 4)]
         } else if b.games > 0 {
             let w = b.wins as f64 / b.games as f64;
-            vec![chip(format!("{} victoires", pct0(w)), good(w >= 0.5)), chip(format!("{} de tes parties", b.games), 4)]
+            let mut v = vec![chip(format!("{} victoires", pct0(w)), good(w >= 0.5))];
+            if b.source == "otp" {
+                v.extend([chip(format!("{} parties classées, {} spécialistes", b.games, b.players.len()), 4)]);
+            } else {
+                v.push(chip(format!("{} de tes parties", b.games), 4));
+            }
+            v
         } else {
             vec![chip("Recommandation Riot", 4)]
         });
@@ -1108,6 +1131,8 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
             let origin = match b.source {
                 "toi" => format!("tes {} parties", b.games),
                 "opgg" => "méta OP.GG".to_string(),
+                "otp" if s.auto_runes && b.perks.len() >= 9 => "spécialistes, runes de la source Auto".to_string(),
+                "otp" => "spécialistes".to_string(),
                 _ => "reco Riot".to_string(),
             };
             Ok(format!("{name} : {} importés ({origin})", list.join(", ")))

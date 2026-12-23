@@ -1,0 +1,68 @@
+wait 3000
+key Ctrl+1
+waitfor Testeur|20000
+go accueil
+waitfor Un seul objectif|20000
+wait 6000
+snap 01-accueil
+click Choisir un objectif
+wait 500
+click 6 morts au plus
+wait 800
+expect Changer d'objectif
+click À quelle heure pars-tu
+wait 500
+snap 02-heures
+scrollto J'ai le temps|700,600
+snap 03-objectif
+click Analyses
+waitfor Lecture du profil|20000
+go analyses/suivi
+wait 900
+expect Ton objectif
+snap 04-suivi
+scrollto Semaine par semaine|700,600
+snap 05-semaines
+go analyses/bande
+wait 900
+expect amis dans la bande
+snap 06-bande
+scrollto Les membres|700,600
+snap 07-membres
+act bande-save
+waitfor Image enregistrée|10000
+go analyses/coach
+wait 900
+expect Questions au coach
+snap 08-coach
+go matchups/103/middle/22
+waitfor Contre Ashe|45000
+waitfor Carnet de duel|20000
+wait 3000
+expect Équilibré
+snap 09-duel
+act duel-feel:103:22:2
+wait 800
+expect 13 V - 6 D sur 19 parties
+go champion/103
+waitfor Méta OP.GG|45000
+click Spécialistes
+wait 25000
+snap 10-specialistes
+click Paramètres
+wait 1200
+click Apparence
+wait 1200
+click Clair
+wait 800
+go accueil
+wait 1500
+snap 11-accueil-clair
+scrollto J'ai le temps|700,600
+snap 11b-objectif-clair
+go analyses/bande
+wait 1500
+snap 12-bande-clair
+go analyses/coach
+wait 1200
+snap 13-coach-clair

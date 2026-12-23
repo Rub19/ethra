@@ -1,15 +1,30 @@
-use crate::history::Game;
+use crate::bilan::{fact, Fact};
+use crate::history::{is_remake, Game};
 use crate::lol::*;
 use crate::opgg::{call, main_position, pos_label, POS_LABEL};
 use crate::page_profile::{col, iconed, row, toned, txt};
 use crate::text::pct0;
 use crate::{good, ms, on_ui, opt, spawn, ss, App, MatchupsData, MuChamp};
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 const DEFAULT_CHAMP: i64 = 103;
 const LANES: usize = 6;
 const GAP: f64 = 0.045;
+const DUEL_GAMES: usize = 100;
+
+#[derive(Default)]
+struct Notebook {
+    champ: i64,
+    foe: i64,
+    facts: Option<Vec<Fact>>,
+}
+
+thread_local! {
+    static BOOK: RefCell<Notebook> = RefCell::default();
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Foe {
@@ -68,6 +83,92 @@ fn my_main() -> Option<i64> {
     count.into_iter().max_by_key(|x| x.1).map(|x| x.0)
 }
 
+pub async fn own_facts(puuid: &str, champ: i64) -> Vec<Fact> {
+    let kept: Vec<Game> = crate::store::load(&format!("rw-games-{puuid}")).unwrap_or_default();
+    let gate = Arc::new(tokio::sync::Semaphore::new(6));
+    let mut set = tokio::task::JoinSet::new();
+    for g in kept.into_iter().filter(|g| g.map_id == 11 && !is_remake(g) && g.me().champion_id == champ).take(DUEL_GAMES) {
+        let (gate, puuid) = (gate.clone(), puuid.to_string());
+        set.spawn(async move {
+            let _p = gate.acquire().await.ok()?;
+            let full = game_details(g.game_id).await.ok()?;
+            Some(fact(&g, &puuid, Some(full), &[]))
+        });
+    }
+    let mut out = vec![];
+    while let Some(r) = set.join_next().await {
+        out.extend(r.ok().flatten());
+    }
+    out
+}
+
+fn fill_duel(a: &App, m: &mut MatchupsData) {
+    let (duel, read) = BOOK.with(|b| {
+        let b = b.borrow();
+        (crate::suivi::duel(b.facts.as_deref().unwrap_or(&[]), b.champ, b.foe), b.facts.is_some())
+    });
+    let key = format!("duel-note:{}:{}:", duel.champ, duel.foe);
+    if a.data().get_matchups().duel_key != key.as_str() {
+        a.data().set_duel_note(ss(&duel.note));
+    }
+    m.duel_key = ss(key);
+    m.duel = duel.card(&m.champ_name, &m.opp.name);
+    if !read {
+        m.duel.text = ss("Lecture de tes parties…");
+    }
+    if m.duel.todo == duel.note.as_str() {
+        m.duel.todo = ss("");
+    }
+    m.feels = ms(duel.feels());
+}
+
+fn show(a: &App, champ: i64, opp: Option<i64>, mut m: MatchupsData) {
+    if let Some(foe) = opp {
+        BOOK.with(|b| {
+            let mut b = b.borrow_mut();
+            if b.champ != champ {
+                b.facts = None;
+            }
+            (b.champ, b.foe) = (champ, foe);
+        });
+        fill_duel(a, &mut m);
+    }
+    a.data().set_matchups(m);
+}
+
+pub fn refresh(a: &mut App) {
+    let mut m = a.data().get_matchups();
+    if a.page() != "matchups" || m.duel_key.is_empty() {
+        return;
+    }
+    fill_duel(a, &mut m);
+    a.data().set_matchups(m);
+}
+
+fn read_duels(a: &App, champ: i64) {
+    let puuid = a.self_.as_ref().map(|s| s.puuid.clone());
+    spawn(async move {
+        let puuid = match puuid {
+            Some(p) => p,
+            None => me().await.map(|s| s.puuid).unwrap_or_default(),
+        };
+        let facts = own_facts(&puuid, champ).await;
+        on_ui(move |a| {
+            let same = BOOK.with(|b| {
+                let mut b = b.borrow_mut();
+                let same = b.champ == champ;
+                if same {
+                    b.facts = Some(facts);
+                }
+                same
+            });
+            if same {
+                refresh(a);
+            }
+        });
+    });
+}
+
 pub async fn warm(d: &DD) {
     let champ = my_main().unwrap_or(DEFAULT_CHAMP);
     let Ok(pos) = main_position(d, champ).await else { return };
@@ -104,7 +205,7 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
                         let (d, pos, foes, o) = (d.clone(), pos.clone(), foes.clone(), f.champ);
                         on_ui(move |a| {
                             if a.gen == gen && a.data().get_matchups().loading {
-                                a.data().set_matchups(render(&d, champ, &pos, &foes, Some(o), &Value::Null));
+                                show(a, champ, Some(o), render(&d, champ, &pos, &foes, Some(o), &Value::Null));
                                 a.d = Some(d);
                             }
                         });
@@ -130,7 +231,8 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
                         sub: format!("Matchup {}", data.pos_name),
                         icon: data.champ_icon.to_string(),
                     });
-                    a.data().set_matchups(data);
+                    show(a, champ, opp, data);
+                    read_duels(a, champ);
                     a.d = Some(d);
                     crate::favs::offer(a, fav);
                 }
@@ -225,6 +327,7 @@ fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Val
         start: ms(first("starter_items").iter().map(|x| ss(img_item(d, *x))).collect()),
         core: ms(first("core_items").iter().chain(first("boots").iter()).map(|x| ss(img_item(d, *x))).collect()),
         skills: ss(g["skill_masteries"][0]["ids"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" > ")),
+        ..Default::default()
     }
 }
 

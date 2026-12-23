@@ -332,6 +332,9 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
             if !plan.why.is_empty() {
                 b.why = ss(format!("Choisi {}", plan.why));
             }
+            if let Some(q) = crate::otp::quest(&owned, d) {
+                b.why = ss([b.why.as_str(), &q].join("\n").trim_start());
+            }
             Some(b)
         });
     }
@@ -770,6 +773,41 @@ pub fn apply_pos(o: &OvG) {
     o.set_k(scale());
 }
 
+thread_local! {
+    static LOAD_DUEL: RefCell<(String, String)> = RefCell::default();
+}
+
+fn load_duel(d: Option<&DD>, list: &[crate::ov_extra::Pl]) -> String {
+    let Some(me) = list.iter().find(|p| p.me && p.champ > 0 && !p.pos.is_empty()) else { return String::new() };
+    let Some(foe) = list.iter().find(|p| !p.ally && p.champ > 0 && p.pos == me.pos) else { return String::new() };
+    let key: String = list.iter().map(|p| format!("{}{}", p.puuid, p.champ)).collect();
+    let line = LOAD_DUEL.with(|l| {
+        let mut l = l.borrow_mut();
+        if l.0 != key {
+            *l = (key.clone(), String::new());
+            let (puuid, champ, foe) = (me.puuid.clone(), me.champ, foe.champ);
+            spawn(async move {
+                let facts = crate::page_matchups::own_facts(&puuid, champ).await;
+                let line = crate::suivi::duel(&facts, champ, foe).line();
+                let _ = slint::invoke_from_event_loop(move || {
+                    LOAD_DUEL.with(|l| {
+                        let mut l = l.borrow_mut();
+                        if l.0 == key {
+                            l.1 = line;
+                        }
+                    });
+                });
+            });
+        }
+        l.1.clone()
+    });
+    if line.is_empty() {
+        return line;
+    }
+    let name = d.and_then(|d| d.champs.get(&foe.champ)).map_or("ton adversaire", |c| c.name.as_str());
+    format!("Contre {name} : {line}")
+}
+
 pub fn show_loading(d: Option<&DD>, list: &[crate::ov_extra::Pl]) {
     if !settings().ov_enabled || !settings().ov_loading || list.is_empty() {
         return close_window();
@@ -778,6 +816,7 @@ pub fn show_loading(d: Option<&DD>, list: &[crate::ov_extra::Pl]) {
     with_win(|_, o| {
         apply_pos(o);
         o.set_mode(ss("loading"));
+        o.set_load_duel(ss(load_duel(d, list)));
         fill_players(o, d, list);
     });
 }

@@ -649,6 +649,7 @@ pub fn render_settings(a: &mut App) {
     let gopt = |key: &str, label: &str, help: &str, on: bool| Opt { key: ss(format!("set:{key}")), label: ss(label), sub: ss(help), on, ..Default::default() };
     let source_label = match s.source.as_str() {
         "opgg" => "Toujours la méta OP.GG",
+        "otp" => "Toujours les spécialistes",
         "toi" => "Toujours tes parties",
         "riot" => "Toujours la recommandation Riot",
         _ => "Auto",
@@ -696,7 +697,7 @@ pub fn render_settings(a: &mut App) {
             gopt("autoItems", "Créer l'item set", "Ajoute ton build dans la boutique en jeu.", s.auto_items),
         ]),
         source_label: ss(source_label),
-        source_opts: ms([("auto", "Auto"), ("opgg", "Toujours la méta OP.GG"), ("toi", "Toujours tes parties"), ("riot", "Toujours la recommandation Riot")].iter().map(|(k, l)| opt(format!("setsrc:{k}"), l, s.source == *k)).collect()),
+        source_opts: ms([("auto", "Auto"), ("opgg", "Toujours la méta OP.GG"), ("otp", "Toujours les spécialistes"), ("toi", "Toujours tes parties"), ("riot", "Toujours la recommandation Riot")].iter().map(|(k, l)| opt(format!("setsrc:{k}"), l, s.source == *k)).collect()),
         rank_label: ss(rank_lbl),
         rank_opts: ms(RANK_FILTERS.iter().map(|(k, l)| opt(format!("setrank:{k}"), l, s.rank_filter == *k)).collect()),
         seen: setrow("Joueurs croisés".into(), format!("{seen} joueurs mémorisés pour la recherche. Ils restent sur ce PC."), "Oublier", "clear:seen", seen > 0),

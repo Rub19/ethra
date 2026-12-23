@@ -1,0 +1,64 @@
+import { Theme, Api, T, Small } from "theme.slint";
+
+export struct BandePlayer { icon: string, name: string, title: string, text: string }
+export struct BandeData { title: string, result: string, sub: string, splash: string, players: [BandePlayer] }
+
+export component BandeShareWindow inherits Window {
+    no-frame: true;
+    width: 420px;
+    height: 748px;
+    background: Theme.panel;
+    in property <BandeData> b;
+    property <length> line: min(58px, 330px / max(1, root.b.players.length));
+    Rectangle {
+        y: 0px;
+        height: 330px;
+        clip: true;
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.b.splash == "" ? @image-url("") : Api.img(root.b.splash, Api.rev);
+            image-fit: cover;
+        }
+        Rectangle { background: @linear-gradient(180deg, Theme.panel.with-alpha(0) 0%, Theme.panel.with-alpha(0.8) 55%, Theme.panel 100%); }
+    }
+    VerticalLayout {
+        padding: 30px;
+        spacing: 6px;
+        Rectangle { vertical-stretch: 1; }
+        Text { text: root.b.title; font-size: 32px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+        Text { text: root.b.result; font-family: Theme.num; font-size: 58px; font-weight: 800; color: Theme.accent; }
+        Small { text: root.b.sub; font-size: 14px; wrap: word-wrap; }
+        Rectangle { height: 8px; }
+        for p in root.b.players: HorizontalLayout {
+            height: root.line - 6px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    width: min(44px, root.line - 8px);
+                    height: self.width;
+                    source: p.icon == "" ? @image-url("") : Api.img("r:44:44:12:" + p.icon, Api.rev);
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 10px;
+                    T { text: p.name; font-size: 14px; font-weight: 700; horizontal-stretch: 1; }
+                    Text { text: p.title; font-size: 14px; font-weight: 700; color: Theme.accent; horizontal-alignment: right; }
+                }
+                Small { text: p.text; font-size: 12px; }
+            }
+        }
+        Rectangle { height: 8px; }
+        HorizontalLayout {
+            height: 20px;
+            spacing: 6px;
+            Image { source: @image-url("../assets/logo-128.png"); width: 18px; height: 18px; }
+            Text { text: "Kairo"; color: Theme.text; font-weight: 700; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+            Small { text: "La bande"; font-size: 11px; }
+        }
+    }
+}

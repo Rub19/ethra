@@ -120,15 +120,32 @@ pub async fn best_build(d: &DD, champ: i64, position: &str, map: i64, source: &s
         }
         Some(b)
     };
+    let usual = || async {
+        match opgg().await {
+            Some(b) => Some(b),
+            None => mine().await.or(riot.clone()),
+        }
+    };
     match source {
         "riot" => riot.clone(),
         "toi" => mine().await.or(riot.clone()),
         "opgg" => opgg().await.or(riot.clone()),
-        _ => match opgg().await {
-            Some(b) => Some(b),
-            None => mine().await.or(riot.clone()),
-        },
+        "otp" if map == 11 => {
+            let (b, meta) = tokio::join!(crate::otp::build(d, champ, position), usual());
+            match b {
+                Some(b) => Some(with_runes(b, meta)),
+                None => meta,
+            }
+        }
+        _ => usual().await,
     }
+}
+
+fn with_runes(mut b: Build, meta: Option<Build>) -> Build {
+    if let Some(m) = meta.filter(|m| m.perks.len() >= 9) {
+        (b.primary, b.sub, b.perks) = (m.primary, m.sub, m.perks);
+    }
+    b
 }
 
 fn role_label(r: &str) -> &'static str {
@@ -185,7 +202,11 @@ pub fn item_blocks(b: &Build) -> Value {
     if !b.start.is_empty() {
         blocks.push(block("Départ".into(), &b.start));
     }
-    let title = if b.source == "opgg" { format!("Build méta OP.GG ({} parties)", fr(b.games)) } else { format!("Ton build ({} parties)", b.games) };
+    let title = match b.source {
+        "opgg" => format!("Build méta OP.GG ({} parties)", fr(b.games)),
+        "otp" => format!("Build des spécialistes ({} parties)", b.games),
+        _ => format!("Ton build ({} parties)", b.games),
+    };
     blocks.push(block(title, &items));
     if let Some(x) = b.extra.as_ref().filter(|x| !x.boots.is_empty()) {
         blocks.push(block("Bottes".into(), &x.boots));

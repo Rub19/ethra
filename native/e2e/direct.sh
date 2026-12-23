@@ -2,7 +2,7 @@ set -u
 o=$1
 exe=$2
 mkdir -p "$o/cfg" "$o/donnees" "$o/captures"
-rm -f "$o/cfg/"* "$o/donnees/store.json" "$o/donnees/valo-suivi.json"
+rm -f "$o/cfg/"* "$o/donnees/store.json" "$o/donnees/games/"* "$o/donnees/valo-suivi.json"
 python -I -X utf8 tools/fixture.py "$(cygpath -w "$o/f.json")" None MENUS
 moi=$(curl -s https://api.deadlock-api.com/v1/matches/active | python -I -c "import json,sys; print(next(p['account_id'] for m in json.load(sys.stdin) if len(m['players'])==12 for p in m['players']))")
 KAIRO_STEAM_ID=${moi:-1} KAIRO_CS2_DIR="$(cygpath -w "$o/cfg")" KAIRO_FAKE="$(cygpath -w "$o/f.json")" KAIRO_DATA_DIR="$(cygpath -w "$o/donnees")" KAIRO_READONLY=1 KAIRO_OFFSCREEN=1 KAIRO_E2E="$(cygpath -w "$PWD/e2e/direct.txt")" KAIRO_E2E_LOG="$(cygpath -w "$o/journal.txt")" KAIRO_E2E_SNAP="$(cygpath -w "$o/captures")" timeout 150 "$exe" > "$o/out.txt" 2>&1 &

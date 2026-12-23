@@ -16,6 +16,10 @@ export struct AnTable { title: string, note: string, cols: [Col], rows: [TRow] }
 export struct AnData {
     loading: bool, ask: bool, error: string, busy: string, name: string, tag: string, tab: string, tabs: [Opt], filters: [Opt], pick: [Opt], pick-label: string, copy: string,
     title: string, text: string, tiles: [Stat], strip: [bool], cards: [AnCard], blocks: [AnBlock], lines: [AnLine], more-title: string, more-text: string, more: [AnCard], tables: [AnTable],
+    ask-box: bool, share: bool,
+}
+export struct HomePlus {
+    news-title: string, news-text: string, news: [AnCard], goal: AnCard, goal-opts: [Opt], times-label: string, times-opts: [Opt], times: [AnBar], times-note: string,
 }
 export struct LpPoint { x: float, y: float, tip: string }
 export struct LpData { total: string, tone: int, span: string, path: string, points: [LpPoint] }
@@ -178,6 +182,7 @@ export struct MatchupsData {
     loading: bool, error: string, champ-icon: string, champ-name: string, pos-name: string, champ-opts: [Opt], positions: [Opt],
     lanes: int, cloud: [MuChamp], good: string, even: string, hard: string, hardest: MuChamp, easiest: MuChamp, cols: [Col], rows: [TRow],
     has-opp: bool, opp: MuChamp, advantage: string, solo: string, style: string, tip: string, keystone: string, runes: [string], spells: [string], start: [string], core: [string], skills: string,
+    duel: AnCard, duel-key: string, feels: [Opt],
 }
 
 export struct FavItem { icon: string, title: string, sub: string, route: string, remove: string }
@@ -249,7 +254,9 @@ export global Data {
     in property <bool> live-dot;
     in property <ProfileData> profile;
     in property <HomeData> home;
+    in property <HomePlus> plus;
     in property <MatchupsData> matchups;
+    in-out property <string> duel-note;
     in property <FavData> favs;
     in property <[FavItem]> home-favs;
     in property <ClipsData> clips;

@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 const PAGE: usize = 20;
-const KEPT_GAMES: usize = 150;
+pub const KEPT_GAMES: usize = 1000;
 const SMITE: i64 = 11;
 
 #[derive(Default)]
@@ -588,6 +588,66 @@ pub fn row(cells: Vec<Cell>, route: impl AsRef<str>) -> TRow {
     TRow { cells: ms(cells), route: ss(route), me: false, header: false }
 }
 
+fn fill_plus(a: &mut App, dd: &Arc<DD>) {
+    use crate::suivi::*;
+    let st = &a.profile;
+    let Some(games) = &st.games else { return };
+    let now = crate::text::now_ms();
+    let mut facts: Vec<crate::bilan::Fact> = games.iter().filter(|g| g.map_id == 11 && !is_remake(g)).take(100).map(|g| crate::bilan::fact(g, &st.sum.puuid, None, &[])).collect();
+    let known = a.an.known(&st.sum.puuid);
+    if known.first().map(|f| f.id) == facts.first().map(|f| f.id) {
+        facts = known.to_vec();
+    }
+    let saved = goal_saved();
+    let mut goal = crate::AnCard::default();
+    if let Some(g) = &saved {
+        let cards = goal_cards(Some(g), &facts);
+        let last = &cards[1];
+        goal = crate::AnCard { key: ss("goal"), title: ss(g.title()), text: ss(format!("{}. {}", last.title, last.text)), proof: cards.get(2).map(|c| ss(format!("{}. {}", c.title, c.text))).unwrap_or_default(), ..Default::default() };
+    }
+    let mut goal_opts: Vec<crate::Opt> = GOALS.iter().filter_map(|(k, _)| Some(opt(format!("goal-pick:{k}"), goal_new(k, &facts, now)?.title(), saved.as_ref().is_some_and(|g| g.key == *k)))).collect();
+    if saved.is_some() {
+        goal_opts.push(opt("goal-drop", "Arrêter l'objectif", false));
+    }
+    let at = leave_saved(now);
+    let queue = |k: i64| st.queues.get(&k).cloned().unwrap_or_else(|| format!("File {k}"));
+    let times = at.map(|t| leave_cards(games, now, t, &queue)).unwrap_or_default();
+    let mut times_opts = leave_opts(now, at);
+    let label = times_opts.iter().find(|o| o.on).map(|o| format!("Départ à {}", o.label)).unwrap_or_else(|| "À quelle heure pars-tu ?".into());
+    if at.is_some() {
+        times_opts.push(opt("leave-off", "Effacer l'heure", false));
+    }
+    let plus = crate::HomePlus {
+        news_title: ss(a.news.as_ref().map(crate::neuf::title).unwrap_or_default()),
+        news_text: ss(a.news.as_ref().map(crate::neuf::sub).unwrap_or_default()),
+        news: ms(a.news.as_ref().map(|n| crate::neuf::cards(n, dd)).unwrap_or_default()),
+        goal,
+        goal_opts: ms(goal_opts),
+        times_label: ss(label),
+        times_opts: ms(times_opts),
+        times_note: ss(if times.is_empty() { "Choisis ton heure de départ : Kairo regarde quels modes finissent à temps, d'après tes parties." } else { "" }),
+        times: ms(times.into_iter().map(|c| crate::AnBar { label: c.title, value: c.bar, text: c.tag, sub: c.text, tone: c.tone }).collect()),
+    };
+    a.data().set_plus(plus);
+    if a.news_asked || games.is_empty() {
+        return;
+    }
+    a.news_asked = true;
+    let mut count: HashMap<i64, usize> = HashMap::new();
+    games.iter().filter(|g| !is_remake(g)).for_each(|g| *count.entry(g.me().champion_id).or_default() += 1);
+    let mut top: Vec<(i64, usize)> = count.into_iter().collect();
+    top.sort_by_key(|x| (std::cmp::Reverse(x.1), x.0));
+    let (dd, champs) = (dd.clone(), top.into_iter().take(8).map(|x| x.0).collect());
+    spawn(async move {
+        if let Some(n) = crate::neuf::load(dd, champs).await.filter(|n| !n.champs.is_empty()) {
+            on_ui(move |a| {
+                a.news = Some(n);
+                crate::page_misc::rerender_current(a);
+            });
+        }
+    });
+}
+
 pub fn render(a: &mut App, rebuild_rows: bool) {
     let Some(dd) = a.d.clone() else { return };
     let dark = crate::lol::plain_color();
@@ -852,6 +912,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         let home = home_data(&played, games, &st.filter, wins);
         a.data().set_home(home);
         crate::favs::home(a);
+        fill_plus(a, &dd);
     }
     a.data().set_profile(data);
     crate::tabs::render(a);
@@ -1222,6 +1283,7 @@ fn render_match(a: &mut App) {
         "morts" => crate::match_tabs::deaths(&g, p, frames, &d),
         "combats" => crate::moments::fights(&g, p, frames, &d),
         "macro" => crate::match_tabs::macro_(&g, p, opp, frames, &d),
+        "support" => crate::otp::report(&g, p, frames, &d),
         "chrono" => crate::match_tabs::chrono(&g, p, frames, &d, &a.match_.filter),
         "apres" => crate::match_tabs::apres(&g, p, a.match_.recent.as_deref(), &puuid),
         _ => Default::default(),
@@ -1250,7 +1312,7 @@ fn render_match(a: &mut App) {
         objs: ms(objs),
         cols: ms(cols),
         rows: ms(rows),
-        tabs: ms(crate::match_tabs::TABS.iter().map(|(k, l)| opt(format!("mtab:{k}"), l, tab == *k)).collect()),
+        tabs: ms(crate::match_tabs::TABS.iter().filter(|x| x.0 != "support" || (g.map_id == 11 && crate::live_draft::role_of(p) == "utility")).map(|(k, l)| opt(format!("mtab:{k}"), l, tab == *k)).collect()),
         tab: ss(&tab),
         x_cols: ms(extra.cols),
         x_rows: ms(extra.rows),

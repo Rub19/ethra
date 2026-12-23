@@ -5,7 +5,7 @@ use crate::text::fr;
 use crate::{ms, opt, ss, Cell, Col, Opt, TRow};
 use serde_json::Value;
 
-pub const TABS: [(&str, &str); 8] = [("resume", "Résumé"), ("analyse", "Analyse"), ("lane", "Phase de lane"), ("morts", "Morts"), ("combats", "Combats"), ("macro", "Macro"), ("chrono", "Chronologie"), ("apres", "Après-partie")];
+pub const TABS: [(&str, &str); 9] = [("resume", "Résumé"), ("analyse", "Analyse"), ("lane", "Phase de lane"), ("morts", "Morts"), ("combats", "Combats"), ("macro", "Macro"), ("support", "Objet de support"), ("chrono", "Chronologie"), ("apres", "Après-partie")];
 const FILTERS: [(&str, &str); 4] = [("all", "Tout"), ("kills", "Kills"), ("objs", "Objectifs"), ("items", "Mes achats")];
 
 #[derive(Default)]
@@ -250,6 +250,7 @@ pub fn deaths(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
     let champ = |pid: i64| g.participants.iter().find(|x| x.participant_id == pid).map(|x| x.champion_id).unwrap_or(0);
     let all = events(frames);
     let (mut avoid, mut alone_n, mut total) = (0, 0, 0);
+    let replay = g.who(p.participant_id).is_some_and(|w| crate::replay::ready(g.game_id, &w.puuid));
     for e in all.iter().filter(|e| e["type"] == "CHAMPION_KILL" && e["victimId"].as_i64() == Some(p.participant_id)) {
         let t = e["timestamp"].as_i64().unwrap_or(0);
         let (x, y) = (e["position"]["x"].as_f64().unwrap_or(0.0), e["position"]["y"].as_f64().unwrap_or(0.0));
@@ -277,9 +278,16 @@ pub fn deaths(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
         avoid += i32::from(bad);
         alone_n += i32::from(near == 0);
         let s = format!("{} contre {}{}", if near == 0 { "Seul".to_string() } else { format!("À {}", near + 1) }, foes.len().max(1), if traded { ", ton équipe a pris quelque chose en échange" } else { "" });
-        out.rows.push(row(vec![toned(mmss(t), 4), icons(foes.iter().map(|f| img_champ(d, champ(*f))).collect()), txt(place), txt(s), if bad { toned("Évitable", 2) } else if traded { toned("Justifiée", 1) } else { toned("Discutable", 4) }], ""));
+        out.rows.push(row(vec![toned(mmss(t), 4), icons(foes.iter().map(|f| img_champ(d, champ(*f))).collect()), txt(place), txt(s), if bad { toned("Évitable", 2) } else if traded { toned("Justifiée", 1) } else { toned("Discutable", 4) }], if replay { format!("#replay:{}:{t}", g.game_id) } else { String::new() }));
     }
     out.note = if total == 0 { "Aucune mort dans cette partie.".into() } else { format!("{total} mort{}, dont {avoid} évitable{}. Alliés comptés d'après leur position la plus proche dans le temps, à une minute près.", if total > 1 { "s" } else { "" }, if avoid > 1 { "s" } else { "" }) };
+    if total > 0 && replay {
+        out.note.insert_str(0, "Clique sur une mort pour revoir le moment. ");
+        if crate::replay::wants_api() {
+            out.filters = vec![opt("replay-api-on", "Activer le saut direct", false)];
+            out.note.push_str(" Saut direct : Kairo change une ligne de game.cfg, le fichier de réglages du jeu, pour que le replay aille seul au bon moment. Une copie du fichier est gardée à côté.");
+        }
+    }
     if total > 0 && avoid * 2 >= total {
         out.work.push("Avant d'avancer, compte les adversaires visibles : tu es souvent mort en infériorité.".into());
     }

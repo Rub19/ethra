@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, LinkBtn, Seg, Select, Strip, StatBox, Table, Skeleton, Empty, AskId, Page, Bar } from "theme.slint";
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, LinkBtn, Seg, Select, SearchBox, Strip, StatBox, Table, Skeleton, Empty, AskId, Page, Bar } from "theme.slint";
 import { Data, AnBar, AnBlock, AnCard, AnLine } from "data.slint";
 
 component Meter {
@@ -32,7 +32,7 @@ component BlockView inherits Card {
     }
 }
 
-component InfoCard inherits Rectangle {
+export component InfoCard inherits Rectangle {
     in property <AnCard> k;
     preferred-width: 1px;
     horizontal-stretch: 1;
@@ -72,7 +72,7 @@ component InfoCard inherits Rectangle {
     }
 }
 
-component CardGrid {
+export component CardGrid {
     in property <[AnCard]> cards;
     in property <int> per: 3;
     VerticalLayout {
@@ -149,6 +149,8 @@ export component AnalysesView inherits Rectangle {
                     spacing: 10px;
                     Seg { options: Data.an.filters; fsize: 13px; }
                     if Data.an.pick.length > 0: Select { options: Data.an.pick; label: Data.an.pick-label; }
+                    if Data.an.share: Ghost { label: "Copier l'image"; clicked => { Act.act("bande-copy"); } }
+                    if Data.an.share: Ghost { label: "Enregistrer l'image"; clicked => { Act.act("bande-save"); } }
                     if Data.an.copy != "": Ghost { label: "Copier mon ADN"; clicked => { Act.act("an-copy"); } }
                 }
                 Card {
@@ -168,6 +170,8 @@ export component AnalysesView inherits Rectangle {
                         }
                     }
                 }
+                if Data.an.ask-box: SearchBox { placeholder: "Cherche une question : mort, champion, heure…"; key: "ask:"; }
+                if Data.an.cards.length > 0 && Data.an.tab == "suivi": CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : 3; }
                 if Data.an.lines.length > 0: curves := VerticalLayout {
                     spacing: 12px;
                     for r in ceil(Data.an.lines.length / 3): HorizontalLayout {
@@ -178,7 +182,7 @@ export component AnalysesView inherits Rectangle {
                         }
                     }
                 }
-                if Data.an.cards.length > 0: CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : 3; }
+                if Data.an.cards.length > 0 && Data.an.tab != "suivi": CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : 3; }
                 if Data.an.blocks.length > 0: HorizontalLayout {
                     spacing: 12px;
                     for b in Data.an.blocks: BlockView { b: b; }

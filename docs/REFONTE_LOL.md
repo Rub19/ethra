@@ -157,3 +157,13 @@ Base SQLite locale : joueurs, comptes, rangs dans le temps, maîtrise, parties, 
 - [~] Counter-Strike 2, partie en direct (`c-direct`, `src/cs2.rs`) : Game State Integration de Valve, fichier écrit seulement après un clic. Essayé avec de fausses données, jamais avec le vrai jeu.
 
 - [x] Partie VALORANT, onglet Temps forts : stats par mi-temps et prolongations, manches à 3 éliminations ou plus, aces, manches gagnées seul (ignorées si quelqu'un a été ressuscité), couteau. Un clic ouvre la manche.
+
+## Six idées et fonctions payantes ailleurs (23 décembre 2026)
+
+- [x] Accueil : Quoi de neuf pour toi (`src/neuf.rs`), Un seul objectif et J'ai le temps ? (`src/suivi.rs`).
+- [x] Analyses : onglets Suivi, La bande et Coach (`src/suivi.rs`, `src/bande.rs`, `ui/bande.slint`).
+- [x] Matchups et écran de chargement : carnet de duel.
+- [x] Builds des spécialistes (`src/otp.rs`). OP.GG ne donne que la rune principale : les petites runes ne sont pas inventées.
+- [~] Objet de support pendant et après la partie : jamais essayé en vraie partie.
+- [~] Revoir ma mort (`src/replay.rs`) : jamais essayé avec le vrai client. `game.cfg` n'est modifié qu'après un clic, avec une copie.
+- [x] Un fichier d'historique par compte dans `games/`, 1000 parties.

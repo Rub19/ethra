@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub const TABS: [(&str, &str); 9] = [
+pub const TABS: [(&str, &str); 12] = [
     ("resume", "Résumé"),
     ("debrief", "Débrief"),
     ("patterns", "Patterns"),
@@ -18,6 +18,9 @@ pub const TABS: [(&str, &str); 9] = [
     ("stats", "Stats"),
     ("duo", "Duo"),
     ("contres", "Contres"),
+    ("suivi", "Suivi"),
+    ("bande", "La bande"),
+    ("coach", "Coach"),
 ];
 const DEEP: usize = 60;
 const DAY: i64 = 86_400_000;
@@ -42,6 +45,10 @@ pub struct AnState {
 }
 
 impl AnState {
+    pub fn known(&self, puuid: &str) -> &[Fact] {
+        if self.who == puuid { &self.facts } else { &[] }
+    }
+
     fn keeps(&self, f: &Fact) -> bool {
         (!self.ranked || matches!(f.queue, 420 | 440)) && (self.role.is_empty() || f.role == self.role)
     }
@@ -326,6 +333,9 @@ pub fn render(a: &mut App) {
             "stats" => stats(&cx, &mut out),
             "duo" => duo(&cx, &mut out),
             "contres" => contres(&cx, &mut out),
+            "bande" => crate::bande::bande(&cx.f, &st.who, &d, st.todo > 0, &mut out),
+            "coach" => crate::bande::coach(&cx.f, &d, &mut out),
+            "suivi" => suivi(&cx, own(a, &st.who), &mut out),
             _ => resume(&cx, &mut out),
         }
     }
@@ -415,6 +425,25 @@ fn plan(list: &[bilan::Pattern]) -> Vec<AnCard> {
         .enumerate()
         .map(|(i, p)| card(&format!("Priorité {}", i + 1), p.advice, format!("{} te coûte environ {} victoires sur 20 parties.", p.title, d1(-p.cost())), format!("{} avec, {} sans. {}.", pct0(p.with.0 as f64 / p.with.1 as f64), pct0(p.without.0 as f64 / p.without.1 as f64), p.trust()), "", 3))
         .collect()
+}
+
+fn suivi(c: &Ctx, own: bool, out: &mut AnData) {
+    use crate::suivi::*;
+    let (weeks, months) = (mental(&c.f), season(&c.f, &c.st.lp));
+    out.title = ss(if own { "Ton suivi" } else { "Son suivi" });
+    out.text = ss(format!("L'évolution mois par mois et semaine par semaine, sur {}.", plural(c.f.len(), "partie")));
+    let mut lines = season_lines(&months);
+    lines.extend(mental_lines(&weeks));
+    out.lines = ms(lines);
+    let mut tables = vec![season_table(&months), mental_table(&weeks)];
+    if own {
+        let goal = goal_saved();
+        out.cards = ms(goal_cards(goal.as_ref(), &c.st.facts));
+        if let Some(t) = goal.map(|g| goal_table(&g, &c.st.facts, &c.st.who, &|id| c.champ(id))) {
+            tables.insert(0, t);
+        }
+    }
+    out.tables = ms(tables);
 }
 
 fn debrief(c: &Ctx, out: &mut AnData) {

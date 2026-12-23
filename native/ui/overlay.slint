@@ -26,6 +26,7 @@ export global OvG {
     in property <[OvPlayer]> b;
     in property <string> rank-a;
     in property <string> rank-b;
+    in property <string> load-duel;
     in property <bool> hidden;
     in property <bool> hold;
     in property <bool> yield: true;
@@ -693,6 +694,16 @@ component OvLoading inherits Rectangle {
     property <length> card-w: min((root.width - 80px - 4 * 14px) / 5, 356px);
     property <length> row-w: 5 * card-w + 4 * 14px;
     property <length> card-h: (root.height - 60px - 58px) / 2;
+    if OvG.load-duel != "": OvText {
+        x: (root.width - root.row-w) / 2;
+        y: 4px;
+        width: root.row-w;
+        height: 22px;
+        text: OvG.load-duel;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
     for p[i] in OvG.a: OvBigCard {
         p: p;
         side: #5b9dff;

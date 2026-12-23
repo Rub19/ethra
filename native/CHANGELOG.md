@@ -1,4 +1,31 @@
-## 0.7.0, 22 décembre 2026
+## 0.7.0, 23 décembre 2026
+
+### Quoi de neuf pour toi
+Sur l'Accueil : à chaque patch, ou quand tu reviens après une pause, ce qui a changé sur tes champions, avec les chiffres avant et après.
+
+### Un seul objectif
+Choisis-en un, par exemple 6 morts au plus. Kairo le vérifie à chaque partie et te dit si tu gagnes plus quand tu le tiens.
+
+### J'ai le temps ?
+Donne ton heure de départ : Kairo te dit quels modes finissent à temps, d'après la durée de tes parties.
+
+### Carnet de duel
+Dans Matchups : ton bilan, ton ressenti et ta note contre un champion. Ils reviennent sur l'écran de chargement quand tu retombes contre lui.
+
+### Revoir ta mort
+Dans l'onglet Morts d'une partie, clique sur une ligne pour ouvrir le replay officiel. Kairo peut aller tout seul 15 secondes avant, si tu l'actives.
+
+### Suivi, La bande et Coach
+Trois nouveaux onglets dans Analyses. Suivi : ton évolution par mois et par semaine. La bande : ce qui marche avec tes amis, et une image de fin de soirée. Coach : douze questions, avec des réponses tirées de tes parties, sans IA.
+
+### Builds des spécialistes
+Dans la fiche d'un champion : ce que jouent en classée ceux qui le jouent le plus.
+
+### Objet de support
+L'étape en cours pendant la partie, et la minute de chaque étape après.
+
+### Historique plus long
+Kairo garde maintenant 1000 parties par compte au lieu de 150.
 
 ### Accueil, Profil et Partie en direct
 Trois vraies pages, sans lancer le jeu. Écris ton pseudo et ton tag une fois : Kairo va chercher ton rang et tes parties, sur League et sur VALORANT.

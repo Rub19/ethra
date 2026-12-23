@@ -1,5 +1,6 @@
 import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip, PartyTag } from "theme.slint";
 import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, PickSheet } from "data.slint";
+import { CardGrid } from "analyses.slint";
 
 component PlayerName {
     in property <PlayerChip> p;
@@ -1190,6 +1191,25 @@ export component MatchupsView inherits Rectangle {
                             }
                         }
                     }
+                    if Data.matchups.duel-key != "": Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 10px;
+                            CardTitle { text: "Carnet de duel"; }
+                            Small { text: Data.matchups.duel.text; wrap: word-wrap; font-size: 13.5px; }
+                            if Data.matchups.duel.todo != "": T { text: "Dernière note : " + Data.matchups.duel.todo; wrap: word-wrap; font-size: 13.5px; }
+                            Small { text: "Ce duel, pour toi"; }
+                            HorizontalLayout {
+                                alignment: start;
+                                Seg { options: Data.matchups.feels; fsize: 13px; pad: 10px; }
+                            }
+                            SearchBox {
+                                placeholder: "Ma note sur ce duel…";
+                                key: Data.matchups.duel-key;
+                                value <=> Data.duel-note;
+                            }
+                        }
+                    }
                     Card {
                         VerticalLayout {
                             padding: 18px;
@@ -1350,6 +1370,15 @@ export component HomeView inherits Rectangle {
                     }
                 }
             }
+            if Data.plus.news-title != "": VerticalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    spacing: 2px;
+                    CardTitle { text: Data.plus.news-title; }
+                    Small { text: Data.plus.news-text; wrap: word-wrap; }
+                }
+                if Data.plus.news.length > 0: CardGrid { cards: Data.plus.news; per: Theme.win-w < 1180px ? 2 : 3; }
+            }
             HorizontalLayout {
                 spacing: 16px;
                 alignment: stretch;
@@ -1454,6 +1483,38 @@ export component HomeView inherits Rectangle {
                     width: 340px;
                     spacing: 16px;
                     alignment: start;
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                CardTitle { text: "Un seul objectif"; }
+                                LinkBtn { label: "Suivi"; clicked => { Act.act("go:analyses/suivi"); } }
+                            }
+                            if Data.plus.goal.title != "": T { text: Data.plus.goal.title; font-weight: 600; font-size: 15px; wrap: word-wrap; }
+                            if Data.plus.goal.text != "": Small { text: Data.plus.goal.text; wrap: word-wrap; }
+                            if Data.plus.goal.proof != "": T { text: Data.plus.goal.proof; wrap: word-wrap; font-size: 13.5px; }
+                            Select { label: Data.plus.goal.key != "" ? "Changer d'objectif" : "Choisir un objectif"; options: Data.plus.goal-opts; }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 10px;
+                            CardTitle { text: "J'ai le temps ?"; }
+                            Select { label: Data.plus.times-label; options: Data.plus.times-opts; }
+                            for t in Data.plus.times: VerticalLayout {
+                                spacing: 1px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    T { text: t.label; font-size: 14px; horizontal-stretch: 1; overflow: elide; }
+                                    T { text: t.text; font-size: 14px; font-weight: 600; color: t.tone == 0 ? Theme.accent : Theme.tone(t.tone); }
+                                }
+                                Small { text: t.sub; wrap: word-wrap; }
+                            }
+                            if Data.plus.times-note != "": Small { text: Data.plus.times-note; wrap: word-wrap; }
+                        }
+                    }
                     Card {
                         VerticalLayout {
                             padding: 18px;
@@ -2030,8 +2091,7 @@ export component MatchPageView inherits Rectangle {
                 HorizontalLayout {
                     spacing: 12px;
                     if Data.match.x-filters.length > 0: Seg { options: Data.match.x-filters; }
-                    Small { text: Data.match.x-note; vertical-alignment: center; font-size: 12.5px; }
-                    Rectangle { }
+                    Small { text: Data.match.x-note; vertical-alignment: center; font-size: 12.5px; wrap: word-wrap; horizontal-stretch: 1; }
                 }
                 if Data.match.x-good.length > 0 || Data.match.x-work.length > 0: HorizontalLayout {
                     spacing: 16px;
@@ -2784,6 +2844,7 @@ export component BuildsBody inherits Rectangle {
                                 CardTitle { text: p.title; }
                                 IconRow { items: p.items; }
                             }
+                            if Data.builds.plain.length > 0: Rectangle { vertical-stretch: 1; }
                             if Data.builds.riot-note: Small {
                                 text: "Les objets recommandés par Riot sont déjà dans la boutique en jeu.";
                                 wrap: word-wrap;

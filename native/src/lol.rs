@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::OnceCell;
 
-const CDN: &str = "https://ddragon.leagueoflegends.com/cdn";
+pub const CDN: &str = "https://ddragon.leagueoflegends.com/cdn";
 const CD: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/";
 
 pub fn cd_asset(path: &str) -> String {

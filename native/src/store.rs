@@ -1,5 +1,7 @@
+use crate::history::{merge_games, Game};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -20,17 +22,81 @@ fn file() -> PathBuf {
 
 fn map() -> &'static Mutex<BTreeMap<String, String>> {
     STORE.get_or_init(|| {
-        Mutex::new(read_or(&file(), || {
+        let mut m = read_or(&file(), || {
             let src = std::env::var("KAIRO_MIGRATE_FROM").map(PathBuf::from).unwrap_or_else(|_| Path::new(&std::env::var("LOCALAPPDATA").unwrap_or_default()).join("dev.ethone.ethra").join("EBWebView").join("Default").join("Local Storage").join("leveldb"));
             let m = migrate(&src).unwrap_or_default();
             write(&m);
             m
-        }))
+        });
+        split(&data_dir(), &mut m);
+        Mutex::new(m)
     })
 }
 
-fn read_or(path: &Path, fresh: impl FnOnce() -> BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let gone = |r: &std::io::Result<Vec<u8>>| r.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+const GAMES: &str = "rw-games-";
+
+fn games_file(dir: &Path, key: &str) -> Option<PathBuf> {
+    let id = key.strip_prefix(GAMES).filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))?;
+    Some(dir.join("games").join(format!("{id}.json")))
+}
+
+fn put(path: &Path, text: &str) -> bool {
+    let _ = path.parent().map(std::fs::create_dir_all);
+    let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    let done = std::fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(text.as_bytes())?;
+        f.sync_all()
+    });
+    done.is_ok() && std::fs::rename(&tmp, path).is_ok()
+}
+
+fn split(dir: &Path, m: &mut BTreeMap<String, String>) {
+    for e in std::fs::read_dir(dir.join("games")).into_iter().flatten().flatten() {
+        let path = e.path();
+        if path.extension().is_none_or(|x| x != "json") {
+            continue;
+        }
+        let Some(id) = path.file_stem().and_then(|x| x.to_str()) else { continue };
+        let key = format!("{GAMES}{id}");
+        let Ok(bytes) = read_retry(&path) else {
+            FROZEN.store(true, Ordering::SeqCst);
+            continue;
+        };
+        let (Ok(games), Ok(text)) = (serde_json::from_slice::<Vec<Game>>(&bytes), String::from_utf8(bytes)) else {
+            if std::fs::rename(&path, bad_path(&path)).is_err() {
+                FROZEN.store(true, Ordering::SeqCst);
+            }
+            continue;
+        };
+        let old: Option<Vec<Game>> = m.get(&key).and_then(|t| serde_json::from_str(t).ok());
+        let text = match old {
+            Some(old) => {
+                let both = merge_games(games, old, crate::page_profile::KEPT_GAMES);
+                let Ok(t) = serde_json::to_string(&both) else { continue };
+                if !put(&path, &t) {
+                    FROZEN.store(true, Ordering::SeqCst);
+                }
+                t
+            }
+            None => text,
+        };
+        m.insert(key, text);
+    }
+    if FROZEN.load(Ordering::SeqCst) {
+        return;
+    }
+    for (k, v) in m.iter() {
+        if let Some(f) = games_file(dir, k).filter(|f| !f.exists()) {
+            put(&f, v);
+        }
+    }
+}
+
+fn gone(r: &std::io::Result<Vec<u8>>) -> bool {
+    r.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+}
+
+fn read_retry(path: &Path) -> std::io::Result<Vec<u8>> {
     let mut read = std::fs::read(path);
     for _ in 0..10 {
         if read.is_ok() || gone(&read) {
@@ -39,6 +105,15 @@ fn read_or(path: &Path, fresh: impl FnOnce() -> BTreeMap<String, String>) -> BTr
         std::thread::sleep(std::time::Duration::from_millis(100));
         read = std::fs::read(path);
     }
+    read
+}
+
+fn bad_path(path: &Path) -> PathBuf {
+    (0..).map(|i| path.with_extension(if i == 0 { "json.bad".to_string() } else { format!("json.{i}.bad") })).find(|p| !p.exists()).unwrap_or_default()
+}
+
+fn read_or(path: &Path, fresh: impl FnOnce() -> BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let read = read_retry(path);
     if gone(&read) {
         return fresh();
     }
@@ -47,7 +122,7 @@ fn read_or(path: &Path, fresh: impl FnOnce() -> BTreeMap<String, String>) -> BTr
         return BTreeMap::new();
     };
     serde_json::from_slice(&bytes).unwrap_or_else(|_| {
-        let bad = (0..).map(|i| path.with_extension(if i == 0 { "json.bad".to_string() } else { format!("json.{i}.bad") })).find(|p| !p.exists()).unwrap_or_default();
+        let bad = bad_path(path);
         if std::fs::copy(path, &bad).is_err() && std::fs::rename(path, &bad).is_err() {
             FROZEN.store(true, Ordering::SeqCst);
         }
@@ -61,11 +136,9 @@ fn write(m: &BTreeMap<String, String>) {
     }
     let dir = data_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let tmp = dir.join("store.json.tmp");
-    if let Ok(text) = serde_json::to_string(m) {
-        if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, file());
-        }
+    let small: BTreeMap<&String, &String> = m.iter().filter(|(k, _)| !games_file(&dir, k).is_some_and(|f| f.exists())).collect();
+    if let Ok(text) = serde_json::to_string(&small) {
+        put(&file(), &text);
     }
 }
 
@@ -75,13 +148,30 @@ pub fn get(key: &str) -> Option<String> {
 
 pub fn set(key: &str, value: String) {
     let mut m = map().lock().unwrap();
-    m.insert(key.to_string(), value);
+    if let Some(f) = games_file(&data_dir(), key) {
+        if m.get(key) == Some(&value) {
+            return;
+        }
+        let done = FROZEN.load(Ordering::SeqCst) || put(&f, &value);
+        if !done && f.exists() {
+            return;
+        }
+        m.insert(key.to_string(), value);
+        if done {
+            return;
+        }
+    } else {
+        m.insert(key.to_string(), value);
+    }
     write(&m);
 }
 
 pub fn remove(keys: &[String]) {
     let mut m = map().lock().unwrap();
     for k in keys {
+        if let Some(f) = games_file(&data_dir(), k).filter(|_| !FROZEN.load(Ordering::SeqCst)) {
+            let _ = std::fs::remove_file(f);
+        }
         m.remove(k);
     }
     write(&m);
@@ -288,6 +378,30 @@ pub fn save_settings(s: &Settings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn games_live_in_their_own_file() {
+        let dir = std::env::temp_dir().join(format!("kairo-split-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let game = |id: i64| format!(r#"{{"gameId":{id},"gameCreation":{id},"participants":[{{"championId":1}}]}}"#);
+        let ids = |t: &str| serde_json::from_str::<Vec<Game>>(t).unwrap().iter().map(|g| g.game_id).collect::<Vec<_>>();
+        let one = format!("[{}]", game(1));
+        let mut m = BTreeMap::from([("rw-games-ab_1".to_string(), one.clone()), ("rw-game".to_string(), "lol".to_string())]);
+        split(&dir, &mut m);
+        assert_eq!(std::fs::read_to_string(dir.join("games/ab_1.json")).unwrap(), one);
+        m.insert("rw-games-ab_1".into(), format!("[{}]", game(2)));
+        split(&dir, &mut m);
+        assert_eq!(ids(&m["rw-games-ab_1"]), [2, 1]);
+        assert_eq!(ids(&std::fs::read_to_string(dir.join("games/ab_1.json")).unwrap()), [2, 1]);
+        std::fs::write(dir.join("games/ab_1.json"), "").unwrap();
+        split(&dir, &mut m);
+        assert_eq!(ids(&m["rw-games-ab_1"]), [2, 1]);
+        assert!(dir.join("games/ab_1.json.bad").exists());
+        assert_eq!(ids(&std::fs::read_to_string(dir.join("games/ab_1.json")).unwrap()), [2, 1]);
+        assert_eq!(m.len(), 2);
+        assert!(games_file(&dir, "rw-games-../x").is_none() && games_file(&dir, "rw-game").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn local_storage_values() {

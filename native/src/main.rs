@@ -1,6 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod analyses;
+mod bande;
+mod neuf;
+mod otp;
+mod replay;
+mod suivi;
 mod aram;
 mod bilan;
 mod build_live;
@@ -180,6 +185,8 @@ pub struct App {
     pub search: page_misc::SearchState,
     pub profile: page_profile::ProfileState,
     pub an: analyses::AnState,
+    pub news: Option<neuf::Neuf>,
+    pub news_asked: bool,
     pub match_: page_profile::MatchState,
     pub tier: page_builds::TierState,
     pub champs: page_builds::ChampsState,
@@ -625,7 +632,13 @@ fn dispatch(a: &mut App, key: &str) {
                 });
                 return;
             }
-            let _ = tabs::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
+            if suivi::action(a, key) {
+                page_misc::rerender_current(a);
+                analyses::render(a);
+                page_matchups::refresh(a);
+                return;
+            }
+            let _ = tabs::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
@@ -757,6 +770,8 @@ fn main() {
         search: Default::default(),
         profile: Default::default(),
         an: Default::default(),
+        news: None,
+        news_asked: false,
         match_: Default::default(),
         tier: Default::default(),
         champs: Default::default(),

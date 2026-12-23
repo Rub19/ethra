@@ -185,6 +185,7 @@ pub struct Build {
     pub core: Vec<i64>,
     pub skills: Vec<i64>,
     pub position: String,
+    pub players: Vec<String>,
     pub extra: Option<Box<OpggExtra>>,
 }
 
@@ -265,6 +266,7 @@ pub fn parse_build(x: &Value, pos: &str) -> Option<Build> {
         core,
         skills: strs(&x["skills"]["order"]).iter().map(|k| slot(k)).collect(),
         position: pos.to_string(),
+        players: vec![],
         extra: Some(Box::new(OpggExtra {
             tier: i(&avg["tier"]),
             win_rate: f(&avg["win_rate"]),
