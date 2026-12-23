@@ -67,3 +67,10 @@
 
 - 23 décembre 2026, 16 h 30 : reprise après le premier Claude. Relecture d'avant : 15 bugs corrigés (carte de build, overlays, sauvegarde, VALORANT), dans `b083917`. En cours : écrire `otp.rs` et `bande.rs`, brancher les six idées, vérifier le déplacement de l'historique.
 - 23 décembre 2026, nuit : demandes du soir codées et testées avec de fausses parties, 166 tests et 11 scénarios. À vérifier en vraie partie.
+
+## Version 0.7.1 (demandée par Rub19 le 23 décembre)
+
+- [ ] VALORANT, Mon compte : boîte de réception, historique des achats, objectifs de saison, missions du jour, passe de combat, et le plus d'options possible.
+- [ ] Nouveautés pour LoL et amélioration des autres jeux (CS2, Deadlock, Fortnite, Apex, Marvel Rivals, TFT).
+- [ ] Chat avec une IA et recherche de duo, comme LegendsTracker.
+- [ ] Tester la mise à jour automatique de la 0.7.0 vers la 0.7.1.

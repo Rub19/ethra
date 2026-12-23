@@ -1,5 +1,7 @@
 wait 3000
 key Ctrl+1
+waitfor Testeur|20000
+go accueil
 waitfor Historique des parties|20000
 expect Accepter les parties
 snap 00-accueil
@@ -39,7 +41,7 @@ absent Tier des augments
 act game:lol
 wait 1500
 go overlays
-waitfor Tier des augments|8000
+waitfor Timers de la minicarte|8000
 absent Fenêtré plein écran
 go profil
 waitfor Tendances|15000
