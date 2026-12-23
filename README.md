@@ -26,6 +26,21 @@
 
 <br/>
 
+## Aperçu
+
+<div align="center">
+  <img src="docs/readme/equipement.jpg" alt="Équipement VALORANT dans Kairo" width="860" />
+</div>
+
+<br/>
+
+<div align="center">
+  <img src="docs/readme/augments.jpg" alt="Tier des augments en jeu" width="560" />
+  <img src="docs/readme/minuteurs.jpg" alt="Minuteurs en jeu" width="240" />
+</div>
+
+<br/>
+
 ## Téléchargement
 
 - **[Kairo 0.3.4 pour Windows (installeur x64)](https://github.com/Rub19/ethra/releases/latest/download/Kairo_0.3.4_x64-setup.exe)** · [Toutes les versions](https://github.com/Rub19/ethra/releases)
@@ -75,6 +90,21 @@ npm run release -- "Notes de version"
 ---
 
 *Kairo n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc.*
+
+## Schéma des données
+
+```mermaid
+flowchart LR
+    L[Client LoL<br/>LCU] --> K((Kairo))
+    G[Live Client Data<br/>127.0.0.1:2999] --> K
+    V[Client Riot<br/>VALORANT] --> K
+    O[OP.GG] --> K
+    D[Data Dragon<br/>CommunityDragon] --> K
+    K --> P[Profil et historique]
+    K --> Ov[Overlays en jeu]
+```
+
+<br/>
 
 <!-- ░░ FOOTER ░░ -->
 <div align="center">
