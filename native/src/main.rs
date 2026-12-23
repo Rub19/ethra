@@ -25,6 +25,7 @@ mod e2e;
 mod favs;
 mod tabs;
 mod welcome;
+mod jeu_lance;
 mod build_data;
 mod history;
 mod hotkey;
@@ -260,6 +261,7 @@ impl App {
         self.ui.global::<Theme>().set_game(ss(g));
         self.data().set_game(ss(g));
         page_misc::render_games(self);
+        welcome::enter(self);
         let saved = store::get(&format!("rw-route-{g}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty());
         let home = match g {
             "valo" => "v-accueil",
@@ -807,9 +809,11 @@ fn main() {
         a.refresh_view();
         update::after_update(a);
         onboard::start(a, false);
+        welcome::enter(a);
     });
     poll_lcu();
     page_valo::poll();
+    jeu_lance::start();
     overlay::start();
     ov_extra::watch_keys();
     if !offscreen() {

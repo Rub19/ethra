@@ -67,6 +67,15 @@ fn find_process(hit: impl Fn(&str, u32) -> bool) -> Option<String> {
     }
 }
 
+pub fn process_names() -> Vec<String> {
+    let list = std::cell::RefCell::new(vec![]);
+    find_process(|n, _| {
+        list.borrow_mut().push(n.to_string());
+        false
+    });
+    list.into_inner()
+}
+
 pub fn process_running(name: &str) -> bool {
     find_process(|n, _| n.eq_ignore_ascii_case(name)).is_some()
 }

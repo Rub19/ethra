@@ -27,13 +27,17 @@ wait 800
 click Mon compte
 waitfor Offres du jour|20000
 click Équipement
-waitfor Roue d'expression|20000
+waitfor Fusils de précision|20000
 wait 2500
 snap 05-equipement
+scrollto Vandal|700,600
+wait 600
+snap 05b-equipement-bas
 click Vandal
 waitfor Fermer|5000
 wait 1500
 snap 06-arme
+scrollto Groupe|700,600
 click Groupe
 waitfor Prêt à jouer|20000
 expect KAIRO1

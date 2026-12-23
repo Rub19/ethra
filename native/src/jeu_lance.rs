@@ -1,0 +1,65 @@
+use crate::{on_ui, spawn, App};
+use std::time::Duration;
+
+const PROGRAMS: [(&str, &str); 9] = [
+    ("LeagueClientUx.exe", "lol"),
+    ("VALORANT-Win64-Shipping.exe", "valo"),
+    ("cs2.exe", "cs2"),
+    ("deadlock.exe", "deadlock"),
+    ("project8.exe", "deadlock"),
+    ("FortniteClient-Win64-Shipping.exe", "fortnite"),
+    ("r5apex.exe", "apex"),
+    ("r5apex_dx12.exe", "apex"),
+    ("Marvel-Win64-Shipping.exe", "rivals"),
+];
+
+pub fn opened(before: &[&'static str], now: &[&'static str]) -> Option<&'static str> {
+    now.iter().find(|g| !before.contains(g)).copied()
+}
+
+fn running() -> Vec<&'static str> {
+    let names = crate::net::process_names();
+    PROGRAMS.iter().filter(|(exe, _)| names.iter().any(|n| n.eq_ignore_ascii_case(exe))).map(|x| x.1).collect()
+}
+
+fn follow(a: &mut App, game: &str) {
+    if !crate::store::settings().follow_game || a.game == game || (game == "lol" && a.game == "tft") {
+        return;
+    }
+    a.switch_game(game);
+    let home = match game {
+        "lol" => "accueil",
+        "valo" => "v-accueil",
+        g => crate::page_jeux::home(g).unwrap_or("accueil"),
+    };
+    a.go(home);
+}
+
+pub fn start() {
+    if ["KAIRO_E2E", "KAIRO_SCRIPT", "KAIRO_FAKE"].iter().any(|k| std::env::var(k).is_ok()) {
+        return;
+    }
+    spawn(async {
+        let mut before: Vec<&'static str> = vec![];
+        loop {
+            let now = tokio::task::spawn_blocking(running).await.unwrap_or_default();
+            if let Some(g) = opened(&before, &now) {
+                on_ui(move |a| follow(a, g));
+            }
+            before = now;
+            tokio::time::sleep(Duration::from_secs(3)).await;
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_new_game_counts() {
+        assert_eq!(opened(&[], &["lol"]), Some("lol"));
+        assert_eq!(opened(&["lol"], &["lol", "valo"]), Some("valo"));
+        assert_eq!(opened(&["lol", "valo"], &["lol"]), None);
+    }
+}

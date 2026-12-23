@@ -8,7 +8,7 @@ use crate::page_profile::{col, iconed, row, sort_col, toned, txt};
 use crate::store::{self, save_settings, settings};
 use crate::text::*;
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, App};
-use crate::{BuildsData, Cell, ChampionsData, Chip, CounterCell, DmgBar, GridChamp, IOpt, IOptRow, ItemStep, ItemsPlain, JungleData, JungleStep, LiveData, Opt, PlayerCard, RuneCell, RuneSlot, RuneTree, SkillCell, SkillRow, SkillVariant, TierData};
+use crate::{BuildsData, Cell, ChampionsData, Chip, CounterCell, DmgBar, GridChamp, IOpt, IOptRow, ItemStep, ItemsPlain, JungleData, JungleStep, LiveData, LiveTile, Opt, PlayerCard, RuneCell, RuneSlot, RuneTree, SkillCell, SkillRow, SkillVariant, Stat, TierData};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -713,6 +713,7 @@ pub struct Slot {
     pub position: String,
     pub name: String,
     pub me: bool,
+    pub cell: i64,
 }
 
 #[derive(Clone, Default)]
@@ -731,6 +732,8 @@ pub struct LiveState {
     pub aram: bool,
     pub bans: Vec<i64>,
     pub bench: Vec<i64>,
+    pub pool: Vec<i64>,
+    pub trades: HashMap<i64, (i64, String)>,
     pub mine: (i64, String),
     pub running: bool,
 }
@@ -766,6 +769,8 @@ fn load_live(a: &App) {
         let mut aram = false;
         let mut bans = vec![];
         let mut bench = vec![];
+        let mut pool = vec![];
+        let mut trades = HashMap::new();
         let mut teams: [Vec<Slot>; 2] = Default::default();
         if phase == "ChampSelect" {
             let Ok(s) = net::get("/lol-champ-select/v1/session").await else { return };
@@ -774,6 +779,8 @@ fn load_live(a: &App) {
             }
             bans = crate::live_draft::bans(&s);
             bench = bench_of(&s);
+            pool = s["benchChampions"].as_array().into_iter().flatten().filter_map(|x| x["championId"].as_i64()).filter(|x| *x > 0).collect();
+            trades = trades_of(&s);
             let cell = s["localPlayerCellId"].as_i64();
             let slot = |m: &serde_json::Value| Slot {
                 puuid: m["puuid"].as_str().unwrap_or_default().into(),
@@ -781,6 +788,7 @@ fn load_live(a: &App) {
                 position: m["assignedPosition"].as_str().unwrap_or_default().into(),
                 name: m["gameName"].as_str().unwrap_or_default().into(),
                 me: m["cellId"].as_i64() == cell,
+                cell: m["cellId"].as_i64().unwrap_or(-1),
             };
             teams[0] = s["myTeam"].as_array().into_iter().flatten().map(slot).collect();
             teams[1] = s["theirTeam"].as_array().into_iter().flatten().map(slot).collect();
@@ -790,7 +798,7 @@ fn load_live(a: &App) {
             let my = me_.ok().and_then(|m| m["puuid"].as_str().map(String::from)).unwrap_or_default();
             let slot = |m: &serde_json::Value| {
                 let pu = m["puuid"].as_str().unwrap_or_default().to_string();
-                Slot { me: pu == my && !pu.is_empty(), puuid: pu, champion: m["championId"].as_i64().unwrap_or(0), position: m["selectedPosition"].as_str().unwrap_or_default().to_lowercase(), name: String::new() }
+                Slot { me: pu == my && !pu.is_empty(), puuid: pu, champion: m["championId"].as_i64().unwrap_or(0), position: m["selectedPosition"].as_str().unwrap_or_default().to_lowercase(), name: String::new(), cell: -1 }
             };
             let x: Vec<Slot> = s["gameData"]["teamOne"].as_array().into_iter().flatten().map(slot).collect();
             let y: Vec<Slot> = s["gameData"]["teamTwo"].as_array().into_iter().flatten().map(slot).collect();
@@ -804,6 +812,8 @@ fn load_live(a: &App) {
             a.live.aram = aram;
             a.live.bans = bans;
             a.live.bench = bench;
+            a.live.pool = pool;
+            a.live.trades = trades;
             if aram {
                 crate::aram::ask(&a.live.bench);
             }
@@ -827,6 +837,51 @@ fn load_live(a: &App) {
             }
             crate::live_draft::maybe_fetch(a);
             render_live(a);
+        });
+    });
+}
+
+pub fn trades_of(s: &serde_json::Value) -> HashMap<i64, (i64, String)> {
+    s["trades"].as_array().into_iter().flatten().filter_map(|t| Some((t["cellId"].as_i64()?, (t["id"].as_i64()?, t["state"].as_str()?.to_string())))).collect()
+}
+
+fn trade_word(state: &str) -> (&'static str, &'static str) {
+    match state {
+        "AVAILABLE" => ("request", "Échanger"),
+        "RECEIVED" => ("accept", "Accepter"),
+        "SENT" => ("cancel", "Annuler"),
+        _ => ("", ""),
+    }
+}
+
+fn aram_tiles(a: &App, d: &DD) -> (Vec<LiveTile>, Vec<LiveTile>) {
+    let tile = |id: i64| {
+        let (letter, rank) = crate::aram::letter_of(id);
+        LiveTile { icon: ss(if id > 0 { img_champ(d, id) } else { String::new() }), name: ss(d.champs.get(&id).map(|c| c.name.clone()).unwrap_or_default()), letter: ss(letter), tone: rank as i32, ..Default::default() }
+    };
+    let team = a.live.teams[0]
+        .iter()
+        .map(|s| {
+            let (verb, word) = a.live.trades.get(&s.cell).filter(|_| !s.me).map(|t| trade_word(&t.1)).unwrap_or_default();
+            let key = a.live.trades.get(&s.cell).filter(|_| !verb.is_empty()).map(|t| format!("aram-trade:{}:{verb}", t.0)).unwrap_or_default();
+            LiveTile { me: s.me, act: ss(if s.me { "Toi" } else { word }), key: ss(key), hot: verb == "accept", ..tile(s.champion) }
+        })
+        .collect();
+    let mut bench: Vec<LiveTile> = a.live.pool.iter().map(|id| LiveTile { key: ss(format!("aram-bench:{id}")), act: ss("Prendre"), ..tile(*id) }).collect();
+    bench.resize(bench.len().max(10), LiveTile::default());
+    (team, bench)
+}
+
+fn aram_send(path: String, ok: &'static str) {
+    spawn(async move {
+        let r = net::lcu("POST", &path, None).await;
+        on_ui(move |a| {
+            a.toast(match r {
+                Ok(_) => ok.to_string(),
+                Err(e) if e == "LECTURE_SEULE" => "Mode lecture seule : rien n'est envoyé au client".to_string(),
+                Err(_) => "Le client a refusé cet échange".to_string(),
+            });
+            load_live(a);
         });
     });
 }
@@ -905,19 +960,30 @@ fn team_parties(a: &App, team: &[Slot], ally: bool) -> crate::history::Marks {
     crate::history::party_marks(&crate::history::parties(&list, 0), me, ally)
 }
 
+fn top_champs(info: &PlayerInfo) -> Vec<(i64, i64)> {
+    let mut l: Vec<(i64, i64)> = info.mastered.iter().flatten().map(|(c, p)| (*p, *c)).collect();
+    l.sort_unstable_by(|x, y| y.cmp(x));
+    l.into_iter().take(3).map(|(p, c)| (c, p)).collect()
+}
+
 fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(String, u32)>) -> PlayerCard {
     let info = a.live.info.get(&s.puuid);
     let g: &[Game] = info.map(|i| i.games.as_slice()).unwrap_or(&[]);
     let c = d.champs.get(&s.champion);
     let wins = g.iter().filter(|x| win(x.me())).count();
     let on: Vec<&Game> = g.iter().filter(|x| x.me().champion_id == s.champion).collect();
-    let cw = on.iter().filter(|x| win(x.me())).count();
+    let shown: Vec<&Game> = if on.is_empty() { g.iter().collect() } else { on.clone() };
+    let count = shown.len().max(1) as f64;
+    let sw = shown.iter().filter(|x| win(x.me())).count() as f64 / count;
+    let sk = shown.iter().map(|x| kda(&x.me().stats)).sum::<f64>() / count;
     let q = info.and_then(|i| i.q.as_ref());
     let tier = q.filter(|q| TIERS.contains(&q.tier.as_str()));
     let plain = crate::lol::plain_color();
     let wr = if g.is_empty() { 0.0 } else { wins as f64 / g.len() as f64 };
     PlayerCard {
         art: ss(c.map(|x| img_loading(&x.id)).unwrap_or_default()),
+        emblem: ss(info.map(|_| img_emblem(tier.map_or("unranked", |q| q.tier.as_str()))).unwrap_or_default()),
+        form: ms(g.iter().take(10).rev().map(|x| win(x.me())).collect::<Vec<_>>()),
         party_color: crate::history::mark_color(party),
         party: crate::history::mark_label(party),
         tags: ms(info.map(|i| player_tags(i, s.champion)).unwrap_or_default().iter().map(ss).collect()),
@@ -941,9 +1007,16 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(String, u32)>) -> Play
             }
         })),
         sub: ss(format!("{}{}", c.map(|x| x.name.as_str()).unwrap_or("Pas encore choisi"), if s.position.is_empty() { String::new() } else { format!(", {}", pos_fr(&s.position)) })),
-        wr: ss(if g.is_empty() { String::new() } else { format!("{} récent", pct0(wr)) }),
+        wr: ss(if g.is_empty() { String::new() } else { pct0(wr) }),
         wr_tone: good(wr >= 0.5),
-        champ_line: ss(if on.is_empty() { String::new() } else { format!("{} en {} parties, {} KDA", pct0(cw as f64 / on.len() as f64), on.len(), d1(on.iter().map(|x| kda(&x.me().stats)).sum::<f64>() / on.len() as f64)) }),
+        dmg: damage(std::slice::from_ref(s), d, ""),
+        tops: ms(info.map(top_champs).unwrap_or_default().iter().map(|(id, p)| stat(img_champ(d, *id), crate::welcome::points(*p).replace(" points", ""), i32::from(*id == s.champion))).collect()),
+        stats_title: ss(match c {
+            Some(c) if !on.is_empty() => format!("Avec {}", c.name),
+            _ if !g.is_empty() => "Tous champions".to_string(),
+            _ => String::new(),
+        }),
+        stats: ms(if shown.is_empty() { vec![] } else { vec![stat(pct0(sw), "victoires", good(sw >= 0.5)), stat(d1(sk), "KDA", if sk >= 3.0 { 1 } else { 0 }), stat(shown.len().to_string(), if shown.len() > 1 { "parties" } else { "partie" }, 0)] }),
         route: ss(if s.puuid.is_empty() { String::new() } else { format!("profil/{}", s.puuid) }),
         me: s.me,
     }
@@ -983,13 +1056,16 @@ pub fn render_live(a: &mut App) {
             });
         });
     }
-    let aram_picks = if cs_phase && a.live.aram { crate::aram::picks(&d, &a.live.bench).into_iter().map(|x| crate::OvAug { icon: x.icon, name: x.name, letter: ss(x.letter), tone: x.rank as i32 }).collect() } else { vec![] };
+    let (aram_team, aram_bench) = if cs_phase && a.live.aram { aram_tiles(a, &d) } else { Default::default() };
+    let styles = if cs_phase && a.live.aram { crate::aram::styles(a.live.mine.0) } else { vec![] };
     let now = if cs_phase { None } else { crate::overlay::now() }.unwrap_or_default();
     let now_items = now.items.iter().filter_map(|(id, why)| Some(crate::OvAug { icon: ss(crate::lol::img_item(&d, *id)), name: ss(&d.items.get(id)?.name), letter: ss(why), tone: i32::from(why == "Déjà acheté") })).collect::<Vec<_>>();
     let data = LiveData {
         now_note: ss(&now.note),
         now_items: ms(now_items),
-        aram_picks: ms(aram_picks),
+        aram_team: ms(aram_team),
+        aram_bench: ms(aram_bench),
+        styles: ms(styles.into_iter().map(|(n, w, p)| Stat { value: ss(pct0(w)), label: ss(format!("{n}, {} parties", fr(p))), tone: good(w >= 0.5) }).collect()),
         waiting: false,
         auto_accept: settings().auto_accept,
         title: ss(if cs_phase { "Sélection des champions" } else { "Partie en cours" }),
@@ -1034,6 +1110,9 @@ async fn accept_match() {
 pub fn on_phase(a: &mut App, p: Option<String>) {
     let old = a.phase.clone();
     a.phase = p.clone();
+    if p.as_deref().is_some_and(|x| LIVE.contains(&x)) {
+        crate::welcome::close(a);
+    }
     let cfg = settings();
     if p.as_deref() == Some("ChampSelect") && old.as_deref() != Some("ChampSelect") {
         a.live.mine = (0, "NONE".into());
@@ -1162,7 +1241,16 @@ pub fn action(a: &mut App, key: &str) -> bool {
     if crate::champ_tabs::action(a, key) {
         return true;
     }
-    if let Some(k) = key.strip_prefix("tier-q:") {
+    if let Some(id) = key.strip_prefix("aram-bench:").and_then(|x| x.parse::<i64>().ok()) {
+        aram_send(format!("/lol-champ-select/v1/session/bench/swap/{id}"), "Champion pris sur le banc");
+    } else if let Some((id, verb)) = key.strip_prefix("aram-trade:").and_then(|x| x.split_once(':')).and_then(|(i, v)| Some((i.parse::<i64>().ok()?, v))) {
+        let done = match verb {
+            "accept" => "Échange accepté",
+            "cancel" => "Demande annulée",
+            _ => "Échange demandé",
+        };
+        aram_send(format!("/lol-champ-select/v1/session/champion-swaps/{id}/{verb}"), done);
+    } else if let Some(k) = key.strip_prefix("tier-q:") {
         a.tier.q = k.into();
         render_tier(a);
     } else if key == "tfav" {
@@ -1280,6 +1368,13 @@ mod tests {
         info.mastered = None;
         assert!(player_tags(&info, 99).contains(&"Pas joué récemment".to_string()));
         assert_eq!(player_tags(&PlayerInfo::default(), 7), Vec::<String>::new());
+    }
+
+    #[test]
+    fn trades_by_cell() {
+        let t = trades_of(&json!({"trades": [{"id": 7, "cellId": 2, "state": "RECEIVED"}, {"id": 8, "cellId": 3, "state": "BUSY"}]}));
+        assert_eq!(trade_word(&t[&2].1), ("accept", "Accepter"));
+        assert_eq!((t[&2].0, trade_word(&t[&3].1)), (7, ("", "")));
     }
 
     #[test]

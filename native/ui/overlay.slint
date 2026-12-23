@@ -22,6 +22,8 @@ export global OvG {
     in property <[OvMark]> relics;
     in property <[OvMark]> gaps;
     in property <bool> demo;
+    in property <bool> cards-back;
+    in property <bool> clock-back;
     in property <[OvPlayer]> a;
     in property <[OvPlayer]> b;
     in property <string> rank-a;
@@ -29,6 +31,8 @@ export global OvG {
     in property <string> load-duel;
     in property <bool> hidden;
     in property <bool> hold;
+    in property <length> mx: -1px;
+    in property <length> my: -1px;
     in property <bool> yield: true;
     in property <bool> tab-cards: true;
     in property <bool> strips;
@@ -273,8 +277,14 @@ component OvAugsView inherits OvBoxed {
     }
 }
 
-component OvCardBox inherits OvBoxed {
+component OvCardBox inherits Rectangle {
     in property <OvMark> m;
+    property <int> tone: abs(m.tone);
+    background: OvG.cards-back ? Ov.glass : transparent;
+    border-radius: 8px;
+    border-width: OvG.cards-back ? 1px : 0px;
+    border-color: Ov.edge;
+    visible: m.tone != 0;
     width: max(150px, lay.preferred-width);
     height: 58px;
     lay := VerticalLayout {
@@ -286,15 +296,15 @@ component OvCardBox inherits OvBoxed {
             alignment: center;
             spacing: 6px;
             height: 21px;
-            OvText { text: OvG.aug-champ.to-uppercase(); font-size: 13px; font-weight: 700; overflow: clip; }
+            OvText { text: OvG.aug-champ.to-uppercase(); font-size: 13px; font-weight: 700; overflow: clip; stroke: #0b0a0f; stroke-width: OvG.cards-back ? 0px : 3px; stroke-style: outside; }
             Pic { url: OvG.aug-face; width: 20px; height: 20px; radius: 4px; }
         }
         HorizontalLayout {
             alignment: center;
             spacing: 6px;
             height: 23px;
-            OvText { text: m.tone == 0 ? "Pas de données" : "Tier"; font-size: 13px; color: Ov.label; overflow: clip; }
-            if m.tone != 0: OvLetter { text: m.text; tone: m.tone; width: 23px; height: 23px; }
+            OvText { text: m.tone < 0 ? "Général" : "Tier"; font-size: 13px; color: OvG.cards-back ? Ov.label : Ov.text; overflow: clip; stroke: #0b0a0f; stroke-width: OvG.cards-back ? 0px : 3px; stroke-style: outside; }
+            OvLetter { text: m.text; tone: root.tone; width: 23px; height: 23px; }
         }
     }
 }
@@ -400,8 +410,8 @@ component OvClock inherits Rectangle {
     width: 34px;
     height: 17px;
     border-radius: 4px;
-    background: #0b0a0fd9;
-    Num { text: m.text; font-size: 13px; font-weight: 700; color: m.tone == 1 ? Ov.gold : Ov.text; }
+    background: OvG.clock-back ? #0b0a0fd9 : transparent;
+    Num { text: m.text; font-size: OvG.clock-back ? 13px : 15px; font-weight: 700; color: m.tone == 1 ? Ov.gold : Ov.text; stroke: #0b0a0f; stroke-width: OvG.clock-back ? 0px : 3px; stroke-style: outside; }
 }
 
 component OvGold inherits Rectangle {
@@ -541,6 +551,7 @@ component OvRunesCard inherits OvBoxed {
             Pic { url: r.art; width: 28px; height: 28px; radius: 7px; }
             OvText { text: r.champ; font-size: 15px; font-weight: 700; horizontal-stretch: 1; min-width: 0px; }
             OvText { text: r.role; font-size: 12px; color: Ov.label; }
+            Rectangle { width: 22px; }
         }
         HorizontalLayout {
             height: 58px;
@@ -791,6 +802,24 @@ component OvPlace inherits Rectangle {
     }
 }
 
+component OvClose inherits Rectangle {
+    in property <bool> on;
+    y: 12px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: root.on ? #ffffff33 : #ffffff14;
+    Path {
+        width: 10px;
+        height: 10px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        commands: "M0 0L10 10M10 0L0 10";
+        stroke: Ov.text;
+        stroke-width: 1.6px;
+    }
+}
+
 component OvValoRow inherits Rectangle {
     in property <VLiveRow> p;
     height: 46px;
@@ -879,6 +908,12 @@ export component OvScene inherits Rectangle {
     out property <length> aug-h: aa.height;
     out property <length> runes-h: rr.height;
     out property <length> draft-h: dd.height;
+    pure function over(shown: bool, x: length, y: length, w: length, k: float) -> bool {
+        return shown && OvG.mx >= x + (w - 38px) * k && OvG.mx <= x + (w - 12px) * k && OvG.my >= y + 12px * k && OvG.my <= y + 38px * k;
+    }
+    property <bool> on-runes: root.over(pr.visible, pr.x, pr.y, rr.width, OvG.pos-runes.size);
+    property <bool> on-draft: root.over(pd.visible, pd.x, pd.y, dd.width, OvG.pos-draft.size);
+    out property <bool> close-over: root.on-runes || root.on-draft;
     if OvG.mode == "valo" && OvG.front && !OvG.hidden && (OvG.valo-open || OvG.tab): OvValo { x: 22px; y: (root.height - self.height) * 0.46; }
     if OvG.mode == "loading" && OvG.front && !OvG.hidden && !OvG.strips: OvLoading { }
     if OvG.mode == "loading" && OvG.front && !OvG.hidden && OvG.strips: OvStrips { }
@@ -893,8 +928,8 @@ export component OvScene inherits Rectangle {
         jj := OvList { x: 0; y: 0; width: 210px; title: OvG.jungle-title; rows: OvG.jungle; steps: true; }
     }
     OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-aram; iw: aa.width; ih: aa.height; visible: root.game && OvG.vis(OvG.pos-aram) && OvG.augs.length > 0 && (OvG.cards.length == 0 || OvG.demo); aa := OvAugsView { x: 0; y: 0; } }
-    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-runes; iw: rr.width; ih: rr.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.runes.champ != ""; rr := OvRunesCard { x: 0; y: 0; } }
-    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-draft; iw: dd.width; ih: dd.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.draft.length > 0; dd := OvDraftCard { x: 0; y: 0; } }
+    pr := OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-runes; iw: rr.width; ih: rr.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.runes.champ != ""; rr := OvRunesCard { x: 0; y: 0; } OvClose { x: rr.width - 38px; on: root.on-runes; } }
+    pd := OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-draft; iw: dd.width; ih: dd.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.draft.length > 0; dd := OvDraftCard { x: 0; y: 0; } OvClose { x: dd.width - 38px; on: root.on-draft; } }
     if root.game && OvG.front && !OvG.hidden && !OvG.tab: Rectangle {
         for m in OvG.cards: OvCardBox {
             m: m;

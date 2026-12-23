@@ -15,6 +15,7 @@ wait 500
 snap 02-heures
 scrollto J'ai le temps|700,600
 snap 03-objectif
+key Escape
 click Analyses
 waitfor Lecture du profil|20000
 go analyses/suivi
@@ -33,7 +34,7 @@ act bande-save
 waitfor Image enregistrée|10000
 go analyses/coach
 wait 900
-expect Questions au coach
+scrollto Questions au coach|700,600
 snap 08-coach
 go matchups/103/middle/22
 waitfor Contre Ashe|45000

@@ -139,7 +139,7 @@ pub fn scout(d: &DD, g: &Value, list: &[Pl]) -> OvScout {
         runes: ms(["keystone", "secondaryRuneTree"].iter().filter_map(|k| at(k)).collect()),
         spells: ms(["summonerSpellOne", "summonerSpellTwo"].iter().filter_map(|k| spell(k)).collect()),
         items: ms(items),
-        emblem: ss(q.map(|q| img_emblem(&q.tier)).unwrap_or_default()),
+        emblem: ss(q.map(|q| q.tier.as_str()).or(p.info.as_ref().map(|_| "unranked")).map(img_emblem).unwrap_or_default()),
         rank: ss(match (q, &p.info) {
             (Some(q), _) => rank_text(q),
             (None, Some(_)) => "Non classé".into(),
@@ -434,7 +434,7 @@ pub fn to_ov(d: Option<&DD>, list: &[Pl], ally: bool) -> Vec<OvPlayer> {
                     _ => String::new(),
                 }),
                 division: ss(q.map(|q| rank_text(q).split(',').next().unwrap_or_default().to_string()).unwrap_or_else(|| if p.info.is_some() { "Non classé".into() } else if p.done { "Profil masqué".into() } else { String::new() })),
-                emblem: ss(q.map(|q| img_emblem(&q.tier)).unwrap_or_default()),
+                emblem: ss(q.map(|q| q.tier.as_str()).or(p.info.as_ref().map(|_| "unranked")).map(img_emblem).unwrap_or_default()),
                 stats: ms(p.info.as_ref().map(|i| keys.iter().map(|k| load_stat(i, p.champ, k)).collect()).unwrap_or_default()),
                 tags: ms(p.info.as_ref().map(|i| player_tags(i, p.champ).iter().take(2).map(ss).collect()).unwrap_or_default()),
                 me: p.me,
@@ -513,8 +513,7 @@ pub async fn aug_art() -> std::sync::Arc<AugArt> {
 }
 
 pub async fn augments(champ: i64) -> Vec<Aug> {
-    let args = json!({"champion_id": champ, "lang": "fr_FR", "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]});
-    best_augments(&call("lol_list_aram_augments", args).await.unwrap_or(Value::Null))
+    best_augments(&call("lol_list_aram_augments", aug_args(champ)).await.unwrap_or(Value::Null))
 }
 
 #[derive(Clone, Default)]
@@ -546,20 +545,61 @@ pub fn parse_names(list: &[Value]) -> AugNames {
 }
 
 pub async fn aug_set(champ: i64) -> AugSet {
-    let args = json!({"champion_id": champ, "lang": "fr_FR", "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]});
     let url = |l: &str| format!("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/{l}/v1/cherry-augments.json");
     let (en, fr) = (url("default"), url("fr_fr"));
-    let (v, en, fr) = tokio::join!(call("lol_list_aram_augments", args), crate::net::json_url(&en), crate::net::json_url(&fr));
+    let (v, en, fr) = tokio::join!(call("lol_list_aram_augments", aug_args(champ)), crate::net::json_url(&en), crate::net::json_url(&fr));
     let v = v.unwrap_or(Value::Null);
     AugSet { champ, best: best_augments(&v), tiers: aug_tiers(&v), names: std::sync::Arc::new(parse_names(&[en.unwrap_or(Value::Null), fr.unwrap_or(Value::Null)])) }
 }
 
+static GENERAL: Mutex<Option<HashMap<i64, i64>>> = Mutex::new(None);
+static GENERAL_BUSY: AtomicBool = AtomicBool::new(false);
+
+pub fn mean_tiers(all: &[HashMap<i64, i64>]) -> HashMap<i64, i64> {
+    let mut sum: HashMap<i64, (i64, i64)> = HashMap::new();
+    for (id, t) in all.iter().flatten() {
+        let e = sum.entry(*id).or_default();
+        *e = (e.0 + t, e.1 + 1);
+    }
+    sum.into_iter().map(|(id, (s, n))| (id, (s as f64 / n as f64).round() as i64)).collect()
+}
+
+pub fn warm_general(d: &DD) {
+    if GENERAL.lock().unwrap().is_some() || GENERAL_BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let mut ids: Vec<i64> = d.champs.keys().copied().collect();
+    ids.sort_unstable();
+    let step = (ids.len() / 30).max(1);
+    crate::spawn(async move {
+        let mut all = vec![];
+        for few in ids.into_iter().step_by(step).collect::<Vec<_>>().chunks(5) {
+            let mut set = tokio::task::JoinSet::new();
+            for id in few {
+                set.spawn(call("lol_list_aram_augments", aug_args(*id)));
+            }
+            while let Some(r) = set.join_next().await {
+                all.extend(r.ok().and_then(Result::ok).map(|v| aug_tiers(&v)));
+            }
+        }
+        if all.len() >= 10 {
+            *GENERAL.lock().unwrap() = Some(mean_tiers(&all));
+        }
+        GENERAL_BUSY.store(false, Ordering::SeqCst);
+    });
+}
+
+fn aug_args(champ: i64) -> Value {
+    json!({"champion_id": champ, "lang": "fr_FR", "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]})
+}
+
 pub fn card_marks(cards: &[crate::screen::Card], set: &AugSet) -> Vec<crate::OvMark> {
+    let general = GENERAL.lock().unwrap();
     cards
         .iter()
         .map(|c| {
-            let tier = set.names.get(&c.key).and_then(|ids| ids.iter().filter_map(|i| set.tiers.get(i)).min());
-            let (letter, tone) = tier.map(|t| aug_letter(*t)).unwrap_or(("", 0));
+            let best = |tiers: &HashMap<i64, i64>| set.names.get(&c.key).and_then(|ids| ids.iter().filter_map(|i| tiers.get(i)).min()).map(|t| aug_letter(*t));
+            let (letter, tone) = best(&set.tiers).or_else(|| best(general.as_ref()?).map(|(l, t)| (l, -t))).unwrap_or(("", 0));
             crate::OvMark { x: c.x, y: c.y, text: ss(letter), tone }
         })
         .collect()
@@ -620,14 +660,31 @@ fn client_front() -> bool {
 
 pub fn watch_keys() {
     std::thread::spawn(|| {
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_TAB};
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_SPACE, VK_TAB};
         let (mut last, mut front, mut n) = (false, None, 0u32);
         let held = |k: i32| unsafe { GetAsyncKeyState(k) } as u16 & 0x8000 != 0;
         let mut keys: [Option<(Vec<i32>, i32)>; 3] = Default::default();
         let mut was = [false; 3];
         let (mut hidden, mut scout) = (false, false);
+        let (mut choosing, mut cursor) = (false, (0, 0));
         loop {
             let open = OPEN.load(Ordering::SeqCst);
+            let select = open && crate::overlay::SELECT.load(Ordering::SeqCst);
+            let shut = select && !hidden && ((front == Some(true) && held(VK_SPACE as i32)) || (crate::overlay::ON_CLOSE.load(Ordering::SeqCst) && held(VK_LBUTTON as i32)));
+            if shut || (choosing && !select && hidden) {
+                hidden = shut;
+                let (h, s) = (hidden, scout);
+                let _ = slint::invoke_from_event_loop(move || crate::overlay::set_keys(h, false, s));
+            }
+            choosing = select;
+            if select {
+                let mut p = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
+                unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) };
+                if (p.x, p.y) != cursor || shut {
+                    cursor = (p.x, p.y);
+                    let _ = slint::invoke_from_event_loop(move || crate::overlay::set_mouse(p.x, p.y));
+                }
+            }
             if n % 25 == 0 {
                 let s = settings();
                 keys = [if s.ov_hide_key.is_empty() { None } else { parse_key(&s.ov_hide_key) }, parse_key(&s.ov_scout_key).filter(|_| s.ov_scout), parse_key(&s.ov_show_key)];
@@ -702,6 +759,7 @@ mod tests {
         let card = |k: &str| crate::screen::Card { key: k.into(), x: 0.5, y: 0.8, pitch: 0.2 };
         let m = card_marks(&[card("tapdancer"), card("rare")], &set);
         assert_eq!((m[0].text.as_str(), m[0].tone, m[1].tone), ("S", 1, 0));
+        assert_eq!(mean_tiers(&[HashMap::from([(5, 3), (6, 5)]), HashMap::from([(5, 4), (6, 5)]), HashMap::from([(5, 4)])]), HashMap::from([(5, 4), (6, 5)]));
         assert!(choosing(20.0, false, 3) && choosing(500.0, true, 8) && !choosing(500.0, false, 8) && !choosing(200.0, true, 5));
     }
 

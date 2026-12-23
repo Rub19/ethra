@@ -6,7 +6,34 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 static TIERS: Mutex<Option<HashMap<i64, i64>>> = Mutex::new(None);
+static STYLES: Mutex<Option<HashMap<i64, Vec<Style>>>> = Mutex::new(None);
 static BUSY: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
+
+type Style = (&'static str, f64, i64);
+
+pub fn styles_of(summary: &Value) -> Vec<Style> {
+    let fr = |k: &str| match k {
+        "FIGHTER" => "Combattant",
+        "TANK" => "Tank",
+        "MARKSMAN" => "Tireur",
+        "MAGE" => "Mage",
+        "ASSASSIN" => "Assassin",
+        "SUPPORT" => "Support",
+        _ => "",
+    };
+    let num = |v: &Value| v.as_f64().unwrap_or(0.0);
+    let mut out: Vec<Style> = summary["roles"].as_array().into_iter().flatten().map(|r| (fr(r["name"].as_str().unwrap_or_default()), num(&r["stats"]["win_rate"]), num(&r["stats"]["play"]) as i64)).filter(|x| !x.0.is_empty() && x.2 >= 100).collect();
+    out.sort_by_key(|x| std::cmp::Reverse(x.2));
+    out
+}
+
+pub fn styles(id: i64) -> Vec<Style> {
+    STYLES.lock().unwrap().as_ref().and_then(|s| s.get(&id).cloned()).unwrap_or_default()
+}
+
+pub fn letter_of(id: i64) -> (&'static str, usize) {
+    TIERS.lock().unwrap().as_ref().and_then(|t| t.get(&id)).map(|t| letter(*t)).unwrap_or(("", 9))
+}
 
 pub struct Pick {
     pub icon: SharedString,
@@ -36,12 +63,16 @@ pub fn ask(ids: &[i64]) {
         for id in todo {
             let Some(c) = d.champs.get(&id) else { continue };
             let args = json!({"game_mode": "aram", "champion": crate::meta_tabs::board_key(&c.id), "position": "mid", "desired_output_fields": ["data.summary"]});
-            set.spawn(async move { (id, crate::opgg::call("lol_get_champion_analysis", args).await.unwrap_or(Value::Null)["data"]["summary"]["average_stats"]["tier"].as_i64()) });
+            set.spawn(async move { (id, crate::opgg::call("lol_get_champion_analysis", args).await.unwrap_or(Value::Null)["data"]["summary"].take()) });
         }
         while let Some(r) = set.join_next().await {
-            let Ok((id, tier)) = r else { continue };
+            let Ok((id, sum)) = r else { continue };
             BUSY.lock().unwrap().get_or_insert_with(Default::default).remove(&id);
-            if let Some(t) = tier {
+            let list = styles_of(&sum);
+            if !list.is_empty() {
+                STYLES.lock().unwrap().get_or_insert_with(Default::default).insert(id, list);
+            }
+            if let Some(t) = sum["average_stats"]["tier"].as_i64() {
                 TIERS.lock().unwrap().get_or_insert_with(Default::default).insert(id, t);
             }
         }
@@ -70,6 +101,12 @@ pub fn picks(d: &DD, ids: &[i64]) -> Vec<Pick> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn styles_by_games() {
+        let v = json!({"roles": [{"name": "TANK", "stats": {"win_rate": 0.46, "play": 2004}}, {"name": "FIGHTER", "stats": {"win_rate": 0.53, "play": 22500}}, {"name": "MAGE", "stats": {"win_rate": 1.0, "play": 3}}]});
+        assert_eq!(styles_of(&v), vec![("Combattant", 0.53, 22500), ("Tank", 0.46, 2004)]);
+    }
 
     #[test]
     fn bench_and_letters() {

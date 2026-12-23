@@ -1,0 +1,29 @@
+wait 3000
+key Ctrl+1
+go partie
+waitfor Ton équipe, clique pour échanger|20000
+waitfor Styles joués|40000
+wait 5000
+expect Le banc, clique pour prendre
+expect Accepter
+expect Annuler
+snap 01-aram
+click Prendre
+wait 800
+expect Mode lecture seule
+scrollto Dégâts de ton équipe|700,600
+wait 800
+scrollto Dégâts de ton équipe|700,600
+scroll Dégâts de ton équipe|-600
+wait 800
+expect 147k
+snap 02-aram-joueurs
+click Paramètres
+wait 1000
+click Apparence
+wait 800
+click Clair
+wait 600
+go partie
+wait 2500
+snap 03-aram-clair

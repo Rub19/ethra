@@ -370,7 +370,7 @@ export component VProfileView inherits Rectangle {
                                 fit: ImageFit.contain;
                             }
                         }
-                        Num { text: Data.vprofile.rank-name; font-size: 20px; color: Theme.legible(Data.vprofile.rank-color); horizontal-alignment: center; }
+                        Num { text: Data.vprofile.rank-name != "" ? Data.vprofile.rank-name : "Non classé"; font-size: 20px; color: Theme.legible(Data.vprofile.rank-color); horizontal-alignment: center; }
                         Small { text: Data.vprofile.rank-rr; horizontal-alignment: center; }
                     }
                 }

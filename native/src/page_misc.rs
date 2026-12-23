@@ -249,8 +249,8 @@ const fn ov(key: &'static str, label: &'static str, help: &'static str, set: &'s
 
 const OVERLAYS: [(&str, &[OvDef]); 5] = [
     ("Sélection des champions", &[
-        ov("runes", "Runes et build", "Les runes, sorts, compétences et objets de ton champion, à côté du client.", "ovRunes", false),
-        ov("draft", "Conseil de draft", "Les champions qui vont le mieux avec ton équipe et contre l'autre.", "ovDraft", false),
+        ov("runes", "Runes et build", "Les runes, sorts, compétences et objets de ton champion, à côté du client. Espace ou la croix pour le cacher.", "ovRunes", false),
+        ov("draft", "Conseil de draft", "Les champions qui vont le mieux avec ton équipe et contre l'autre. Espace ou la croix pour le cacher.", "ovDraft", false),
     ]),
     ("Écran de chargement", &[ov("loading", "Analyse au chargement", "Les 10 joueurs : nom, rang et tes stats choisies.", "ovLoading", true)]),
     ("En jeu", &[
@@ -294,6 +294,8 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
         }
         v
     };
+    let clock = || sw("Fond derrière les temps", "Remet le cadre sombre derrière chaque minuteur de la minicarte.", "ovClockBack", s.ov_clock_back);
+    let only = || sw("En ARAM, seulement ces overlays", "Cache objectifs, performances, ordre d'achat et compétence pendant une ARAM.", "ovAramOnly", s.ov_aram_only);
     let alert = || seg("Prévenir avant l'objectif", [30, 60, 90].iter().map(|k| opt(format!("ovalert:{k}"), format!("{k} s"), s.ov_alert_sec == *k)).collect());
     match sel {
         "top" => {
@@ -317,12 +319,17 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
         }
         "buy" | "jungle" | "aram" => {
             let mut v = when();
+            if sel == "aram" {
+                v.insert(0, sw("Fond derrière les lettres", "Remet le cadre sombre sous chaque carte.", "ovCardsBack", s.ov_cards_back));
+                v.push(only());
+            }
             v.push(size());
             v
         }
+        "relics" => vec![clock(), only()],
         "runes" | "draft" => vec![size()],
         "skill" => vec![seg("Couleur", [("braise", "Braise"), ("blanc", "Blanc"), ("jaune", "Jaune")].iter().map(|(k, l)| opt(format!("ovcolor:{k}"), l, s.ov_skill_color == *k)).collect()), size()],
-        "map" => vec![sw("Dragon et Nashor aussi", "Leur retour, posé sur leur fosse.", "ovMapEpic", s.ov_map_epic)],
+        "map" => vec![clock(), sw("Dragon et Nashor aussi", "Leur retour, posé sur leur fosse.", "ovMapEpic", s.ov_map_epic)],
         "scout" => vec![hot("Raccourci", "", "scout", &s.ov_scout_key)],
         "loading" => {
             let mut v = vec![two("Style", "strips", "Grandes cartes", "Bandeaux", s.ov_strips)];
@@ -403,6 +410,7 @@ pub fn render_overlays(a: &mut App) {
     if mode == "game" && !tab {
         let skills = crate::overlay::Skills { key: String::new(), order: vec![1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2], items: vec![3118, 3020, 4645, 3089, 3157], pool: vec![3165, 3135, 3102], ..Default::default() };
         let cfg = Settings { ov_enabled: true, ov_timers: s.ov_timers && !aram, ov_minimap: s.ov_minimap && !aram, ..s.clone() };
+        let cfg = crate::overlay::in_map(cfg, if aram { 12 } else { 11 });
         frame = crate::overlay::build_frame(&live, d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
         if sel == "jungle" {
             frame.jungle_title = "Jungle, si tu y joues".into();
@@ -544,12 +552,16 @@ fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
         "ovTab" => &mut s.ov_tab,
         "ovAram" => &mut s.ov_aram,
         "ovRelics" => &mut s.ov_relics,
+        "ovAramOnly" => &mut s.ov_aram_only,
+        "ovCardsBack" => &mut s.ov_cards_back,
+        "ovClockBack" => &mut s.ov_clock_back,
         "ovWorth" => &mut s.ov_worth,
         "flashLeft" => &mut s.flash_left,
         "focusLock" => &mut s.focus_lock,
         "autoUpdate" => &mut s.auto_update,
         "ovEnabled" => &mut s.ov_enabled,
         "autoOpenLive" => &mut s.auto_open_live,
+        "followGame" => &mut s.follow_game,
         "autoOpenRecap" => &mut s.auto_open_recap,
         "autoAccept" => &mut s.auto_accept,
         "autoRunes" => &mut s.auto_runes,
@@ -666,6 +678,7 @@ pub fn render_settings(a: &mut App) {
     let solo = acc.filter(|m| a.profile.sum.puuid == m.puuid).and_then(|_| a.profile.ranks.get("RANKED_SOLO_5x5")).map(|q| rank_label(Some(q)));
     let d = SettingsData {
         general: ms(vec![
+            gopt("followGame", "Suivre le jeu lancé", "Quand tu ouvres un jeu, Kairo passe tout seul sur sa page.", s.follow_game),
             gopt("autoOpenLive", "Ouvrir la partie en cours automatiquement", "Kairo passe sur la page de la partie dès la sélection des champions ou des agents.", s.auto_open_live),
             gopt("autoOpenRecap", "Ouvrir le récap à la fin de la partie", "Dès la fin d'une partie League (ARAM compris), Kairo affiche ton récap : stat phare, KDA, objets et tableau des scores.", s.auto_open_recap),
             gopt("autoAccept", "Accepter la partie automatiquement", "Kairo accepte à ta place quand une partie League est trouvée. Tu as 2 secondes pour refuser.", s.auto_accept),
@@ -964,7 +977,7 @@ fn render_tft_profile(a: &mut App) {
         tag: ss(&a.tft.sum.tag_line),
         quick: ms(quick),
         rank: RankRow {
-            emblem: ss(if placed { img_emblem(&q.unwrap().tier) } else { String::new() }),
+            emblem: ss(img_emblem(q.filter(|_| placed).map_or("unranked", |q| q.tier.as_str()))),
             has: placed,
             label: ss("Classé TFT"),
             value: ss(rank_label(q)),
@@ -998,6 +1011,7 @@ fn render_tft_profile(a: &mut App) {
         }),
         more_enabled: more == "idle",
     });
+    crate::welcome::tft(a);
 }
 
 fn tft_more(a: &mut App) {

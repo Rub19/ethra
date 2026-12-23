@@ -1,5 +1,20 @@
 ## 0.7.0, 23 décembre 2026
 
+### Sélection ARAM
+Ton équipe et le banc en grand, avec la note de chaque champion. Clique pour demander un échange ou prendre un champion du banc. En dessous : les styles joués, le build, les dégâts de l'équipe et la fiche de chaque joueur.
+
+### Overlays ARAM
+En ARAM, seuls les overlays ARAM s'affichent. Leur fond est invisible, tu peux le remettre dans les réglages. Une carte d'augment peu jouée sur ton champion montre sa note générale au lieu de « Pas de données ».
+
+### Fermer l'overlay de sélection
+Appuie sur Espace ou clique sur la croix.
+
+### Kairo suit ton jeu
+Quand tu ouvres un jeu, Kairo passe tout seul sur sa page, avec un écran de bienvenue pour chaque jeu. Ça se coupe dans Paramètres, Général.
+
+### Équipement VALORANT
+Rangé comme dans le jeu : les armes par famille, ta carte de joueur et la roue d'expression à droite.
+
 ### Quoi de neuf pour toi
 Sur l'Accueil : à chaque patch, ou quand tu reviens après une pause, ce qui a changé sur tes champions, avec les chiffres avant et après.
 

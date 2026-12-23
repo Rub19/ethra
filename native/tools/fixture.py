@@ -1,5 +1,8 @@
 import json, sys, time, base64, random
 out, phase, vphase = sys.argv[1], sys.argv[2], sys.argv[3]
+aram_select = phase == "ARAM"
+if aram_select:
+    phase = "ChampSelect"
 variant = sys.argv[4] if len(sys.argv) > 4 else ""
 now = int(time.time() * 1000)
 ids = [103, 238, 157, 64, 67, 22, 412, 54, 24, 89]
@@ -41,6 +44,17 @@ d["lcu:/lol-summoner/v2/summoners/puuid/me"] = d["lcu:/lol-summoner/v1/current-s
 d["lcu:/lol-champ-select/v1/session"] = {"localPlayerCellId": 0, "myTeam": [{"cellId": i, "puuid": "me" if i == 0 else f"p{i}", "championId": ids[i], "assignedPosition": ["middle", "jungle", "top", "bottom", "utility"][i], "gameName": ""} for i in range(5)], "theirTeam": [{"cellId": 5 + i, "puuid": "", "championId": ids[5 + i], "assignedPosition": "", "gameName": ""} for i in range(5)]}
 d["lcu:/lol-champ-select/v1/current-champion"] = 103
 d["lcu:/lol-gameflow/v1/session"] = {"map": {"id": 11}, "gameData": {"teamOne": [{"puuid": "me" if i == 0 else f"p{i}", "championId": ids[i]} for i in range(5)], "teamTwo": [{"puuid": f"p{i}", "championId": ids[i]} for i in range(5, 10)]}}
+if aram_select:
+    s = d["lcu:/lol-champ-select/v1/session"]
+    s["benchEnabled"] = True
+    s["benchChampions"] = [{"championId": c, "isPriority": False} for c in (110, 48, 131, 32, 6)]
+    s["trades"] = [{"id": 11, "cellId": 1, "state": "AVAILABLE"}, {"id": 12, "cellId": 2, "state": "RECEIVED"}, {"id": 13, "cellId": 3, "state": "SENT"}]
+    s["theirTeam"] = []
+    for m in s["myTeam"]:
+        m["assignedPosition"] = ""
+    d["lcu:/lol-gameflow/v1/session"]["map"]["id"] = 12
+    for i in range(5):
+        d[f"lcu:/lol-champion-mastery/v1/{'me' if i == 0 else f'p{i}'}/champion-mastery"] = [{"championId": c, "championPoints": 147000 - 21000 * k, "championLevel": 9 - k} for k, c in enumerate((ids[i], 99, 51))]
 J, O = "add6443a-41bd-e414-f6ad-e58d267f4e95", "eb93336a-449b-9c1b-0a54-a891f7921d69"
 priv = base64.b64encode(json.dumps({"matchPresenceData": {"sessionLoopState": vphase}, "partyPresenceData": {"partyId": "party1"}}).encode()).decode()
 d["valo:session:"] = {"puuid": "vme", "region": "eu", "shard": "eu"}

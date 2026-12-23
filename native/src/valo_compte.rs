@@ -2,7 +2,7 @@ use crate::net::{json_url, valo};
 use crate::store::{self, data_dir};
 use crate::text::{fold, fr, friendly_error, now_ms};
 use crate::valo_api::queue_label;
-use crate::{ms, on_ui, opt, spawn, ss, App, Opt, VcCoin, VcData, VcItem, VcLine};
+use crate::{ms, on_ui, opt, spawn, ss, App, Opt, VcCoin, VcData, VcItem, VcLine, VcRack};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -83,6 +83,8 @@ struct Gun {
     name: String,
     pic: String,
     base: String,
+    kind: String,
+    cost: i64,
 }
 
 #[derive(Default)]
@@ -192,11 +194,13 @@ fn parse_cat(j: &HashMap<&str, Value>) -> Cat {
     let of = |k: &str| j.get(k).unwrap_or(&nil);
     for w in list(of("weapons")) {
         let gun = c.guns.len();
-        c.guns.push(Gun { id: low(&w["uuid"]), name: t(&w["displayName"]), pic: t(&w["displayIcon"]), base: low(&w["defaultSkinUuid"]) });
+        c.guns.push(Gun { id: low(&w["uuid"]), name: t(&w["displayName"]), pic: t(&w["displayIcon"]), base: low(&w["defaultSkinUuid"]), kind: t(&w["category"]).rsplit("::").next().unwrap_or_default().into(), cost: w["shopData"]["cost"].as_i64().unwrap_or(0) });
         for k in list(&w["skins"]) {
             let rare = crate::valo_meta::rarity(&low(&k["contentTierUuid"]));
             let part = |x: &Value, pic: &str| Part { id: low(&x["uuid"]), name: t(&x["displayName"]).split('\n').next_back().unwrap_or_default().trim_matches(['(', ')']).to_string(), pic: x[pic].as_str().or(x["displayIcon"].as_str()).unwrap_or_default().into() };
-            let pic = k["displayIcon"].as_str().or(k["chromas"][0]["fullRender"].as_str()).or(k["levels"][0]["displayIcon"].as_str()).or(w["displayIcon"].as_str()).unwrap_or_default();
+            let base = low(&k["uuid"]) == c.guns[gun].base;
+            let icon = if base { &w["displayIcon"] } else { &k["displayIcon"] };
+            let pic = icon.as_str().or(k["chromas"][0]["fullRender"].as_str()).or(k["levels"][0]["displayIcon"].as_str()).or(w["displayIcon"].as_str()).unwrap_or_default();
             let s = Skin {
                 id: low(&k["uuid"]),
                 name: t(&k["displayName"]),
@@ -206,7 +210,7 @@ fn parse_cat(j: &HashMap<&str, Value>) -> Cat {
                 rank: rare.map(|r| r.2).unwrap_or(0),
                 pic: pic.into(),
                 levels: list(&k["levels"]).map(|x| part(x, "displayIcon")).collect(),
-                chromas: list(&k["chromas"]).map(|x| part(x, "fullRender")).collect(),
+                chromas: list(&k["chromas"]).map(|x| if base { Part { pic: pic.into(), ..part(x, "fullRender") } } else { part(x, "fullRender") }).collect(),
             };
             let n = c.skins.len();
             for id in std::iter::once(&s.id).chain(s.levels.iter().map(|x| &x.id)).chain(s.chromas.iter().map(|x| &x.id)) {
@@ -681,23 +685,42 @@ fn best_level<'a>(c: &CompteState, s: &'a Skin) -> &'a Part {
     s.levels.iter().rev().find(|l| has(c, SKIN, &l.id)).unwrap_or(&s.levels[0])
 }
 
+type Rack = (&'static str, Vec<usize>);
+
+fn racks(guns: &[Gun]) -> Vec<Vec<Rack>> {
+    const COLS: [&[(&str, &str)]; 4] = [&[("Sidearm", "Armes de poing")], &[("SMG", "Mitraillettes"), ("Shotgun", "Fusils à pompe"), ("Melee", "Mêlée")], &[("Rifle", "Fusils")], &[("Sniper", "Fusils de précision"), ("Heavy", "Mitrailleuses")]];
+    let known = |k: &str| COLS.iter().any(|c| c.iter().any(|x| x.0 == k));
+    let mut out: Vec<Vec<Rack>> = COLS
+        .iter()
+        .map(|c| {
+            c.iter()
+                .map(|(kind, title)| {
+                    let mut l: Vec<usize> = (0..guns.len()).filter(|i| guns[*i].kind == *kind).collect();
+                    l.sort_by(|a, b| (guns[*a].cost, &guns[*a].name).cmp(&(guns[*b].cost, &guns[*b].name)));
+                    (*title, l)
+                })
+                .collect()
+        })
+        .collect();
+    out[3].push(("Autres", (0..guns.len()).filter(|i| !known(&guns[*i].kind)).collect()));
+    out.iter_mut().for_each(|c| c.retain(|r| !r.1.is_empty()));
+    out
+}
+
 fn dress(c: &CompteState, cat: &Cat, out: &mut VcData) {
     let who = &c.loadout["Identity"];
     let card = cat.things.get(&low(&who["PlayerCardID"]));
-    out.card = ss(card.map(|x| x.pic.as_str()).unwrap_or_default());
+    out.card = ss(card.map(|_| format!("https://media.valorant-api.com/playercards/{}/largeart.png", low(&who["PlayerCardID"]))).unwrap_or_default());
     out.card_name = ss(card.map(|x| x.name.as_str()).unwrap_or("Carte de joueur"));
     out.title = ss(cat.things.get(&low(&who["PlayerTitleID"])).map(|x| x.name.clone()).filter(|x| !x.is_empty()).unwrap_or_else(|| "Sans titre".into()));
-    out.guns = ms(cat
-        .guns
-        .iter()
-        .filter_map(|g| {
+    let gun = |g: &Gun| {
             let w = worn(c, &g.id);
-            let s = &cat.skins[*cat.at.get(&low(&w["SkinID"]))?];
+            let s = &cat.skins[*cat.at.get(&low(&w["SkinID"])).or_else(|| cat.at.get(&g.base))?];
             let ch = s.chromas.iter().find(|x| x.id == low(&w["ChromaID"]));
             let pic = ch.map(|x| &x.pic).filter(|x| !x.is_empty()).unwrap_or(if s.pic.is_empty() { &g.pic } else { &s.pic });
             Some(VcItem { act: ss(format!("vc-gun:{}", g.id)), pic: ss(pic), name: ss(&g.name), sub: ss(if s.id == g.base { "Apparence de base" } else { &s.name }), badge: ss(cat.things.get(&low(&w["CharmLevelID"])).map(|x| x.pic.as_str()).unwrap_or_default()), color: tint(s.color), on: c.pick == g.id, ..Default::default() })
-        })
-        .collect());
+    };
+    out.racks = ms(racks(&cat.guns).into_iter().map(|col| ms(col.into_iter().map(|(title, l)| VcRack { title: ss(title), items: ms(l.iter().filter_map(|i| gun(&cat.guns[*i])).collect()) }).collect())).collect());
     out.wheel = ms(list(&c.loadout["ActiveExpressions"])
         .enumerate()
         .map(|(i, x)| {
@@ -1261,6 +1284,16 @@ pub fn action(a: &mut App, key: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn racks_follow_the_game() {
+        let g = |name: &str, kind: &str, cost: i64| Gun { name: name.into(), kind: kind.into(), cost, ..Default::default() };
+        let guns = [g("Vandal", "Rifle", 2900), g("Phantom", "Rifle", 2900), g("Bulldog", "Rifle", 2050), g("Mêlée", "Melee", 0), g("Classic", "Sidearm", 0), g("Neuf", "Laser", 1)];
+        let r = racks(&guns);
+        assert_eq!(r[2], vec![("Fusils", vec![2, 1, 0])]);
+        assert_eq!(r[1], vec![("Mêlée", vec![3])]);
+        assert_eq!(r[3], vec![("Autres", vec![5])]);
+    }
 
     #[test]
     fn mastery_steps_match_the_game() {

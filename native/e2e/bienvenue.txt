@@ -1,0 +1,36 @@
+wait 3000
+act game:lol
+wait 2500
+act welcome
+waitfor Entrer dans Kairo|20000
+wait 2500
+snap 01-lol
+act welcome-close
+wait 600
+act game:valo
+wait 2500
+act welcome
+waitfor Entrer dans Kairo|30000
+expect RR
+wait 2500
+snap 02-valo
+act welcome-close
+wait 600
+act game:tft
+go t-profil
+wait 1500
+act welcome
+waitfor Entrer dans Kairo|30000
+wait 2500
+snap 03-tft
+act welcome-close
+wait 600
+act game:cs2
+wait 1500
+act welcome
+waitfor Counter-Strike 2|10000
+wait 3000
+snap 04-cs2
+act welcome-close
+wait 600
+absent Entrer dans Kairo

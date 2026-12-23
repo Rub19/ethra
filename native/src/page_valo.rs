@@ -126,6 +126,9 @@ pub fn poll() {
                     a.vself = puuid;
                     a.vopen = presence.as_ref().is_some_and(|x| x.0);
                     a.vph = presence.map(|x| x.1);
+                    if matches!(a.vph.as_deref(), Some("PREGAME" | "INGAME")) {
+                        crate::welcome::close(a);
+                    }
                     if a.vph.as_deref() == Some("PREGAME") && old.as_deref() != Some("PREGAME") && settings().auto_open_live && a.game == "valo" {
                         a.go("v-partie");
                     }
@@ -779,7 +782,7 @@ fn mates(a: &App, d: &VD, mine: &Mine) -> Vec<crate::TRow> {
 fn tier_rank(d: &VD, tier: i64, rr: Option<i64>, label: &str, sub: String) -> RankRow {
     let t = d.tiers.get(&tier).filter(|_| tier > 2);
     RankRow {
-        emblem: ss(t.map(|x| x.icon.clone()).unwrap_or_default()),
+        emblem: ss(t.or(d.tiers.get(&0)).map(|x| x.icon.clone()).unwrap_or_default()),
         has: t.is_some(),
         label: ss(label),
         value: ss(match t {
@@ -1062,7 +1065,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
         tag: ss(name.as_ref().map(|n| n.tag_line.clone()).unwrap_or_default()),
         can_copy: name.is_some(),
         quick: ms(quick),
-        rank_icon: ss(top.as_ref().map(|t| t.0.icon.clone()).unwrap_or_default()),
+        rank_icon: ss(top.as_ref().map(|t| t.0.icon.clone()).or_else(|| rank.and(d.tiers.get(&0)).map(|t| t.icon.clone())).unwrap_or_default()),
         rank_name: ss(top.as_ref().map(|t| t.0.name.clone()).unwrap_or_default()),
         rank_color: top.as_ref().map(|t| hex_color(&t.0.color)).unwrap_or_default(),
         rank_rr: ss(top.as_ref().filter(|t| t.1 >= 0).map(|t| format!("{} RR", t.1)).unwrap_or_default()),
@@ -1093,6 +1096,8 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
     };
     a.data().set_vrows(a.valo.rows.clone().map(ModelRc::from).unwrap_or_default());
     a.data().set_vprofile(data);
+    let fav = fav.map(|f| f.name.clone()).unwrap_or_default();
+    crate::welcome::valo(a, &fav);
 }
 
 pub fn open_match(a: &mut App, id: String, puuid: String) {
@@ -1690,7 +1695,7 @@ pub fn render_live(a: &mut App) {
                         locked: p.locked == Some(true),
                         level: ss(if p.level > 0 { format!("niv. {}", p.level) } else { String::new() }),
                         loaded: r.is_some(),
-                        rank_icon: ss(tier.map(|x| x.icon.clone()).unwrap_or_default()),
+                        rank_icon: ss(tier.or_else(|| d.tiers.get(&0)).map(|x| x.icon.clone()).unwrap_or_default()),
                         rank: ss(match (tier, r) {
                             (Some(t), Some(r)) if r.rr < 0 => t.name.clone(),
                             (Some(t), Some(r)) => format!("{}, {} RR", t.name, r.rr),

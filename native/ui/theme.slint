@@ -711,13 +711,13 @@ export component RankView {
         padding-bottom: 8px;
         Rectangle {
             width: 44px;
-            if root.r.has: Pic {
+            if root.r.emblem != "": Pic {
                 url: root.r.emblem;
                 width: 44px;
                 height: 44px;
                 fit: contain;
             }
-            if !root.r.has: Rectangle {
+            if root.r.emblem == "": Rectangle {
                 width: 38px;
                 height: 38px;
                 border-radius: 19px;

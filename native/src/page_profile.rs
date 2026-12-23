@@ -452,7 +452,11 @@ pub fn lp_data(pts: &[LpPt], unit: &str) -> LpData {
     LpData {
         total: ss(format!("{} {unit}", signed(total))),
         tone: good(total >= 0),
-        span: ss(if days > 1 { format!("sur {days} jours") } else { "aujourd'hui".to_string() }),
+        span: ss(match pts.last() {
+            _ if days > 1 => format!("sur {days} jours"),
+            Some(p) if p.t < midnight_ms() => format!("le {}", date_short(p.t)),
+            _ => "aujourd'hui".to_string(),
+        }),
         path: ss(path),
         points: ms(pts.iter().enumerate().map(|(i, p)| LpPoint { x: x(i) as f32, y: y(p.v) as f32, tip: ss(format!("{} : {} {unit} depuis le début", date_short(p.t), signed(p.v - first))) }).collect()),
     }
@@ -738,7 +742,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         .map(|(k, l)| {
             let q = st.ranks.get(*k);
             RankRow {
-                emblem: ss(q.filter(|q| has_rank(Some(q))).map(|q| img_emblem(&q.tier)).unwrap_or_default()),
+                emblem: ss(img_emblem(q.filter(|q| has_rank(Some(q))).map_or("unranked", |q| q.tier.as_str()))),
                 has: has_rank(q),
                 label: ss(l),
                 value: ss(rank_label(q)),
@@ -1634,5 +1638,7 @@ mod tests {
         let d = lp_data(&[LpPt { t: 0, v: 100 }, LpPt { t: 864_000_00 * 3, v: 150 }], "LP");
         assert_eq!(d.total.as_str(), "+50 LP");
         assert_eq!(d.span.as_str(), "sur 3 jours");
+        assert!(lp_data(&[LpPt { t: 0, v: 1 }, LpPt { t: 1000, v: 2 }], "LP").span.starts_with("le "));
+        assert_eq!(lp_data(&[LpPt { t: now_ms() - 5, v: 1 }, LpPt { t: now_ms(), v: 2 }], "LP").span.as_str(), "aujourd'hui");
     }
 }

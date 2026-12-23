@@ -1,8 +1,133 @@
 use crate::lol::*;
 use crate::{on_ui, spawn, ss, App, WelcomeData};
-use std::sync::atomic::{AtomicBool, Ordering};
+use slint::Model;
+use std::cell::RefCell;
+use std::time::Instant;
 
-static SHOWN: AtomicBool = AtomicBool::new(false);
+const FRESH_SECS: u64 = 20;
+
+#[derive(Default)]
+struct State {
+    seen: Vec<String>,
+    wait: Option<(String, Instant)>,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::default();
+}
+
+fn tests() -> bool {
+    std::env::var("KAIRO_E2E").is_ok() || std::env::var("KAIRO_SCRIPT").is_ok()
+}
+
+fn busy(a: &App) -> bool {
+    a.data().get_onboard().show || a.phase.as_deref().is_some_and(|p| ["ChampSelect", "InProgress", "Reconnect", "GameStart"].contains(&p)) || matches!(a.vph.as_deref(), Some("PREGAME" | "INGAME"))
+}
+
+pub fn enter(a: &App) {
+    if tests() || busy(a) || STATE.with(|s| s.borrow().seen.contains(&a.game)) {
+        return;
+    }
+    open(a);
+}
+
+fn open(a: &App) {
+    let game = a.game.clone();
+    match game.as_str() {
+        "lol" => start(a, true),
+        "valo" | "tft" => STATE.with(|s| s.borrow_mut().wait = Some((game, Instant::now()))),
+        _ => other(a),
+    }
+}
+
+fn expected(a: &App, game: &str) -> bool {
+    a.game == game && !busy(a) && STATE.with(|s| s.borrow().wait.as_ref().is_some_and(|(g, t)| g == game && t.elapsed().as_secs() < FRESH_SECS))
+}
+
+fn show(a: &App, w: WelcomeData) {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.wait = None;
+        s.seen.push(a.game.clone());
+    });
+    a.data().set_welcome(w);
+}
+
+pub fn close(a: &App) {
+    let mut w = a.data().get_welcome();
+    if w.show {
+        w.show = false;
+        a.data().set_welcome(w);
+    }
+}
+
+fn light() -> slint::Color {
+    slint::Color::from_rgb_u8(0xf3, 0xee, 0xe8)
+}
+
+pub fn valo(a: &App, agent: &str) {
+    let p = a.data().get_vprofile();
+    if !expected(a, "valo") || !p.me || p.ids_loading || !p.can_copy {
+        return;
+    }
+    let ranked = !p.rank_name.is_empty();
+    show(a, WelcomeData {
+        show: true,
+        splash: ss("https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png"),
+        figure: p.portrait.clone(),
+        icon: ss(crate::page_misc::avatar_or("cover:valo")),
+        name: p.name.clone(),
+        tag: ss(format!("#{}", p.tag)),
+        ranked: !p.rank_icon.is_empty(),
+        emblem: p.rank_icon.clone(),
+        rank: if ranked { p.rank_name.clone() } else { ss("Non classé") },
+        lp: p.rank_rr.clone(),
+        color: if ranked { p.rank_color } else { light() },
+        champ: ss(agent),
+        points: ss(if agent.is_empty() { "" } else { "ton agent le plus joué" }),
+    });
+}
+
+pub fn tft(a: &App) {
+    let p = a.data().get_tft_profile();
+    if !expected(a, "tft") || p.loading || p.name.is_empty() {
+        return;
+    }
+    let top = p.top_units.row_data(0);
+    show(a, WelcomeData {
+        show: true,
+        splash: ss("cover:tft"),
+        icon: p.avatar.clone(),
+        name: p.name.clone(),
+        tag: ss(format!("#{}", p.tag)),
+        ranked: !p.rank.emblem.is_empty(),
+        emblem: p.rank.emblem.clone(),
+        rank: p.rank.value.clone(),
+        color: p.rank.color,
+        champ: top.as_ref().map(|t| t.title.clone()).unwrap_or_default(),
+        points: ss(if top.is_some() { "ton unité la plus jouée" } else { "" }),
+        ..Default::default()
+    });
+}
+
+fn other(a: &App) {
+    let (name, steam) = match a.game.as_str() {
+        "cs2" => ("Counter-Strike 2", 730),
+        "deadlock" => ("Deadlock", 1422450),
+        "apex" => ("Apex Legends", 1172470),
+        "rivals" => ("Marvel Rivals", 2767030),
+        _ => ("Fortnite", 0),
+    };
+    let cover = format!("cover:{}", a.game);
+    show(a, WelcomeData {
+        show: true,
+        splash: ss(if steam > 0 { format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{steam}/library_hero.jpg") } else { cover.clone() }),
+        icon: ss(cover),
+        name: ss(name),
+        color: light(),
+        ..Default::default()
+    });
+}
 
 pub fn points(p: i64) -> String {
     if p >= 1_000_000 {
@@ -15,14 +140,8 @@ pub fn points(p: i64) -> String {
 }
 
 pub fn start(a: &App, force: bool) {
-    if !force && (std::env::var("KAIRO_E2E").is_ok() || std::env::var("KAIRO_SCRIPT").is_ok()) {
-        return;
-    }
-    if !force && a.data().get_onboard().show {
-        return;
-    }
-    if SHOWN.swap(true, Ordering::SeqCst) && !force {
-        return;
+    if !force {
+        return enter(a);
     }
     let Some(s) = a.self_.clone() else { return };
     spawn(async move {
@@ -45,19 +164,24 @@ pub fn start(a: &App, force: bool) {
         let q = ranks.get("RANKED_SOLO_5x5").filter(|q| has_rank(Some(q)));
         let data = WelcomeData {
             show: true,
+            figure: ss(""),
             splash: ss(champ.as_ref().map(|(c, _)| img_splash(&c.id)).unwrap_or_default()),
             icon: ss(img_icon(&dd, s.profile_icon_id)),
             name: ss(&s.game_name),
             tag: ss(format!("#{}", s.tag_line)),
-            ranked: q.is_some(),
-            emblem: ss(q.map(|q| img_emblem(&q.tier)).unwrap_or_default()),
+            ranked: true,
+            emblem: ss(img_emblem(q.map_or("unranked", |q| q.tier.as_str()))),
             rank: ss(q.map(|q| format!("{} {}", title_tier(&q.tier), if tier_index(&q.tier) >= 7 { "" } else { q.division.as_str() }).trim().to_string()).unwrap_or_else(|| "Non classé".into())),
-            lp: ss(q.map(|q| q.league_points.to_string()).unwrap_or_default()),
-            color: q.map(|q| tier_color(&q.tier)).unwrap_or(slint::Color::from_rgb_u8(0xf3, 0xee, 0xe8)),
+            lp: ss(q.map(|q| format!("{} LP", q.league_points)).unwrap_or_default()),
+            color: q.map(|q| tier_color(&q.tier)).unwrap_or(light()),
             champ: ss(champ.as_ref().map(|(c, _)| c.name.clone()).unwrap_or_default()),
             points: ss(champ.as_ref().map(|(_, p)| if *p > 0 { points(*p) } else { "le plus joué".into() }).unwrap_or_default()),
         };
-        on_ui(move |a| a.data().set_welcome(data));
+        on_ui(move |a| {
+            if a.game == "lol" && !busy(a) {
+                show(a, data);
+            }
+        });
     });
 }
 
@@ -74,12 +198,11 @@ pub fn action(a: &mut App, key: &str) -> bool {
             a.data().set_xmas(xmas_on());
             a.toast(if xmas_on() { "Thème de Noël activé" } else if on { "Le thème de Noël ne s'affiche qu'en décembre" } else { "Thème de Noël désactivé" });
         }
-        "welcome" => start(a, true),
-        "welcome-close" => {
-            let mut w = a.data().get_welcome();
-            w.show = false;
-            a.data().set_welcome(w);
+        "welcome" => {
+            open(a);
+            a.reload();
         }
+        "welcome-close" => close(a),
         _ => return false,
     }
     true

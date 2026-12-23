@@ -75,13 +75,14 @@ export struct BuildsData { augs: [OvAugs], skins: [CollCard], skin-opts: [Opt],
     has-counters: bool, weak: [CounterCell], strong: [CounterCell],
     ctabs: [Opt], ctab: string, cloading: bool, cempty: string, cnote: string, cols: [Col], rows: [TRow], region-opts: [Opt], abilities: [Ability], base-stats: [Stat], tips: [string],
 }
-export struct PlayerCard { party: string, party-color: color, art: string, tags: [string], rank: string, rank-color: color, record: string, name: string, sub: string, wr: string, wr-tone: int, champ-line: string, route: string, me: bool }
 export struct DmgBar { label: string, ad: float, ap: float, ad-text: string, ap-text: string, show: bool }
+export struct PlayerCard { emblem: string, form: [bool], dmg: DmgBar, tops: [Stat], stats: [Stat], stats-title: string, party: string, party-color: color, art: string, tags: [string], rank: string, rank-color: color, record: string, name: string, sub: string, wr: string, wr-tone: int, route: string, me: bool }
 export struct RadarAxis { label: string, value: string, x: float, y: float }
 export struct PickAxis { label: string, mine: string, other: string, tone: int }
 export struct LivePick { key: string, icon: string, name: string, win: string, tags: [Chip], on: bool }
 export struct PickSheet { name: string, icon: string, win: string, sub: string, grid: string, shape: string, other-shape: string, other-name: string, other-icon: string, axes: [RadarAxis], compare: [PickAxis], reasons: [string] }
-export struct LiveData { waiting: bool, auto-accept: bool, title: string, tabs: [Opt], tab: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard], show-picks: bool, picks-title: string, picks-note: string, picks: [LivePick], sheet: PickSheet, scout-cols: [Col], scout-rows: [TRow], aram-picks: [OvAug], now-items: [OvAug], now-note: string }
+export struct LiveTile { icon: string, name: string, letter: string, tone: int, act: string, key: string, me: bool, hot: bool }
+export struct LiveData { waiting: bool, auto-accept: bool, title: string, tabs: [Opt], tab: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard], show-picks: bool, picks-title: string, picks-note: string, picks: [LivePick], sheet: PickSheet, scout-cols: [Col], scout-rows: [TRow], aram-team: [LiveTile], aram-bench: [LiveTile], styles: [Stat], now-items: [OvAug], now-note: string }
 export struct OvStat { label: string, value: string, goal: string, tone: int }
 export struct OvObj { icon: string, name: string, time: string, state: int, bar: float }
 export struct OvPart { icon: string, text: string, state: int }
@@ -157,10 +158,11 @@ export struct VCollData { loading: bool, error: string, head: string, note: stri
 export struct VcCoin { icon: string, name: string, value: string, trend: string }
 export struct VcItem { act: string, pic: string, name: string, sub: string, price: string, old: string, off: string, badge: string, star: string, starred: bool, on: bool, wide: bool, color: color }
 export struct VcLine { act: string, pic: string, art: string, name: string, sub: string, value: string, tag: string, part: float, color: color, items: [VcItem] }
+export struct VcRack { title: string, items: [VcItem] }
 export struct VcData {
     loading: bool, error: string, login: bool, linked: bool, busy: bool, who: string, note: string, more: string,
     wallet: [VcCoin], packs: [VcItem], pack: [VcItem], daily: [VcItem], daily-left: string, night: [VcItem], night-left: string, extras: [VcItem], extras-left: string, wish: [VcItem], picks: [VcItem], lines: [VcLine],
-    card: string, card-name: string, title: string, guns: [VcItem], wheel: [VcItem], undo: bool, presets: [Opt], pick-title: string, tabs: [Opt], levels: [Opt], chromas: [VcItem],
+    card: string, card-name: string, title: string, racks: [[VcRack]], wheel: [VcItem], undo: bool, presets: [Opt], pick-title: string, tabs: [Opt], levels: [Opt], chromas: [VcItem],
     has-party: bool, leader: bool, ready: bool, open: bool, searching: bool, code: string, queue: string, queues: [Opt], members: [VcItem], friends: [VcItem], friends-on: string,
     act-left: string, honors: [VcItem], goal: string, goals: [Opt], goal-text: string, heads: [VcLine], mastery: [VcLine],
 }
@@ -216,7 +218,7 @@ export struct WrapData {
 
 export struct ClipsData { loading: bool, installed: bool, running: bool, state: string, last: string, session: int, alert: bool }
 
-export struct WelcomeData { show: bool, splash: string, icon: string, name: string, tag: string, ranked: bool, emblem: string, rank: string, lp: string, color: color, champ: string, points: string }
+export struct WelcomeData { show: bool, figure: string, splash: string, icon: string, name: string, tag: string, ranked: bool, emblem: string, rank: string, lp: string, color: color, champ: string, points: string }
 
 export struct TopTab { title: string, pic: string, path: string, on: bool, pinned: bool }
 

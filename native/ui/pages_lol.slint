@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip, PartyTag } from "theme.slint";
-import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, PickSheet } from "data.slint";
+import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, LiveTile, PickSheet } from "data.slint";
 import { CardGrid } from "analyses.slint";
 
 component PlayerName {
@@ -1395,11 +1395,11 @@ export component HomeView inherits Rectangle {
                                 Rectangle {
                                     width: 84px;
                                     height: 84px;
-                                    if Data.profile.ranks[0].has: Pic {
+                                    if Data.profile.ranks[0].emblem != "": Pic {
                                         url: Data.profile.ranks[0].emblem;
                                         fit: contain;
                                     }
-                                    if !Data.profile.ranks[0].has: Rectangle {
+                                    if Data.profile.ranks[0].emblem == "": Rectangle {
                                         width: 64px;
                                         height: 64px;
                                         border-radius: 32px;
@@ -2973,80 +2973,13 @@ export component BuildsView inherits Rectangle {
     }
 }
 
-component PCard inherits Rectangle {
-    in property <PlayerCard> c;
-    min-height: 236px;
-    Rectangle {
-        border-radius: 12px;
-        border-width: root.c.me ? 2px : 1px;
-        border-color: root.c.me || pp.hover ? Theme.accent : Theme.line;
-        background: #1a1720;
-        clip: true;
-        animate border-color { duration: Motion.fast; }
-        Pic { url: root.c.art; }
-        Rectangle { background: @linear-gradient(180deg, #0a090d 0%, #0a090daa 45%, #0a090dee 100%); }
-        if root.c.party-color.alpha > 0: Rectangle {
-            x: 0px;
-            y: 0px;
-            width: 5px;
-            height: parent.height;
-            background: root.c.party-color;
-        }
-        pp := Press {
-            enabled: root.c.route != "";
-            ring-radius: 12px;
-            clicked => { Act.act("go:" + root.c.route); }
-        }
-        VerticalLayout {
-            padding: 10px;
-            HorizontalLayout {
-                spacing: 4px;
-                height: 20px;
-                alignment: start;
-                if root.c.party != "": PartyTag { height: 20px; text: root.c.party; tint: root.c.party-color; background: #0b0a0fd9; }
-                for t in root.c.tags: ChipView { c: { text: t, tone: 3, pill: true }; }
-            }
-            Rectangle { vertical-stretch: 1; }
-            VerticalLayout {
-                Num {
-                    text: root.c.rank;
-                    font-size: 15px;
-                    font-weight: 700;
-                    color: root.c.rank-color.alpha == 0 ? Theme.on-dark : root.c.rank-color;
-                    horizontal-alignment: center;
-                }
-                if root.c.record != "": Small { color: #b5adba; text: root.c.record; horizontal-alignment: center; }
-            }
-            Rectangle { vertical-stretch: 1; }
-            VerticalLayout {
-                spacing: 2px;
-                T { color: Theme.on-dark; text: root.c.name; font-weight: 700; horizontal-alignment: center; }
-                Small { color: #b5adba; text: root.c.sub; horizontal-alignment: center; }
-                if root.c.wr != "": Text {
-                    text: root.c.wr;
-                    font-size: 11px;
-                    color: root.c.wr-tone == 1 ? #5fd4a8 : root.c.wr-tone == 2 ? #ff5470 : #b5adba;
-                    horizontal-alignment: center;
-                }
-                if root.c.champ-line != "": Small {
-                    color: #b5adba;
-                    text: root.c.champ-line;
-                    font-size: 11px;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                }
-            }
-        }
-    }
-}
-
 component DmgView {
     in property <DmgBar> b;
     VerticalLayout {
         spacing: 4px;
-        Small { text: root.b.label; }
+        if root.b.label != "": Small { text: root.b.label; }
         Rectangle {
-            height: 30px;
+            height: root.b.label != "" ? 30px : 22px;
             border-radius: 8px;
             clip: true;
             Rectangle {
@@ -3054,16 +2987,159 @@ component DmgView {
                 width: parent.width * root.b.ad;
                 background: #ff547033;
                 animate width { duration: Motion.slow; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                Text { text: root.b.ad-text; color: Theme.legible(#ff7d8d); font-weight: 700; font-size: 13px; }
+                Text { visible: self.preferred-width < parent.width - 4px; text: root.b.ad-text; color: Theme.legible(#ff7d8d); font-weight: 700; font-size: 13px; }
             }
             Rectangle {
                 x: parent.width * root.b.ad;
                 width: parent.width * root.b.ap;
                 background: #4c6fff33;
                 animate x, width { duration: Motion.slow; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                Text { text: root.b.ap-text; color: Theme.legible(#8fa6ff); font-weight: 700; font-size: 13px; }
+                Text { visible: self.preferred-width < parent.width - 4px; text: root.b.ap-text; color: Theme.legible(#8fa6ff); font-weight: 700; font-size: 13px; }
             }
         }
+    }
+}
+
+component PSplit inherits VerticalLayout {
+    in property <DmgBar> b;
+    spacing: 5px;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        height: 15px;
+        Text { text: root.b.ad-text; color: #ff8d9b; font-size: 11.5px; font-weight: 700; horizontal-stretch: 1; }
+        Text { text: root.b.ap-text; color: #9db1ff; font-size: 11.5px; font-weight: 700; }
+    }
+    Rectangle {
+        height: 5px;
+        Rectangle { x: 0px; width: max(0px, parent.width * root.b.ad - 1.5px); height: 5px; border-radius: 2.5px; background: #ff5470; }
+        Rectangle { x: parent.width * root.b.ad + 1.5px; width: max(0px, parent.width * root.b.ap - 1.5px); height: 5px; border-radius: 2.5px; background: #5c7dff; }
+    }
+}
+
+component PCard inherits Rectangle {
+    in property <PlayerCard> c;
+    min-height: 486px;
+    border-radius: 14px;
+    background: #15121a;
+    clip: true;
+    Pic {
+        x: (parent.width - self.width) / 2;
+        y: 0px;
+        width: parent.width;
+        height: 290px;
+        url: root.c.art;
+        crop-top: true;
+        transform-origin: { x: self.width / 2, y: 0px };
+        transform-scale: pp.hover && !Motion.reduced ? 1.04 : 1;
+        animate transform-scale { duration: Motion.slow; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    }
+    Rectangle { y: 0px; height: 292px; background: @linear-gradient(180deg, #15121a80 0%, #15121a00 22%, #15121a00 38%, #15121acc 66%, #15121af5 82%, #15121a 97%, #15121a 100%); }
+    if root.c.party-color.alpha > 0: Rectangle { x: 0px; y: 0px; width: parent.width; height: 4px; background: root.c.party-color; }
+    pp := Press {
+        enabled: root.c.route != "";
+        ring-radius: 14px;
+        clicked => { Act.act("go:" + root.c.route); }
+    }
+    VerticalLayout {
+        padding: 13px;
+        padding-top: 14px;
+        HorizontalLayout {
+            spacing: 5px;
+            height: 22px;
+            alignment: start;
+            if root.c.party != "": PartyTag { height: 22px; text: root.c.party; tint: root.c.party-color; background: #0b0a0fd9; }
+            for t in root.c.tags: Rectangle {
+                height: 22px;
+                border-radius: 7px;
+                background: #0b0a0fd9;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    Text { text: t; color: #ffb45c; font-size: 11.5px; font-weight: 600; vertical-alignment: center; }
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+        Text { text: root.c.sub; color: #c9c1cd; font-size: 12px; font-weight: 600; overflow: elide; }
+        Text { text: root.c.name; color: Theme.on-dark; font-size: 18px; font-weight: 700; overflow: elide; }
+        Rectangle { height: 9px; }
+        Rectangle {
+            height: 52px;
+            border-radius: 11px;
+            background: #ffffff0d;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 9px;
+                if root.c.emblem != "": VerticalLayout { alignment: center; Pic { width: 36px; height: 36px; url: root.c.emblem; fit: ImageFit.contain; } }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Num { text: root.c.rank; font-size: 17px; font-weight: 700; color: root.c.rank-color.alpha == 0 ? Theme.on-dark : root.c.rank-color; overflow: elide; }
+                    if root.c.record != "": Text { text: root.c.record; color: #a79fac; font-size: 11.5px; overflow: elide; }
+                }
+            }
+        }
+        Rectangle { height: 11px; }
+        HorizontalLayout {
+            height: 16px;
+            Text { text: root.c.form.length > 0 ? "Forme récente" : ""; color: #a79fac; font-size: 11.5px; vertical-alignment: center; horizontal-stretch: 1; }
+            Text {
+                text: root.c.wr;
+                font-size: 13px;
+                font-weight: 700;
+                color: root.c.wr-tone == 1 ? #5fd4a8 : root.c.wr-tone == 2 ? #ff7d8d : #b5adba;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle { height: 5px; }
+        HorizontalLayout {
+            height: 7px;
+            spacing: 3px;
+            for w in root.c.form: Rectangle { min-width: 4px; horizontal-stretch: 1; border-radius: 3.5px; background: w ? #45d19a : #ff5470; }
+        }
+        Rectangle { height: 12px; }
+        Text { height: 15px; text: root.c.stats-title; color: #a79fac; font-size: 11.5px; overflow: elide; vertical-alignment: center; }
+        Rectangle { height: 5px; }
+        HorizontalLayout {
+            height: 46px;
+            spacing: 5px;
+            for x in root.c.stats: Rectangle {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                min-width: 0px;
+                border-radius: 9px;
+                background: #ffffff0d;
+                VerticalLayout {
+                    alignment: center;
+                    Num { text: x.value; font-size: 17px; font-weight: 700; color: x.tone == 1 ? #5fd4a8 : x.tone == 2 ? #ff7d8d : Theme.on-dark; horizontal-alignment: center; }
+                    Text { text: x.label; color: #a79fac; font-size: 10.5px; horizontal-alignment: center; }
+                }
+            }
+        }
+        Rectangle { height: 12px; }
+        Text { height: 15px; text: root.c.tops.length > 0 ? "Ses champions" : ""; color: #a79fac; font-size: 11.5px; vertical-alignment: center; }
+        Rectangle { height: 5px; }
+        HorizontalLayout {
+            height: 50px;
+            spacing: 5px;
+            for t in root.c.tops: VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                min-width: 0px;
+                spacing: 3px;
+                HorizontalLayout { alignment: center; Pic { url: t.value; width: 32px; height: 32px; radius: 9px; } }
+                Text { text: t.label; color: t.tone == 1 ? #ffb45c : #d8d1db; font-size: 11.5px; font-weight: 700; horizontal-alignment: center; }
+            }
+        }
+        if root.c.dmg.show: Rectangle { height: 11px; }
+        if root.c.dmg.show: PSplit { b: root.c.dmg; }
+    }
+    Rectangle {
+        border-radius: 14px;
+        border-width: root.c.me ? 2px : 1px;
+        border-color: root.c.me || pp.hover ? Theme.accent : #ffffff1f;
+        animate border-color { duration: Motion.fast; }
     }
 }
 
@@ -3388,6 +3464,102 @@ component PicksCard inherits Card {
     }
 }
 
+component AramTile inherits Rectangle {
+    in property <LiveTile> t;
+    property <color> tint: t.tone == 1 ? Theme.accent : t.tone == 2 ? Theme.teal : t.tone == 3 ? #8fa3bd : Theme.muted;
+    width: 60px;
+    height: 104px;
+    opacity: root.t.icon == "" ? 0.45 : 1;
+    transform-scale: tp.down && !Motion.reduced ? 0.96 : 1;
+    animate transform-scale { duration: Motion.xfast; }
+    tp := Press {
+        enabled: root.t.key != "";
+        ring-radius: 11px;
+        clicked => { Act.act(root.t.key); }
+    }
+    Rectangle {
+        y: 0px;
+        height: 60px;
+        border-radius: 11px;
+        background: Theme.panel2;
+        if root.t.icon != "": Pic { url: root.t.icon; radius: 11px; }
+        Rectangle {
+            border-radius: 11px;
+            border-width: root.t.me || root.t.hot || tp.hover ? 3px : 2px;
+            border-color: root.t.me || root.t.hot || tp.hover ? Theme.accent : root.t.letter == "" ? Theme.line : root.tint;
+        }
+    }
+    if root.t.letter != "": Rectangle {
+        y: 49px;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: root.tint;
+        border-width: 2px;
+        border-color: Theme.panel;
+        Num { text: root.t.letter; font-size: 14px; font-weight: 700; color: #14100e; }
+    }
+    Text {
+        y: 73px;
+        width: parent.width;
+        height: 15px;
+        text: root.t.name;
+        font-size: 11.5px;
+        color: Theme.text;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        y: 88px;
+        width: parent.width;
+        height: 15px;
+        text: root.t.act;
+        font-size: 11px;
+        font-weight: 600;
+        color: root.t.me || root.t.hot || tp.hover ? Theme.accent : Theme.muted;
+        horizontal-alignment: center;
+    }
+}
+
+component AramRow inherits VerticalLayout {
+    in property <string> title;
+    in property <[LiveTile]> list;
+    spacing: 10px;
+    alignment: start;
+    Small { text: root.title; font-size: 13px; font-weight: 600; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        for t in root.list: AramTile { t: t; }
+    }
+}
+
+component AramSelect inherits Card {
+    property <bool> wide: Theme.win-w >= 1420px;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        if root.wide: HorizontalLayout {
+            spacing: 44px;
+            alignment: start;
+            AramRow { title: "Ton équipe, clique pour échanger"; list: Data.live.aram-team; }
+            AramRow { title: "Le banc, clique pour prendre"; list: Data.live.aram-bench; }
+        }
+        if !root.wide: AramRow { title: "Ton équipe, clique pour échanger"; list: Data.live.aram-team; }
+        if !root.wide: AramRow { title: "Le banc, clique pour prendre"; list: Data.live.aram-bench; }
+        if Data.live.styles.length > 0: HorizontalLayout {
+            spacing: 22px;
+            alignment: start;
+            Small { text: "Styles joués avec ton champion"; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+            for s in Data.live.styles: HorizontalLayout {
+                spacing: 7px;
+                Num { text: s.value; font-size: 16px; font-weight: 700; color: Theme.tone(s.tone); vertical-alignment: center; }
+                Small { text: s.label; font-size: 13px; vertical-alignment: center; }
+            }
+        }
+    }
+}
+
 export component LiveView inherits Rectangle {
     Page {
         width: 100%;
@@ -3405,27 +3577,7 @@ export component LiveView inherits Rectangle {
                 rows: Data.live.scout-rows;
                 row-height: 60px;
             }
-            if Data.live.tab != "scout" && Data.live.aram-picks.length > 0: Card {
-                VerticalLayout {
-                    padding: 16px;
-                    spacing: 12px;
-                    CardTitle { text: "Champions de cette ARAM"; }
-                    for r in ceil(Data.live.aram-picks.length / 5): HorizontalLayout {
-                        spacing: 10px;
-                        for i in 5: HorizontalLayout {
-                            horizontal-stretch: 1;
-                            preferred-width: 1px;
-                            spacing: 9px;
-                            if r * 5 + i < Data.live.aram-picks.length: Pic { url: Data.live.aram-picks[r * 5 + i].icon; width: 38px; height: 38px; radius: 9px; }
-                            if r * 5 + i < Data.live.aram-picks.length: VerticalLayout {
-                                alignment: center;
-                                T { text: Data.live.aram-picks[r * 5 + i].name; font-size: 13.5px; }
-                                Num { text: Data.live.aram-picks[r * 5 + i].letter; font-size: 15px; font-weight: 700; color: Data.live.aram-picks[r * 5 + i].tone == 1 ? Theme.accent : Data.live.aram-picks[r * 5 + i].tone == 2 ? Theme.teal : Data.live.aram-picks[r * 5 + i].tone == 3 ? Theme.text : Theme.muted; }
-                            }
-                        }
-                    }
-                }
-            }
+            if Data.live.tab != "scout" && Data.live.aram-team.length > 0: AramSelect { }
             if Data.live.tab != "scout" && Data.live.now-items.length > 0: Card {
                 VerticalLayout {
                     padding: 16px;
@@ -3484,7 +3636,7 @@ export component LiveView inherits Rectangle {
                         spacing: 10px;
                         for c[i] in team: Reveal {
                             index: i;
-                            min-height: 236px;
+                            min-height: 486px;
                             PCard { c: c; }
                         }
                     }

@@ -267,6 +267,13 @@ fn perf_text(key: &str, v: f64) -> String {
     }
 }
 
+pub fn in_map(s: Settings, map: i64) -> Settings {
+    if map != 12 || !s.ov_aram_only {
+        return s;
+    }
+    Settings { ov_timers: false, ov_deaths: false, ov_item: false, ov_bench: false, ov_skill: false, ov_jungle: false, ov_minimap: false, ..s }
+}
+
 pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[crate::history::Game], cfg: &Settings) -> Option<Frame> {
     let players: &[Value] = g["allPlayers"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     let me = players.iter().find(|p| !g["activePlayer"]["riotId"].is_null() && p["riotId"] == g["activePlayer"]["riotId"])?;
@@ -624,6 +631,18 @@ fn make_click_through(win: &OverlayWindow) {
     }
 }
 
+fn catch_clicks(on: bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowLongW, SetWindowLongW, GWL_EXSTYLE, WS_EX_TRANSPARENT};
+    let title: Vec<u16> = "Kairo overlay\0".encode_utf16().collect();
+    unsafe {
+        let h = FindWindowW(std::ptr::null(), title.as_ptr());
+        if !h.is_null() {
+            let ex = GetWindowLongW(h, GWL_EXSTYLE) as u32;
+            SetWindowLongW(h, GWL_EXSTYLE, (if on { ex & !WS_EX_TRANSPARENT } else { ex | WS_EX_TRANSPARENT }) as i32);
+        }
+    }
+}
+
 pub fn overlay_styles() -> Option<u32> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowLongW, GWL_EXSTYLE};
     let title: Vec<u16> = "Kairo overlay\0".encode_utf16().collect();
@@ -663,6 +682,29 @@ fn with_win(f: impl FnOnce(&OverlayWindow, &OvG)) {
     });
 }
 
+pub static SELECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static ON_CLOSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn set_mode(o: &OvG, mode: &str) {
+    SELECT.store(mode == "select", Ordering::SeqCst);
+    o.set_mode(ss(mode));
+}
+
+pub fn set_mouse(x: i32, y: i32) {
+    WIN.with(|w| {
+        if let Some(win) = w.borrow().as_ref() {
+            let (at, k) = (win.window().position(), win.window().scale_factor());
+            let o = win.global::<OvG>();
+            o.set_mx((x - at.x) as f32 / k);
+            o.set_my((y - at.y) as f32 / k);
+            let over = win.get_close_over();
+            if ON_CLOSE.swap(over, Ordering::SeqCst) != over {
+                catch_clicks(over);
+            }
+        }
+    });
+}
+
 pub fn set_tab(down: bool) {
     with_win(|_, o| o.set_tab(down));
 }
@@ -697,7 +739,7 @@ pub fn show_select(runes: OvRunes, title: &str, draft: Vec<OvPart>) {
     ensure_window();
     with_win(|_, o| {
         apply_pos(o);
-        o.set_mode(ss("select"));
+        set_mode(o, "select");
         o.set_runes(if s.ov_runes { runes } else { OvRunes::default() });
         o.set_draft_title(ss(title));
         sync(o.get_draft(), if s.ov_draft { draft } else { vec![] }, |m| o.set_draft(m));
@@ -721,7 +763,7 @@ pub fn show_valo(v: Option<crate::VLiveData>, open: bool) {
     ensure_window();
     with_win(|_, o| {
         apply_pos(o);
-        o.set_mode(ss("valo"));
+        set_mode(o, "valo");
         o.set_valo(v);
         o.set_valo_open(open);
     });
@@ -753,6 +795,8 @@ pub fn apply_pos(o: &OvG) {
     };
     o.set_bg(cfg.ov_bg as f32 / 100.0);
     o.set_yield(cfg.ov_yield);
+    o.set_cards_back(cfg.ov_cards_back);
+    o.set_clock_back(cfg.ov_clock_back);
     o.set_strips(cfg.ov_strips);
     o.set_perf_head(cfg.ov_head);
     o.set_arrows(cfg.ov_arrows);
@@ -815,7 +859,7 @@ pub fn show_loading(d: Option<&DD>, list: &[crate::ov_extra::Pl]) {
     ensure_window();
     with_win(|_, o| {
         apply_pos(o);
-        o.set_mode(ss("loading"));
+        set_mode(o, "loading");
         o.set_load_duel(ss(load_duel(d, list)));
         fill_players(o, d, list);
     });
@@ -872,13 +916,13 @@ impl CardWatch {
 
 pub fn show_game(f: Option<Frame>, d: Option<&DD>, list: &[crate::ov_extra::Pl], augs: Vec<OvAugs>) {
     let Some(f) = f else {
-        with_win(|_, o| o.set_mode(ss("")));
+        with_win(|_, o| set_mode(o, ""));
         return;
     };
     ensure_window();
     with_win(|_, o| {
         apply_pos(o);
-        o.set_mode(ss("game"));
+        set_mode(o, "game");
         let lines = trends(&f);
         sync(o.get_trends(), lines, |m| o.set_trends(m));
         fill(o, f);
@@ -895,6 +939,8 @@ pub fn close_window() {
     WIN.with(|w| {
         if let Some(win) = w.borrow_mut().take() {
             crate::ov_extra::OPEN.store(false, Ordering::SeqCst);
+            SELECT.store(false, Ordering::SeqCst);
+            ON_CLOSE.store(false, Ordering::SeqCst);
             let _ = win.hide();
         }
     });
@@ -988,7 +1034,7 @@ pub fn start() {
                 }
             }
             *NOW.lock().unwrap() = d.as_ref().zip(skills.as_ref()).and_then(|(d, k)| now_of(&g, d, k));
-            let cfg = settings();
+            let cfg = in_map(settings(), g["gameData"]["mapNumber"].as_i64().unwrap_or(0));
             let mayhem = g["gameData"]["mapNumber"].as_i64() == Some(12) && g["gameData"]["gameMode"].as_str().is_some_and(|m| m != "ARAM");
             let me = g["allPlayers"].as_array().and_then(|l| l.iter().find(|p| p["riotId"] == g["activePlayer"]["riotId"]));
             let pick = me.is_some_and(|m| crate::ov_extra::choosing(g["gameData"]["gameTime"].as_f64().unwrap_or(0.0), m["isDead"] == true, m["level"].as_i64().unwrap_or(0)));
@@ -998,6 +1044,7 @@ pub fn start() {
                     if aug.as_ref().is_none_or(|a| a.champ != id || a.tiers.is_empty()) {
                         aug = Some(crate::ov_extra::aug_set(id).await);
                     }
+                    crate::ov_extra::warm_general(dd);
                     let set = aug.clone().unwrap_or_default();
                     Some((set, crate::ov_extra::aug_art().await))
                 }
@@ -1116,6 +1163,15 @@ mod tests {
         let b = buy_view(&d, &[1, 2], &[1], 500).unwrap();
         assert_eq!((b.name.as_str(), b.note.as_str(), b.ready), ("Rabadon", "encore 2\u{202f}700 or", false));
         assert!(buy_view(&d, &[1], &[1], 500).is_none());
+    }
+
+    #[test]
+    fn aram_keeps_only_its_own_overlays() {
+        let on = in_map(Settings::default(), 11);
+        assert!(on.ov_timers && on.ov_item && on.ov_bench);
+        let s = in_map(Settings::default(), 12);
+        assert!(s.ov_aram && s.ov_relics && !(s.ov_timers || s.ov_deaths || s.ov_item || s.ov_bench || s.ov_skill || s.ov_jungle || s.ov_minimap));
+        assert!(in_map(Settings { ov_aram_only: false, ..Default::default() }, 12).ov_item);
     }
 
     #[test]

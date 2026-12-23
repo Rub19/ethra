@@ -1225,6 +1225,7 @@ component UpdateCorner inherits Rectangle {
 }
 
 export component MiniWindow inherits Window {
+    default-font-family: "Sora";
     in property <string> record;
     in property <string> rate;
     in property <string> kda;
@@ -1251,6 +1252,7 @@ export component MiniWindow inherits Window {
 }
 
 export component ShareWindow inherits Window {
+    default-font-family: "Sora";
     no-frame: true;
     background: #0d0c10;
     width: 1100px;
@@ -1346,6 +1348,14 @@ component Welcome inherits Rectangle {
             animate width, height { duration: 2400ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
     }
+    if Data.welcome.figure != "": Pic {
+        x: (parent.width - self.width) / 2;
+        y: root.height * 0.03;
+        width: min(root.width, root.height * 1.1);
+        height: root.height * 0.86;
+        url: Data.welcome.figure;
+        fit: contain;
+    }
     Rectangle {
         background: @linear-gradient(180deg, #0a090d00 0%, #0a090d33 40%, #0a090dee 78%, #0a090d 100%);
     }
@@ -1406,7 +1416,7 @@ component Welcome inherits Rectangle {
                 vertical-alignment: center;
             }
             if Data.welcome.lp != "": Text {
-                text: Data.welcome.lp + " LP";
+                text: Data.welcome.lp;
                 font-size: 22px;
                 font-weight: 700;
                 color: #f3eee8;
@@ -1757,5 +1767,6 @@ export component OverlayWindow inherits Window {
     background: transparent;
     always-on-top: true;
     default-font-family: "Sora";
-    OvScene { width: 100%; height: 100%; }
+    out property <bool> close-over: scene.close-over;
+    scene := OvScene { width: 100%; height: 100%; }
 }
