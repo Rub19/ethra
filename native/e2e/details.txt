@@ -37,6 +37,12 @@ waitfor Score Kairo|20000
 wait 1500
 scrollto Ajoute un champion|1000,600
 snap 02-cartes
+click Profil
+waitfor À joué avec|20000
+act sub:pool
+wait 1500
+expect en jeu
+snap 04-champions
 click Favoris
 wait 800
 expect Aucun favori

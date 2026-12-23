@@ -15,6 +15,9 @@ Clique sur un agent dans ton profil VALORANT : ses portraits de l'acte, et toute
 ### Deadlock et Counter-Strike 2 en direct
 Deadlock : les parties à regarder en ce moment, et la tienne si elle y est. Counter-Strike 2 : ton score, ton argent et tes armes pendant la partie, après avoir relié le jeu en un clic.
 
+### Temps forts et combats
+Dans une partie VALORANT : tes stats par mi-temps, et tes meilleures manches (aces, manches gagnées seul contre plusieurs), à ouvrir d'un clic. Dans une partie League : tous les combats d'équipe, avec le résultat, ton rôle et ce qui a été pris juste après.
+
 ### Chercher un joueur VALORANT
 Écris Nom#TAG dans la recherche pour ouvrir son profil, même si tu ne l'as jamais croisé.
 

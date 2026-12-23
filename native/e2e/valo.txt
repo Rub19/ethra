@@ -85,6 +85,14 @@ click Bind
 waitfor Manches|20000
 wait 1500
 snap 08-partie
+click Temps forts
+expect 1re mi-temps
+expect Tes meilleures manches
+snap 08a-temps
+click Seul contre
+wait 600
+expect Équipement
+snap 08a2-manche
 click Analyse
 expect À travailler
 snap 08b-analyse

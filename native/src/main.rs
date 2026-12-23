@@ -11,6 +11,7 @@ mod wrapped;
 mod onboard;
 mod meta_tabs;
 mod match_tabs;
+mod moments;
 mod ov_extra;
 #[cfg(feature = "e2e")]
 mod bench;
@@ -538,6 +539,10 @@ fn dispatch(a: &mut App, key: &str) {
         return;
     }
     if middle && !key.starts_with("search-pick:") {
+        return;
+    }
+    if let Some(k) = key.strip_prefix("go:#") {
+        dispatch(a, k);
         return;
     }
     if let Some(r) = key.strip_prefix("go:") {

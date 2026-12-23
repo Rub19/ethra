@@ -1285,7 +1285,7 @@ pub fn render_match(a: &mut App) {
     let place = d.places.values().find(|p| p.url == m.match_info.map_id);
     let mut tabs = vec![("resume", "Résumé")];
     if me.is_some() && !rounds.is_empty() {
-        tabs.extend([("analyse", "Analyse"), ("duels", "Duels"), ("carte", "Carte des duels"), ("eco", "Économie")]);
+        tabs.extend([("temps", "Temps forts"), ("analyse", "Analyse"), ("duels", "Duels"), ("carte", "Carte des duels"), ("eco", "Économie")]);
     }
     let tab = a.valo.mtab.clone();
     data.tabs = ms(tabs.iter().filter(|t| t.0 != "carte" || place.is_some()).map(|(k, l)| opt(format!("vmtab:{k}"), l, tab == *k)).collect());
@@ -1348,6 +1348,24 @@ pub fn render_match(a: &mut App) {
             data.x_work = ms(down.iter().map(ss).collect());
             let notes = me.into_iter().flat_map(|p| [("Score de performance sur 500", "TempValueF"), ("Combats", "TempValueG"), ("Assistance", "TempValueH")].map(|(l, k)| p.note(k).map(|n| stat(n.to_string(), l, if n >= 330 { 1 } else if n < 200 { 2 } else { 0 })))).flatten();
             data.x_stats = ms(notes.chain([("Manches gagnées en attaque", 0), ("Manches gagnées en défense", 1)].iter().map(|(l, i)| (*l, v_sides(&m, &my_team)[*i])).filter(|x| x.1 .1 > 0).map(|(l, (w, n))| stat(format!("{w} sur {n}"), l, good(w * 2 >= n)))).collect());
+        }
+        "temps" => {
+            data.x_cols = ms(vec![col("Période", 0.0), col("Manches gagnées", 150.0), col("K / D / A", 130.0), col("ACS", 80.0), col("ADR", 80.0), col("HS", 80.0)]);
+            data.x_rows = ms(crate::moments::halves(&m, &puuid)
+                .iter()
+                .map(|h| {
+                    let mut c = txt(h.name);
+                    c.sub = ss(h.side);
+                    let r = h.rounds as f64;
+                    let hits = h.hits.iter().sum::<i64>().max(1) as f64;
+                    row(vec![c, toned(format!("{} sur {}", h.won, h.rounds), good(h.won * 2 >= h.rounds)), txt(h.kda.map(|x| x.to_string()).join(" / ")), txt(((h.score / r).round() as i64).to_string()), txt(((h.dmg as f64 / r).round() as i64).to_string()), txt(pct(h.hits[0] as f64 / hits))], "")
+                })
+                .collect());
+            data.m_cols = ms(vec![col("Moment", 0.0), col("Manche", 90.0), col("Éliminés", 220.0), col("Résultat", 120.0)]);
+            data.m_rows = ms(crate::moments::highlights(&m, &puuid)
+                .iter()
+                .map(|x| row(vec![txt(&x.label), txt((x.round + 1).to_string()), crate::match_tabs::icons(x.victims.iter().map(|v| face(v)).collect()), toned(if x.won { "Gagnée" } else { "Perdue" }, good(x.won))], format!("#vmoment:{}", x.round)))
+                .collect());
         }
         "duels" => {
             let duels = v_duels(&m, &puuid);
@@ -1728,6 +1746,10 @@ pub fn action(a: &mut App, key: &str) -> bool {
     } else if let Some(k) = key.strip_prefix("vround:") {
         let i: usize = k.parse().unwrap_or(0);
         a.valo.round = if a.valo.round == Some(i) { None } else { Some(i) };
+        render_match(a);
+    } else if let Some(k) = key.strip_prefix("vmoment:") {
+        a.valo.round = k.parse().ok();
+        a.valo.mtab = "resume".into();
         render_match(a);
     } else if let Some(k) = key.strip_prefix("vmtab:") {
         a.valo.mtab = k.into();

@@ -2,7 +2,7 @@ use crate::history::{versus, toggle_pin, goal_text, next_goal, insights, Slot, s
 use crate::lol::*;
 use crate::text::*;
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, store, with_app, App};
-use crate::{Versus, Badge, Cell, ChartData, ChartSeries, AxisLabel, Col, LpData, LpPoint, MatchPage, MatchRow, ObjTeam, Perf, PlayerChip, ProfileData, RankRow, Score, ShareData, TRow};
+use crate::{Versus, Badge, Cell, ChartData, ChartSeries, AxisLabel, Col, LpData, LpPoint, MatchPage, MatchRow, ObjTeam, Perf, PlayerChip, ProfileData, RankRow, Score, ShareData, TRow, TopChamp};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use slint::{Color, Model, ModelRc, VecModel};
@@ -545,6 +545,22 @@ fn cell(text: impl AsRef<str>, tone: i32) -> Cell {
     Cell { text: ss(text), tone, bar: -1.0, icons: ms(vec![]), ..Default::default() }
 }
 
+fn span(ms: i64) -> String {
+    let m = ms / 60_000;
+    if m >= 60 { format!("{} h {:02}", m / 60, m % 60) } else { format!("{m} min") }
+}
+
+fn last_session(recent: &[&Game]) -> String {
+    let Some(last) = recent.first() else { return "Aucune partie aujourd'hui.".into() };
+    let mut n = 1;
+    while n < recent.len() && recent[n - 1].game_creation - (recent[n].game_creation + recent[n].game_duration * 1000) < 2 * 3_600_000 {
+        n += 1;
+    }
+    let list = &recent[..n];
+    let w = list.iter().filter(|g| win(g.me())).count();
+    format!("Aucune partie aujourd'hui. Dernière session le {} : {w}V {}D, {} en partie.", crate::text::date_long(last.game_creation), n - w, span(list.iter().map(|g| g.game_duration * 1000).sum()))
+}
+
 pub fn txt(text: impl AsRef<str>) -> Cell {
     cell(text, 0)
 }
@@ -626,6 +642,10 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     recent.sort_by_key(|g| std::cmp::Reverse(g.game_creation));
     let run = streak(recent.iter().map(|g| win(g.me())));
     let settings = crate::store::settings();
+    let played_ms: i64 = today.iter().map(|g| g.game_duration * 1000).sum();
+    if played_ms > 0 {
+        session.push(stat(span(played_ms), "En partie", 0));
+    }
     let session_note = match run {
         Some((false, count)) if count >= 3 && settings.tilt_advice => format!("{count} défaites d'affilée : une pause de 10 minutes aide souvent à repartir."),
         _ => String::new(),
@@ -677,6 +697,24 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
             right_sub: ss(format!("{} parties", x[0])),
             tone: good(x[1] / x[0] >= 0.5),
             route: ss(format!("champion/{c}")),
+        })
+        .collect();
+    let tops = pool
+        .iter()
+        .take(3)
+        .map(|(c, x)| {
+            let time: i64 = played.iter().filter(|g| g.me().champion_id == *c).map(|g| g.game_duration * 1000).sum();
+            let wr = x[1] / x[0];
+            TopChamp {
+                splash: ss(dd.champs.get(c).map(|c| img_splash(&c.id)).unwrap_or_default()),
+                name: ss(cname(*c)),
+                games: ss(format!("{} partie{}, KDA {}", x[0], if x[0] > 1.0 { "s" } else { "" }, d2(x[2] / x[0]))),
+                time: ss(format!("{} en jeu", span(time))),
+                wr: ss(pct0(wr)),
+                share: wr as f32,
+                tone: good(wr >= 0.5),
+                route: ss(format!("champion/{c}")),
+            }
         })
         .collect();
     let psort = if st.pool_sort.is_empty() { "games" } else { st.pool_sort.as_str() };
@@ -738,6 +776,8 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         period_label: ss(match st.period { 1 => "Aujourd'hui", 7 => "7 jours", 30 => "30 jours", _ => "Toute période" }),
         show_session: own,
         session_empty: today.is_empty(),
+        tops: ms(if st.sub == "pool" { tops } else { vec![] }),
+        session_last: ss(last_session(&recent)),
         session: ms(session),
         session_strip: ms(today.iter().take(12).rev().map(|g| win(g.me())).collect()),
         session_note: ss(session_note),
@@ -1184,6 +1224,7 @@ fn render_match(a: &mut App) {
         "analyse" => crate::match_tabs::analyse(&g, p, opp, &d),
         "lane" => crate::match_tabs::lane(&g, p, opp, frames),
         "morts" => crate::match_tabs::deaths(&g, p, frames, &d),
+        "combats" => crate::moments::fights(&g, p, frames, &d),
         "macro" => crate::match_tabs::macro_(&g, p, opp, frames, &d),
         "chrono" => crate::match_tabs::chrono(&g, p, frames, &d, &a.match_.filter),
         "apres" => crate::match_tabs::apres(&g, p, a.match_.recent.as_deref(), &puuid),

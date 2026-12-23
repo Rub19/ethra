@@ -21,13 +21,14 @@ export struct LpPoint { x: float, y: float, tip: string }
 export struct LpData { total: string, tone: int, span: string, path: string, points: [LpPoint] }
 export struct Versus { label: string, mine: string, theirs: string }
 
+export struct TopChamp { splash: string, name: string, games: string, time: string, wr: string, share: float, tone: int, route: string }
 export struct ProfileData {
     ask: bool, loading: bool, error: string, splash: string, avatar: string, level: string, name: string, tag: string, quick: [Stat],
     sub: string, tabs: [Opt], show-filters: bool, queue-label: string, queue-opts: [Opt], champ-label: string, champ-opts: [Opt], results: [Opt], periods: [Opt], period-label: string,
-    show-session: bool, session-empty: bool, session: [Stat], session-strip: [bool], session-note: string, insights: [string], goal-text: string, pin-label: string, versus-title: string, versus: [Versus],
+    show-session: bool, session-empty: bool, session-last: string, session: [Stat], session-strip: [bool], session-note: string, insights: [string], goal-text: string, pin-label: string, versus-title: string, versus: [Versus],
     ranks: [RankRow], has-lp: bool, lp: LpData,
     recent-title: string, wr: float, wr-text: string, form-line: string, form-tone: int, form-strip: [bool], kda-line: string, perfs: [Perf],
-    games-loading: bool, empty-title: string, empty-filtered: bool, more: bool, pool-cols: [Col], pool-rows: [TRow], queues: [Perf], mastery: [Perf],
+    games-loading: bool, empty-title: string, empty-filtered: bool, more: bool, pool-cols: [Col], pool-rows: [TRow], tops: [TopChamp], queues: [Perf], mastery: [Perf],
 }
 export struct Score { k: string, v: string, value: float, grade: string, color: color }
 export struct ChartSeries { name: string, color: color, path: string, end-y: float, values: [string], ys: [float] }
@@ -130,7 +131,7 @@ export struct VHalf { label: string, rounds: [VRoundBtn] }
 export struct VDot { x: float, y: float, tone: int }
 export struct VRd { n: string, won: bool, a: [string], b: [string], value: string, me: float, avg: float }
 export struct VMatchData {
-    rds: [VRd], rd-text: string,
+    rds: [VRd], rd-text: string, m-cols: [Col], m-rows: [TRow],
     note: string,
     tabs: [Opt], tab: string, scores: [Score], x-good: [string], x-work: [string], x-stats: [Stat], x-cols: [Col], x-rows: [TRow], mini: string, dots: [VDot], dot-opts: [Opt],
     loading: bool, error: string, splash: string, map: string, queue: string, quick: [Stat], has-rounds: bool, halves: [VHalf], selected: bool, detail-title: string, detail-won: bool, detail-result: string, detail-eco: string, spike: string, kills: [VKillV], cols: [Col], rows: [TRow],

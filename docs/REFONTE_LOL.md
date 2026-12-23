@@ -35,13 +35,13 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [x] Carte Clips : état d'Ethone Clip (lancé, fermé, absent), dernier clip et nombre de clips lus sur l'agent (`STATUS`), bouton « Ouvrir mes clips » ou « Activer ».
 - [x] Carte Favoris : les 5 premiers favoris (champions, joueurs épinglés, builds, matchups, parties).
 - [x] Carte Champions (3 plus joués, % et KDA).
-- Reste pour l'Accueil : temps de jeu et dernière session quand rien aujourd'hui, comparaison du score à un rang ou un rôle, KP dans les courbes (il faut le détail de chaque partie), score de chaque partie dans l'historique.
+- Reste pour l'Accueil : comparaison du score à un rang ou un rôle, KP dans les courbes (il faut le détail de chaque partie), score de chaque partie dans l'historique.
 
 ## Profil (le mien et celui des autres)
 
 - [~] En-tête : icône, Riot ID, copier, Mettre à jour, Mon profil, Partager le profil.
 - [~] Onglet Parties : filtres (Tout, Solo/Duo, Normale, Autre, par rôle), tous les champions, tri par date, regroupement par jour avec bilan du jour.
-- [~] Onglet Champions : tableau par champion (parties, victoire, KDA, CS/min, dégâts, LP gagnés) trié au clic sur les colonnes. Reste : 3 grandes cartes avec illustration, barre de %, temps de jeu.
+- [~] Onglet Champions : tableau par champion (parties, victoire, KDA, CS/min, dégâts, LP gagnés) trié au clic sur les colonnes. 3 grandes cartes avec illustration, barre de victoires et temps de jeu.
 - [~] Onglet À joué avec : joueurs croisés au moins deux fois dans les parties gardées, parties ensemble, victoire, allié ou adversaire, clic vers leur profil. Reste : avec les amis contre seul, cartes d'amis (illustration, écart de score, champions).
 - [~] Colonne de droite : rang Solo/Duo et Flex, rôles favoris, champions récents ou maîtrise, rôles en barres, coéquipiers récents.
 
@@ -50,7 +50,7 @@ Légende : [ ] à faire, [~] existe déjà dans Kairo et sera refait, [x] fait e
 - [~] Tableau des scores : runes, sorts, KDA, KP, dégâts, or, CS, vision, objets, score en jauge, étiquettes (Lane gagnée, Le plus encaissé, Meilleure vision, ACE, MVP), écart à 15 min.
 - [x] Analyse : KDA, participation, part des dégâts, dégâts, CS, or, vision, objectifs, morts, comparés à ton adversaire direct et à la moyenne de la partie, avec points forts et points à travailler.
 - [~] Or : courbe de chaque joueur, onglets Or, XP, CS, avance de l'équipe, objectifs sur l'axe.
-- [x] Chronologie : kills, dragons, Nashor, Héraut, larves, tours, inhibiteurs et tes achats, avec filtres. Reste : phases de jeu et escarmouches regroupées.
+- [x] Chronologie : kills, dragons, Nashor, Héraut, larves, tours, inhibiteurs et tes achats, avec filtres. Onglet Combats : combats d'au moins 3 kills regroupés (15 s, 4 000 unités), rôle du joueur, objectif pris dans la minute.
 - [~] Build : ordre du build, ordre d'achat avec minutes, ventes, runes, objets.
 - [x] Après-partie : la partie comparée à tes 20 dernières, avec objectifs pour la suite.
 - [x] LP gagnés ou perdus sur chaque partie classée Solo/Duo (rang noté au début et à la fin de chaque partie).
@@ -155,3 +155,5 @@ Base SQLite locale : joueurs, comptes, rangs dans le temps, maîtrise, parties, 
 - [x] VALORANT, maîtrise d'un agent (`v-maitrise/<agent>`) : portraits de l'acte et récompenses des 6 paliers.
 - [x] Deadlock, partie en direct (`d-direct`) : parties publiques de deadlock-api.com, la sienne en premier si elle y est.
 - [~] Counter-Strike 2, partie en direct (`c-direct`, `src/cs2.rs`) : Game State Integration de Valve, fichier écrit seulement après un clic. Essayé avec de fausses données, jamais avec le vrai jeu.
+
+- [x] Partie VALORANT, onglet Temps forts : stats par mi-temps et prolongations, manches à 3 éliminations ou plus, aces, manches gagnées seul (ignorées si quelqu'un a été ressuscité), couteau. Un clic ouvre la manche.

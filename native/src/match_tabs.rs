@@ -5,7 +5,7 @@ use crate::text::fr;
 use crate::{ms, opt, ss, Cell, Col, Opt, TRow};
 use serde_json::Value;
 
-pub const TABS: [(&str, &str); 7] = [("resume", "Résumé"), ("analyse", "Analyse"), ("lane", "Phase de lane"), ("morts", "Morts"), ("macro", "Macro"), ("chrono", "Chronologie"), ("apres", "Après-partie")];
+pub const TABS: [(&str, &str); 8] = [("resume", "Résumé"), ("analyse", "Analyse"), ("lane", "Phase de lane"), ("morts", "Morts"), ("combats", "Combats"), ("macro", "Macro"), ("chrono", "Chronologie"), ("apres", "Après-partie")];
 const FILTERS: [(&str, &str); 4] = [("all", "Tout"), ("kills", "Kills"), ("objs", "Objectifs"), ("items", "Mes achats")];
 
 #[derive(Default)]
@@ -18,14 +18,14 @@ pub struct Out {
     pub filters: Vec<Opt>,
 }
 
-fn icons(list: Vec<String>) -> Cell {
+pub fn icons(list: Vec<String>) -> Cell {
     let mut c = txt("");
     c.kind = 2;
     c.icons = ms(list.into_iter().filter(|x| !x.is_empty()).map(ss).collect());
     c
 }
 
-fn mmss(ms: i64) -> String {
+pub fn mmss(ms: i64) -> String {
     format!("{}:{:02}", ms / 60000, ms / 1000 % 60)
 }
 
@@ -153,14 +153,7 @@ pub fn chrono(g: &Game, p: &Participant, frames: &[Value], d: &DD, filter: &str)
                 Some((icons(vec![img_champ(d, champ(k)), img_champ(d, champ(v))]), c, side(team(if k == 0 { v } else { k }))))
             }
             "ELITE_MONSTER_KILL" if filter == "all" || filter == "objs" => {
-                let label = match (e["monsterType"].as_str().unwrap_or(""), e["monsterSubType"].as_str().unwrap_or("")) {
-                    ("DRAGON", s) => format!("Dragon {}", dragon(s)),
-                    ("BARON_NASHOR", _) => "Baron Nashor".into(),
-                    ("RIFTHERALD", _) => "Héraut de la Faille".into(),
-                    ("HORDE", _) => "Larve du Néant".into(),
-                    ("ATAKHAN", _) => "Atakhan".into(),
-                    (m, _) => m.to_lowercase(),
-                };
+                let label = monster(&e);
                 Some((icons(vec![img_champ(d, champ(i("killerId")))]), txt(format!("{} prend {label}", cname(i("killerId")))), side(team(i("killerId")))))
             }
             "BUILDING_KILL" if filter == "all" || filter == "objs" => {
@@ -193,11 +186,30 @@ pub fn chrono(g: &Game, p: &Participant, frames: &[Value], d: &DD, filter: &str)
     out
 }
 
-fn events(frames: &[Value]) -> Vec<&Value> {
+pub fn objective(e: &Value) -> Option<(String, Option<i64>)> {
+    match e["type"].as_str()? {
+        "ELITE_MONSTER_KILL" => Some((monster(e), None)),
+        "BUILDING_KILL" => Some((if e["buildingType"] == "INHIBITOR_BUILDING" { "Inhibiteur" } else { "Tour" }.into(), e["teamId"].as_i64())),
+        _ => None,
+    }
+}
+
+fn monster(e: &Value) -> String {
+    match (e["monsterType"].as_str().unwrap_or(""), e["monsterSubType"].as_str().unwrap_or("")) {
+        ("DRAGON", s) => format!("Dragon {}", dragon(s)).trim().into(),
+        ("BARON_NASHOR", _) => "Baron Nashor".into(),
+        ("RIFTHERALD", _) => "Héraut de la Faille".into(),
+        ("HORDE", _) => "Larve du Néant".into(),
+        ("ATAKHAN", _) => "Atakhan".into(),
+        (m, _) => m.to_lowercase(),
+    }
+}
+
+pub fn events(frames: &[Value]) -> Vec<&Value> {
     frames.iter().flat_map(|f| f["events"].as_array().into_iter().flatten()).collect()
 }
 
-fn no_timeline() -> String {
+pub fn no_timeline() -> String {
     "Pas de chronologie pour cette partie. Ouvre League puis reviens ici, Kairo la garde ensuite.".into()
 }
 
@@ -359,17 +371,10 @@ pub fn macro_(g: &Game, p: &Participant, opp: Option<&Participant>, frames: &[Va
     for e in all.iter().filter(|e| e["type"] == "ELITE_MONSTER_KILL" && team(e["killerId"].as_i64().unwrap_or(0)) == p.team_id) {
         let t = e["timestamp"].as_i64().unwrap_or(0);
         let helped = e["killerId"].as_i64() == Some(p.participant_id) || e["assistingParticipantIds"].as_array().is_some_and(|l| l.iter().any(|x| x.as_i64() == Some(p.participant_id)));
-        let name = match e["monsterType"].as_str().unwrap_or("") {
-            "DRAGON" => format!("Dragon {}", dragon(e["monsterSubType"].as_str().unwrap_or(""))),
-            "BARON_NASHOR" => "Baron Nashor".into(),
-            "RIFTHERALD" => "Héraut de la Faille".into(),
-            "HORDE" => "Larve du Néant".into(),
-            "ATAKHAN" => "Atakhan".into(),
-            m => m.to_lowercase(),
-        };
+        let name = monster(e);
         taken += 1;
         there += i32::from(helped);
-        out.rows.push(row(vec![txt(mmss(t)), txt(name.trim()), txt(if helped { "Tu y as participé" } else { "Pris sans toi" }), if helped { toned("Présent", 1) } else { toned("Absent", 4) }], ""));
+        out.rows.push(row(vec![txt(mmss(t)), txt(name), txt(if helped { "Tu y as participé" } else { "Pris sans toi" }), if helped { toned("Présent", 1) } else { toned("Absent", 4) }], ""));
     }
     if !shops.is_empty() && weak * 2 > shops.len() {
         out.work.push(format!("{weak} retours sur {} avec moins de 900 or : rentre quand tu peux finir un composant.", shops.len()));

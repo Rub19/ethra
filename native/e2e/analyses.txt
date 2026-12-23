@@ -71,6 +71,11 @@ click Morts
 wait 700
 expect Situation
 snap 11-morts
+click Combats
+wait 700
+expect 3 à 1
+expect Dragon infernal pour toi
+snap 11b-combats
 click Macro
 wait 700
 expect Farm par phase

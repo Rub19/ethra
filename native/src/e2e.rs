@@ -159,6 +159,10 @@ async fn step<T: ComponentHandle>(ui: &T, verb: &str, arg: &str, snap: &Snap<T>)
             crate::with_app(|a| crate::dispatch(a, &format!("go:{arg}")));
             Ok(String::new())
         }
+        "act" => {
+            crate::with_app(|a| crate::dispatch(a, arg));
+            Ok(String::new())
+        }
         "invoke" => {
             let element = find(ui, left).ok_or("introuvable à l'écran")?;
             element.invoke_accessible_default_action();

@@ -850,6 +850,14 @@ export component VMatchView inherits Rectangle {
                     }
                 }
             }
+            if Data.vmatch.tab == "temps": VerticalLayout {
+                spacing: 16px;
+                Table { cols: Data.vmatch.x-cols; rows: Data.vmatch.x-rows; row-height: 52px; }
+                CardTitle { text: "Tes meilleures manches"; }
+                if Data.vmatch.m-rows.length == 0: Small { text: "Pas de manche à 3 éliminations ni gagnée seul cette fois."; font-size: 13.5px; }
+                if Data.vmatch.m-rows.length > 0: Small { text: "Clique sur une manche pour voir ses éliminations."; font-size: 13.5px; }
+                if Data.vmatch.m-rows.length > 0: Table { cols: Data.vmatch.m-cols; rows: Data.vmatch.m-rows; row-height: 52px; }
+            }
             if Data.vmatch.tab == "duels" || Data.vmatch.tab == "eco": Table { cols: Data.vmatch.x-cols; rows: Data.vmatch.x-rows; row-height: 52px; }
             if Data.vmatch.tab == "carte": Card {
                 VerticalLayout {
