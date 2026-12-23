@@ -18,6 +18,10 @@ waitfor Offres du jour|20000
 expect Marché nocturne
 wait 3000
 snap 03-boutique
+click Voir la vidéo
+expect Ouverture de la vidéo
+wait 2500
+absent Vidéo indisponible
 scrollto Liste de souhaits|900,600
 type Ajouter un skin|faucheur
 wait 1200

@@ -189,6 +189,14 @@ pub fn child() -> bool {
 }
 
 fn run(dir: PathBuf, visible: bool) {
+    launch("Kairo, connexion à Riot", (480.0, 740.0), dir, visible, None);
+}
+
+pub fn view(title: &str, size: (f64, f64), dir: PathBuf, html: String) {
+    launch(title, size, dir, true, Some(html));
+}
+
+fn launch(title: &str, size: (f64, f64), dir: PathBuf, visible: bool, html: Option<String>) {
     use slint::winit_030::winit::application::ApplicationHandler;
     use slint::winit_030::winit::dpi::LogicalSize;
     use slint::winit_030::winit::event::WindowEvent;
@@ -196,6 +204,9 @@ fn run(dir: PathBuf, visible: bool) {
     use slint::winit_030::winit::window::{Window, WindowId};
 
     struct Login {
+        title: String,
+        size: (f64, f64),
+        html: Option<String>,
         visible: bool,
         web: wry::WebContext,
         view: Option<wry::WebView>,
@@ -207,11 +218,19 @@ fn run(dir: PathBuf, visible: bool) {
             if self.window.is_some() {
                 return;
             }
-            let look = Window::default_attributes().with_title("Kairo, connexion à Riot").with_inner_size(LogicalSize::new(480.0, 740.0)).with_visible(self.visible);
+            let look = Window::default_attributes().with_title(self.title.clone()).with_inner_size(LogicalSize::new(self.size.0, self.size.1)).with_theme(Some(slint::winit_030::winit::window::Theme::Dark)).with_visible(self.visible);
             let Ok(window) = el.create_window(look) else { return el.exit() };
-            let view = wry::WebViewBuilder::new_with_web_context(&mut self.web)
-                .with_url(AUTHORIZE)
-                .with_navigation_handler(|url: String| {
+            let page = self.html.is_some();
+            let view = wry::WebViewBuilder::new_with_web_context(&mut self.web);
+            let view = match self.html.take() {
+                Some(html) => view.with_html(html),
+                None => view.with_url(AUTHORIZE),
+            };
+            let view = view
+                .with_navigation_handler(move |url: String| {
+                    if page {
+                        return !url.starts_with("http");
+                    }
                     if tokens_of(&url).is_some() {
                         let mut out = std::io::stdout();
                         let _ = writeln!(out, "{url}");
@@ -244,7 +263,7 @@ fn run(dir: PathBuf, visible: bool) {
     }
 
     let Ok(el) = EventLoop::new() else { return };
-    let _ = el.run_app(&mut Login { visible, web: wry::WebContext::new(Some(dir)), view: None, window: None });
+    let _ = el.run_app(&mut Login { title: title.to_string(), size, html, visible, web: wry::WebContext::new(Some(dir)), view: None, window: None });
 }
 
 #[cfg(test)]

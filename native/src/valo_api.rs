@@ -61,6 +61,7 @@ pub struct Skin {
     pub weapon: String,
     pub tier: String,
     pub levels: Vec<String>,
+    pub video: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -170,7 +171,7 @@ pub fn parse_vd(a: &Value, m: &Value, t: &Value, w: &Value) -> VD {
         for k in x["skins"].as_array().into_iter().flatten().filter(|k| k["contentTierUuid"].is_string()) {
             let levels: Vec<String> = k["levels"].as_array().into_iter().flatten().map(|l| s(&l["uuid"]).to_lowercase()).collect();
             let pic = k["chromas"][0]["fullRender"].as_str().or(k["displayIcon"].as_str()).or(k["levels"][0]["displayIcon"].as_str()).unwrap_or_default().to_string();
-            d.skins.push(Skin { id: s(&k["uuid"]).to_lowercase(), name: s(&k["displayName"]), pic, weapon: id.clone(), tier: s(&k["contentTierUuid"]).to_lowercase(), levels });
+            d.skins.push(Skin { id: s(&k["uuid"]).to_lowercase(), name: s(&k["displayName"]), pic, weapon: id.clone(), tier: s(&k["contentTierUuid"]).to_lowercase(), levels, video: crate::video::has(k) });
         }
     }
     d

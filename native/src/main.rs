@@ -56,6 +56,7 @@ mod tray;
 mod update;
 mod valo_api;
 mod valo_compte;
+mod video;
 mod valo_meta;
 
 slint::include_modules!();
@@ -146,7 +147,7 @@ pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8
 pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] {
     match game {
         "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS), ("t-objets", "Objets", CROWN), ("t-augments", "Augments", STAR)],
-        "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-boutique", "Mon compte", SHOP), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM)],
+        "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-boutique", "Mon compte", SHOP), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM), ("", "", ""), ("v-overlays", "Overlays", LAYERS)],
         "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("d-direct", "Partie en direct", LIVE), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
         "fortnite" => &[("f-accueil", "Accueil", HOME), ("f-boutique", "Boutique", STAR), ("f-nouveautes", "Nouveautés", DECKS), ("f-carte", "Carte", MAP)],
         "cs2" => &[("c-accueil", "Accueil", HOME), ("c-direct", "Partie en direct", LIVE), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
@@ -326,7 +327,7 @@ impl App {
             "champions" => page_builds::open_champs(self),
             "champion" => page_builds::open_builds(self, arg(1).and_then(|x| x.parse().ok()).unwrap_or(0), arg(2).unwrap_or_default(), false, "ranked"),
             "partie" => page_builds::open_live(self),
-            "overlays" => page_misc::render_overlays(self),
+            "overlays" | "v-overlays" => page_misc::render_overlays(self),
             "reglages" => page_misc::open_settings(self, arg(1)),
             "t-profil" => page_misc::open_tft_profile(self),
             "t-decks" => page_misc::open_tft_decks(self),
@@ -390,6 +391,12 @@ impl App {
                 o
             })
             .collect();
+        let mut list: Vec<Opt> = list;
+        if let Some(i) = list.iter().position(|o| o.key == "go:analyses" && o.on) {
+            let tab = analyses::current(self);
+            let subs = analyses::TABS.iter().map(|(k, l)| Opt { icon: ss(analyses::icon(k)), sub: ss("sub"), ..opt(format!("go:analyses/{k}"), l, tab == *k) });
+            list.splice(i + 1..i + 1, subs);
+        }
         self.data().set_tabs(refill(self.data().get_tabs(), list));
         let sub = if page_is(&route, "reglages") { route.split('/').nth(1).unwrap_or("general").to_string() } else { String::new() };
         let subs = SETTINGS_NAV
@@ -476,6 +483,7 @@ pub fn skin(theme: &str) -> i32 {
 
 pub fn apply_look(ui: &AppWindow) {
     let s = store::settings();
+    ui.global::<Data>().set_auto_accept(s.auto_accept);
     ui.global::<Theme>().set_skin(skin(&s.theme));
     ui.global::<Motion>().set_reduced(s.reduced_motion || reduced_motion() || std::env::var("KAIRO_REDUCED").is_ok());
     let zoom = s.ui_scale.clamp(80, 150) as f32 / 100.0;
@@ -646,7 +654,7 @@ fn dispatch(a: &mut App, key: &str) {
                 page_matchups::refresh(a);
                 return;
             }
-            let _ = tabs::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
+            let _ = tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
@@ -735,7 +743,7 @@ fn install_img(ui: &AppWindow) {
 }
 
 fn main() {
-    if riot_web::child() {
+    if riot_web::child() || video::child() {
         return;
     }
     RT.set(tokio::runtime::Builder::new_multi_thread().worker_threads(3).enable_all().build().unwrap()).ok();
@@ -753,7 +761,7 @@ fn main() {
     let ui = AppWindow::new().unwrap();
     install_img(&ui);
     let saved = store::settings();
-    if saved.ov_rev == 0 {
+    if saved.ov_rev < store::Settings::default().ov_rev {
         store::save_settings(&store::lean(saved));
     }
     apply_look(&ui);

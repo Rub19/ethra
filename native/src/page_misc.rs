@@ -247,7 +247,7 @@ const fn ov(key: &'static str, label: &'static str, help: &'static str, set: &'s
     OvDef { key, label, help, set, locked }
 }
 
-const OVERLAYS: [(&str, &[OvDef]); 5] = [
+const OVERLAYS: [(&str, &[OvDef]); 6] = [
     ("Sélection des champions", &[
         ov("runes", "Runes et build", "Les runes, sorts, compétences et objets de ton champion, à côté du client. Espace ou la croix pour le cacher.", "ovRunes", false),
         ov("draft", "Conseil de draft", "Les champions qui vont le mieux avec ton équipe et contre l'autre. Espace ou la croix pour le cacher.", "ovDraft", false),
@@ -270,6 +270,7 @@ const OVERLAYS: [(&str, &[OvDef]); 5] = [
         ov("aram", "Tier des augments", "La lettre S, A ou B en bas de chaque carte, selon ton champion.", "ovAram", false),
         ov("relics", "Soins de l'ARAM", "Le temps avant le retour de chaque soin, sur la minicarte.", "ovRelics", true),
     ]),
+    ("VALORANT", &[ov("valo", "Joueurs de la partie", "Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et avec Tab.", "ovValo", true)]),
 ];
 
 fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
@@ -343,6 +344,10 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
             v.extend(picks(&LOAD_STATS, &s.ov_load_stats, "ovload"));
             v
         }
+        "valo" => vec![
+            sw("Activer les overlays", "Ctrl Maj O les coupe ou les remet, même en jeu.", "ovEnabled", s.ov_enabled),
+            slide("Fond", "ovbg", s.ov_bg, 20.0, 100.0),
+        ],
         "all" => vec![
             sw("Activer les overlays", "Ctrl Maj O les coupe ou les remet, même en jeu.", "ovEnabled", s.ov_enabled),
             slide("Fond", "ovbg", s.ov_bg, 20.0, 100.0),
@@ -361,17 +366,25 @@ fn demo_perf(n: usize) -> Vec<slint::SharedString> {
 
 pub fn render_overlays(a: &mut App) {
     let mut s = settings();
-    let sel = if a.ov_tab.is_empty() { "top" } else { a.ov_tab.as_str() }.to_string();
+    let valo = a.page() == "v-overlays";
+    let mine = || OVERLAYS.into_iter().filter(|(head, _)| (*head == "VALORANT") == valo);
+    let known = !a.ov_tab.is_empty() && (a.ov_tab == "all" || mine().any(|(_, list)| list.iter().any(|o| o.key == a.ov_tab)));
+    let sel = if known { a.ov_tab.as_str() } else if valo { "valo" } else { "top" }.to_string();
+    if valo && a.valo.d.is_none() && a.valo.err.is_empty() {
+        crate::page_valo::vdata_ready(a, render_overlays);
+    }
     let mut items = vec![];
-    for (head, list) in OVERLAYS {
+    for (head, list) in mine() {
         items.push(crate::OvItem { head: true, label: ss(head), ..Default::default() });
         items.extend(list.iter().map(|o| crate::OvItem { head: false, key: ss(o.key), label: ss(o.label), on: *flag(&mut s, o.set).unwrap(), sel: o.key == sel }));
     }
     items.push(crate::OvItem { head: true, ..Default::default() });
     items.push(crate::OvItem { head: false, key: ss("all"), label: ss("Tous les overlays"), on: true, sel: sel == "all" });
     let def = OVERLAYS.iter().flat_map(|x| x.1).find(|o| o.key == sel);
+    let valo_sel = sel == "valo";
     let aram = matches!(sel.as_str(), "aram" | "relics");
     let back = format!("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/content/src/leagueclient/gamemodeassets/{}/img/gameflow-background.jpg", if aram { "aram" } else { "classic_sru" });
+    let back = if valo { "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png".to_string() } else { back };
     a.data().set_overlays(OverlaysData {
         items: ms(items),
         sel: ss(&sel),
@@ -396,8 +409,13 @@ pub fn render_overlays(a: &mut App) {
     let mode = match sel.as_str() {
         "loading" => "loading",
         "runes" | "draft" => "select",
+        "valo" => "valo",
         _ => "game",
     };
+    if valo_sel {
+        g.set_valo(crate::page_valo::demo_live(a.valo.d.as_deref()));
+        g.set_valo_open(true);
+    }
     g.set_mode(ss(mode));
     g.set_tab(tab);
     g.set_tab_cards(s.ov_tab);

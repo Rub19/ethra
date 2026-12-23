@@ -316,7 +316,7 @@ impl Default for Settings {
             auto_runes: false,
             auto_spells: false,
             auto_items: false,
-            auto_accept: false,
+            auto_accept: true,
             source: "auto".into(),
             ov_timers: true,
             ov_enabled: true,
@@ -330,7 +330,7 @@ impl Default for Settings {
             ov_tab: false,
             ov_aram: true,
             ov_aram_list: false,
-            ov_rev: 1,
+            ov_rev: 2,
             ov_relics: true,
             ov_aram_only: true,
             ov_cards_back: false,
@@ -385,10 +385,14 @@ pub fn settings() -> Settings {
 }
 
 pub fn lean(s: Settings) -> Settings {
-    if s.ov_rev > 0 {
+    let d = Settings::default();
+    if s.ov_rev >= d.ov_rev {
         return s;
     }
-    let d = Settings::default();
+    let s = Settings { auto_accept: true, ..s };
+    if s.ov_rev > 0 {
+        return Settings { ov_rev: d.ov_rev, ..s };
+    }
     Settings { ov_rev: d.ov_rev, ov_skill: d.ov_skill, ov_deaths: d.ov_deaths, ov_item: d.ov_item, ov_tab: d.ov_tab, ov_runes: d.ov_runes, ov_draft: d.ov_draft, ov_soon: d.ov_soon, ov_bg: d.ov_bg, ov_perf: d.ov_perf, ..s }
 }
 
@@ -405,6 +409,10 @@ mod tests {
         let old: Settings = serde_json::from_str(r#"{"ovItem":true,"ovSkill":true,"theme":"light"}"#).unwrap();
         let s = lean(old);
         assert!(!s.ov_item && !s.ov_skill && s.ov_soon && s.theme == "light");
+        assert!(s.auto_accept);
+        assert!(!lean(Settings { auto_accept: false, ..s.clone() }).auto_accept);
+        let kept = lean(Settings { ov_rev: 1, ov_item: true, auto_accept: false, ..s.clone() });
+        assert!(kept.auto_accept && kept.ov_item && kept.ov_rev == 2);
         assert!(lean(Settings { ov_item: true, ..s }).ov_item);
     }
 

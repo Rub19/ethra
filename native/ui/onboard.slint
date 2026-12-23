@@ -1,23 +1,63 @@
-import { Theme, Motion, Act, Press, Pic, T, Small, Toggle, Primary, Ghost, SearchBox, Reveal } from "theme.slint";
-import { OnboardData } from "data.slint";
+import { Theme, Motion, Act, Press, Pic, T, Small, Toggle, Primary, Ghost, SearchBox, LinkBtn } from "theme.slint";
+import { Data, OnboardData } from "data.slint";
 
 component Step inherits VerticalLayout {
-    in property <string> kicker;
     in property <string> title;
     in property <string> text;
+    property <bool> shown;
+    init => { shown = true; }
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: Motion.slow; easing: ease-out; }
     spacing: 8px;
     alignment: start;
     vertical-stretch: 1;
-    Small { text: root.kicker; color: Theme.accent; font-weight: 700; font-size: 12px; }
-    Text { text: root.title; font-size: 28px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
-    Small { text: root.text; font-size: 13.5px; wrap: word-wrap; }
-    Rectangle { height: 8px; }
+    Text { text: root.title; font-size: 30px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+    Text { text: root.text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+    Rectangle { height: 10px; }
     @children
+}
+
+component GameTile inherits Rectangle {
+    in property <string> key;
+    in property <string> name;
+    in property <string> art;
+    in property <bool> on;
+    height: 138px;
+    border-radius: 14px;
+    background: Theme.panel2;
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.name;
+    Pic { url: root.art; dim: root.on || p.hover ? 1 : 0.55; }
+    Rectangle { background: @linear-gradient(180deg, #0a090d00 45%, #0a090de6 100%); }
+    Text { x: 12px; y: parent.height - self.height - 10px; width: parent.width - 24px; text: root.name; color: #f3eee8; font-size: 13px; font-weight: 700; wrap: word-wrap; }
+    Rectangle { border-radius: 14px; border-width: root.on ? 3px : 1px; border-color: root.on ? Theme.accent : Theme.line; }
+    p := Press { ring-radius: 14px; clicked => { Act.act("ob-game:" + root.key); } }
+}
+
+component Tip inherits HorizontalLayout {
+    in property <string> key;
+    in property <string> text;
+    spacing: 14px;
+    VerticalLayout {
+        alignment: center;
+        width: 112px;
+        Rectangle {
+            height: 32px;
+            border-radius: 8px;
+            background: Theme.panel2;
+            border-width: 1px;
+            border-color: Theme.line;
+            Text { text: root.key; color: Theme.text; font-size: 13px; font-weight: 700; }
+        }
+    }
+    Text { text: root.text; color: Theme.text; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
 }
 
 export component OnboardView inherits Rectangle {
     in property <OnboardData> d;
-    background: #050407f0;
+    property <bool> art: self.width > 1060px;
+    background: Theme.bg;
     TouchArea { }
     FocusScope {
         init => { self.focus(); }
@@ -26,106 +66,119 @@ export component OnboardView inherits Rectangle {
             reject
         }
     }
-    card := Rectangle {
-        width: min(parent.width - 40px, 620px);
-        height: min(parent.height - 40px, 580px);
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: 20px;
-        background: Theme.panel;
-        border-width: 1px;
-        border-color: Theme.line;
-        clip: true;
-        Rectangle {
-            height: 4px;
-            y: 0px;
-            x: 0px;
-            width: parent.width * (root.d.step + 1) / max(1, root.d.steps);
-            background: Theme.accent;
-            animate width { duration: Motion.normal; easing: ease-out; }
+    HorizontalLayout {
+        if root.art: Rectangle {
+            width: root.width * 0.4;
+            clip: true;
+            for u[i] in ["Ahri", "Yasuo", "Jinx", "Kaisa", "Lux"]: Pic {
+                url: "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/" + u + "_0.jpg";
+                crop-top: true;
+                opacity: i == root.d.step ? 1 : 0;
+                animate opacity { duration: Motion.slow; easing: ease-out; }
+            }
+            Rectangle { background: @linear-gradient(90deg, #0a090d00 55%, Theme.bg 100%); }
+            Rectangle { background: @linear-gradient(180deg, #0a090d66 0%, #0a090d00 30%, #0a090d00 60%, #0a090dd9 100%); }
+            HorizontalLayout {
+                x: 36px;
+                y: 32px;
+                width: self.preferred-width;
+                height: 40px;
+                spacing: 12px;
+                Image { source: @image-url("../assets/logo-128.png"); width: 40px; height: 40px; }
+                Text { text: "Kairo"; color: #f3eee8; font-size: 24px; font-weight: 800; vertical-alignment: center; }
+            }
         }
         VerticalLayout {
-            padding: 36px;
+            horizontal-stretch: 1;
+            padding: 48px;
             padding-top: 40px;
-            spacing: 16px;
+            padding-bottom: 36px;
+            spacing: 24px;
             HorizontalLayout {
+                height: 28px;
                 spacing: 8px;
-                Image { source: @image-url("../assets/logo-128.png"); width: 22px; height: 22px; }
-                T { text: "Kairo"; font-weight: 800; vertical-alignment: center; }
-                Rectangle { }
-                if root.d.step < root.d.steps - 1: Text {
-                    text: "Passer";
-                    color: sk.has-hover ? Theme.text : Theme.muted;
-                    font-size: 13px;
-                    vertical-alignment: center;
-                    sk := TouchArea { mouse-cursor: pointer; clicked => { Act.act("ob-skip"); } }
+                for i in root.d.steps: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: i == root.d.step ? 36px : 18px;
+                        height: 5px;
+                        border-radius: 2.5px;
+                        background: i <= root.d.step ? Theme.accent : Theme.line;
+                        animate width, background { duration: Motion.normal; easing: ease-out; }
+                    }
                 }
+                Rectangle { horizontal-stretch: 1; }
+                if root.d.step < root.d.steps - 1: LinkBtn { label: "Passer"; clicked => { Act.act("ob-skip"); } }
             }
             if root.d.step == 0: Step {
-                kicker: "Étape 1 sur " + root.d.steps;
                 title: "Bienvenue sur Kairo";
-                text: root.d.detected ? "Kairo lit tes parties directement dans le client League. Voici le compte trouvé." : "Le client League est fermé. Donne ton Riot ID : Kairo retrouvera ton compte dès que le client sera ouvert.";
+                text: "À quoi joues-tu le plus ? Kairo s'ouvrira sur ce jeu. Les autres restent à un clic.";
+                for r in 2: HorizontalLayout {
+                    spacing: 12px;
+                    padding-bottom: 4px;
+                    for i in 4: GameTile {
+                        key: Data.games[r * 4 + i].key;
+                        name: Data.games[r * 4 + i].name;
+                        art: Data.games[r * 4 + i].art;
+                        on: self.key == root.d.game;
+                    }
+                }
+            }
+            if root.d.step == 1: Step {
+                title: "Ton compte Riot";
+                text: root.d.detected ? "Le client League est ouvert : Kairo a trouvé ton compte tout seul." : "Écris ton pseudo et ton tag. Kairo affiche ton profil League et VALORANT même quand les jeux sont fermés. Aucun mot de passe n'est demandé.";
                 if root.d.detected: Rectangle {
-                    height: 76px;
-                    border-radius: 14px;
-                    background: Theme.panel2;
+                    height: 88px;
+                    border-radius: 16px;
+                    background: Theme.panel;
+                    border-width: 1px;
+                    border-color: Theme.line;
                     HorizontalLayout {
-                        padding: 14px;
-                        spacing: 14px;
-                        Pic { url: root.d.icon; width: 48px; height: 48px; radius: 24px; }
+                        padding: 16px;
+                        spacing: 16px;
+                        Pic { url: root.d.icon; width: 56px; height: 56px; radius: 28px; }
                         VerticalLayout {
                             alignment: center;
-                            HorizontalLayout { alignment: start; T { text: root.d.name; font-size: 18px; font-weight: 800; } Small { text: " " + root.d.tag; font-size: 15px; vertical-alignment: center; } }
-                            Small { text: "Compte connecté au client"; font-size: 12px; color: Theme.teal; }
+                            spacing: 3px;
+                            HorizontalLayout { alignment: start; T { text: root.d.name; font-size: 20px; font-weight: 800; } Small { text: " " + root.d.tag; font-size: 16px; } }
+                            Small { text: "Compte connecté"; font-size: 13px; color: Theme.teal; }
                         }
                     }
                 }
                 if !root.d.detected: VerticalLayout {
-                    spacing: 6px;
-                    SearchBox { placeholder: "Pseudo#TAG, par exemple Rub19#EUW"; key: "ob-riot:"; value: root.d.riot; }
-                    Small { text: root.d.riot == "" ? "" : root.d.riot-ok ? "Riot ID valide." : "Il faut le pseudo, un #, puis le tag."; color: root.d.riot-ok ? Theme.teal : Theme.muted; font-size: 12px; }
+                    spacing: 8px;
+                    SearchBox { placeholder: "Pseudo#TAG, par exemple Nom#EUW"; key: "ob-riot:"; value: root.d.riot; entered => { Act.act("ob-next"); } }
+                    Small { text: root.d.riot == "" ? "Tu peux aussi le faire plus tard." : root.d.riot-ok ? "C'est bon." : "Il faut le pseudo, un #, puis le tag."; color: root.d.riot-ok ? Theme.teal : Theme.muted; font-size: 13px; }
                 }
-            }
-            if root.d.step == 1: Step {
-                kicker: "Étape 2 sur " + root.d.steps;
-                title: "Runes, sorts et objets";
-                text: "Pendant la sélection des champions, Kairo peut préparer tes runes, tes sorts et ton build. Tu peux changer ça plus tard dans les Paramètres.";
-                for o[i] in root.d.runes: Toggle { title: o.label; help: o.sub; key: o.key; on: o.on; sep: i < root.d.runes.length - 1; }
             }
             if root.d.step == 2: Step {
-                kicker: "Étape 3 sur " + root.d.steps;
-                title: "Overlays en jeu";
-                text: "Des infos posées par-dessus le jeu, sans toucher aux fichiers de League. Tu pourras les déplacer depuis la page Overlays.";
-                for o[i] in root.d.overlays: Toggle { title: o.label; help: o.sub; key: o.key; on: o.on; sep: i < root.d.overlays.length - 1; }
+                title: "Kairo s'en occupe";
+                text: "Choisis ce que Kairo fait à ta place dans le client League. Tout se change plus tard dans les Paramètres.";
+                for o[i] in root.d.runes: Toggle { title: o.label; help: o.sub; key: o.key; on: o.on; sep: i < root.d.runes.length - 1; }
             }
             if root.d.step == 3: Step {
-                kicker: "Étape 4 sur " + root.d.steps;
-                title: "Tes clips avec Ethone Clip";
-                text: "Ethone Clip enregistre tes meilleures actions. Kairo les range ensuite partie par partie.";
-                Rectangle {
-                    height: 64px;
-                    border-radius: 14px;
-                    background: Theme.panel2;
-                    HorizontalLayout {
-                        padding: 14px;
-                        spacing: 12px;
-                        Small { text: root.d.clip-state; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; font-size: 13px; }
-                        if root.d.clip-installed: Ghost { label: "Ouvrir Ethone Clip"; clicked => { Act.act("clip-open"); } }
-                    }
-                }
+                title: "Les infos en jeu";
+                text: "Des blocs posés par-dessus le jeu. Mets le jeu en fenêtré plein écran pour les voir.";
+                for o[i] in root.d.overlays: Toggle { title: o.label; help: o.sub; key: o.key; on: o.on; sep: i < root.d.overlays.length - 1; }
             }
             if root.d.step == 4: Step {
-                kicker: "C'est fini";
                 title: "Tout est prêt";
-                text: "Lance une partie : Kairo s'occupe du reste. Tu peux revoir cet écran depuis les Paramètres.";
+                text: "Lance une partie, Kairo s'ouvre au bon endroit. Trois raccourcis à retenir :";
+                Tip { key: "Ctrl K"; text: "Chercher un joueur ou un champion."; }
+                Rectangle { height: 4px; }
+                Tip { key: "Ctrl Maj O"; text: "Montrer ou cacher les overlays, même en jeu."; }
+                Rectangle { height: 4px; }
+                Tip { key: "Ctrl 1 à 6"; text: "Changer de jeu."; }
+                Rectangle { height: 14px; }
+                Small { text: root.d.clip-state; font-size: 13px; wrap: word-wrap; }
             }
             HorizontalLayout {
                 spacing: 10px;
                 if root.d.step > 0: Ghost { label: "Précédent"; clicked => { Act.act("ob-prev"); } }
                 Rectangle { horizontal-stretch: 1; }
                 Primary {
-                    label: root.d.step == root.d.steps - 1 ? "Commencer" : "Continuer";
-                    enabled: !(root.d.step == 0 && !root.d.detected && !root.d.riot-ok);
+                    label: root.d.step == root.d.steps - 1 ? "Commencer" : root.d.step == 1 && !root.d.detected && root.d.riot == "" ? "Plus tard" : "Continuer";
+                    enabled: !(root.d.step == 1 && !root.d.detected && root.d.riot != "" && !root.d.riot-ok);
                     clicked => { Act.act(root.d.step == root.d.steps - 1 ? "ob-done" : "ob-next"); }
                 }
             }

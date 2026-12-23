@@ -1105,6 +1105,7 @@ async fn accept_match() {
         }
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     }
+    on_ui(|a| a.toast("Kairo n'a pas pu accepter la partie : accepte-la dans le client"));
 }
 
 pub fn on_phase(a: &mut App, p: Option<String>) {

@@ -103,6 +103,7 @@ export component VLine inherits Rectangle {
     in property <VRowV> r;
     in property <int> index;
     property <bool> tight: self.width < 860px;
+    property <color> tint: root.r.result == 0 ? Theme.teal : root.r.result == 1 ? Theme.loss : Theme.muted;
     height: root.r.state == 0 ? 124px : 76px;
     if root.r.state == 2: Rectangle {
         background: Theme.panel;
@@ -135,37 +136,32 @@ export component VLine inherits Rectangle {
             border-radius: 16px;
             border-width: 1px;
             border-color: p.hover ? Theme.ink.with-alpha(0.141) : Theme.line-soft;
+            clip: true;
             animate border-color { duration: Motion.fast; }
+            Pic { url: root.r.map; dim: p.hover ? 1 : 0.88; }
+            Rectangle { background: @linear-gradient(90deg, Theme.panel.with-alpha(0.1) 0%, Theme.panel.with-alpha(Theme.light ? 0.86 : 0.66) 16%, Theme.panel.with-alpha(Theme.light ? 0.86 : 0.66) 52%, Theme.panel.with-alpha(0.94) 80%, Theme.panel.with-alpha(0.97) 100%); }
+            Rectangle { background: @linear-gradient(180deg, Theme.panel.with-alpha(0) 40%, Theme.panel.with-alpha(0.6) 100%); }
+            Pic {
+                x: 8px;
+                y: 4px;
+                width: 120px;
+                height: 120px;
+                url: root.r.face;
+                fit: ImageFit.contain;
+            }
+            Rectangle { x: 0px; width: 5px; background: root.tint; }
             p := Press {
                 ring-radius: 16px;
                 clicked => { Act.act("go:" + root.r.route); }
             }
             HorizontalLayout {
-                padding-left: 14px;
+                padding-left: 142px;
                 padding-right: 16px;
                 spacing: root.tight ? 14px : 18px;
-                VerticalLayout {
+                if root.r.tier != "": VerticalLayout {
                     alignment: center;
-                    Rectangle {
-                        width: 72px;
-                        height: 72px;
-                        Rectangle {
-                            border-radius: 14px;
-                            border-width: 2.5px;
-                            border-color: root.r.result == 0 ? Theme.teal : root.r.result == 1 ? Theme.loss : Theme.muted;
-                            clip: true;
-                            background: Theme.panel2;
-                            Pic { url: root.r.face; }
-                        }
-                        if root.r.tier != "": Pic {
-                            x: 50px;
-                            y: 50px;
-                            width: 30px;
-                            height: 30px;
-                            url: root.r.tier;
-                            fit: ImageFit.contain;
-                        }
-                    }
+                    width: 34px;
+                    Pic { width: 34px; height: 34px; url: root.r.tier; fit: ImageFit.contain; }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -179,7 +175,7 @@ export component VLine inherits Rectangle {
                             min-width: self.preferred-width;
                             font-size: 19px;
                             font-weight: 700;
-                            color: root.r.result == 0 ? Theme.teal : root.r.result == 1 ? Theme.loss : Theme.muted;
+                            color: root.tint;
                         }
                         Small { text: root.r.queue; font-size: 14px; }
                         Small { text: root.r.when; font-size: 14px; min-width: self.preferred-width; }
@@ -192,20 +188,11 @@ export component VLine inherits Rectangle {
                     HorizontalLayout {
                         spacing: root.tight ? 13px : 22px;
                         alignment: start;
-                        Rectangle {
-                            width: root.tight ? 104px : 120px;
-                            height: 48px;
-                            border-radius: 11px;
-                            background: Theme.panel2;
-                            clip: true;
-                            Pic { url: root.r.map; }
-                            Rectangle { background: @linear-gradient(90deg, #0a0c14e0, #0a0c1473); }
-                            VerticalLayout {
-                                padding-left: 12px;
-                                alignment: center;
-                                Num { text: root.r.score; font-size: 19px; color: Theme.on-dark; }
-                                Text { text: root.r.map-name; font-size: 13px; color: #d5d9e4; font-family: Theme.num; }
-                            }
+                        VerticalLayout {
+                            alignment: center;
+                            min-width: root.tight ? 66px : 84px;
+                            Num { text: root.r.score; font-size: 22px; font-weight: 700; horizontal-alignment: left; }
+                            Small { text: root.r.map-name; font-size: 13px; color: Theme.text; }
                         }
                         VerticalLayout {
                             alignment: center;

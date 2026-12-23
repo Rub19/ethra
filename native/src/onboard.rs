@@ -35,16 +35,19 @@ pub fn render(a: &mut App) {
         None => d.detected = false,
     }
     d.riot_ok = valid(&d.riot);
+    d.riot_game = ["lol", "tft", "valo"].contains(&a.game.as_str());
+    d.game = ss(&a.game);
     d.runes = ms(vec![
+        o("autoAccept", "Accepter la partie", "Dès qu'une partie League est trouvée. Tu as 2 secondes pour refuser.", s.auto_accept),
         o("autoRunes", "Importer les runes", "Une page « Kairo » dès que tu verrouilles ton champion.", s.auto_runes),
         o("autoSpells", "Importer les sorts", "Les sorts les plus joués avec ce champion.", s.auto_spells),
         o("autoItems", "Créer l'item set", "Ton build dans la boutique en jeu.", s.auto_items),
     ]);
     d.overlays = ms(vec![
         o("ovEnabled", "Activer les overlays", "Ctrl Maj O les montre ou les cache, même en jeu.", s.ov_enabled),
-        o("ovLoading", "Écran de chargement", "Les 10 joueurs en grand : nom, rang et stats.", s.ov_loading),
-        o("ovTimers", "Timers des objectifs", "Dragon, Nashor et inhibiteurs en haut de l'écran.", s.ov_timers),
-        o("ovSkill", "Prochaine compétence", "Une flèche sur la case à monter.", s.ov_skill),
+        o("ovLoading", "Écran de chargement", "League : les 10 joueurs en grand, avec leur rang.", s.ov_loading),
+        o("ovTimers", "Timers des objectifs", "League : dragon, Nashor et inhibiteurs.", s.ov_timers),
+        o("ovValo", "Joueurs de la partie", "VALORANT : rang, winrate et forme de chacun.", s.ov_valo),
     ]);
     let (installed, on) = crate::clips::status();
     d.clip_installed = installed;
@@ -73,14 +76,18 @@ pub fn action(a: &mut App, key: &str) -> bool {
         let mut s = settings();
         crate::page_misc::toggle_setting(&mut s, k);
         crate::store::save_settings(&s);
+        crate::apply_look(&a.ui);
+    } else if let Some(g) = key.strip_prefix("ob-game:") {
+        a.switch_game(g);
     } else if let Some(t) = key.strip_prefix("ob-riot:") {
         d.riot = ss(t);
     } else {
         match key {
-            "ob-next" if d.step == 0 && !d.detected && !valid(&d.riot) => {}
+            "ob-next" if d.step == 1 && !d.detected && !d.riot.is_empty() && !valid(&d.riot) => {}
             "ob-next" if d.step + 1 < STEPS => {
-                if d.step == 0 && !d.detected {
+                if d.step == 1 && !d.detected && valid(&d.riot) {
                     crate::public::use_id(a, "lol", d.riot.trim());
+                    crate::public::use_id(a, "valo", d.riot.trim());
                 }
                 d.step += 1;
             }
@@ -88,6 +95,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             "ob-done" | "ob-skip" => {
                 d.show = false;
                 set(DONE, "1".to_string());
+                a.reload();
             }
             _ => {}
         }

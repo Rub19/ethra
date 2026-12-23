@@ -172,73 +172,98 @@ fn lp_history(puuid: &str, q: Option<&Queue>) -> Vec<LpPt> {
     pts
 }
 
-pub fn badges(g: &Game, puuid: &str) -> Vec<&'static str> {
+pub fn badges(g: &Game, puuid: &str) -> Vec<String> {
     let Some(p) = g.find(puuid) else { return vec![] };
     let team: Vec<&Participant> = g.participants.iter().filter(|x| x.team_id == p.team_id).collect();
     let all: Vec<&Participant> = g.participants.iter().collect();
     let top = |list: &[&Participant], f: &dyn Fn(&Participant) -> f64| list.iter().map(|x| f(x)).fold(f64::MIN, f64::max) == f(p);
-    let mut out = vec![];
+    let most = |k: &str, floor: f64| n(&p.stats, k) > floor && top(&all, &|x| n(&x.stats, k));
+    let min = (g.game_duration as f64 / 60.0).max(1.0);
+    let deaths = n(&p.stats, "deaths");
+    let mut out: Vec<&str> = vec![];
     if top(&all, &|x| kda(&x.stats) * 3.0 + n(&x.stats, "totalDamageDealtToChampions") / 4000.0) {
         out.push("MVP");
     } else if win(p) && top(&team, &|x| kda(&x.stats)) {
         out.push("ACE");
     }
-    if top(&all, &|x| n(&x.stats, "totalDamageDealtToChampions")) {
-        out.push("Top dégâts");
+    let multi = n(&p.stats, "largestMultiKill") as usize;
+    if multi >= 3 {
+        out.push(["Triplé", "Quadruplé", "Pentakill"][multi.min(5) - 3]);
     }
-    if top(&all, &|x| n(&x.stats, "goldEarned")) {
-        out.push("Cash Money");
+    let count = format!("{deaths} morts");
+    if deaths >= 5.0 {
+        out.push(&count);
     }
-    if top(&all, &|x| n(&x.stats, "visionScore")) && g.map_id == 11 && n(&p.stats, "visionScore") > 0.0 {
-        out.push("Vision");
+    if deaths >= 10.0 && kda(&p.stats) < 1.0 {
+        out.push("Feeder");
     }
-    if cs(&p.stats) / (g.game_duration as f64 / 60.0) >= 8.0 {
-        out.push("Farmeur");
+    if let Some(me) = crate::bilan::note(g, p).filter(|_| all.len() >= 6) {
+        if all.iter().filter(|x| x.participant_id != p.participant_id).all(|x| crate::bilan::note(g, x).is_some_and(|v| v > me)) {
+            out.push("LVP");
+        }
     }
-    let most = |k: &str, floor: f64| n(&p.stats, k) > floor && top(&all, &|x| n(&x.stats, k));
-    if n(&p.stats, "firstBloodKill") > 0.0 {
-        out.push("Premier sang");
+    let role = crate::live_draft::role_of(p);
+    let foe = all.iter().find(|x| g.map_id == 11 && !role.is_empty() && x.team_id != p.team_id && crate::live_draft::role_of(x) == role);
+    if foe.is_some_and(|x| role != "utility" && cs(&p.stats) >= cs(&x.stats) * 1.2 && n(&p.stats, "goldEarned") > n(&x.stats, "goldEarned") * 1.1) {
+        out.push("Tyran de lane");
     }
     if n(&p.stats, "largestKillingSpree") >= 5.0 {
         out.push("Duelliste");
     }
-    if most("damageDealtToTurrets", 3000.0) {
-        out.push("Briseur de tours");
+    if n(&p.stats, "firstBloodKill") > 0.0 {
+        out.push("Premier sang");
     }
     if most("damageDealtToObjectives", 10000.0) {
         out.push("Roi des objectifs");
     }
+    if most("damageDealtToTurrets", 3000.0) {
+        out.push("Briseur de tours");
+    }
+    if most("goldEarned", 0.0) {
+        out.push("Crésus");
+    }
+    if most("totalDamageDealtToChampions", 0.0) {
+        out.push("Top dégâts");
+    }
     if most("totalDamageTaken", 15000.0) {
         out.push("Mur");
     }
-    if n(&p.stats, "deaths") == 0.0 {
+    if g.map_id == 11 && most("visionScore", 0.0) {
+        out.push("Vision");
+    } else if g.map_id == 11 && min >= 15.0 && p.stats.get("visionScore").is_some() && n(&p.stats, "visionScore") / min < 0.3 {
+        out.push("Aveugle");
+    }
+    if cs(&p.stats) / min >= 8.0 {
+        out.push("Farmeur");
+    }
+    if deaths == 0.0 {
         out.push("Sans mourir");
-    } else if n(&p.stats, "deaths") >= 10.0 {
-        out.push("10 morts ou plus");
     }
-    if let Some(me) = crate::bilan::note(g, p).filter(|_| all.len() >= 6) {
-        if all.iter().filter(|x| x.participant_id != p.participant_id).all(|x| crate::bilan::note(g, x).is_some_and(|v| v > me)) {
-            out.push("Pire note");
-        }
-    }
-    let multi = n(&p.stats, "largestMultiKill") as usize;
-    if multi >= 2 {
-        out.push(["", "", "Double", "Triple", "Quadra", "Penta"][multi.min(5)]);
-    }
-    out
+    out.into_iter().map(String::from).collect()
 }
 
 fn badge_icon(b: &str) -> &'static str {
     match b {
         "MVP" | "ACE" => crate::CROWN,
-        "Penta" | "Quadra" | "Triple" => crate::STAR,
+        "Triplé" | "Quadruplé" | "Pentakill" => "M3 3l10 10M13 3L3 13M2.5 10.5l3 3M13.5 10.5l-3 3",
         "Premier sang" => "M8 2C6 5.2 4 7.4 4 9.8a4 4 0 0 0 8 0C12 7.4 10 5.2 8 2z",
-        "Duelliste" => crate::CHAMPS,
+        "Duelliste" => "M13.5 13.5L5 5M2.5 2.5h3v3h-3zM12.5 9.5l-3 3",
         "Vision" => "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4",
-        "Mur" => "M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z",
+        "Aveugle" => "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM2.5 13.5l11-11",
+        "Mur" | "Sans mourir" => "M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z",
         "Briseur de tours" => "M5 14V6L4 5V2h2v1.5h1V2h2v1.5h1V2h2v3l-1 1v8z",
-        _ => "",
+        "Roi des objectifs" => "M8 14A6 6 0 1 0 8 2a6 6 0 1 0 0 12M8 10.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5",
+        "Tyran de lane" => "M2 11.5l4-4 3 3 5-6M10.5 4.5H14V8",
+        "LVP" => "M2 4.5l4 4 3-3 5 6M10.5 11.5H14V8",
+        "Crésus" => "M6 9.5a3.8 3.8 0 1 0 0-7.6a3.8 3.8 0 1 0 0 7.6M11.4 6.8a3.8 3.8 0 1 1-4.8 5",
+        "Top dégâts" => "M8.5 1.5L3.5 9H8l-.5 5.5L12.5 7H8z",
+        "Farmeur" => "M8 14V5M8 8C5.5 8 4 6.500 4 4c2.500 0 4 1.500 4 4M8 11c2.500 0 4-1.500 4-4-2.500 0-4 1.500-4 4",
+        _ => "M8 2a5 5 0 0 0-5 5c0 2 1 3 2 3.800V13h6v-2.200c1-.8 2-1.800 2-3.800a5 5 0 0 0-5-5M6 7.500v.5M10 7.500v.5M8 11v2",
     }
+}
+
+fn badge_bad(b: &str) -> bool {
+    b.ends_with(" morts") || matches!(b, "Feeder" | "LVP" | "Aveugle")
 }
 
 fn day_marks(rows: &mut [MatchRow], vis: &[Game], puuid: &str, all: &[Game]) {
@@ -258,8 +283,8 @@ fn day_marks(rows: &mut [MatchRow], vis: &[Game], puuid: &str, all: &[Game]) {
     }
 }
 
-fn badge_list(list: &[&str], limit: usize) -> ModelRc<Badge> {
-    ms(list.iter().take(limit).map(|b| Badge { text: ss(b), gold: *b == "MVP" || *b == "ACE" || *b == "Penta", bad: *b == "Pire note" || *b == "10 morts ou plus", icon: ss(badge_icon(b)) }).collect())
+fn badge_list(list: &[String], limit: usize) -> ModelRc<Badge> {
+    ms(list.iter().take(limit).map(|b| Badge { text: ss(b), gold: matches!(b.as_str(), "MVP" | "ACE" | "Quadruplé" | "Pentakill"), bad: badge_bad(b), icon: ss(badge_icon(b)) }).collect())
 }
 
 fn k1(v: f64) -> String {
@@ -279,7 +304,7 @@ fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full:
         let f = full.unwrap();
         let team_kills: f64 = f.participants.iter().filter(|x| x.team_id == me.team_id).map(|x| n(&x.stats, "kills")).sum();
         if team_kills > 0.0 {
-            kp = format!(", {}% KP", (((n(s, "kills") + n(s, "assists")) / team_kills) * 100.0).round());
+            kp = format!("{} % KP", (((n(s, "kills") + n(s, "assists")) / team_kills) * 100.0).round());
         }
     }
     let rune = |id: i64| if d.runes.contains_key(&id) { img_rune(d, id) } else { String::new() };
@@ -319,6 +344,8 @@ fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full:
         queue: ss(queues.get(&g.queue_id).cloned().unwrap_or_else(|| format!("File {}", g.queue_id))),
         when: ss(format!("{}, {}", mmss(g.game_duration as f64), ago(g.game_creation))),
         champ: ss(img_champ(d, p.champion_id)),
+        name: ss(d.champs.get(&p.champion_id).map(|c| c.name.as_str()).unwrap_or_default()),
+        foe_name: ss(foe.and_then(|x| d.champs.get(&x.champion_id)).map(|c| format!("face à {}", c.name)).unwrap_or_default()),
         level: ss((n(s, "champLevel") as i64).to_string()),
         icons: ms(icons),
         k: ss((n(s, "kills") as i64).to_string()),
@@ -507,7 +534,21 @@ pub fn home_score(played: &[&Game], wins: usize) -> i64 {
     (parts.iter().sum::<f64>() / parts.len() as f64).round() as i64
 }
 
-fn home_data(played: &[&Game], games: &[Game], filter: &HistoryFilter, wins: usize) -> crate::HomeData {
+fn home_queue(id: i64, names: &std::collections::HashMap<i64, String>) -> String {
+    match id {
+        420 => "Solo/Duo",
+        440 => "Flex",
+        400 => "Normale",
+        490 => "Partie rapide",
+        450 => "ARAM",
+        2400 => "ARAM du chaos",
+        1700 | 1710 | 1750 => "Arena",
+        _ => return names.get(&id).filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| format!("File {id}")),
+    }
+    .to_string()
+}
+
+fn home_data(played: &[&Game], games: &[Game], filter: &HistoryFilter, wins: usize, names: &std::collections::HashMap<i64, String>) -> crate::HomeData {
     let recent: Vec<&Game> = played.iter().take(20).rev().cloned().collect();
     let metrics = METRICS
         .iter()
@@ -529,14 +570,16 @@ fn home_data(played: &[&Game], games: &[Game], filter: &HistoryFilter, wins: usi
             })
         })
         .collect();
-    let present = queues_in(games);
+    let mut present = queues_in(games);
+    present.sort_by_key(|q| [420, 440, 400, 490, 450, 2400].iter().position(|x| x == q).unwrap_or(9));
     let mut queues = vec![opt("q:0", "Toutes les files", filter.queue == 0)];
-    queues.extend([(420, "Solo/Duo"), (440, "Flex"), (400, "Normale"), (490, "Partie rapide"), (450, "ARAM")].iter().filter(|(q, _)| present.contains(q)).map(|(q, l)| opt(format!("q:{q}"), l, filter.queue == *q)));
+    queues.extend(present.into_iter().map(|q| opt(format!("q:{q}"), home_queue(q, names), filter.queue == q)));
     let score = home_score(played, wins);
     let plen = played.len();
     crate::HomeData {
         ready: true,
         count: ss(crate::text::last_games(plen)),
+        queue: ss(if filter.queue == 0 { "Toutes les files".to_string() } else { home_queue(filter.queue, names) }),
         queues: ms(queues),
         score: ss(if plen > 0 { score.to_string() } else { "–".to_string() }),
         score_arc: ss(if plen > 0 { score_arc(score) } else { String::new() }),
@@ -877,7 +920,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
                 chrono::Local.timestamp_millis_opt(t).single().map_or(Slot { hour: 0, weekday: 0 }, |d| Slot { hour: d.hour(), weekday: d.weekday().num_days_from_monday() })
             },
             &|id| cname(id),
-        ).into_iter().map(ss).collect()),
+        )),
         ranks: ms(ranks),
         has_lp: st.lp.len() > 1,
         lp: lp_data(&st.lp, "LP"),
@@ -913,7 +956,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         pool_rows: ms(pool_rows),
     };
     if own {
-        let home = home_data(&played, games, &st.filter, wins);
+        let home = home_data(&played, games, &st.filter, wins, &st.queues);
         a.data().set_home(home);
         crate::favs::home(a);
         fill_plus(a, &dd);
@@ -1250,7 +1293,7 @@ fn render_match(a: &mut App) {
         label: ss(&qlabel),
         result: ss(if remake { "REMAKE" } else if win(p) { "VICTOIRE" } else { "DÉFAITE" }),
         tone: if remake { 0 } else { good(win(p)) },
-        mvp: bd.contains(&"MVP"),
+        mvp: bd.iter().any(|b| b == "MVP"),
         duration: ss(mmss(g.game_duration as f64)),
         damage: ss(fr(hero.2 as i64)),
         hero: ss(hero.1),
@@ -1600,7 +1643,7 @@ mod tests {
         let g = game();
         let b = badges(&g, "a");
         assert_eq!(b[0], "MVP");
-        assert!(b.contains(&"Top dégâts") && b.contains(&"Penta"));
+        assert!(["Top dégâts", "Pentakill"].iter().all(|x| b.iter().any(|y| y == x)));
         assert!(badges(&g, "zz").is_empty());
         let frames = vec![json!({"participantFrames": {"1": {"minionsKilled": 5}, "3": {"minionsKilled": 7}}}); 11];
         let p = g.find("a").unwrap();

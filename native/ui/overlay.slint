@@ -966,7 +966,7 @@ component OvMap inherits Rectangle {
 component Hud inherits Rectangle {
     property <float> k: OvG.k;
     background: #101512;
-    Pic { url: Data.overlays.back; dim: OvG.mode == "select" ? 0.2 : 0.8; }
+    Pic { url: Data.overlays.back; dim: OvG.mode == "select" ? 0.2 : OvG.mode == "valo" ? 0.55 : 0.8; }
     if OvG.mode == "game": Rectangle {
         Rectangle { x: parent.width - 364px; y: parent.height - 364px; width: 347px; height: 347px; border-width: 2px; border-color: #7a6a4299; background: #0c1a1a; OvMap { } }
         Rectangle { x: parent.width / 2 - 320px * k; y: parent.height - 150px * k; width: 760px * k; height: 150px * k; border-top-left-radius: 8px; border-top-right-radius: 8px; background: #080d0dd9; }
@@ -1236,7 +1236,7 @@ component OvAlone inherits Rectangle {
     background: #07060a;
     clip: true;
     box := Rectangle {
-        property <float> zoom: root.sel == "top" ? 1.05 : root.sel == "loading" || root.sel == "scout" ? 0.95 : root.sel == "gold" ? 1 : 1.15;
+        property <float> zoom: root.sel == "top" ? 1.05 : root.sel == "loading" || root.sel == "scout" ? 0.95 : root.sel == "gold" ? 1 : root.sel == "valo" ? 0.72 : 1.15;
         width: self.preferred-width;
         height: self.preferred-height;
         preferred-width: lay.preferred-width;
@@ -1252,6 +1252,7 @@ component OvAlone inherits Rectangle {
             if root.sel == "runes": OvRunesCard { }
             if root.sel == "draft": OvDraftCard { }
             if root.sel == "scout": OvScoutCard { }
+            if root.sel == "valo": OvValo { }
             if root.sel == "tab" && OvG.a.length > 2: OvTabCard { p: OvG.a[2]; width: 304px; }
             if root.sel == "loading" && !OvG.strips && OvG.a.length > 2: OvBigCard { p: OvG.a[2]; side: OvG.side-a; width: 270px; height: 420px; }
             if root.sel == "loading" && OvG.strips && OvG.a.length > 2: OvStrip { p: OvG.a[2]; width: 252px; height: 56px; }
@@ -1288,7 +1289,7 @@ export component OverlaysView inherits Rectangle {
         height: 100%;
         HorizontalLayout {
             spacing: 20px;
-            PageHead { horizontal-stretch: 1; title: "Overlays"; text: "Posés par-dessus le jeu, sans gêner les clics. Mets League en mode Sans bordure (Options, Vidéo)."; }
+            PageHead { horizontal-stretch: 1; title: "Overlays"; text: Data.game == "valo" ? "Posés par-dessus le jeu, sans gêner les clics. Mets VALORANT en Fenêtré plein écran (Vidéo, Mode d'affichage)." : "Posés par-dessus le jeu, sans gêner les clics. Mets League en mode Sans bordure (Options, Vidéo)."; }
             VerticalLayout { alignment: center; horizontal-stretch: 0; Ghost { label: "Tout réinitialiser"; clicked => { Act.act("ov-reset"); } } }
         }
         Rectangle { height: 14px; }

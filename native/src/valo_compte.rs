@@ -72,6 +72,7 @@ struct Skin {
     color: u32,
     tier: &'static str,
     rank: usize,
+    video: bool,
     pic: String,
     levels: Vec<Part>,
     chromas: Vec<Part>,
@@ -208,6 +209,7 @@ fn parse_cat(j: &HashMap<&str, Value>) -> Cat {
                 color: rare.map(|r| r.1).unwrap_or(PLAIN),
                 tier: rare.map(|r| r.0).unwrap_or(""),
                 rank: rare.map(|r| r.2).unwrap_or(0),
+                video: crate::video::has(k),
                 pic: pic.into(),
                 levels: list(&k["levels"]).map(|x| part(x, "displayIcon")).collect(),
                 chromas: list(&k["chromas"]).map(|x| if base { Part { pic: pic.into(), ..part(x, "fullRender") } } else { part(x, "fullRender") }).collect(),
@@ -574,11 +576,17 @@ fn remember(c: &CompteState) {
     crate::net::write_json(&days_file(), &add_day(&read(days_file()), &c.me, end, &skins));
 }
 
+fn film(s: &Skin) -> String {
+    if s.video { format!("skin-video:{}", s.id) } else { String::new() }
+}
+
 fn skin_item(c: &CompteState, cat: &Cat, id: &str, price: i64, act: String) -> Option<VcItem> {
     let s = &cat.skins[*cat.at.get(id)?];
     let own = c.owned.get(SKIN).is_some_and(|o| s.levels.iter().any(|l| o.contains(&l.id)));
+    let video = film(s);
     Some(VcItem {
-        act: ss(act),
+        act: ss(if act.is_empty() { video.clone() } else { act }),
+        video: ss(video),
         pic: ss(&s.pic),
         name: ss(&s.name),
         sub: ss(if own { "Déjà à toi" } else { s.tier }),
@@ -718,7 +726,7 @@ fn dress(c: &CompteState, cat: &Cat, out: &mut VcData) {
             let s = &cat.skins[*cat.at.get(&low(&w["SkinID"])).or_else(|| cat.at.get(&g.base))?];
             let ch = s.chromas.iter().find(|x| x.id == low(&w["ChromaID"]));
             let pic = ch.map(|x| &x.pic).filter(|x| !x.is_empty()).unwrap_or(if s.pic.is_empty() { &g.pic } else { &s.pic });
-            Some(VcItem { act: ss(format!("vc-gun:{}", g.id)), pic: ss(pic), name: ss(&g.name), sub: ss(if s.id == g.base { "Apparence de base" } else { &s.name }), badge: ss(cat.things.get(&low(&w["CharmLevelID"])).map(|x| x.pic.as_str()).unwrap_or_default()), color: tint(s.color), on: c.pick == g.id, ..Default::default() })
+            Some(VcItem { video: ss(film(s)), act: ss(format!("vc-gun:{}", g.id)), pic: ss(pic), name: ss(&g.name), sub: ss(if s.id == g.base { "Apparence de base" } else { &s.name }), badge: ss(cat.things.get(&low(&w["CharmLevelID"])).map(|x| x.pic.as_str()).unwrap_or_default()), color: tint(s.color), on: c.pick == g.id, ..Default::default() })
     };
     out.racks = ms(racks(&cat.guns).into_iter().map(|col| ms(col.into_iter().map(|(title, l)| VcRack { title: ss(title), items: ms(l.iter().filter_map(|i| gun(&cat.guns[*i])).collect()) }).collect())).collect());
     out.wheel = ms(list(&c.loadout["ActiveExpressions"])
@@ -756,7 +764,7 @@ fn dress(c: &CompteState, cat: &Cat, out: &mut VcData) {
             let now = low(&w["SkinID"]);
             let mut l: Vec<&Skin> = mine(c, cat, n).filter(|s| hit(&s.name)).collect();
             l.sort_by_key(|s| (s.id != now, std::cmp::Reverse(s.rank), s.name.clone()));
-            all = l.iter().map(|s| VcItem { act: ss(format!("vc-wear:{}", s.id)), pic: ss(&s.pic), name: ss(if s.id == cat.guns[n].base { "Apparence de base" } else { &s.name }), sub: ss(s.tier), color: tint(s.color), on: s.id == now, ..Default::default() }).collect();
+            all = l.iter().map(|s| VcItem { video: ss(film(s)), act: ss(format!("vc-wear:{}", s.id)), pic: ss(&s.pic), name: ss(if s.id == cat.guns[n].base { "Apparence de base" } else { &s.name }), sub: ss(s.tier), color: tint(s.color), on: s.id == now, ..Default::default() }).collect();
             if let Some(s) = cat.at.get(&now).map(|i| &cat.skins[*i]) {
                 let level = low(&w["SkinLevelID"]);
                 let chroma = low(&w["ChromaID"]);

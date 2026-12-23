@@ -22,6 +22,24 @@ pub const TABS: [(&str, &str); 12] = [
     ("bande", "La bande"),
     ("coach", "Coach"),
 ];
+
+pub fn icon(tab: &str) -> &'static str {
+    match tab {
+        "resume" => "M5 3H3.5v11h9V3H11M5.500 1.800h5v2.400h-5zM6 7.500h4M6 10.500h4",
+        "debrief" => "M2.500 3h11v7.500H8L4.500 13.500v-3h-2z",
+        "patterns" => "M8 13.500a5.500 5.500 0 1 0 0-11a5.500 5.500 0 1 0 0 11M8 1v3M8 12v3M1 8h3M12 8h3",
+        "progression" => "M2 11.500l4-4 3 3 5-6M10.500 4.500H14V8",
+        "champions" => "M8 2l6 3-6 3-6-3zM2 8l6 3 6-3M2 11l6 3 6-3",
+        "adn" => "M5 1.500c0 4 6 5 6 9v4M11 1.500c0 4-6 5-6 9v4M5.500 4h5M5.500 12h5",
+        "duo" => "M6 7.500a2.500 2.500 0 1 0 0-5a2.500 2.500 0 1 0 0 5M1.500 13.500c0-5 9-5 9 0M11 3a2.300 2.300 0 0 1 0 4.500M12.500 9.500c1.500.6 2 2 2 4",
+        "suivi" => "M8 13.500a5.500 5.500 0 1 0 0-11a5.500 5.500 0 1 0 0 11M8 5v3.200l2.200 1.500",
+        "bande" => "M8 8a2.500 2.500 0 1 0 0-5a2.500 2.500 0 1 0 0 5M3 13.500c0-5 10-5 10 0",
+        "coach" => "M8 2c.6 3 2 4.400 5 5c-3 .6-4.400 2-5 5c-.6-3-2-4.400-5-5c3-.6 4.400-2 5-5z",
+        "contres" => crate::VERSUS,
+        _ => crate::CHART,
+    }
+}
+
 const DEEP: usize = 60;
 const DAY: i64 = 86_400_000;
 
@@ -204,7 +222,7 @@ fn deepen(run: u64, puuid: String, games: Vec<Game>, ids: Vec<i64>) {
     });
 }
 
-fn current(a: &App) -> String {
+pub fn current(a: &App) -> String {
     let r = a.route();
     let t = r.split('/').nth(1).unwrap_or("resume").to_string();
     if TABS.iter().any(|x| x.0 == t) { t } else { "resume".into() }
@@ -414,7 +432,7 @@ fn resume(c: &Ctx, out: &mut AnData) {
         .map(|p| bar(c.name(p.champ), p.wr(), pct0(p.wr()), if p.games < 3 { format!("{}, trop peu pour juger", plural(p.games, "partie")) } else { plural(p.games, "partie") }, if p.games < 3 { 4 } else { good(p.wr() >= 0.5) }))
         .collect();
     out.blocks = ms(vec![block("Postes joués", "Victoires par poste", roles), block("Champions du moment", "30 derniers jours", now)]);
-    let rows = last.iter().take(8).map(|f| c.game_row(f, vec![note_cell(f.note), f.opp.as_ref().map(|o| c.champ(o.champion_id)).unwrap_or_default(), txt(f.lp.map(signed).unwrap_or_else(|| "–".into()))])).collect();
+    let rows = last.iter().take(8).map(|f| c.game_row(f, vec![note_cell(f.note), f.opp.as_ref().map(|o| c.champ(o.champion_id)).unwrap_or_else(|| txt("–")), txt(f.lp.map(signed).unwrap_or_else(|| "–".into()))])).collect();
     out.tables = ms(vec![table("Dernières parties", "Note de Kairo : ta place parmi les 10 joueurs sur six critères, plus 10 points en cas de victoire.", vec![col("Champion", 0.0), col("Résultat", 100.0), col("K/D/A", 100.0), col("Note", 90.0), col("Face à", 0.0), col("LP", 70.0), col("Quand", 120.0)], rows)]);
 }
 
@@ -782,7 +800,7 @@ fn stats(c: &Ctx, out: &mut AnData) {
     out.blocks = ms(blocks);
     let lanes: Vec<_> = c.f.iter().filter(|x| x.at10.is_some()).take(20).map(|x| {
         let g = |l: Option<bilan::Lane>, k: fn(bilan::Lane) -> f64| l.map(|l| toned(signed(k(l).round() as i64), good(k(l) >= 0.0))).unwrap_or_else(|| toned("–", 4));
-        c.game_row(x, vec![x.opp.as_ref().map(|o| c.champ(o.champion_id)).unwrap_or_default(), g(x.at10, |l| l.gold), g(x.at10, |l| l.cs), g(x.at15, |l| l.gold), g(x.at15, |l| l.cs)])
+        c.game_row(x, vec![x.opp.as_ref().map(|o| c.champ(o.champion_id)).unwrap_or_else(|| txt("–")), g(x.at10, |l| l.gold), g(x.at10, |l| l.cs), g(x.at15, |l| l.gold), g(x.at15, |l| l.cs)])
     }).collect();
     let mut tables = vec![table("Records personnels", "Clique sur un record pour ouvrir la partie.", vec![col("Record", 0.0), col("Valeur", 120.0), col("Champion", 0.0), col("Quand", 120.0)], rows)];
     if !lanes.is_empty() {

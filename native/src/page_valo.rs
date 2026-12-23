@@ -69,6 +69,35 @@ pub struct LiveP {
     pub locked: Option<bool>,
 }
 
+pub fn demo_live(d: Option<&VD>) -> VLiveData {
+    let mut agents: Vec<_> = d.map(|d| d.agents.values().collect()).unwrap_or_default();
+    agents.sort_by(|a, b| a.name.cmp(&b.name));
+    let names = [("Brume", 14, 54, 2), ("Toi", 15, 58, 3), ("Novembre", 13, 47, 1), ("Sable", 16, 51, 2), ("Azur", 12, 44, 0), ("Kestrel", 15, 49, 1), ("Mirage", 17, 61, 3), ("Corvus", 14, 52, 2), ("Pixel", 13, 46, 1), ("Lierre", 15, 50, 2)];
+    let row = |i: usize| {
+        let (name, tier, wr, wins) = names[i];
+        let ag = agents.get(i * 2 % agents.len().max(1));
+        let t = d.and_then(|d| d.tiers.get(&tier));
+        VLiveRow {
+            me: i == 1,
+            face: ss(ag.map(|x| x.icon.clone()).unwrap_or_default()),
+            name: ss(name),
+            sub: ss(ag.map(|x| x.name.clone()).unwrap_or_default()),
+            level: ss(format!("niv. {}", 40 + i * 23)),
+            loaded: true,
+            rank_icon: ss(t.map(|x| x.icon.clone()).unwrap_or_default()),
+            rank: ss(t.map(|x| x.name.clone()).unwrap_or_default()),
+            rank_color: t.map(|t| hex_color(&t.color)).unwrap_or(crate::lol::plain_color()),
+            peak: ss(d.and_then(|d| d.tiers.get(&(tier + 2))).map(|t| format!("Max {}", t.name)).unwrap_or_default()),
+            wr: ss(pct0(wr as f64 / 100.0)),
+            wr_tone: good(wr >= 50),
+            form: ms((0..5).map(|k| if k < wins + 1 { 1 } else { -1 }).collect::<Vec<i32>>()),
+            ..Default::default()
+        }
+    };
+    let team = |title: &str, mine: bool, from: usize| VLiveTeam { title: ss(title), mine, avg: ss(d.and_then(|d| d.tiers.get(&14)).map(|t| t.name.clone()).unwrap_or_default()), rows: ms((from..from + 5).map(row).collect::<Vec<_>>()), ..Default::default() };
+    VLiveData { map: ss("Ascent"), queue: ss("Compétition"), score: ss("0 – 0"), teams: ms(vec![team("Ton équipe", true, 0), team("Adversaires", false, 5)]), ..Default::default() }
+}
+
 pub fn vdata_ready(a: &mut App, then: fn(&mut App)) {
     let gen = a.gen;
     spawn(async move {
@@ -528,7 +557,7 @@ fn v_row(a: &App, id: &str, d: &VD) -> VRowV {
             _ => String::new(),
         }),
         promo_up: rr.is_some_and(|r| r.tier_after > r.tier_before),
-        map: ss(map.map(|x| x.1.clone()).unwrap_or_default()),
+        map: ss(map.map(|x| x.2.clone()).unwrap_or_default()),
         map_name: ss(map.map(|x| x.0.clone()).unwrap_or_else(|| "Carte".into())),
         score: ss(if score.is_empty() { format!("{place}{}", if place == 1 { "er" } else { "e" }) } else { score }),
         kda_k: ss(pst.kills.to_string()),
@@ -715,6 +744,7 @@ fn home_view(mine: &Mine, who: &str, all: &Sum) -> HomeData {
     let n = mine.len() as f64;
     let score = score_of(&avgs, all.rate());
     HomeData {
+        queue: Default::default(),
         ready: true,
         count: ss(crate::text::last_games(mine.len())),
         queues: Default::default(),

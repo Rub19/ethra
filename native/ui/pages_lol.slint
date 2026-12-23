@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip, PartyTag } from "theme.slint";
+import { Theme, Badge, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip, PartyTag } from "theme.slint";
 import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, LiveTile, PickSheet } from "data.slint";
 import { CardGrid } from "analyses.slint";
 
@@ -69,12 +69,30 @@ component NoteView {
     Num { y: 28px; width: 100%; text: root.m.note; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
 }
 
+component Mark inherits HorizontalLayout {
+    in property <Badge> b;
+    in property <bool> full: true;
+    property <color> ink: root.b.gold ? Theme.accent : root.b.bad ? Theme.loss : Theme.teal;
+    spacing: 5px;
+    height: 18px;
+    accessible-role: text;
+    accessible-label: root.b.text;
+    VerticalLayout {
+        alignment: center;
+        Path { width: 14px; height: 14px; viewbox-width: 16; viewbox-height: 16; commands: root.b.icon; stroke: root.ink; stroke-width: 1.5px; stroke-line-cap: round; stroke-line-join: round; fill: transparent; }
+    }
+    if root.full: Text { text: root.b.text; color: root.ink; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+}
+
 export component MatchLine inherits Rectangle {
     in property <MatchRow> m;
     in property <int> index;
     in property <length> avail;
-    property <bool> tight: root.width < 860px;
-    height: 86px;
+    property <bool> teams: root.avail > 1080px && root.width > 1080px;
+    property <bool> tight: root.width < (root.teams ? 1310px : 940px);
+    property <bool> stats: root.width > 780px;
+    property <color> tint: root.m.result == 0 ? Theme.teal : root.m.result == 1 ? Theme.loss : Theme.muted;
+    height: 108px;
     Reveal {
         index: root.index;
         Rectangle {
@@ -89,17 +107,18 @@ export component MatchLine inherits Rectangle {
                 ring-radius: 12px;
                 clicked => { Act.act("go:" + root.m.route); }
             }
+            Rectangle { background: @linear-gradient(90deg, root.tint.with-alpha(0.13) 0%, root.tint.with-alpha(0) 34%); }
             Rectangle {
                 x: 0px;
-                width: 3px;
-                background: root.m.result == 0 ? Theme.teal : root.m.result == 1 ? Theme.loss : Theme.muted;
+                width: 4px;
+                background: root.tint;
             }
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 14px;
                 spacing: 14px;
                 VerticalLayout {
-                    width: root.avail > 620px ? 118px : 100px;
+                    width: root.stats ? 118px : 100px;
                     alignment: center;
                     Num {
                         text: root.m.title;
@@ -140,7 +159,7 @@ export component MatchLine inherits Rectangle {
                         }
                     }
                 }
-                if root.avail > 620px: VerticalLayout {
+                if root.width > 650px: VerticalLayout {
                     alignment: center;
                     width: 48px;
                     spacing: 4px;
@@ -151,21 +170,20 @@ export component MatchLine inherits Rectangle {
                             width: 22px;
                             height: 22px;
                             radius: 5px;
-                            back: Theme.panel2;
+                            back: root.m.icons[i] == "" ? transparent : Theme.panel2;
                         }
                     }
                 }
-                if root.avail > 900px && (root.m.role != "" || root.m.foe != ""): VerticalLayout {
-                    alignment: center;
-                    width: 26px;
-                    spacing: 5px;
-                    if root.m.role != "": Pic { url: root.m.role; width: 20px; height: 20px; radius: 0px; }
-                    if root.m.foe != "": Pic { url: root.m.foe; width: 26px; height: 26px; radius: 13px; back: Theme.panel2; }
-                }
                 VerticalLayout {
-                    width: 124px;
+                    width: 128px;
                     alignment: center;
-                    spacing: 2px;
+                    spacing: 3px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        T { text: root.m.name; font-size: 14.5px; font-weight: 700; max-width: 102px; }
+                        if root.m.role != "": Pic { url: root.m.role; width: 16px; height: 16px; radius: 0px; }
+                    }
                     HorizontalLayout {
                         spacing: 4px;
                         alignment: start;
@@ -175,91 +193,56 @@ export component MatchLine inherits Rectangle {
                         Num { text: "/"; font-size: 16px; color: Theme.muted; font-weight: 400; }
                         Num { text: root.m.a; font-size: 16px; }
                     }
-                    HorizontalLayout {
-                        spacing: 0px;
-                        alignment: start;
-                        Small { text: root.m.kda; color: root.m.kda-good ? Theme.teal : Theme.muted; }
-                        Small { text: root.m.kp; }
+                    if root.stats && root.m.foe != "": HorizontalLayout {
+                        spacing: 6px;
+                        Pic { url: root.m.foe; width: 18px; height: 18px; radius: 9px; back: Theme.panel2; }
+                        Small { text: root.m.foe-name; font-size: 12px; overflow: elide; horizontal-stretch: 1; }
                     }
+                    if !root.stats: Small { text: root.m.kda; color: root.m.kda-good ? Theme.teal : Theme.muted; }
                 }
-                if root.avail > 940px: VerticalLayout {
-                    width: 104px;
+                if root.stats: VerticalLayout {
+                    width: 88px;
                     alignment: center;
                     spacing: 2px;
-                    for r in [[root.m.csmin, "CS/min"], [root.m.dmg, "dégâts"], [root.m.third-v, root.m.third-l]]: HorizontalLayout {
-                        alignment: start;
-                        spacing: 4px;
-                        Num { text: r[0]; font-size: 13px; }
-                        Small { text: r[1]; }
-                    }
+                    Num { text: root.m.kda; font-size: 13px; color: root.m.kda-good ? Theme.teal : Theme.text; }
+                    Small { text: root.m.csmin + " CS/min"; font-size: 12px; }
+                    if root.m.kp != "": Small { text: root.m.kp; font-size: 12px; }
+                    Small { text: root.m.dmg + " dégâts"; font-size: 12px; }
                 }
                 VerticalLayout {
                     alignment: center;
-                    width: root.tight ? 113px : 212px;
-                    if root.tight: HorizontalLayout {
-                        spacing: 3px;
-                        alignment: start;
-                        VerticalLayout {
-                            spacing: 3px;
-                            for r in 2: HorizontalLayout {
-                                spacing: 3px;
-                                for i in 3: Pic {
-                                    url: r * 3 + i < root.m.items.length ? root.m.items[r * 3 + i] : "";
-                                    width: 26px;
-                                    height: 26px;
-                                    radius: 6px;
-                                    back: Theme.panel2;
-                                }
-                            }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            Pic { url: root.m.trinket; width: 26px; height: 26px; radius: 13px; back: Theme.panel2; }
-                        }
-                    }
-                    if !root.tight: HorizontalLayout {
-                        spacing: 3px;
-                        alignment: start;
-                        for u in root.m.items: Pic {
-                            url: u;
-                            width: 26px;
-                            height: 26px;
-                            radius: 6px;
-                            back: Theme.panel2;
-                        }
-                        Rectangle { width: 3px; }
-                        Pic {
-                            url: root.m.trinket;
-                            width: 26px;
-                            height: 26px;
-                            radius: 13px;
-                            back: Theme.panel2;
-                        }
-                    }
-                }
-                if root.width > 700px: VerticalLayout {
-                    alignment: center;
-                    spacing: 4px;
-                    min-width: 60px;
+                    min-width: 168px;
                     horizontal-stretch: 1;
-                    for b[i] in root.m.badges: HorizontalLayout {
+                    spacing: 7px;
+                    HorizontalLayout {
+                        property <length> cell: root.tight ? 21px : 28px;
+                        spacing: 3px;
                         alignment: start;
-                        spacing: 6px;
-                        BadgeView { b: b; }
-                        if i == 2 && root.m.more != "": Small { text: root.m.more; vertical-alignment: center; }
+                        for u in root.m.items: Pic { url: u; width: cell; height: cell; radius: 6px; back: Theme.panel2; }
+                        Pic { url: root.m.trinket; width: cell; height: cell; radius: cell / 2; back: Theme.panel2; }
+                    }
+                    if root.m.badges.length > 0: HorizontalLayout {
+                        alignment: start;
+                        spacing: root.tight ? 8px : 13px;
+                        for b[i] in root.m.badges: Mark { b: b; full: !root.tight || i == 0; }
+                        if root.m.more != "": Small { text: root.m.more; font-size: 12px; vertical-alignment: center; }
                     }
                 }
-                if root.width <= 700px: Rectangle { horizontal-stretch: 1; }
                 if root.m.note != "" && root.avail > 560px: VerticalLayout {
                     alignment: center;
                     NoteView { m: root.m; }
                 }
-                if root.avail > 1080px: HorizontalLayout {
-                    width: 236px;
+                if root.teams: HorizontalLayout {
+                    width: 294px;
                     spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        width: 6px;
+                        Rectangle { width: 1px; height: 76px; background: Theme.line-soft; }
+                    }
                     for team in [root.m.team1, root.m.team2]: VerticalLayout {
                         alignment: center;
-                        width: 114px;
+                        width: 136px;
                         for pl in team: PlayerName { p: pl; }
                     }
                 }
@@ -651,9 +634,16 @@ export component ProfilePage inherits Rectangle {
                             padding: 16px;
                             spacing: 6px;
                             CardTitle { text: "Tendances"; }
-                            for line in Data.profile.insights: Small {
-                                text: line;
-                                wrap: word-wrap;
+                            for t[i] in Data.profile.insights: VerticalLayout {
+                                spacing: 5px;
+                                if i > 0: Rectangle { height: 1px; background: Theme.line-soft; }
+                                Small { text: t.label; font-size: 12px; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Num { text: t.text; font-size: 18px; font-weight: 700; color: Theme.tone(t.tone); vertical-alignment: center; }
+                                    Small { text: t.sub; horizontal-stretch: 1; min-width: 0px; overflow: elide; horizontal-alignment: right; vertical-alignment: center; }
+                                }
+                                if t.value >= 0: Bar { value: t.value; fill: t.value >= 0.5 ? Theme.teal : Theme.loss; }
                             }
                         }
                     }
@@ -1325,11 +1315,12 @@ export component HomeView inherits Rectangle {
                 }
                 Small { text: Data.home.count; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
-                Seg {
+                if Data.home.queues.length <= 5: Seg {
                     options: Data.home.queues;
                     fsize: 13px;
                     pad: 10px;
                 }
+                if Data.home.queues.length > 5: Select { width: 200px; label: Data.home.queue; options: Data.home.queues; }
             }
             if Data.wrap-year != "": Rectangle {
                 height: 96px;
@@ -1483,6 +1474,13 @@ export component HomeView inherits Rectangle {
                     width: 340px;
                     spacing: 16px;
                     alignment: start;
+                    Card {
+                        VerticalLayout {
+                            padding-left: 18px;
+                            padding-right: 18px;
+                            Toggle { title: "Accepter les parties"; help: "Kairo accepte pour toi. Tu as 2 secondes pour refuser."; key: "set:autoAccept"; on: Data.auto-accept; sep: false; }
+                        }
+                    }
                     Card {
                         VerticalLayout {
                             padding: 18px;

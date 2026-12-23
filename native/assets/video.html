@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#0d0c10;color:#f3eee8;font:15px "Segoe UI",sans-serif;display:flex;flex-direction:column;gap:16px;padding:22px;user-select:none}
+h1{font-size:24px;font-weight:700}
+#stage{flex:1;min-height:0;background:#000;border-radius:16px;overflow:hidden;display:grid;place-items:center}
+video{width:100%;height:100%;object-fit:contain}
+#stage img{max-width:80%;max-height:80%;object-fit:contain}
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;background:#1a1720;border:1px solid #2b2633;border-radius:11px;padding:9px 15px;cursor:pointer;display:flex;align-items:center;gap:9px;text-align:left}
+button:hover{border-color:#ff4655}
+button:focus-visible{outline:2px solid #ff4655;outline-offset:2px}
+button[aria-pressed=true]{background:#ff4655;border-color:#ff4655;color:#fff}
+small{color:#9d95a3;font-size:13px}
+button[aria-pressed=true] small{color:#ffe3e6}
+button img{width:24px;height:24px;border-radius:6px;object-fit:cover}
+</style>
+<h1 id="name"></h1>
+<div id="stage"><video id="video" controls loop autoplay playsinline></video><img id="still" alt="" hidden></div>
+<div class="row" id="levels"></div>
+<div class="row" id="colors"></div>
+<script>
+const skin = __SKIN__;
+const $ = id => document.getElementById(id);
+const video = $("video"), still = $("still"), buttons = [];
+$("name").textContent = skin.name;
+video.volume = 0.5;
+function show(item, button) {
+  buttons.forEach(b => b.setAttribute("aria-pressed", b === button));
+  video.hidden = !item.video;
+  still.hidden = !!item.video;
+  if (item.video) {
+    video.src = item.video;
+    video.play().catch(() => {});
+  } else {
+    video.pause();
+    still.src = item.render || (skin.colors[0] || {}).render || "";
+  }
+}
+function add(row, item) {
+  const b = document.createElement("button");
+  if (item.pic) { const i = document.createElement("img"); i.src = item.pic; i.alt = ""; b.append(i); }
+  const t = document.createElement("span");
+  t.textContent = item.name;
+  b.append(t);
+  if (item.sub) { const s = document.createElement("small"); s.textContent = item.sub; b.append(s); }
+  b.onclick = () => show(item, b);
+  buttons.push(b);
+  $(row).append(b);
+  return [item, b];
+}
+const levels = skin.levels.length > 1 || (skin.levels[0] || {}).video ? skin.levels.map(x => add("levels", x)) : [];
+const colors = skin.colors.length > 1 ? skin.colors.map(x => add("colors", x)) : [];
+const first = levels.filter(x => x[0].video).pop() || colors.find(x => x[0].video) || levels[0] || colors[0];
+if (first) show(...first);
+addEventListener("keydown", e => { if (e.key === "Escape") window.close(); });
+</script>
+</html>

@@ -53,6 +53,16 @@
 - [x] Overlays : mêmes réglages de base que Blitz, les autres gardés mais coupés (ordre d'achat, compétence, cartes des joueurs, liste des augments), fonds à 50 %, réglages existants mis à jour une seule fois.
 - [x] Or avec Tab : flèche verte pour nous, rouge pour eux, montant au milieu du tableau.
 
+### Avant de publier la 0.7.0 (demandes du 23 décembre, 23 h)
+
+- [x] Tableaux : colonnes alignées partout (« Dernières parties » des Analyses et tous les autres).
+- [x] Accueil : toutes les files jouées dans le filtre, ARAM et ARAM du chaos compris.
+- [x] Historique : les 5 pseudos entiers, badges qui ne passent plus sous la note, colonnes alignées même en ARAM ou sans adversaire connu.
+- [x] Historique plus beau : lignes plus hautes, teinte victoire ou défaite, équipes séparées.
+- [x] Profil : carte Tendances refaite, avec des chiffres et des barres.
+- [x] Tous les tests, puis compilation légère, signature et publication GitHub (accord donné par Rub19 le 23 décembre).
+- [ ] Après publication : vérifier que l'auto-update voit la 0.7.0.
+
 ## Journal
 
 - 23 décembre 2026, 16 h 30 : reprise après le premier Claude. Relecture d'avant : 15 bugs corrigés (carte de build, overlays, sauvegarde, VALORANT), dans `b083917`. En cours : écrire `otp.rs` et `bande.rs`, brancher les six idées, vérifier le déplacement de l'historique.

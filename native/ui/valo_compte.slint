@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Press, Pic, T, Small, Num, Bar, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, SearchBox, Skeleton, Empty, Notice, PageHead, Page } from "theme.slint";
+import { Theme, PlayBtn, Motion, Act, Press, Pic, T, Small, Num, Bar, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, SearchBox, Skeleton, Empty, Notice, PageHead, Page } from "theme.slint";
 import { Data, VcItem, VcLine, VcRack } from "data.slint";
 
 component Star inherits Rectangle {
@@ -109,6 +109,7 @@ component Tile inherits Rectangle {
         if root.k.sub != "": Small { text: root.k.sub; }
         if root.k.price != "": Price { now: root.k.price; old: root.k.old; coin: root.coin; }
     }
+    if root.k.video != "": PlayBtn { x: parent.width - 42px; y: parent.height - 42px; key: root.k.video; name: root.k.name; }
 }
 
 component Grid inherits Rectangle {
@@ -256,6 +257,7 @@ component GunTile inherits Rectangle {
         border-color: root.k.on ? Theme.accent : p.hover ? Theme.accent.with-alpha(0.6) : Theme.line-soft;
         animate border-color { duration: Motion.fast; }
     }
+    if root.k.video != "": PlayBtn { x: parent.width - 40px; y: 8px; key: root.k.video; name: root.k.name; }
 }
 
 component RackTitle inherits Text {

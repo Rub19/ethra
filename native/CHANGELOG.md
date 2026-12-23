@@ -1,5 +1,32 @@
 ## 0.7.0, 23 décembre 2026
 
+### Accepter la partie automatiquement
+Activé de base : Kairo accepte pour toi dans League, tu as 2 secondes pour refuser. Le bouton est sur l'Accueil.
+
+### Premier lancement refait
+En grand : choisis ton jeu, ton compte, ce que Kairo fait à ta place et tes overlays.
+
+### Badges dans l'historique
+Tyran de lane, Duelliste, Premier sang, Crésus, Roi des objectifs, Aveugle, Feeder et d'autres, sous les objets de chaque partie. La ligne montre aussi le nom du champion, son rôle et ton adversaire.
+
+### Menu Analyses
+Tous les onglets s'ouvrent directement dans la barre de gauche.
+
+### Vidéos des skins VALORANT
+Boutique, équipement et collection : le bouton lecture ouvre la vidéo de présentation. Tu y choisis le niveau et la variante.
+
+### Parties VALORANT
+Chaque ligne montre ton agent, avec la carte jouée en fond.
+
+### Thème de Noël
+La neige et la guirlande sont sur toutes les pages.
+
+### Overlay VALORANT
+Une page Overlays dans le menu VALORANT, avec un aperçu : rang, winrate et forme des joueurs, à la sélection des agents, au début de la partie et avec Tab.
+
+### Historique et tendances
+Les 5 pseudos de chaque équipe en entier, des colonnes alignées dans tous les modes, une carte Tendances avec des chiffres et des barres. L'Accueil filtre toutes les files que tu joues, ARAM compris.
+
 ### Sélection ARAM
 Ton équipe et le banc en grand, avec la note de chaque champion. Clique pour demander un échange ou prendre un champion du banc. En dessous : les styles joués, le build, les dégâts de l'équipe et la fiche de chaque joueur.
 

@@ -636,7 +636,7 @@ fn render_coll(a: &mut App) {
         .take(m.shown)
         .map(|(k, h)| {
             let r = RARITY.iter().find(|r| r.0 == k.tier);
-            VSkin { pic: ss(&k.pic), name: ss(&k.name), sub: ss(r.map(|r| r.1).unwrap_or("")), color: slint::Color::from_argb_encoded(0xff000000 | r.map(|r| r.2).unwrap_or(0x9d95a3)), owned: *h || m.owned.is_none() }
+            VSkin { video: ss(if k.video { format!("skin-video:{}", k.id) } else { String::new() }), pic: ss(&k.pic), name: ss(&k.name), sub: ss(r.map(|r| r.1).unwrap_or("")), color: slint::Color::from_argb_encoded(0xff000000 | r.map(|r| r.2).unwrap_or(0x9d95a3)), owned: *h || m.owned.is_none() }
         })
         .collect();
     let mut weapons = vec![opt("vskin-w:", "Toutes les armes", m.weapon.is_empty())];

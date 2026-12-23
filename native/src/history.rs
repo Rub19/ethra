@@ -518,10 +518,11 @@ pub fn minutes_text(seconds: i64) -> String {
     if minutes >= 60 { format!("{} h {:02}", minutes / 60, minutes % 60) } else { format!("{minutes} min") }
 }
 
-pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) -> Slot, champ: &dyn Fn(i64) -> String) -> Vec<String> {
+pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) -> Slot, champ: &dyn Fn(i64) -> String) -> Vec<crate::AnBar> {
     let mut lines = Vec::new();
+    let row = |label: &str, text: String, sub: String, value: f64, tone: i32| crate::AnBar { label: label.into(), text: text.into(), sub: sub.into(), value: value as f32, tone };
     let rate = |list: &[&&Game]| list.iter().filter(|g| win(g.me())).count() as f64 / list.len().max(1) as f64;
-    const PARTS: [(&str, u32, u32); 4] = [("la nuit", 0, 6), ("le matin", 6, 12), ("l'après-midi", 12, 18), ("le soir", 18, 24)];
+    const PARTS: [(&str, u32, u32); 4] = [("La nuit", 0, 6), ("Le matin", 6, 12), ("L'après-midi", 12, 18), ("Le soir", 18, 24)];
     let best_part = PARTS
         .iter()
         .filter_map(|(label, from, to)| {
@@ -530,9 +531,9 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
         })
         .max_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((label, wr, n)) = best_part {
-        lines.push(format!("Tu gagnes le plus {label} : {} % sur {n} parties.", (wr * 100.0).round()));
+        lines.push(row("Meilleur moment", label.to_string(), format!("{} % sur {n} parties", (wr * 100.0).round()), wr, 0));
     }
-    const DAYS: [&str; 7] = ["le lundi", "le mardi", "le mercredi", "le jeudi", "le vendredi", "le samedi", "le dimanche"];
+    const DAYS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
     let best_day = (0..7u32)
         .filter_map(|d| {
             let list: Vec<&&Game> = games.iter().filter(|g| slot(g.game_creation).weekday == d).collect();
@@ -540,12 +541,12 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
         })
         .max_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((d, wr, n)) = best_day {
-        lines.push(format!("Meilleur jour : {} ({} % sur {n} parties).", DAYS[d as usize], (wr * 100.0).round()));
+        lines.push(row("Meilleur jour", DAYS[d as usize].to_string(), format!("{} % sur {n} parties", (wr * 100.0).round()), wr, 0));
     }
     let today: i64 = games.iter().filter(|g| g.game_creation >= day_start).map(|g| g.game_duration).sum();
     let week: i64 = games.iter().filter(|g| g.game_creation >= now - 7 * 86_400_000).map(|g| g.game_duration).sum();
     if week > 0 {
-        lines.push(format!("Temps de jeu : {} aujourd'hui, {} sur 7 jours.", minutes_text(today), minutes_text(week)));
+        lines.push(row("Temps de jeu sur 7 jours", minutes_text(week), format!("{} aujourd'hui", minutes_text(today)), -1.0, 0));
     }
     let mut champs: Vec<(i64, usize, usize)> = Vec::new();
     for g in games {
@@ -561,8 +562,9 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
     let mut weak: Vec<&(i64, usize, usize)> = champs.iter().filter(|c| c.1 >= 3 && (c.2 as f64) < c.1 as f64 * 0.45).collect();
     weak.sort_by(|a, b| (a.2 as f64 / a.1 as f64).total_cmp(&(b.2 as f64 / b.1 as f64)));
     if !weak.is_empty() {
-        let names: Vec<String> = weak.iter().take(3).map(|c| format!("{} {}V {}D", champ(c.0), c.2, c.1 - c.2)).collect();
-        lines.push(format!("À éviter en ce moment : {}.", names.join(", ")));
+        for c in weak.iter().take(2) {
+            lines.push(row("À éviter en ce moment", champ(c.0), format!("{}V {}D", c.2, c.1 - c.2), c.2 as f64 / c.1 as f64, 2));
+        }
     }
     let mut ordered: Vec<&&Game> = games.iter().collect();
     ordered.sort_by_key(|g| g.game_creation);
@@ -574,14 +576,14 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
         if w { best_win = best_win.max(run) } else { best_loss = best_loss.max(run) }
     }
     if best_win >= 2 || best_loss >= 2 {
-        lines.push(format!("Plus longues séries : {best_win} victoire{}, {best_loss} défaite{}.", if best_win > 1 { "s" } else { "" }, if best_loss > 1 { "s" } else { "" }));
+        lines.push(row("Meilleure série", format!("{best_win} victoire{}", if best_win > 1 { "s" } else { "" }), format!("pire : {best_loss} défaite{}", if best_loss > 1 { "s" } else { "" }), -1.0, if best_win >= 2 { 1 } else { 0 }));
     }
     let average = |w: bool| {
         let list: Vec<i64> = games.iter().filter(|g| win(g.me()) == w).map(|g| g.game_duration).collect();
         (!list.is_empty()).then(|| list.iter().sum::<i64>() / list.len() as i64)
     };
     if let (Some(w), Some(l)) = (average(true), average(false)) {
-        lines.push(format!("Durée moyenne : {} pour les victoires, {} pour les défaites.", minutes_text(w), minutes_text(l)));
+        lines.push(row("Durée d'une victoire", minutes_text(w), format!("défaite : {}", minutes_text(l)), -1.0, 0));
     }
     lines
 }
@@ -698,13 +700,13 @@ mod tests {
         ];
         let refs: Vec<&Game> = list.iter().collect();
         let slot = |t: i64| Slot { hour: ((t / hour) % 24) as u32, weekday: if t < 15 * hour { 5 } else { 1 } };
-        let lines = insights(&refs, 23 * hour, 0, &slot, &|c| format!("C{c}"));
-        assert!(lines.iter().any(|l| l == "Tu gagnes le plus le soir : 100 % sur 3 parties."), "{lines:?}");
-        assert!(lines.iter().any(|l| l.starts_with("Meilleur jour : le mardi")), "{lines:?}");
-        assert!(lines.iter().any(|l| l == "Temps de jeu : 3 h 33 aujourd'hui, 3 h 33 sur 7 jours."), "{lines:?}");
-        assert!(lines.iter().any(|l| l == "À éviter en ce moment : C3 0V 3D."), "{lines:?}");
-        assert!(lines.iter().any(|l| l == "Plus longues séries : 4 victoires, 3 défaites."), "{lines:?}");
-        assert!(lines.iter().any(|l| l.starts_with("Durée moyenne : 29 min pour les victoires")), "{lines:?}");
+        let lines: Vec<String> = insights(&refs, 23 * hour, 0, &slot, &|c| format!("C{c}")).iter().map(|x| format!("{} | {} | {}", x.label, x.text, x.sub)).collect();
+        assert!(lines.iter().any(|l| l == "Meilleur moment | Le soir | 100 % sur 3 parties"), "{lines:?}");
+        assert!(lines.iter().any(|l| l.starts_with("Meilleur jour | Mardi")), "{lines:?}");
+        assert!(lines.iter().any(|l| l == "Temps de jeu sur 7 jours | 3 h 33 | 3 h 33 aujourd'hui"), "{lines:?}");
+        assert!(lines.iter().any(|l| l == "À éviter en ce moment | C3 | 0V 3D"), "{lines:?}");
+        assert!(lines.iter().any(|l| l == "Meilleure série | 4 victoires | pire : 3 défaites"), "{lines:?}");
+        assert!(lines.iter().any(|l| l.starts_with("Durée d'une victoire | 29 min")), "{lines:?}");
         assert_eq!(minutes_text(3_600), "1 h 00");
         assert!(insights(&[], 0, 0, &slot, &|_| String::new()).is_empty());
     }
