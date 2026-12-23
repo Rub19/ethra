@@ -1,6 +1,7 @@
 {
   "name": "kairo",
   "main": "worker.js",
+  "routes": [{ "pattern": "kairo.ethone.dev", "custom_domain": true }],
   "compatibility_date": "2026-09-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] }
 }

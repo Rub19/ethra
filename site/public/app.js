@@ -162,9 +162,6 @@ pick(0);
 fetch("https://api.github.com/repos/Rub19/ethra/releases/latest")
   .then((r) => (r.ok ? r.json() : Promise.reject()))
   .then((r) => {
-    const exe = r.assets.find((a) => a.name.endsWith("setup.exe"));
-    if (!exe) return;
-    document.querySelectorAll("[data-dl]").forEach((a) => (a.href = exe.browser_download_url));
     document.querySelector("[data-version]").textContent = `Gratuit, sans compte. Version ${r.tag_name.replace("v", "")}`;
   })
   .catch(() => {});
