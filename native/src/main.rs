@@ -208,6 +208,8 @@ pub struct App {
     pub here: Option<favs::Fav>,
     pub tabs: Vec<tabs::Slot>,
     pub tab: usize,
+    pub closed: Vec<tabs::Slot>,
+    pub scroll: std::collections::HashMap<String, f32>,
 }
 
 impl App {
@@ -239,6 +241,7 @@ impl App {
         self.stack.truncate(self.at + 1);
         self.stack.push(r.to_string());
         self.at = self.stack.len() - 1;
+        self.scroll.remove(&format!("{}|{r}", self.page()));
         self.after_nav();
     }
 
@@ -289,7 +292,10 @@ impl App {
         self.render_tabs();
         let key = format!("{view}|{route}");
         if key != self.key {
-            self.key = key;
+            let place = self.ui.global::<Act>();
+            self.scroll.insert(std::mem::replace(&mut self.key, key), place.get_page_y());
+            place.set_page_y(0.0);
+            place.set_want_y(self.scroll.get(&self.key).copied().unwrap_or(0.0));
             self.gen += 1;
             favs::offer(self, None);
             self.start_view(&view, &route);
@@ -608,6 +614,7 @@ fn dispatch(a: &mut App, key: &str) {
             a.data().set_maximized(m);
         }
         "win-close" => {
+            keep_window(a);
             if store::settings().close_to_tray && !offscreen() {
                 let _ = a.ui.hide();
             } else {
@@ -727,8 +734,39 @@ fn stay_open() {
     });
 }
 
+fn ctrl_held() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
+    (unsafe { GetAsyncKeyState(VK_CONTROL as i32) }) < 0
+}
+
 pub fn offscreen() -> bool {
     std::env::var("KAIRO_OFFSCREEN").is_ok()
+}
+
+fn keep_window(a: &App) {
+    let w = a.ui.window();
+    if offscreen() || !w.is_visible() || w.is_minimized() {
+        return;
+    }
+    let old = store::load::<Place>("rw-window");
+    let (p, s) = (w.position(), w.size());
+    let new = match (w.is_maximized(), old) {
+        (true, Some(o)) => (o.0, o.1, o.2, o.3, true),
+        (max, _) => (p.x, p.y, s.width, s.height, max),
+    };
+    if old != Some(new) {
+        store::save("rw-window", &new);
+    }
+}
+
+type Place = (i32, i32, u32, u32, bool);
+
+fn on_screen(p: &Place) -> bool {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Graphics::Gdi::{MonitorFromRect, MONITOR_DEFAULTTONULL};
+    let mid = p.0 + p.2 as i32 / 2;
+    let bar = RECT { left: mid - 50, top: p.1 + 10, right: mid + 50, bottom: p.1 + 40 };
+    p.2 >= 600 && p.3 >= 400 && !unsafe { MonitorFromRect(&bar, MONITOR_DEFAULTTONULL) }.is_null()
 }
 
 fn reduced_motion() -> bool {
@@ -778,10 +816,11 @@ fn main() {
     };
     let first = store::get(&format!("rw-route-{game}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty()).unwrap_or_else(|| home.to_string());
     let script = std::env::var("KAIRO_SCRIPT").map(|s| s.split(';').map(String::from).collect()).unwrap_or_default();
+    let (tabs, tab) = tabs::saved(&first);
     let app = App {
         ov_tab: String::new(),
         ui: ui.clone_strong(),
-        stack: vec![first],
+        stack: vec![first.clone()],
         at: 0,
         game,
         phase: None,
@@ -815,8 +854,10 @@ fn main() {
         compte: Default::default(),
         script,
         here: None,
-        tabs: vec![],
-        tab: 0,
+        tabs,
+        tab,
+        closed: vec![],
+        scroll: Default::default(),
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
     let dd_ui = ui.as_weak();
@@ -886,13 +927,28 @@ fn main() {
                         });
                     }
                 }
+                WindowEvent::MouseWheel { delta, .. } if ctrl_held() => {
+                    let up = match delta {
+                        winit::event::MouseScrollDelta::LineDelta(_, y) => *y > 0.0,
+                        winit::event::MouseScrollDelta::PixelDelta(p) => p.y > 0.0,
+                    };
+                    slint::Timer::single_shot(Duration::ZERO, move || {
+                        with_app(|a| dispatch(a, if up { "zoom:1" } else { "zoom:-1" }));
+                    });
+                    return slint::winit_030::EventResult::PreventDefault;
+                }
                 WindowEvent::ScaleFactorChanged { .. } => {
                     slint::Timer::single_shot(Duration::ZERO, || {
                         with_app(|a| apply_look(&a.ui));
                     });
                 }
                 WindowEvent::Focused(f) => {
-                    with_app(|a| a.ui.global::<Motion>().set_awake(*f));
+                    with_app(|a| {
+                        a.ui.global::<Motion>().set_awake(*f);
+                        if !*f {
+                            keep_window(a);
+                        }
+                    });
                 }
                 WindowEvent::Resized(_) => {
                     with_app(|a| {
@@ -918,6 +974,11 @@ fn main() {
         ui.window().set_position(slint::PhysicalPosition::new(-20000, -20000));
         stay_open();
     }
+    if let Some(p) = store::load::<Place>("rw-window").filter(|p| !offscreen() && on_screen(p)) {
+        ui.window().set_position(slint::PhysicalPosition::new(p.0, p.1));
+        ui.window().set_size(slint::PhysicalSize::new(p.2, p.3));
+        ui.window().set_maximized(p.4);
+    }
     ui.show().unwrap();
     #[cfg(feature = "e2e")]
     bench::start(&ui);
@@ -934,6 +995,12 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn window_place_needs_a_screen() {
+        assert!(!on_screen(&(-90000, -90000, 1360, 800, false)));
+        assert!(!on_screen(&(100, 100, 50, 50, false)));
+    }
 
     #[test]
     fn old_routes() {

@@ -1,0 +1,40 @@
+# Confort : jeux au clavier AZERTY, zoom, défilement au clavier, retour au même endroit, onglet rouvert
+wait 3000
+key Ctrl+é
+wait 1500
+key Ctrl+&
+waitfor Testeur|20000
+click Champions
+waitfor Ahri|20000
+cclick Ahri
+waitfor Onglet Ahri|5000
+click Onglet Ahri
+wait 1500
+key Ctrl+w
+wait 800
+absent Onglet Ahri
+key Ctrl+Maj+t
+waitfor Onglet Ahri|5000
+go #zoom:1
+waitfor Taille de l'interface : 110 %|3000
+key Ctrl+à
+waitfor Taille de l'interface : 100 %|3000
+go reglages/general
+waitfor Suivre le jeu lancé|8000
+key End
+wait 600
+snap 01-bas
+absent Suivre le jeu lancé
+expect Remettre la taille normale
+go tierlist
+wait 2500
+key Alt+Left
+wait 2000
+snap 02-retour
+absent Suivre le jeu lancé
+expect Remettre la taille normale
+key PageUp
+wait 500
+key Home
+wait 500
+expect Suivre le jeu lancé

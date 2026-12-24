@@ -1486,20 +1486,50 @@ export component AppWindow inherits Window {
     }
     changed height => { Theme.win-h = root.height; }
     changed width => { Theme.win-w = root.width - root.sw - 10px; }
+    pure function game-of(k: string) -> string {
+        k == "1" || k == "&" ? "lol" : k == "2" || k == "é" ? "valo" : k == "3" || k == "\"" ? "tft" : k == "4" || k == "'" ? "deadlock" : k == "5" || k == "(" ? "rivals" : k == "6" || k == "-" ? "apex" : k == "7" || k == "è" ? "cs2" : k == "8" || k == "_" ? "fortnite" : ""
+    }
+    function scroll-page(by: float) {
+        Act.page-move = by;
+        Act.page-tick += 1;
+    }
     root-scope := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.PageDown) {
+                root.scroll-page(1);
+                return accept;
+            }
+            if (e.text == Key.PageUp) {
+                root.scroll-page(-1);
+                return accept;
+            }
+            if (e.text == Key.Home) {
+                root.scroll-page(-10000);
+                return accept;
+            }
+            if (e.text == Key.End) {
+                root.scroll-page(10000);
+                return accept;
+            }
+            return reject;
+        }
         capture-key-pressed(e) => {
-            if (e.modifiers.control && (e.text == "k" || e.text == "K")) {
+            if (e.modifiers.control && (e.text == "k" || e.text == "K" || e.text == "f" || e.text == "F")) {
                 Act.act("kbd");
                 head.focus-search();
                 return accept;
             }
-            if (e.modifiers.control && (e.text == "1" || e.text == "2" || e.text == "3" || e.text == "4" || e.text == "5" || e.text == "6" || e.text == "7" || e.text == "8")) {
+            if (e.modifiers.control && !e.modifiers.alt && root.game-of(e.text) != "") {
                 Act.act("kbd");
-                Act.act("game:" + (e.text == "1" ? "lol" : e.text == "2" ? "valo" : e.text == "3" ? "tft" : e.text == "4" ? "deadlock" : e.text == "5" ? "rivals" : e.text == "6" ? "apex" : e.text == "7" ? "cs2" : "fortnite"));
+                Act.act("game:" + root.game-of(e.text));
+                return accept;
+            }
+            if (e.modifiers.control && !e.modifiers.alt && (e.text == "0" || e.text == "à")) {
+                Act.act("zoom:0");
                 return accept;
             }
             if (e.modifiers.control && (e.text == "t" || e.text == "T")) {
-                Act.act("tab-new");
+                Act.act(e.modifiers.shift ? "tab-reopen" : "tab-new");
                 return accept;
             }
             if (e.modifiers.control && (e.text == "w" || e.text == "W")) {
@@ -1528,6 +1558,10 @@ export component AppWindow inherits Window {
             }
             if (e.text == Key.Escape && Data.picker.open) {
                 Act.act("picker-close");
+                return accept;
+            }
+            if (e.text == Key.F11) {
+                Act.act("win-max");
                 return accept;
             }
             if (e.text == Key.F5) {

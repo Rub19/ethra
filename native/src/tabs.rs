@@ -11,6 +11,18 @@ pub struct Slot {
     pub pinned: bool,
 }
 
+pub fn saved(first: &str) -> (Vec<Slot>, usize) {
+    let (list, tab) = store::load::<(Vec<(String, bool)>, usize)>("rw-tabs").unwrap_or_default();
+    restore(list, tab, first)
+}
+
+fn restore(list: Vec<(String, bool)>, tab: usize, first: &str) -> (Vec<Slot>, usize) {
+    let mut tabs: Vec<Slot> = list.into_iter().filter(|t| !t.0.is_empty()).take(MAX).map(|(r, pinned)| Slot { stack: vec![r], at: 0, pinned }).collect();
+    let Some(t) = tabs.get_mut(tab) else { return (vec![], 0) };
+    t.stack = vec![first.to_string()];
+    (tabs, tab)
+}
+
 fn save(a: &mut App) {
     if a.tabs.is_empty() {
         a.tabs.push(Slot { stack: a.stack.clone(), at: a.at, pinned: false });
@@ -99,6 +111,19 @@ pub fn action(a: &mut App, key: &str) -> bool {
         if i != a.tab {
             load(a, i);
         }
+    } else if key == "tab-reopen" {
+        let Some(t) = a.closed.pop() else {
+            a.toast("Aucun onglet fermé à rouvrir");
+            return true;
+        };
+        save(a);
+        if a.tabs.len() >= MAX {
+            a.closed.push(t);
+            a.toast(format!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre"));
+            return true;
+        }
+        a.tabs.push(t);
+        load(a, a.tabs.len() - 1);
     } else if key == "tab-close-current" {
         let t = a.tab;
         return action(a, &format!("tab-close:{t}"));
@@ -110,6 +135,10 @@ pub fn action(a: &mut App, key: &str) -> bool {
         if a.tabs[i].pinned {
             a.toast("Onglet épinglé : clic droit dessus pour le détacher, puis ferme-le");
             return true;
+        }
+        a.closed.push(a.tabs[i].clone());
+        if a.closed.len() > MAX {
+            a.closed.remove(0);
         }
         if a.tabs.len() == 1 {
             a.tabs[0] = Slot { stack: vec![home(&a.game).to_string()], at: 0, pinned: false };
@@ -204,6 +233,12 @@ pub fn render(a: &App) {
     };
     let tab = if a.tabs.is_empty() { 0 } else { a.tab };
     let pins = flags(a);
+    if !a.tabs.is_empty() {
+        let keep = (routes.iter().cloned().zip(pins.iter().copied()).collect::<Vec<_>>(), tab);
+        if store::load("rw-tabs").as_ref() != Some(&keep) {
+            store::save("rw-tabs", &keep);
+        }
+    }
     let list = routes
         .iter()
         .enumerate()
@@ -218,6 +253,15 @@ pub fn render(a: &App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_tabs_come_back() {
+        let list = vec![("profil".to_string(), true), ("tierlist".to_string(), false)];
+        let (tabs, at) = restore(list.clone(), 1, "champions");
+        assert_eq!((tabs.len(), at, tabs[0].pinned, tabs[1].stack[0].as_str()), (2, 1, true, "champions"));
+        assert_eq!(restore(list, 5, "champions"), (vec![], 0));
+        assert_eq!(restore(vec![], 0, "champions"), (vec![], 0));
+    }
 
     #[test]
     fn closing_keeps_a_sane_active_tab() {

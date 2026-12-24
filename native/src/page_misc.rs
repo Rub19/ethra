@@ -682,6 +682,21 @@ fn human(b: u64) -> String {
     format!("{:.1} Mo", b as f64 / 1_048_576.0).replace('.', ",")
 }
 
+const SCALES: [i64; 4] = [90, 100, 110, 125];
+
+fn zoom_step(now: i64, by: i64) -> i64 {
+    match by {
+        0 => 100,
+        b if b > 0 => SCALES.into_iter().find(|s| *s > now).unwrap_or(now),
+        _ => SCALES.into_iter().rev().find(|s| *s < now).unwrap_or(now),
+    }
+}
+
+#[test]
+fn zoom_steps() {
+    assert_eq!((zoom_step(100, 1), zoom_step(125, 1), zoom_step(90, -1), zoom_step(105, -1), zoom_step(125, 0)), (110, 125, 90, 100, 100));
+}
+
 pub fn render_settings(a: &mut App) {
     let s = settings();
     let gopt = |key: &str, label: &str, help: &str, on: bool| Opt { key: ss(format!("set:{key}")), label: ss(label), sub: ss(help), on, ..Default::default() };
@@ -715,7 +730,7 @@ pub fn render_settings(a: &mut App) {
         sub: ss(&a.settings.sub),
         onboard: setrow("Écran de bienvenue".into(), "Revoir le premier lancement : compte, runes, overlays et clips.".into(), "Revoir", "onboard", true),
         theme_opts: ms(crate::THEMES.iter().map(|(k, l)| opt(format!("settheme:{k}"), l, s.theme == *k)).collect()),
-        scale_opts: ms([90, 100, 110, 125].iter().map(|k| opt(format!("setscale:{k}"), format!("{k} %"), s.ui_scale == *k)).collect()),
+        scale_opts: ms(SCALES.iter().map(|k| opt(format!("setscale:{k}"), format!("{k} %"), s.ui_scale == *k)).collect()),
         look: ms(vec![gopt("reducedMotion", "Animations réduites", "Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", s.reduced_motion)]),
         acc_on: acc.is_some(),
         acc_name: ss(acc.map(|m| m.game_name.clone()).unwrap_or_default()),
@@ -740,7 +755,7 @@ pub fn render_settings(a: &mut App) {
         rank_label: ss(rank_lbl),
         rank_opts: ms(RANK_FILTERS.iter().map(|(k, l)| opt(format!("setrank:{k}"), l, s.rank_filter == *k)).collect()),
         seen: setrow("Joueurs croisés".into(), format!("{seen} joueurs mémorisés pour la recherche. Ils restent sur ce PC."), "Oublier", "clear:seen", seen > 0),
-        keys: ms([("Ctrl K", "Rechercher un joueur ou un champion"), ("Ctrl 1 à 6", "Changer de jeu"), ("Alt ← et Alt →", "Page précédente et suivante"), ("Boutons latéraux", "Page précédente et suivante"), ("Ctrl Maj O", "Montrer ou cacher les overlays, même en jeu"), ("F5", "Recharger la page")].iter().map(|(k, t)| KeyLine { key: ss(k), text: ss(t) }).collect()),
+        keys: ms([("Ctrl K ou Ctrl F", "Rechercher un joueur ou un champion"), ("Ctrl 1 à 8", "Changer de jeu"), ("Ctrl T et Ctrl W", "Ouvrir et fermer un onglet"), ("Ctrl Maj T", "Rouvrir le dernier onglet fermé"), ("Ctrl Tab", "Onglet suivant"), ("Page haut et bas", "Faire défiler la page"), ("Début et Fin", "Aller en haut ou en bas de la page"), ("Ctrl + molette", "Agrandir ou réduire l'interface"), ("Ctrl 0", "Remettre la taille normale"), ("F11", "Agrandir la fenêtre"), ("Alt ← et Alt →", "Page précédente et suivante"), ("Boutons latéraux", "Page précédente et suivante"), ("Ctrl Maj O", "Montrer ou cacher les overlays, même en jeu"), ("F5", "Recharger la page")].iter().map(|(k, t)| KeyLine { key: ss(k), text: ss(t) }).collect()),
         data_rows: ms(vec![
             setrow("Cache TFT".into(), "Noms et icônes du set en cours, rechargés une fois par jour.".into(), "Vider", "clear:tft", true),
             setrow("Images".into(), format!("{} d'images gardées sur ce PC pour aller plus vite.", human(crate::images::disk_cache_size())), "Vider", "clear:images", true),
@@ -1193,6 +1208,16 @@ pub fn action(a: &mut App, key: &str) -> bool {
         save_settings(&s);
         crate::apply_look(&a.ui);
         render_settings(a);
+    } else if let Some(by) = key.strip_prefix("zoom:").and_then(|k| k.parse::<i64>().ok()) {
+        let mut s = settings();
+        let next = zoom_step(s.ui_scale, by);
+        if next != s.ui_scale {
+            s.ui_scale = next;
+            save_settings(&s);
+            crate::apply_look(&a.ui);
+            render_settings(a);
+        }
+        a.toast(format!("Taille de l'interface : {next} %"));
     } else if let Some(k) = key.strip_prefix("setscale:") {
         let mut s = settings();
         s.ui_scale = k.parse().unwrap_or(100);

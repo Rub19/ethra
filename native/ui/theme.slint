@@ -15,6 +15,10 @@ export global Api {
 export global Act {
     in-out property <bool> newtab;
     in-out property <bool> middle;
+    in-out property <length> page-y;
+    in-out property <length> want-y;
+    in-out property <float> page-move;
+    in-out property <int> page-tick;
     callback act(string);
 }
 
@@ -1315,12 +1319,34 @@ export component Page inherits Rectangle {
     in property <length> max-w: 1560px;
     in property <string> top-key;
     property <length> w: root.width - 14px;
-    changed top-key => { sv.content-y = 0px; }
+    property <int> tick: Act.page-tick;
+    changed top-key => {
+        if (Act.want-y == 0px) {
+            sv.content-y = 0px;
+        }
+    }
+    changed tick => {
+        sv.content-y = max(min(0px, root.height - sv.content-height), min(0px, sv.content-y - root.height * 0.85 * Act.page-move));
+    }
+    function resume() {
+        if (Act.want-y < 0px && root.height - sv.content-height <= Act.want-y) {
+            sv.content-y = Act.want-y;
+            Act.want-y = 0px;
+        }
+    }
+    init => { root.resume(); }
     sv := ScrollView {
         width: root.width;
         height: root.height;
         content-width: root.w;
         content-height: inner.preferred-height;
+        changed content-height => { root.resume(); }
+        changed content-y => {
+            Act.page-y = self.content-y;
+            if (self.content-y != 0px) {
+                Act.want-y = 0px;
+            }
+        }
         inner := VerticalLayout {
             x: 0px;
             y: 0px;
