@@ -73,6 +73,65 @@ const word = (q, key, re) => {
 };
 const CHAMP = /^[A-Z_]{2,24}$/;
 
+class Up extends Error {
+  constructor(status) {
+    super("source");
+    this.status = status;
+  }
+}
+export async function relay(env, slot, url, query, header) {
+  if (!env[slot]) throw new Up(501);
+  const r = await fetch(url + (query ? "?" + new URLSearchParams(query) : ""), { headers: { [header]: env[slot], "user-agent": "Kairo" }, redirect: "manual", signal: AbortSignal.timeout(20000) });
+  if (!r.ok) console.log("source", slot, r.status);
+  if (r.status === 401 || (r.status === 403 && slot === "APEX_KEY")) throw new Up(503);
+  if (r.status === 400 && slot === "STEAM_KEY") throw new Up(403);
+  if (!r.ok) throw new Up([403, 404, 429].includes(r.status) ? r.status : 502);
+  const j = await r.json();
+  if (typeof j?.Error === "string") throw new Up(404);
+  return j;
+}
+const STEAM = "https://api.steampowered.com/";
+const NAME = /^[^\p{C}]{1,64}$/u;
+
+const TRACKER = "https://api.rivalstracker.com/api/";
+async function tracker(path, body) {
+  const r = await fetch(TRACKER + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "content-type": "application/json", "user-agent": "Kairo" }, redirect: "manual", signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Up([404, 429].includes(r.status) ? r.status : 502);
+  return r.json();
+}
+const RANKS = ["Bronze", "Argent", "Or", "Platine", "Diamant", "Grand maître", "Céleste"];
+export const rank = (n) => (!n || n < 1 ? "" : n <= 21 ? `${RANKS[Math.floor((n - 1) / 3)]} ${["III", "II", "I"][(n - 1) % 3]}` : n === 22 ? "Éternité" : "One Above All");
+export function rivalsView(v) {
+  const info = v.player?.info;
+  if (!info) throw new Up(404);
+  const see = v.visibility || {};
+  const heroes = (x) => (see.career_stats === false ? [] : Object.entries(x || {}).map(([hero_id, h]) => ({ hero_id: +hero_id, matches: h.matches, wins: h.win, kills: h.kills, deaths: h.deaths, assists: h.assists, mvp: h.mvp })));
+  const [ranked, quick] = [heroes(v.heroes_ranked), heroes(v.heroes_unranked)];
+  const seasons = Object.keys(info).filter((k) => /^rank_game_1001\d{3}$/.test(k)).sort();
+  let now = info[seasons.at(-1)];
+  if (typeof now === "string") now = parse(now);
+  const s = see.overview === false ? {} : v.stats || {};
+  const side = (k, list) => ({ total_matches: s[k + "_matches"] || 0, total_wins: s[k + "_matches_wins"] || 0, ...s[k], total_mvp: s[k] ? list.reduce((n, h) => n + (h.mvp || 0), 0) : 0 });
+  return {
+    isPrivate: see.overview === false,
+    player: { name: info.name, level: +info.level || 0, rank: { rank: see.overview === false ? "" : rank(now?.rank_game?.level) } },
+    overall_stats: { ranked: side("ranked", ranked), unranked: side("unranked", quick) },
+    heroes_ranked: ranked,
+    heroes_unranked: quick,
+    match_history: see.match_history === false ? [] : (v.match_history || []).map((m) => ({ match_time_stamp: m.match_time_stamp, game_mode_id: m.game_mode_id, match_duration: m.match_play_duration, player_performance: { hero_id: m.match_player?.player_hero?.hero_id, kills: m.match_player?.k, deaths: m.match_player?.d, assists: m.match_player?.a, is_win: m.match_player?.is_win === 1 } })),
+  };
+}
+async function rivals(name) {
+  let uid = /^\d{6,12}$/.test(name) && name;
+  if (!uid) {
+    const found = await tracker("find-player", { name });
+    const same = (Array.isArray(found) ? found : []).filter((p) => p.name?.toLowerCase() === name.toLowerCase());
+    uid = (same.find((p) => p.name === name) || same[0])?.aid;
+  }
+  if (!/^\d+$/.test(uid || "")) throw new Up(404);
+  return rivalsView(await tracker("player/" + uid));
+}
+
 const goals = (s) => s && { d: s.dragon_kill || 0, t: s.tower_kill || 0, b: s.baron_kill || 0 };
 async function player(region, game_name, tag_line, full) {
   const who = { region, game_name, tag_line, lang: "fr_FR" };
@@ -114,6 +173,15 @@ const API = {
     return { next, past };
   }],
   league: [3600, (q) => op("lol_esports_list_team_standings", { short_name: one(q, "name", LEAGUES, "lec") })],
+  "stats-cs2": [600, (q, env) => {
+    const steamid = word(q, "id", /^7656\d{13}$/);
+    return one(q, "part", ["joueur", "heures"], "joueur") === "heures"
+      ? relay(env, "STEAM_KEY", STEAM + "IPlayerService/GetOwnedGames/v1/", { steamid, include_played_free_games: 1 }, "x-webapi-key")
+      : relay(env, "STEAM_KEY", STEAM + "ISteamUserStats/GetUserStatsForGame/v2/", { appid: 730, steamid }, "x-webapi-key");
+  }],
+  "stats-fortnite": [600, (q, env) => relay(env, "FORTNITE_KEY", "https://fortnite-api.com/v2/stats/br/v2", { name: word(q, "name", NAME), accountType: one(q, "plat", ["epic", "psn", "xbl"], "epic"), timeWindow: one(q, "span", ["lifetime", "season"], "lifetime") }, "authorization")],
+  "stats-apex": [600, (q, env) => relay(env, "APEX_KEY", "https://api.apexlegendsstatus.com/bridge", { player: word(q, "name", NAME), platform: one(q, "plat", ["PC", "PS4", "X1"], "PC") }, "authorization")],
+  "stats-rivals": [600, (q) => rivals(word(q, "name", NAME))],
   pros: [1800, async (q, env, url) => {
     const list = await (await env.ASSETS.fetch(new URL("/data/pros.json", url))).json();
     const rows = await Promise.all(list.map((p) => player(p.region, p.jeu, p.tag, false).then((s) => ({ ...p, solo: s.league_stats?.find((l) => l.game_type === "SOLORANKED"), champs: (s.most_champions?.champion_stats || []).slice(0, 3).map((c) => c.id) })).catch(() => null)));
@@ -131,6 +199,7 @@ export default {
     const key = new Request(url.toString());
     const old = await caches.default.match(key);
     if (old) return old;
+    if (url.pathname.startsWith("/api/stats-") && env.LIMIT && !(await env.LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "" })).success) return Response.json({ erreur: "Trop de demandes" }, { status: 429 });
     try {
       const data = await hit[1](url.searchParams, env, url);
       const r = Response.json(data, { headers: { "cache-control": `public, max-age=${hit[0]}` } });
@@ -138,6 +207,7 @@ export default {
       return r;
     } catch (e) {
       const bad = e instanceof Bad;
+      if (e instanceof Up) return Response.json({ erreur: "Donnée introuvable" }, { status: e.status });
       return Response.json({ erreur: bad ? "Demande invalide" : "Donnée introuvable" }, { status: bad ? 400 : 502 });
     }
   },

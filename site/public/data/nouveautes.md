@@ -1,3 +1,29 @@
+## 0.7.1, 24 décembre 2026
+
+### Overlay VALORANT refait
+Il se place à droite au milieu, loin des agents et de la minicarte. Attrape sa barre du haut pour le déplacer : Kairo garde la place. En partie, il s'ouvre seulement quand tu gardes Tab. Alt+H le cache pour de bon.
+
+### Partie en direct VALORANT
+Côté de départ, score, manches, duos repérés et armes de chaque joueur. Clic droit sur un joueur pour voir tout son équipement, l'inviter ou l'ajouter en ami. Les joueurs masqués le restent.
+
+### Mon compte VALORANT
+Boutique, équipement, groupe, missions, passe de combat et objectifs ont une nouvelle présentation.
+
+### Tes stats sur les autres jeux
+CS2, Deadlock, Fortnite, Apex et Marvel Rivals : écris ton pseudo, c'est tout. Pas besoin de clé.
+
+### Apex, Deadlock et Marvel Rivals
+Une page Armes pour Apex, et une fiche pour chaque héros ou légende, avec ses sorts. Celles de Marvel Rivals sont en anglais.
+
+### CS2 en direct
+Tes armes s'affichent en images, avec les balles qui restent.
+
+### Analyses de League
+Cinq pages simples : Résumé, À corriger, Progression, Champions et Amis.
+
+### Écrans plus propres
+Decks TFT plus lisibles, noms moins coupés, fonds plus nets.
+
 ## 0.7.0, 23 décembre 2026
 
 ### Sélection ARAM

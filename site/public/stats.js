@@ -1,5 +1,6 @@
 import outils from "/outils.js";
 import analyses from "/analyses.js";
+import objets from "/objets.js";
 
 const DD = "https://ddragon.leagueoflegends.com";
 const CD = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/";
@@ -53,6 +54,7 @@ const find = (name) => {
 const opKey = (c) => ({ MonkeyKing: "WUKONG", Nunu: "NUNU_WILLUMP", KogMaw: "KOGMAW", RekSai: "REKSAI" })[c.slug] || c.slug.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
 const pic = (u, alt = "", cls = "") => h`<img class="ic ${cls}" src="${u}" alt="${alt}" title="${alt}" loading="lazy">`;
 const face = (c, cls) => (c ? pic(`${DD}/cdn/${S.v}/img/champion/${c.slug}.png`, c.name, cls) : "");
+const thumb = (c) => pic(`${DD}/cdn/${S.v}/img/champion/${c.slug}.png`, "", "s");
 const item = (i, cls = "s") => (i && S.items[i] ? pic(`${DD}/cdn/${S.v}/img/item/${i}.png`, S.items[i].name, cls) : "");
 const spell = (i, cls = "s") => (S.spells[i] ? pic(`${DD}/cdn/${S.v}/img/spell/${S.spells[i].image.full}`, S.spells[i].name, cls) : "");
 const rune = (i, cls = "") => (S.runes[i] ? pic(`${DD}/cdn/img/${S.runes[i].icon}`, S.runes[i].name, "o " + cls) : "");
@@ -171,7 +173,7 @@ async function tierList(_, q) {
   <section class="part">${table(cols, m, "tier")}</section>`}`];
 }
 
-const picks = (l) => l.filter(Boolean).map((x) => h`<div class="pickrow">${x.ids.map((i, k) => h`${k ? h`<span class="muted">›</span>` : ""}${item(i, "")}`)}<span class="end2"><span>${pct(x.pick_rate)} choisi</span><span class="${tone(x.win / x.play)}">${pct(x.win / x.play)} de victoires</span></span></div>`);
+const picks = (l) => l.filter(Boolean).map((x) => h`<div class="pickrow">${x.ids.map((i, k) => h`${k ? h`<span class="muted">›</span>` : ""}<a class="who" href="/objets/${i}">${item(i, "")}<span class="hide">${S.items[i]?.name}</span></a>`)}<span class="end2"><span>${pct(x.pick_rate)} choisi</span><span class="${tone(x.win / x.play)}">${pct(x.win / x.play)} de victoires</span></span></div>`);
 
 async function champion([slug, role], q) {
   const c = find(slug);
@@ -198,13 +200,14 @@ async function champion([slug, role], q) {
   </div>
   <section class="box" style="margin-top:22px"><h2>Compétences <small>${(d.skill_masteries?.ids || []).join(", puis ")}</small></h2><div class="scroll"><div class="lv">${["Q", "W", "E", "R"].map((k) => h`<span>${k}</span>${Array.from({ length: 15 }, (_, i) => h`<b class="${order[i] === k ? "on" : ""}">${i + 1}</b>`)}`)}</div></div></section>
   <section class="box" style="margin-top:22px"><h2>Objets principaux</h2>${picks([d.core_items])}</section>
-  <div class="three" style="margin-top:22px">${[["fourth_items", "Quatrième objet"], ["fifth_items", "Cinquième objet"], ["sixth_items", "Sixième objet"]].map(([k, t]) => (d[k]?.length ? h`<section class="box"><h2>${t}</h2>${d[k].slice(0, 5).map((x) => h`<div class="li">${item(x.ids[0], "")}<span style="flex:1">${S.items[x.ids[0]]?.name}</span><span class="n ${tone(x.win / x.play)}">${pct(x.win / x.play)}</span></div>`)}</section>` : ""))}</div>
+  <div class="three" style="margin-top:22px">${[["fourth_items", "Quatrième objet"], ["fifth_items", "Cinquième objet"], ["sixth_items", "Sixième objet"]].map(([k, t]) => (d[k]?.length ? h`<section class="box"><h2>${t}</h2>${d[k].slice(0, 5).map((x) => h`<div class="li"><a class="who" href="/objets/${x.ids[0]}">${item(x.ids[0], "")}<span>${S.items[x.ids[0]]?.name}</span></a><span class="n ${tone(x.win / x.play)}">${pct(x.win / x.play)}</span></div>`)}</section>` : ""))}</div>
   ${mode === "aram" ? "" : h`<div class="two" style="margin-top:22px">${versus((d.weak_counters || []).map((x) => ({ ...x, win_rate: 1 - x.win_rate })), "Difficile contre", "Tes victoires")}${versus(d.strong_counters, "Facile contre", "Tes victoires")}</div>
   ${all.length ? h`<section class="part"><h2>Tous les adversaires</h2>${table([{ t: "Adversaire", k: "n", v: (x) => x.c.name, l: 1, f: (x) => champ(x.c, "", role) }, { t: "Tes victoires", k: "w", v: (x) => x.w, f: (x) => h`<span class="n ${tone(x.w)}">${pct(x.w, 1)}</span>` }, { t: "Parties", k: "p", v: (x) => x.play, f: (x) => h`<span class="n">${num(x.play)}</span>` }], all, "p")}</section>` : ""}`}
   <p class="sub" style="margin-top:34px"><a href="/duos/${c.slug}/${role}">Ses meilleurs duos</a>, <a href="/meilleurs/${c.slug}">ses meilleurs joueurs</a></p>`];
 }
 
-const chooser = (path, c, end = "") => { after.push(() => { document.getElementById("who").onchange = (e) => go(`/${path}/${e.target.value}${end}`); }); return h`<select id="who" aria-label="Champion">${[...S.champs].sort((a, b) => a.name.localeCompare(b.name)).map((x) => h`<option value="${x.slug}" ${new Html(x === c ? "selected" : "")}>${x.name}</option>`)}</select>`; };
+const banner = (c, title, sub, tools) => h`<section class="cover slim"><img src="${splash(c)}" alt=""><div class="head"><div><h1>${title}</h1><p class="sub">${sub}</p></div>${tools}</div></section>`;
+const chooser = (path, c, end = "") => { after.push(() => { document.getElementById("who").onchange = (e) => go(`/${path}/${e.target.value}${end}`); }); return h`<select id="who" aria-label="Champion">${[...S.champs].sort((a, b) => a.name.localeCompare(b.name)).map((x) => h`<option value="${x.slug}" ${new Html(x === c ? "selected" : "")}>${thumb(x)}${x.name}</option>`)}</select>`; };
 
 async function duos([slug, role, other]) {
   const c = find(slug || "Jinx") || find("Jinx");
@@ -214,7 +217,7 @@ async function duos([slug, role, other]) {
   other = rest.some(([k]) => k === other) ? other : { adc: "support", support: "adc" }[role] || (role === "jungle" ? "mid" : "jungle");
   const l = (await api("duos", { name: opKey(c), role, with: other })) || [];
   return [`Duos ${de(c.name)}`, h`
-  <div class="head"><div><h1>Duos</h1><p class="sub">Avec qui ${c.name} gagne le plus, patch ${S.patch}.</p></div>${chooser("duos", c)}</div>
+  ${banner(c, `Duos ${de(c.name)}`, `Avec qui ${c.name} gagne le plus, patch ${S.patch}.`, chooser("duos", c))}
   <div class="tools">${roles(role, (r) => `/duos/${c.slug}/${r}`)}<span class="muted">avec</span>${seg(rest, other, (r) => `/duos/${c.slug}/${role}/${r}`, "Rôle du partenaire")}</div>
   ${l.length ? table([{ t: "Duo", l: 1, f: (x) => h`<span class="who">${face(c)}${champ(S.byId[x.synergy_champion_id], "", other)}</span>` }, { t: "Victoires", k: "w", v: (x) => x.win_rate, f: (x) => h`<span class="n ${tone(x.win_rate)}">${pct(x.win_rate)}</span>` }, { t: "Parties", k: "p", v: (x) => x.play, f: (x) => h`<span class="n">${num(x.play)}</span>` }], l, "p") : h`<p class="muted">Pas assez de parties pour ce duo.</p>`}`];
 }
@@ -240,7 +243,7 @@ async function leaders([slug, region]) {
   const m = (x) => x.most_champion_stat || {}, wr = (x) => m(x).win / m(x).play;
   after.push(() => { document.querySelector(".head [name=region]").onchange = (e) => go(`/meilleurs/${c.slug}/${e.target.value}`); });
   return [`Meilleurs joueurs ${de(c.name)}`, h`
-  <div class="head"><div><h1>Meilleurs joueurs ${de(c.name)}</h1><p class="sub">Les joueurs qui comptent le plus sur ce champion, cette saison.</p></div><div class="tools" style="margin:0">${chooser("meilleurs", c, "/" + region)}${regions(region)}</div></div>
+  ${banner(c, `Meilleurs joueurs ${de(c.name)}`, "Les joueurs qui comptent le plus sur ce champion, cette saison.", h`<div class="tools">${chooser("meilleurs", c, "/" + region)}${regions(region)}</div>`)}
   <div class="tools">${boards("meilleurs")}</div>
   ${l.length ? table([{ t: "", l: 1, f: (x) => h`<span class="n muted">${x.rank}</span>` }, { t: "Joueur", l: 1, f: (x) => h`<a class="who" href="${profile(region, x.summoner.game_name, x.summoner.tagline)}">${pic(x.summoner.profile_image_url)}<span>${x.summoner.game_name}<small>#${x.summoner.tagline}</small></span></a>` }, { t: "Rang", f: (x) => rankText(x.summoner.league_stats?.find((s) => s.game_type === "SOLORANKED")?.tier_info) }, { t: "Victoires", k: "w", v: wr, f: (x) => h`<span class="n ${tone(wr(x))}">${pct(wr(x))}</span>` }, { t: "Parties", k: "p", v: (x) => m(x).play, hide: 1, f: (x) => h`<span class="n">${num(m(x).play)}</span>` }, { t: "KDA", k: "k", v: (x) => (m(x).kill + m(x).assist) / Math.max(1, m(x).death), hide: 1, f: (x) => h`<span class="n">${((m(x).kill + m(x).assist) / Math.max(1, m(x).death)).toFixed(2).replace(".", ",")}</span>` }], l) : h`<p class="muted">Aucun joueur trouvé dans cette région.</p>`}`];
 }
@@ -273,7 +276,7 @@ function partyList(G, q, here) {
     if (days.at(-1)?.d !== d) days.push({ d, l: [] });
     days.at(-1).l.push(g);
   }
-  return h`<div class="filters">${pickBox("mode", "Tous les modes", uniq("type").map((t) => [t, QUEUES[t] || "Autre mode"]), f.type)}${pickBox("champion", "Tous les champions", uniq("champ").map((c) => [c, S.byId[c]?.name || "?"]), f.champ)}${pickBox("resultat", "Toutes", [["victoires", "Victoires"], ["defaites", "Défaites"]], f.res)}</div>${days.length ? days.map(({ d, l }) => { const v = l.filter((g) => g.res === "WIN").length; return h`<h3 class="day">${d} <small>${v}V ${l.length - v}D</small></h3>${l.map(gameRow)}`; }) : h`<p class="muted">Aucune partie avec ces filtres.</p>`}`;
+  return h`<div class="filters">${pickBox("mode", "Tous les modes", uniq("type").map((t) => [t, QUEUES[t] || "Autre mode"]), f.type)}${pickBox("champion", "Tous les champions", uniq("champ").map((c) => [c, S.byId[c] ? h`${thumb(S.byId[c])}${S.byId[c].name}` : "?"]), f.champ)}${pickBox("resultat", "Toutes", [["victoires", "Victoires"], ["defaites", "Défaites"]], f.res)}</div>${days.length ? days.map(({ d, l }) => { const v = l.filter((g) => g.res === "WIN").length; return h`<h3 class="day">${d} <small>${v}V ${l.length - v}D</small></h3>${l.map(gameRow)}`; }) : h`<p class="muted">Aucune partie avec ces filtres.</p>`}`;
 }
 
 async function joueur([region, id], q) {
@@ -289,7 +292,7 @@ async function joueur([region, id], q) {
   ${G.length ? h`<div class="kv"><div><b class="${tone(w / G.length)}">${pct(w / G.length)}</b><span>victoires sur ${G.length} parties</span></div><div><b>${(avg((g) => g.k + g.a) / Math.max(0.1, avg((g) => g.d))).toFixed(2).replace(".", ",")}</b><span>KDA</span></div><div><b>${avg((g) => g.cs / (g.sec / 60)).toFixed(1).replace(".", ",")}</b><span>CS par min</span></div><div><b>${num(avg((g) => g.gold / (g.sec / 60)))}</b><span>or par min</span></div></div>` : ""}</section>
   <div class="cols"><div style="display:grid;gap:18px">
     <section class="box"><h2>Rangs</h2>${["SOLORANKED", "FLEXRANKED"].map((k) => rankBox(p.league_stats?.find((s) => s.game_type === k) || {}, QUEUES[k]))}</section>
-    ${champs.length ? h`<section class="box"><h2>Champions <small>Cette saison</small></h2>${champs.slice(0, 8).map((c) => h`<div class="li">${champ(S.byId[c.id], `${c.play} parties`)}<span style="text-align:right"><b class="n ${tone(c.win / c.play)}">${pct(c.win / c.play)}</b><small class="muted" style="display:block">${((c.kill + c.assist) / Math.max(1, c.death)).toFixed(2).replace(".", ",")} KDA</small></span></div>`)}</section>` : ""}
+    ${champs.length ? h`<section class="box"><h2>Champions <small>Cette saison</small></h2>${champs.slice(0, 8).map((c) => h`<div class="li">${champ(S.byId[c.id], `${c.play} ${c.play > 1 ? "parties" : "partie"}`)}<span style="text-align:right"><b class="n ${tone(c.win / c.play)}">${pct(c.win / c.play)}</b><small class="muted" style="display:block">${((c.kill + c.assist) / Math.max(1, c.death)).toFixed(2).replace(".", ",")} KDA</small></span></div>`)}</section>` : ""}
     ${p.previous_seasons?.length ? h`<section class="box"><h2>Avant</h2>${p.previous_seasons.slice(0, 5).map((s) => h`<div class="li">${s.tier_info?.tier ? crest(s.tier_info.tier) : ""}<span style="flex:1">${rankText(s.tier_info)}</span></div>`)}</section>` : ""}
   </div><section class="lead">${G.length ? h`${seg(VIEWS, view, (k) => here + (k ? "?vue=" + k : ""), "Analyses")}<div style="margin-top:16px">${view ? an.tabs[view](G) : partyList(G, q, here)}</div>` : h`<p class="muted">Aucune partie récente trouvée.</p>`}</section></div>`];
 }
@@ -341,7 +344,7 @@ async function multi() {
         try {
           const p = await api("player", { region, name: a, tag: b, court: 1 });
           const s = p.league_stats?.find((x) => x.game_type === "SOLORANKED") || {}, g = (s.win || 0) + (s.lose || 0);
-          box.innerHTML = h`<a class="who" href="${profile(region, a, b)}">${pic(p.profile_image_url)}<span>${p.game_name}<small>#${p.tagline}</small></span></a><span class="who">${s.tier_info?.tier ? crest(s.tier_info.tier) : ""}<span>${rankText(s.tier_info)}<small>${g ? `${pct(s.win / g)} de victoires, ${g} parties` : "Pas de partie classée"}</small></span></span><div>${(p.most_champions?.champion_stats || []).slice(0, 4).map((c) => h`<div class="li">${champ(S.byId[c.id], `${c.play} parties`)}<span class="n ${tone(c.win / c.play)}">${pct(c.win / c.play)}</span></div>`)}</div>`;
+          box.innerHTML = h`<a class="who" href="${profile(region, a, b)}">${pic(p.profile_image_url)}<span>${p.game_name}<small>#${p.tagline}</small></span></a><span class="who">${s.tier_info?.tier ? crest(s.tier_info.tier) : ""}<span>${rankText(s.tier_info)}<small>${g ? `${pct(s.win / g)} de victoires, ${g} parties` : "Pas de partie classée"}</small></span></span><div>${(p.most_champions?.champion_stats || []).slice(0, 4).map((c) => h`<div class="li">${champ(S.byId[c.id], `${c.play} ${c.play > 1 ? "parties" : "partie"}`)}<span class="n ${tone(c.win / c.play)}">${pct(c.win / c.play)}</span></div>`)}</div>`;
         } catch {
           box.innerHTML = h`<b>${n}</b><p class="muted">Introuvable sur ${region.toUpperCase()}. Vérifie le tag et la région.</p>`;
         }
@@ -352,25 +355,19 @@ async function multi() {
   <form id="multi"><textarea name="noms" aria-label="Noms des joueurs" placeholder="Nom#TAG&#10;Nom#TAG" spellcheck="false"></textarea><div class="tools" style="margin:14px 0 0">${regions(localStorage.region || "euw")}<button class="btn go" style="margin:0">Analyser</button></div></form><div class="five" id="five" aria-live="polite"></div>`];
 }
 
-async function objets() {
-  const seen = new Set();
-  const list = Object.entries(S.items).filter(([, x]) => x.maps["11"] && x.gold.purchasable && x.gold.total > 0 && !x.requiredChampion && !seen.has(x.name) && seen.add(x.name)).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.gold.total - a.gold.total);
-  const text = (x) => new DOMParser().parseFromString(x.description.replace(/<br>/g, "\n"), "text/html").body.textContent.replace(/[^\S\n]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
-  const draw = (l) => l.map((x) => h`<section class="box"><div class="who">${item(x.id, "")}<span>${x.name}<small class="gold">${num(x.gold.total)} or</small></span></div><p>${text(x)}</p></section>`).join("");
-  after.push(() => { document.getElementById("filtre").oninput = (e) => { const k = norm(e.target.value); document.getElementById("shop").innerHTML = draw(list.filter((x) => norm(x.name).includes(k))) || "<p class='muted'>Aucun objet avec ce nom.</p>"; }; });
-  return ["Objets", h`<div class="head"><div><h1>Objets</h1><p class="sub">Les ${list.length} objets de la Faille, patch ${S.patch}.</p></div><input class="field" id="filtre" type="search" placeholder="Chercher un objet" aria-label="Chercher un objet"></div><div class="shop" id="shop">${new Html(draw(list))}</div>`];
-}
-
 async function news() {
   const t = await (await fetch("/data/nouveautes.md")).text();
-  return ["Nouveautés de l'app", h`<div class="text"><h1>Nouveautés de l'app</h1>${t.split("\n").map((l) => l.trim()).filter((l) => l && !/^# /.test(l)).map((l) => (l.startsWith("#### ") ? h`<h4>${l.slice(5)}</h4>` : l.startsWith("### ") ? h`<h3>${l.slice(4)}</h3>` : l.startsWith("## ") ? h`<h2>${l.slice(3)}</h2>` : h`<p>${l.replace(/^[-*] /, "").replace(/\*\*/g, "")}</p>`))}</div>`];
+  const line = (l) => (l.startsWith("#### ") ? h`<h4>${l.slice(5)}</h4>` : l.startsWith("### ") ? h`<h3>${l.slice(4)}</h3>` : h`<p>${l.replace(/^[-*] /, "").replace(/\*\*/g, "")}</p>`);
+  const versions = t.split(/^## /m).map((v) => v.split("\n").map((l) => l.trim()).filter((l) => l && !/^# /.test(l))).filter((v) => v.length);
+  return ["Nouveautés de l'app", h`<div class="head"><div><h1>Nouveautés de l'app</h1><p class="sub">Ce qui change dans Kairo pour Windows, version par version.</p></div></div>${versions.map(([title, ...l]) => { const [name, date] = title.split(", "); const notes = l.join("\n").split(/^(?=### )/m); return h`<section class="ver"><h2>${name}${date ? h`<small>${date}</small>` : ""}</h2><div class="notes">${notes.map((n) => h`<div>${n.split("\n").map(line)}</div>`)}</div></section>`; })}`];
 }
 
 const privacy = async () => ["Confidentialité", h`<div class="text"><h1>Confidentialité</h1><p class="sub">Ce site n'a ni compte, ni publicité, ni outil de suivi.</p><h2>Ce qui reste chez toi</h2><p>Ta dernière région, ton thème et ta tier list sont gardés dans ton navigateur.</p><h2>Ce qui part ailleurs</h2><p>Quand tu cherches un joueur, son nom est envoyé à OP.GG, qui fournit les statistiques. La réponse est gardée deux minutes sur notre serveur. Les images viennent de Riot Games, de CommunityDragon et d'OP.GG : ces services voient ton adresse IP, comme pour toute image. La page de l'app demande à GitHub le numéro de la dernière version.</p></div>`];
 
 const an = analyses({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, champ, face });
+const shop = objets({ get S() { return S; }, h, raw: (x) => new Html(x), num, norm, pic, seg, later: (f) => after.push(f) });
 const extra = outils({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, norm, cur, face, champ, splash, tier, pic, item, rankText, regions, profile, crest, meta, api, json, find, ROLES, TIERS, go: (u, stay) => go(u, stay), later: (f) => after.push(f) });
-const PAGES = { ...extra.pages, "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets, nouveautes: news, confidentialite: privacy };
+const PAGES = { ...extra.pages, "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets: shop, nouveautes: news, confidentialite: privacy };
 const FIXED = ["outils", "profils", "faq", "nouveautes", "confidentialite"], META = ["", "tier-list", "champion", "duos", "donnees", "patch", "ma-tier-list"];
 let after = [], turn = 0;
 
@@ -391,7 +388,9 @@ async function render() {
     document.title = title + " | Kairo";
     vue.innerHTML = body;
     after.forEach((f) => f());
-    document.querySelectorAll(".seg [aria-current], .bar nav [aria-current]").forEach((a) => (a.parentElement.scrollLeft = a.offsetLeft - a.parentElement.offsetLeft - 20));
+    const center = () => document.querySelectorAll(".seg [aria-current], .bar nav [aria-current]").forEach((a) => (a.parentElement.scrollLeft = a.offsetLeft - a.parentElement.offsetLeft - 20));
+    center();
+    if (document.fonts.status !== "loaded") document.fonts.ready.then(center);
   } catch (e) {
     if (my !== turn) return;
     document.title = "Introuvable | Kairo";

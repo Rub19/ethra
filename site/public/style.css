@@ -21,6 +21,7 @@ main>section,.bar,footer{width:min(1240px,100% - 40px);margin-inline:auto}
 .bar nav{display:flex;gap:26px;margin-right:auto}
 .bar nav a{color:var(--cendre);text-decoration:none;font-size:.93rem}
 .bar nav a:hover{color:var(--os)}
+.bar nav a[aria-current]{color:var(--os);font-weight:600}
 .btn{display:inline-block;border:0;cursor:pointer;font-family:inherit;background:linear-gradient(135deg,var(--flamme),#ff7a3d);color:#2a1000;font-weight:700;text-decoration:none;padding:15px 26px;border-radius:13px;white-space:nowrap;transition:transform .16s cubic-bezier(.23,1,.32,1),filter .16s}
 .btn:hover{filter:brightness(1.07)}
 .btn:active{transform:scale(.97)}
@@ -152,6 +153,11 @@ footer{border-top:1px solid var(--trait);padding:30px 0 50px;color:var(--cendre)
 footer a{margin-right:20px}
 footer p:last-child{max-width:92ch}
 
+@media(max-width:1000px){
+.bar{flex-wrap:wrap;height:auto;padding:14px 0;gap:12px}
+.bar nav{order:3;width:100%;overflow-x:auto;gap:20px;scrollbar-width:none;white-space:nowrap}
+.bar .btn{margin-left:auto}
+}
 @media(max-width:900px){
 .hero,.aram,.faq{grid-template-columns:1fr}
 .hero{padding-top:28px}
@@ -163,9 +169,6 @@ footer p:last-child{max-width:92ch}
 .games ul{grid-template-columns:repeat(3,1fr)}
 }
 @media(max-width:640px){
-.bar{gap:14px}
-.bar nav{display:none}
-.bar .btn{margin-left:auto}
 .stage{--u:calc(100cqw/520);aspect-ratio:4/5}
 .perf{right:auto;left:calc(12*var(--u));top:15%}
 .buy{top:15%}

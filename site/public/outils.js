@@ -22,16 +22,16 @@ export default (k) => {
   const square = (c) => `https://ddragon.leagueoflegends.com/cdn/${k.S.v}/img/champion/${c.slug}.png`;
 
   const TOOLS = [
-    ["comparer", "Comparer deux joueurs", "Rang, victoires, KDA et champions, côte à côte."],
-    ["ma-tier-list", "Créer ta tier list", "Classe les champions à ta façon et enregistre l'image."],
-    ["theorie", "Tester un build", "Deux builds sur le même champion, avec les vraies valeurs."],
-    ["strategie", "Tableau de stratégie", "Dessine un plan sur la carte pour ton équipe."],
-    ["donnees", "La méta en chiffres", "Les records du patch, tous rôles confondus."],
-    ["profils", "Les styles de jeu", "Les douze profils que l'app Kairo reconnaît."],
-    ["multi", "Multi-recherche", "Cinq joueurs d'un coup avant la partie."],
-    ["duos", "Duos", "Les champions qui gagnent ensemble."],
+    ["comparer", "Comparer deux joueurs", "Rang, victoires, KDA et champions, côte à côte.", "M8 4v16M8 4L4 8M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4"],
+    ["ma-tier-list", "Créer ta tier list", "Classe les champions à ta façon et enregistre l'image.", "M4 6h4M12 6h8M4 12h4M12 12h6M4 18h4M12 18h3"],
+    ["theorie", "Tester un build", "Deux builds sur le même champion, avec les vraies valeurs.", "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"],
+    ["strategie", "Tableau de stratégie", "Dessine un plan sur la carte pour ton équipe.", "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"],
+    ["donnees", "La méta en chiffres", "Les records du patch, tous rôles confondus.", "M4 20h16M7 16v-5M12 16V5M17 16v-8"],
+    ["profils", "Les styles de jeu", "Les douze profils que l'app Kairo reconnaît.", "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.5-6 8-6s8 2 8 6"],
+    ["multi", "Multi-recherche", "Cinq joueurs d'un coup avant la partie.", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5M8 11h6M11 8v6"],
+    ["duos", "Duos", "Les champions qui gagnent ensemble.", "M9 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 20c0-3 3-5 7-5s7 2 7 5M16 5a4 4 0 0 1 0 8M18 15c2.5.6 4 2.3 4 5"],
   ];
-  const outils = async () => ["Outils", h`${head("Outils", "Tout marche dans ton navigateur, sans compte.")}<div class="toolgrid">${TOOLS.map(([u, t, s]) => h`<a class="box" href="/${u}"><b>${t}</b><span class="muted">${s}</span></a>`)}</div>`];
+  const outils = async () => ["Outils", h`${head("Outils", "Tout marche dans ton navigateur, sans compte.")}<div class="toolgrid">${TOOLS.map(([u, t, s, d]) => h`<a class="box" href="/${u}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><b>${t}</b><span class="muted">${s}</span></a>`)}</div>`];
 
   const comparer = async (_, q) => {
     const a = q.get("a") || "", b = q.get("b") || "", r = q.get("region") || localStorage.region || "euw";
@@ -60,7 +60,7 @@ export default (k) => {
       const [x, y] = stat.map(f), w = x === y ? -1 : (x > y) !== !!low ? 0 : 1;
       return h`<div class="cmp"><b class="n ${w === 0 ? "good" : ""}">${show(x)}</b><span class="muted">${t}</span><b class="n ${w === 1 ? "good" : ""}">${show(y)}</b></div>`;
     };
-    const who = ({ p, solo }) => h`<div class="box"><a class="who" href="${profile(r, p.game_name, p.tagline)}">${pic(p.profile_image_url, "", "l")}<span>${p.game_name}<small>#${p.tagline}</small></span></a><p class="who" style="margin-top:14px">${solo.tier_info?.tier ? crest(solo.tier_info.tier) : ""}<span>${rankText(solo.tier_info)}</span></p>${(p.most_champions?.champion_stats || []).slice(0, 4).map((c) => h`<div class="li">${champ(k.S.byId[c.id], `${c.play} parties`)}<span class="n">${pct(c.win / c.play)}</span></div>`)}</div>`;
+    const who = ({ p, solo }) => h`<div class="box"><a class="who" href="${profile(r, p.game_name, p.tagline)}">${pic(p.profile_image_url, "", "l")}<span>${p.game_name}<small>#${p.tagline}</small></span></a><p class="who" style="margin-top:14px">${solo.tier_info?.tier ? crest(solo.tier_info.tier) : ""}<span>${rankText(solo.tier_info)}</span></p>${(p.most_champions?.champion_stats || []).slice(0, 4).map((c) => h`<div class="li">${champ(k.S.byId[c.id], `${c.play} ${c.play > 1 ? "parties" : "partie"}`)}<span class="n">${pct(c.win / c.play)}</span></div>`)}</div>`;
     return [`${stat[0].p.game_name} contre ${stat[1].p.game_name}`, h`${top}${form}<div class="two">${who(stat[0])}${who(stat[1])}</div><section class="box part2"><h2>Face à face <small>Les 20 dernières parties, sauf le classé</small></h2>${line("Victoires en classé", (x) => x.wr, (v) => pct(v))}${line("Parties classées", (x) => x.n, num)}${line("Victoires récentes", (x) => x.last, (v) => pct(v))}${line("KDA", (x) => x.kda, dec)}${line("Morts par partie", (x) => x.dead, dec, true)}${line("CS par minute", (x) => x.cs, dec)}${line("Dégâts par minute", (x) => x.dmg, num)}${line("Or par minute", (x) => x.gold, num)}</section>`];
   };
 
@@ -208,7 +208,7 @@ export default (k) => {
         back = null;
       }
     });
-    return ["Tester un build", h`${head("Tester un build", `Valeurs de base du patch ${k.S.patch}. Les effets passifs des objets ne sont pas comptés.`)}<div id="theo"><div class="tools"><select name="champion" aria-label="Champion">${k.S.champs.map((x) => h`<option value="${x.slug}" ${x === c ? k.raw("selected") : ""}>${x.name}</option>`)}</select><label>Niveau <input class="field nb" name="niveau" type="number" min="1" max="18" value="${lvl}"></label><label>Armure adverse <input class="field nb" name="armure" type="number" min="0" max="500" value="${foe.armor}"></label><label>Résistance adverse <input class="field nb" name="rm" type="number" min="0" max="500" value="${foe.mr}"></label></div><div class="two">${slot("a", "Build 1")}${slot("b", "Build 2")}</div><section class="box part2"><h2>${c.name}, niveau ${lvl} <small>Le meilleur est en vert</small></h2>${rows.map(([t, f, show, low]) => { const w = Math.abs(A[f] - B[f]) < 0.005 ? -1 : (A[f] > B[f]) !== !!low ? 0 : 1; return h`<div class="cmp"><b class="n ${w === 0 ? "good" : ""}">${show(A[f])}</b><span class="muted">${t}</span><b class="n ${w === 1 ? "good" : ""}">${show(B[f])}</b></div>`; })}</section><section class="box part2"><h2>Objets <input class="field" id="fi" type="search" placeholder="Chercher un objet" aria-label="Chercher un objet"></h2><div class="pool">${shop.map(([i, x]) => h`<button type="button" class="chip" data-i="${i}" title="${x.name}">${item(i, "")}</button>`)}</div></section></div>`];
+    return ["Tester un build", h`${head("Tester un build", `Valeurs de base du patch ${k.S.patch}. Les effets passifs des objets ne sont pas comptés.`)}<div id="theo"><div class="tools"><select name="champion" aria-label="Champion">${[...k.S.champs].sort((x, y) => x.name.localeCompare(y.name)).map((x) => h`<option value="${x.slug}" ${x === c ? k.raw("selected") : ""}>${pic(square(x), "", "s")}${x.name}</option>`)}</select><label>Niveau <input class="field nb" name="niveau" type="number" min="1" max="18" value="${lvl}"></label><label>Armure adverse <input class="field nb" name="armure" type="number" min="0" max="500" value="${foe.armor}"></label><label>Résistance adverse <input class="field nb" name="rm" type="number" min="0" max="500" value="${foe.mr}"></label></div><div class="two">${slot("a", "Build 1")}${slot("b", "Build 2")}</div><section class="box part2"><h2>${c.name}, niveau ${lvl} <small>Le meilleur est en vert</small></h2>${rows.map(([t, f, show, low]) => { const w = Math.abs(A[f] - B[f]) < 0.005 ? -1 : (A[f] > B[f]) !== !!low ? 0 : 1; return h`<div class="cmp"><b class="n ${w === 0 ? "good" : ""}">${show(A[f])}</b><span class="muted">${t}</span><b class="n ${w === 1 ? "good" : ""}">${show(B[f])}</b></div>`; })}</section><section class="box part2"><h2>Objets <input class="field" id="fi" type="search" placeholder="Chercher un objet" aria-label="Chercher un objet"></h2><div class="pool">${shop.map(([i, x]) => h`<button type="button" class="chip" data-i="${i}" title="${x.name}">${item(i, "")}</button>`)}</div></section></div>`];
   };
 
   const strategie = async () => {
@@ -299,7 +299,7 @@ export default (k) => {
     ["Le conseil est-il écrit par une IA ?", "Non. Ce sont des règles fixes appliquées à tes parties."],
     ["Est-ce gratuit ?", "Oui, tout est gratuit, sur le site comme dans l'app."],
   ];
-  const faq = async () => ["Questions et méthode", h`<div class="text"><h1>Questions et méthode</h1>${FAQ.map(([q, a]) => h`<h2>${q}</h2><p>${a}</p>`)}</div>`];
+  const faq = async () => ["Questions et méthode", h`${head("Questions et méthode", "D'où viennent les chiffres et comment Kairo les calcule.")}<div class="qa">${FAQ.map(([q, a]) => h`<section><h2>${q}</h2><p>${a}</p></section>`)}</div>`];
 
   const wall = (list) => {
     const g = k.TIERS.map((_, i) => list.filter((x) => x.tier === i).sort((a, b) => a.rank - b.rank));
