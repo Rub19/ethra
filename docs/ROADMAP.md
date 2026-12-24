@@ -104,6 +104,12 @@
 ### Plus tard
 
 - [x] Petits conforts d'usage (QoL) : onglet fermé rouvert (Ctrl Maj T), onglets et fenêtre retrouvés au lancement, retour au même endroit de la page, défilement au clavier, zoom Ctrl + molette, raccourcis AZERTY. Codés après la 0.7.1, pour la version suivante.
-- [~] Performances demandées par Rub19 le 24 décembre : fluide et le moins de mémoire vive possible (mémoire, processeur au repos, ouverture des pages).
+- [~] Performances demandées par Rub19 le 24 décembre : fluide et le moins de mémoire vive possible.
+  - [x] Ouverture des pages (blocage max) : Champion 248 → 18 ms, Matchups 173 → 13, Overlays 90 → 28, Analyses 72 → 35, Tier list 70 → 42.
+  - [x] Accueils des autres jeux affichés sans attendre toutes les sources ; réglages écrits en fond ; neige et animations au repos (à mesurer fenêtre active).
+  - [~] Mémoire : images de fond limitées à la largeur de la fenêtre, mémoire rendue à Windows quand Kairo est réduit ou en partie. Codé, pas encore mesuré.
+  - [ ] Pistes : `skins.json` lu dans des structures légères (`collection.rs`, `meta_tabs.rs`), cache des matchs VALORANT borné (`valo_api.rs`), rendus groupés de `track` (`page_valo.rs`), `OverlaysView` créée par étapes.
+- [~] App en anglais avec un petit drapeau dans la barre du haut (sous-agent en cours le 24 décembre). Puis essais dans les deux langues et vérification des débordements.
+- [ ] Version suivante (0.7.2) : numéro, nouveautés, installeur, publication seulement avec l'accord de Rub19.
 - [ ] Chat avec une IA : coûte de l'argent à chaque message, à décider par Rub19.
 - [ ] Recherche de duo : demande un serveur et une modération.
