@@ -222,7 +222,7 @@ pub fn poll() {
                     }
                 });
             }
-            tokio::time::sleep(Duration::from_secs(3)).await;
+            tokio::time::sleep(Duration::from_secs(if game == "valo" || running { 3 } else { 6 })).await;
         }
     });
 }

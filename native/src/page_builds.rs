@@ -81,6 +81,17 @@ fn tier_cell(t: i64) -> Cell {
     c
 }
 
+fn feed(model: std::rc::Rc<slint::VecModel<crate::TRow>>, mut part: Vec<crate::TRow>) {
+    if part.is_empty() {
+        return;
+    }
+    slint::Timer::single_shot(std::time::Duration::from_millis(16), move || {
+        let rest = part.split_off(part.len().min(60));
+        model.extend(part);
+        feed(model, rest);
+    });
+}
+
 fn render_tier(a: &mut App) {
     let Some(d) = a.d.clone() else { return };
     let st = &a.tier;
@@ -136,7 +147,7 @@ fn render_tier(a: &mut App) {
     if moves {
         cols.push(col("Évolution", 90.0));
     }
-    let out = list
+    let mut out: Vec<crate::TRow> = list
         .iter()
         .enumerate()
         .map(|(i, r)| {
@@ -174,6 +185,9 @@ fn render_tier(a: &mut App) {
     };
     let empty_text = if st.fav_only && favs.is_empty() { "Clique sur l'étoile d'un champion pour le retrouver ici et dans la recherche." } else { "Change de rôle ou de recherche." };
     let fav_label = if favs.is_empty() { "Favoris".to_string() } else { format!("Favoris ({})", favs.len()) };
+    let rest = if a.data().get_tier().loading { out.split_off(out.len().min(30)) } else { vec![] };
+    let model = std::rc::Rc::new(slint::VecModel::from(out));
+    feed(model.clone(), rest);
     a.data().set_tier(TierData {
         loading: false,
         error: ss(""),
@@ -181,7 +195,7 @@ fn render_tier(a: &mut App) {
         fav: ms(vec![opt("tfav", fav_label, st.fav_only)]),
         roles: ms(roles),
         cols: ms(cols),
-        rows: ms(out),
+        rows: slint::ModelRc::from(model),
         empty_title: ss(empty_title),
         empty_text: ss(empty_text),
         tabs: ms(tabs),

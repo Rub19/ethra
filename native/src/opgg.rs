@@ -36,11 +36,12 @@ pub fn tier_label(t: i64) -> String {
 }
 
 pub async fn call(tool: &str, args: Value) -> Result<Value, String> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Value>>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let key = format!("{tool}{args}");
-    if let Some(v) = cache.lock().unwrap().get(&key) {
-        return Ok(v.clone());
+    let known = cache.lock().unwrap().get(&key).cloned();
+    if let Some(v) = known.and_then(|t| serde_json::from_str(&t).ok()) {
+        return Ok(v);
     }
     let name = tool.to_string();
     let v = net::cached(&format!("opgg:{key}"), async move {
@@ -51,7 +52,7 @@ pub async fn call(tool: &str, args: Value) -> Result<Value, String> {
         }
     })
     .await?;
-    cache.lock().unwrap().insert(key, v.clone());
+    cache.lock().unwrap().insert(key, v.to_string());
     Ok(v)
 }
 

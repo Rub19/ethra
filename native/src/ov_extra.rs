@@ -630,7 +630,7 @@ pub fn choosing(t: f64, dead: bool, level: i64) -> bool {
 }
 
 pub fn game_front() -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
     if crate::offscreen() || std::env::var("KAIRO_FAKE_LIVE").is_ok() {
         return true;
     }
@@ -645,17 +645,24 @@ pub fn game_front() -> bool {
         if class == "RiotWindowClass" {
             return true;
         }
-        let mut pid = 0;
-        GetWindowThreadProcessId(h, &mut pid);
-        crate::net::process_name(pid).is_some_and(|n| ["League of Legends.exe", "VALORANT-Win64-Shipping.exe"].iter().any(|x| n.eq_ignore_ascii_case(x)))
     }
+    front_name().is_some_and(|n| ["League of Legends.exe", "VALORANT-Win64-Shipping.exe"].iter().any(|x| n.eq_ignore_ascii_case(x)))
+}
+
+fn front_name() -> Option<String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    static LAST: Mutex<(u32, String)> = Mutex::new((0, String::new()));
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
+    let mut last = LAST.lock().ok()?;
+    if last.0 != pid || last.1.is_empty() {
+        *last = (pid, crate::net::process_name(pid)?);
+    }
+    Some(last.1.clone())
 }
 
 fn client_front() -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-    let mut pid = 0;
-    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
-    crate::net::process_name(pid).is_some_and(|n| n.eq_ignore_ascii_case("LeagueClientUx.exe"))
+    front_name().is_some_and(|n| n.eq_ignore_ascii_case("LeagueClientUx.exe"))
 }
 
 fn pointer_shown() -> bool {
@@ -710,7 +717,7 @@ pub fn watch_keys() {
             }
             let caught = open && crate::overlay::CATCH.load(Ordering::SeqCst);
             let valo = open && crate::overlay::VALO.load(Ordering::SeqCst) && (last || crate::overlay::VALO_PICK.load(Ordering::SeqCst));
-            if select || valo || caught {
+            if (front == Some(true) && (select || valo)) || caught {
                 let mut p = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
                 unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) };
                 if (p.x, p.y) != cursor || caught {

@@ -92,17 +92,18 @@
 - [~] Fiches complètes des héros et légendes, avec rôles et sorts. Celles de Marvel Rivals sont en anglais.
 - [~] Section Analyses de League refaite en 5 pages simples, texte légal sorti du menu des jeux.
 - [x] Revue de tous les écrans : captures, avis honnête, puis correction des écrans faibles.
-- [~] Site : page Objets refaite avec fiches, menus déroulants, icônes, pages adaptées au téléphone. Reste à mettre en ligne.
+- [x] Site : page Objets refaite avec fiches, menus déroulants, icônes, pages adaptées au téléphone. En ligne depuis le 24 décembre.
 
 ### Avant de publier la 0.7.1
 
 - [x] Tous les scénarios (18) et les tests internes (194) au vert.
 - [ ] Essai en vraie partie VALORANT : déplacer l'overlay, Alt+H, Tab, clic droit sur un joueur.
-- [ ] Changer le numéro de version, écrire les nouveautés, construire l'installeur, publier.
+- [x] Changer le numéro de version, écrire les nouveautés, construire l'installeur, publier : https://github.com/Rub19/ethra/releases/tag/v0.7.1 (24 décembre).
 - [ ] Mise à jour automatique de la 0.7.0 vers la 0.7.1.
 
 ### Plus tard
 
-- [ ] Petits conforts d'usage (QoL) dans toute l'app, demandés par Rub19 le 24 décembre : faire la liste, puis les ajouter après la 0.7.1.
+- [x] Petits conforts d'usage (QoL) : onglet fermé rouvert (Ctrl Maj T), onglets et fenêtre retrouvés au lancement, retour au même endroit de la page, défilement au clavier, zoom Ctrl + molette, raccourcis AZERTY. Codés après la 0.7.1, pour la version suivante.
+- [~] Performances demandées par Rub19 le 24 décembre : fluide et le moins de mémoire vive possible (mémoire, processeur au repos, ouverture des pages).
 - [ ] Chat avec une IA : coûte de l'argent à chaque message, à décider par Rub19.
 - [ ] Recherche de duo : demande un serveur et une modération.

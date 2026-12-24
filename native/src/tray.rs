@@ -1,6 +1,7 @@
-use crate::with_app;
+use crate::{with_app, App};
 use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
+use std::ffi::c_void;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -11,6 +12,39 @@ pub fn show_window() {
             let _ = a.ui.show();
             a.ui.window().with_winit_window(|w| w.focus_window());
         });
+    });
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn HeapSetInformation(heap: *mut c_void, class: i32, info: *const c_void, len: usize) -> i32;
+    fn GetCurrentProcess() -> *mut c_void;
+    fn K32EmptyWorkingSet(process: *mut c_void) -> i32;
+}
+
+const HEAP_OPTIMIZE_RESOURCES: i32 = 3;
+
+pub fn free_heap() {
+    let info = [1u32, 0];
+    unsafe {
+        HeapSetInformation(std::ptr::null_mut(), HEAP_OPTIMIZE_RESOURCES, info.as_ptr().cast(), std::mem::size_of_val(&info));
+    }
+}
+
+pub fn hide_window(a: &App) {
+    crate::images::mark();
+    let api = a.ui.global::<crate::Api>();
+    api.set_rev(api.get_rev() + 1);
+    crate::overlay::bump();
+    slint::Timer::single_shot(std::time::Duration::from_millis(50), || {
+        if let Some(ui) = with_app(|a| a.ui.clone_strong()) {
+            let _ = ui.hide();
+        }
+        crate::images::trim(0);
+        free_heap();
+        unsafe {
+            K32EmptyWorkingSet(GetCurrentProcess());
+        }
     });
 }
 

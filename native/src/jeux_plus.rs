@@ -318,8 +318,9 @@ fn plain(s: &str) -> String {
 
 async fn legends() -> Result<Value, String> {
     let mut out: Vec<Value> = vec![];
-    for n in 1..=4 {
-        let Some(v) = next_data(&page(format!("{EA}?page={n}")).await?) else { break };
+    let pages: Vec<_> = (1..=4).map(|n| tokio::spawn(page(format!("{EA}?page={n}")))).collect();
+    for p in pages {
+        let Some(v) = next_data(&p.await.map_err(|e| e.to_string())??) else { break };
         let got = parse_legends(&v);
         let total = v["gameObjectBasePage"]["totalItems"].as_u64().unwrap_or(0) as usize;
         let more = !got.is_empty();

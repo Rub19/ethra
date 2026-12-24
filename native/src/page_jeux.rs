@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 const DL: &str = "https://api.deadlock-api.com/v1";
+const LATE: [&str; 2] = ["actus", "enligne"];
 
 #[derive(Default)]
 pub struct JeuxState {
@@ -22,6 +23,7 @@ pub struct JeuxState {
     slug: String,
     err: String,
     data: HashMap<String, Arc<Value>>,
+    wait: bool,
 }
 
 impl JeuxState {
@@ -169,26 +171,53 @@ fn load(a: &mut App, view: String, id: i64) {
         return render(a);
     }
     let gen = a.gen;
+    let home = view.ends_with("-accueil");
+    a.jeux.wait = home;
     spawn(async move {
+        let mut left: Vec<&str> = list.iter().map(|s| s.0).collect();
         let mut set = tokio::task::JoinSet::new();
         for (key, url, keep) in list {
             set.spawn(async move { (key, if let Some(p) = url.strip_prefix("plus:") { plus::load(p).await } else if keep { json_url(&url).await } else { json_now(url).await }) });
         }
-        let got = set.join_all().await;
+        let soon = tokio::time::Instant::now() + std::time::Duration::from_millis(1200);
+        let (mut got, mut err, mut early) = (vec![], String::new(), false);
+        loop {
+            let next = if home && !early {
+                tokio::time::timeout_at(soon, set.join_next()).await
+            } else {
+                Ok(set.join_next().await)
+            };
+            match next {
+                Err(_) => early = true,
+                Ok(None) => break,
+                Ok(Some(Err(_))) => continue,
+                Ok(Some(Ok((k, r)))) => {
+                    left.retain(|x| *x != k);
+                    match r {
+                        Ok(v) => got.push((k, Arc::new(v))),
+                        Err(_) if ["rang", "moi", "enligne", "duels", "sorts", "arsenal"].contains(&k) => {}
+                        Err(e) => err = crate::text::friendly_error(&e),
+                    }
+                    early |= left.iter().all(|k| LATE.contains(k));
+                }
+            }
+            if home && early && !left.is_empty() && !got.is_empty() {
+                let part = std::mem::take(&mut got);
+                on_ui(move |a| {
+                    if a.gen == gen && a.jeux.id == id {
+                        a.jeux.data.extend(part.into_iter().map(|(k, v)| (k.to_string(), v)));
+                        render(a);
+                    }
+                });
+            }
+        }
         on_ui(move |a| {
             if a.gen != gen || a.jeux.id != id {
                 return;
             }
-            a.jeux.err.clear();
-            for (k, r) in got {
-                match r {
-                    Ok(v) => {
-                        a.jeux.data.insert(k.into(), Arc::new(v));
-                    }
-                    Err(_) if ["rang", "moi", "enligne", "duels", "sorts", "arsenal"].contains(&k) => {}
-                    Err(e) => a.jeux.err = crate::text::friendly_error(&e),
-                }
-            }
+            a.jeux.wait = false;
+            a.jeux.err = err;
+            a.jeux.data.extend(got.into_iter().map(|(k, v)| (k.to_string(), v)));
             render(a);
             if view == "d-direct" {
                 spawn(async move {
@@ -626,6 +655,10 @@ fn select(all: &[(&str, &str)], on: &str) -> Vec<Opt> {
     all.iter().map(|(k, l)| opt(format!("jcat:{k}"), l, *k == on)).collect()
 }
 
+fn same_groups(old: &[JeuxGroup], new: &[JeuxGroup]) -> bool {
+    old.len() == new.len() && old.iter().zip(new).all(|(x, y)| x.title == y.title && x.cards.iter().eq(y.cards.iter()))
+}
+
 pub fn render(a: &mut App) {
     let st = &a.jeux;
     let get = |k: &str| st.data.get(k).cloned().unwrap_or_default();
@@ -963,8 +996,13 @@ pub fn render(a: &mut App) {
                     out.news_title = ss("Actualités");
                 }
             }
-            out.groups = ms(out.groups.iter().filter(|g| g.cards.row_count() > 0).collect());
-            if out.news.row_count() > 0 {
+            let old = a.data().get_jeux();
+            let groups: Vec<JeuxGroup> = out.groups.iter().filter(|g| g.cards.row_count() > 0).collect();
+            out.groups = if same_groups(&old.groups.iter().collect::<Vec<_>>(), &groups) { old.groups } else { ms(groups) };
+            out.news = crate::refill(old.news, out.news.iter().collect());
+            let empty = out.news.row_count() == 0 && out.groups.row_count() == 0;
+            out.loading = st.wait && empty;
+            if !empty {
                 out.error = ss("");
             }
         }
@@ -1003,6 +1041,21 @@ pub fn action(a: &mut App, key: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn home_waits_for_its_main_source() {
+        for v in ["d-accueil", "f-accueil", "c-accueil", "a-accueil", "r-accueil"] {
+            assert!(sources(v, 0, "").iter().any(|s| !LATE.contains(&s.0)), "{v}");
+        }
+    }
+
+    #[test]
+    fn groups_are_compared_by_content() {
+        let g = |t: &str| JeuxGroup { title: ss("g"), cards: ms(vec![JeuxCard { title: ss(t), ..Default::default() }]), ..Default::default() };
+        assert!(same_groups(&[g("a")], &[g("a")]));
+        assert!(!same_groups(&[g("a")], &[g("b")]));
+        assert!(!same_groups(&[], &[g("a")]));
+    }
 
     #[test]
     fn tft_search() {

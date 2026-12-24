@@ -989,10 +989,10 @@ component NavItem inherits Rectangle {
                 background: Theme.accent;
                 property <bool> dim;
                 opacity: dim ? 0.3 : 1;
-                animate opacity { duration: Motion.reduced ? 0ms : 800ms; easing: ease-in-out; }
+                animate opacity { duration: Motion.reduced ? 0ms : 240ms; easing: ease-in-out; }
                 Timer {
-                    interval: 800ms;
-                    running: !Motion.reduced;
+                    interval: 1200ms;
+                    running: !Motion.reduced && Motion.awake;
                     triggered => { parent.dim = !parent.dim; }
                 }
             }
@@ -1262,10 +1262,14 @@ export component ShareWindow inherits Window {
 
 component Snow inherits Rectangle {
     property <float> t;
+    property <float> pace;
     Timer {
-        interval: 40ms;
-        running: !Motion.reduced && Motion.awake;
-        triggered => { root.t += 40; }
+        interval: 60ms;
+        running: !Motion.reduced && (Motion.awake || root.pace > 0);
+        triggered => {
+            root.pace = Motion.awake ? min(1, root.pace + 0.1) : max(0, root.pace - 0.1);
+            root.t += 60 * root.pace;
+        }
     }
     clip: true;
     for i in 34: Rectangle {
@@ -1575,6 +1579,7 @@ export component AppWindow inherits Window {
         }
         Rectangle { background: Theme.side; }
         side := Sidebar {
+            cache-rendering-hint: Data.xmas;
             x: 0px;
             y: 0px;
             width: root.sw;
@@ -1591,48 +1596,61 @@ export component AppWindow inherits Window {
             border-width: 1px;
             border-color: Theme.ink.with-alpha(0.059);
             background: Theme.bg;
-            clip: true;
-            if Data.xmas: Snow { width: 100%; height: 100%; }
-            main := Rectangle {
-                if Data.view == "accueil": HomeView { width: 100%; height: 100%; }
-                if Data.view == "matchups": MatchupsView { width: 100%; height: 100%; }
-                if Data.view == "favoris": FavsView { width: 100%; height: 100%; }
-                if Data.view == "clips": ClipsView { width: 100%; height: 100%; }
-                if Data.view == "collection": CollectionView { width: 100%; height: 100%; }
-                if Data.view == "profil": ProfilePage { width: 100%; height: 100%; }
-                if Data.view == "analyses": AnalysesView { width: 100%; height: 100%; }
-                if Data.view == "match": MatchPageView { width: 100%; height: 100%; }
-                if Data.view == "tierlist": TierListView { width: 100%; height: 100%; }
-                if Data.view == "champions": ChampionsView { width: 100%; height: 100%; }
-                if Data.view == "champion": BuildsView { width: 100%; height: 100%; }
-                if Data.view == "partie": LiveView { width: 100%; height: 100%; }
-                if Data.view == "overlays" || Data.view == "v-overlays": OverlaysView { width: 100%; height: 100%; }
-                if Data.jeu-view: JeuxView { width: 100%; height: 100%; }
-                if Data.view == "d-stats" || Data.view == "f-stats" || Data.view == "c-stats" || Data.view == "a-stats" || Data.view == "r-stats": GameStatsView { width: 100%; height: 100%; }
-                if Data.view == "nouveautes": NewsView { width: 100%; height: 100%; }
-                if Data.view == "reglages": SettingsView { width: 100%; height: 100%; }
-                if Data.view == "v-profil": VProfileView { width: 100%; height: 100%; }
-                if Data.view == "v-match": VMatchView { width: 100%; height: 100%; }
-                if Data.view == "v-partie": VLiveView { width: 100%; height: 100%; }
-                if Data.view == "v-agents": VAgentsView { width: 100%; height: 100%; }
-                if Data.view == "v-accueil": VHomeView { width: 100%; height: 100%; }
-                if Data.view == "v-agent": VAgentView { width: 100%; height: 100%; }
-                if Data.view == "v-cartes": VMapsView { width: 100%; height: 100%; }
-                if Data.view == "v-carte": VMapView { width: 100%; height: 100%; }
-                if Data.view == "v-armes": VArmsView { width: 100%; height: 100%; }
-                if Data.view == "v-boutique": VShopView { width: 100%; height: 100%; }
-                if Data.view == "v-equipement": VLookView { width: 100%; height: 100%; }
-                if Data.view == "v-groupe": VPartyView { width: 100%; height: 100%; }
-                if Data.view == "v-missions": VQuestView { width: 100%; height: 100%; }
-                if Data.view == "v-passe": VPassView { width: 100%; height: 100%; }
-                if Data.view == "v-objectifs": VAimView { width: 100%; height: 100%; }
-                if Data.view == "v-maitrise": VMasteryView { width: 100%; height: 100%; }
-                if Data.view == "v-collection": VCollView { width: 100%; height: 100%; }
-                if Data.view == "t-profil": TftProfileView { width: 100%; height: 100%; }
-                if Data.view == "t-decks": TftDecksView { width: 100%; height: 100%; }
+            if Data.xmas: Snow {
+                x: 5px;
+                y: 5px;
+                width: parent.width - 10px;
+                height: parent.height - 10px;
+            }
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                border-radius: 16px;
+                border-width: 1px;
+                border-color: transparent;
+                clip: true;
+                main := Rectangle {
+                    if Data.view == "accueil": HomeView { width: 100%; height: 100%; }
+                    if Data.view == "matchups": MatchupsView { width: 100%; height: 100%; }
+                    if Data.view == "favoris": FavsView { width: 100%; height: 100%; }
+                    if Data.view == "clips": ClipsView { width: 100%; height: 100%; }
+                    if Data.view == "collection": CollectionView { width: 100%; height: 100%; }
+                    if Data.view == "profil": ProfilePage { width: 100%; height: 100%; }
+                    if Data.view == "analyses": AnalysesView { width: 100%; height: 100%; }
+                    if Data.view == "match": MatchPageView { width: 100%; height: 100%; }
+                    if Data.view == "tierlist": TierListView { width: 100%; height: 100%; }
+                    if Data.view == "champions": ChampionsView { width: 100%; height: 100%; }
+                    if Data.view == "champion": BuildsView { width: 100%; height: 100%; }
+                    if Data.view == "partie": LiveView { width: 100%; height: 100%; }
+                    if Data.view == "overlays" || Data.view == "v-overlays": OverlaysView { width: 100%; height: 100%; }
+                    if Data.jeu-view: JeuxView { width: 100%; height: 100%; }
+                    if Data.view == "d-stats" || Data.view == "f-stats" || Data.view == "c-stats" || Data.view == "a-stats" || Data.view == "r-stats": GameStatsView { width: 100%; height: 100%; }
+                    if Data.view == "nouveautes": NewsView { width: 100%; height: 100%; }
+                    if Data.view == "reglages": SettingsView { width: 100%; height: 100%; }
+                    if Data.view == "v-profil": VProfileView { width: 100%; height: 100%; }
+                    if Data.view == "v-match": VMatchView { width: 100%; height: 100%; }
+                    if Data.view == "v-partie": VLiveView { width: 100%; height: 100%; }
+                    if Data.view == "v-agents": VAgentsView { width: 100%; height: 100%; }
+                    if Data.view == "v-accueil": VHomeView { width: 100%; height: 100%; }
+                    if Data.view == "v-agent": VAgentView { width: 100%; height: 100%; }
+                    if Data.view == "v-cartes": VMapsView { width: 100%; height: 100%; }
+                    if Data.view == "v-carte": VMapView { width: 100%; height: 100%; }
+                    if Data.view == "v-armes": VArmsView { width: 100%; height: 100%; }
+                    if Data.view == "v-boutique": VShopView { width: 100%; height: 100%; }
+                    if Data.view == "v-equipement": VLookView { width: 100%; height: 100%; }
+                    if Data.view == "v-groupe": VPartyView { width: 100%; height: 100%; }
+                    if Data.view == "v-missions": VQuestView { width: 100%; height: 100%; }
+                    if Data.view == "v-passe": VPassView { width: 100%; height: 100%; }
+                    if Data.view == "v-objectifs": VAimView { width: 100%; height: 100%; }
+                    if Data.view == "v-maitrise": VMasteryView { width: 100%; height: 100%; }
+                    if Data.view == "v-collection": VCollView { width: 100%; height: 100%; }
+                    if Data.view == "t-profil": TftProfileView { width: 100%; height: 100%; }
+                    if Data.view == "t-decks": TftDecksView { width: 100%; height: 100%; }
+                }
             }
         }
         if Data.xmas: Garland {
+            cache-rendering-hint: true;
             x: root.sw + 14px;
             y: 56px;
             width: root.width - root.sw - 38px;
@@ -1649,6 +1667,7 @@ export component AppWindow inherits Window {
             }
         }
         head := Header {
+            cache-rendering-hint: Data.xmas;
             x: root.sw;
             y: 0px;
             width: root.width - root.sw;

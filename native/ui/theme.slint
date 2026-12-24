@@ -1068,7 +1068,7 @@ export component Skeleton inherits Rectangle {
     property <float> pulse;
     Timer {
         interval: 700ms;
-        running: !Motion.reduced;
+        running: !Motion.reduced && Motion.awake;
         triggered => { root.pulse = root.pulse > 0.5 ? 0 : 1; }
     }
     VerticalLayout {

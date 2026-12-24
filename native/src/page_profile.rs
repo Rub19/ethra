@@ -36,6 +36,7 @@ pub struct ProfileState {
     pub pool_sort: String,
     pub pool_desc: bool,
     pub mates_loading: bool,
+    pub versus: std::cell::OnceCell<Vec<(String, String, String)>>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -122,7 +123,10 @@ fn toggle_mini() -> bool {
     })
 }
 
+static KEEP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn keep_games(puuid: &str, fresh: Vec<Game>) -> Vec<Game> {
+    let _one = KEEP.lock().unwrap_or_else(|e| e.into_inner());
     let key = format!("rw-games-{puuid}");
     let kept: Vec<Game> = store::load(&key).unwrap_or_default();
     let all = merge_games(fresh, kept, KEPT_GAMES);
@@ -130,12 +134,18 @@ pub fn keep_games(puuid: &str, fresh: Vec<Game>) -> Vec<Game> {
     all
 }
 
-pub fn lp_delta(puuid: &str, g: &Game, all: &[Game]) -> Option<i64> {
+pub fn lp_delta(pts: &[LpPt], g: &Game, all: &[Game]) -> Option<i64> {
     if g.queue_id != 420 || g.game_duration < 300 {
         return None;
     }
-    let pts: Vec<LpPt> = store::load(&format!("rw-lp-{puuid}")).unwrap_or_default();
-    lp_between(&pts, g, all)
+    lp_between(pts, g, all)
+}
+
+fn stored_lp(puuid: &str, g: &Game) -> Option<i64> {
+    if g.queue_id != 420 || g.game_duration < 300 {
+        return None;
+    }
+    lp_delta(&lp_history(puuid, None), g, &store::load::<Vec<Game>>(&format!("rw-games-{puuid}")).unwrap_or_default())
 }
 
 fn lp_between(pts: &[LpPt], g: &Game, all: &[Game]) -> Option<i64> {
@@ -266,7 +276,7 @@ fn badge_bad(b: &str) -> bool {
     b.ends_with(" morts") || matches!(b, "Feeder" | "LVP" | "Aveugle")
 }
 
-fn day_marks(rows: &mut [MatchRow], vis: &[Game], puuid: &str, all: &[Game]) {
+fn day_marks(rows: &mut [MatchRow], vis: &[Game], pts: &[LpPt], all: &[Game]) {
     let day = |t: i64| crate::text::date_long(t);
     for i in 0..vis.len() {
         if i > 0 && day(vis[i].game_creation) == day(vis[i - 1].game_creation) {
@@ -275,7 +285,7 @@ fn day_marks(rows: &mut [MatchRow], vis: &[Game], puuid: &str, all: &[Game]) {
         let same: Vec<&Game> = vis.iter().filter(|g| day(g.game_creation) == day(vis[i].game_creation) && !is_remake(g)).collect();
         let w = same.iter().filter(|g| win(g.me())).count();
         let s = |n: usize, t: &str| format!("{n} {t}{}", if n > 1 { "s" } else { "" });
-        let lp: Vec<i64> = same.iter().filter_map(|g| lp_delta(puuid, g, all)).collect();
+        let lp: Vec<i64> = same.iter().filter_map(|g| lp_delta(pts, g, all)).collect();
         rows[i].day = ss(crate::text::day_title(vis[i].game_creation));
         rows[i].day_sub = ss(format!("{}, {}", s(w, "victoire"), s(same.len() - w, "défaite")));
         rows[i].day_lp = ss(if lp.is_empty() { String::new() } else { format!("{} LP", signed(lp.iter().sum())) });
@@ -291,8 +301,8 @@ fn k1(v: f64) -> String {
     format!("{}k", d1(v / 1000.0))
 }
 
-fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full: Option<&Game>, all: &[Game]) -> MatchRow {
-    let lp = lp_delta(puuid, g, all);
+fn match_row(g: &Game, puuid: &str, d: &DD, queues: &HashMap<i64, String>, full: Option<&Game>, pts: &[LpPt], all: &[Game]) -> MatchRow {
+    let lp = lp_delta(pts, g, all);
     let p = g.me();
     let s = &p.stats;
     let min = g.game_duration as f64 / 60.0;
@@ -401,6 +411,7 @@ fn show_kept(a: &mut App, puuid: Option<&str>) {
     st.sum = s;
     st.ranks = ranks.unwrap_or_default();
     st.games = Some(games);
+    st.versus = Default::default();
     st.ready = true;
     render(a, true);
 }
@@ -434,7 +445,9 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
             };
             let who = async { if puuid.is_some() { summoner(&id).await } else { me().await } };
             let (s, r, h, dd, q) = tokio::join!(who, ranked(&id), history(&id, PAGE as i64), ddragon(), queue_names());
-            Ok((s?, r.unwrap_or_default(), h?, dd?, q.unwrap_or_default()))
+            let (s, h, dd) = (s?, h?, dd?);
+            let games = if puuid.is_some() { h } else { keep_games(&s.puuid, h) };
+            Ok((s, r.unwrap_or_default(), games, dd, q.unwrap_or_default()))
         }
         .await;
         on_ui(move |a| {
@@ -442,15 +455,15 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
                 return;
             }
             match r {
-                Ok((s, ranks, h, dd, queues)) => {
+                Ok((s, ranks, games, dd, queues)) => {
                     let live = a.phase.is_some();
                     let st = &mut a.profile;
-                    let games = if st.puuid.is_some() { h } else { keep_games(&s.puuid, h) };
                     st.lp = lp_history(&s.puuid, ranks.get("RANKED_SOLO_5x5").filter(|_| live));
                     st.sum = s;
                     st.ranks = ranks;
                     st.queues = queues;
                     st.games = Some(games);
+                    st.versus = Default::default();
                     st.ready = true;
                     a.d = Some(dd);
                     render(a, true);
@@ -700,12 +713,18 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     let dark = crate::lol::plain_color();
     let st = &a.profile;
     let Some(games) = &st.games else { return };
-    let shown = filter_games(games, &st.filter);
-    let played = counted(&shown);
+    let picked;
+    let shown: &[Game] = if st.filter == HistoryFilter::default() {
+        games
+    } else {
+        picked = filter_games(games, &st.filter);
+        &picked
+    };
+    let played = counted(shown);
     let mut pool: Vec<(i64, [f64; 7])> = vec![];
     for g in &played {
         let p = g.me();
-        let lp = lp_delta(&st.sum.puuid, g, games);
+        let lp = lp_delta(&st.lp, g, games);
         let v = [1.0, if win(p) { 1.0 } else { 0.0 }, kda(&p.stats), cs(&p.stats) / (g.game_duration as f64 / 60.0), n(&p.stats, "totalDamageDealtToChampions"), lp.unwrap_or(0) as f64, lp.is_some() as i32 as f64];
         match pool.iter_mut().find(|x| x.0 == p.champion_id) {
             Some(x) => {
@@ -719,7 +738,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     pool.sort_by(|x, y| y.1[0].total_cmp(&x.1[0]));
     let wins = played.iter().filter(|g| win(g.me())).count();
     let plen = played.len();
-    let form = form_of(&shown, |g| kda(&g.me().stats));
+    let form = form_of(shown, |g| kda(&g.me().stats));
     let cname = |id: i64| dd.champs.get(&id).map(|c| c.name.clone()).unwrap_or_default();
     let mut quick = vec![];
     if plen > 0 {
@@ -764,7 +783,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
             &format!("{} % de victoires aujourd'hui", (twr * 100.0).round()),
             &d2(tkda),
             &delta.map(|x| format!("{} LP", signed(x))).unwrap_or_default(),
-            &if crate::store::settings().session_goal > 0 { goal_text(crate::store::settings().session_goal, tw) } else { String::new() },
+            &if settings.session_goal > 0 { goal_text(settings.session_goal, tw) } else { String::new() },
         );
     }
     let session_copy = format!("Session du jour : {tw}V {}D ({} %), KDA {}{}", today.len() - tw, (twr * 100.0).round(), d2(tkda), delta.map(|x| format!(", {} LP", signed(x))).unwrap_or_default());
@@ -894,15 +913,18 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         versus: ms(if own {
             Vec::new()
         } else {
-            let mut own_games: Vec<Game> = crate::store::keys_with("rw-games-")
-                .iter()
-                .filter_map(|k| crate::store::load::<Vec<Game>>(k))
-                .max_by_key(|l| l.iter().map(|g| g.game_creation).max().unwrap_or(0))
-                .unwrap_or_default();
-            own_games.retain(|g| !is_remake(g));
-            let mine: Vec<&Game> = own_games.iter().collect();
-            let theirs: Vec<&Game> = games.iter().filter(|g| !is_remake(g)).collect();
-            versus(&mine, &theirs, &|id| cname(id)).into_iter().map(|(label, me, them)| Versus { label: ss(label), mine: ss(me), theirs: ss(them) }).collect()
+            let duel = st.versus.get_or_init(|| {
+                let mut own_games: Vec<Game> = crate::store::keys_with("rw-games-")
+                    .iter()
+                    .filter_map(|k| crate::store::load::<Vec<Game>>(k))
+                    .max_by_key(|l| l.iter().map(|g| g.game_creation).max().unwrap_or(0))
+                    .unwrap_or_default();
+                own_games.retain(|g| !is_remake(g));
+                let mine: Vec<&Game> = own_games.iter().collect();
+                let theirs: Vec<&Game> = games.iter().filter(|g| !is_remake(g)).collect();
+                versus(&mine, &theirs, &|id| cname(id))
+            });
+            duel.iter().map(|(label, me, them)| Versus { label: ss(label), mine: ss(me), theirs: ss(them) }).collect()
         }),
         pin_label: ss(match st.puuid.as_deref() {
             Some(puuid) => {
@@ -939,7 +961,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         empty_title: ss(if mates_empty && !shown.is_empty() { "Aucun joueur croisé dans au moins deux parties" } else if !shown.is_empty() { "" } else if games.is_empty() { "Aucune partie" } else { "Aucune partie avec ces filtres" }),
         empty_filtered: filtered && !games.is_empty(),
         more: st.sub == "apercu" && shown.len() > st.visible,
-        queues: ms(by_queue(&shown)
+        queues: ms(by_queue(shown)
             .iter()
             .map(|(q, t)| {
                 let wr = t.wins as f64 / t.games as f64;
@@ -955,6 +977,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         pool_cols: ms(pool_cols),
         pool_rows: ms(pool_rows),
     };
+    let vis: Vec<Game> = if rebuild_rows { shown.iter().take(st.visible).cloned().collect() } else { vec![] };
     if own {
         let home = home_data(&played, games, &st.filter, wins, &st.queues);
         a.data().set_home(home);
@@ -966,10 +989,9 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     a.profile.session_copy = session_copy;
     if rebuild_rows {
         let st = &a.profile;
-        let vis: Vec<Game> = shown.iter().take(st.visible).cloned().collect();
         let puuid = st.sum.puuid.clone();
-        let mut rows: Vec<MatchRow> = vis.iter().map(|g| match_row(g, &puuid, &dd, &st.queues, st.details.get(&g.game_id).map(|x| &**x), st.games.as_deref().unwrap_or(&[]))).collect();
-        day_marks(&mut rows, &vis, &puuid, st.games.as_deref().unwrap_or(&[]));
+        let mut rows: Vec<MatchRow> = vis.iter().map(|g| match_row(g, &puuid, &dd, &st.queues, st.details.get(&g.game_id).map(|x| &**x), &st.lp, st.games.as_deref().unwrap_or(&[]))).collect();
+        day_marks(&mut rows, &vis, &st.lp, st.games.as_deref().unwrap_or(&[]));
         let model = Rc::new(VecModel::from(rows));
         a.data().set_matches(ModelRc::from(model.clone()));
         a.profile.rows = Some(model);
@@ -1034,7 +1056,7 @@ fn fetch_details(a: &App, vis: Vec<Game>) {
                         let Some(dd) = a.d.clone() else { return };
                         let st = &a.profile;
                         let Some(g) = st.games.as_ref().and_then(|l| l.iter().find(|g| g.game_id == id)) else { return };
-                        let mut r = match_row(g, &st.sum.puuid, &dd, &st.queues, Some(&full), st.games.as_deref().unwrap_or(&[]));
+                        let mut r = match_row(g, &st.sum.puuid, &dd, &st.queues, Some(&full), &st.lp, st.games.as_deref().unwrap_or(&[]));
                         if let Some(m) = &st.rows {
                             if let Some(old) = m.row_data(i) {
                                 (r.day, r.day_sub, r.day_lp, r.day_good) = (old.day, old.day_sub, old.day_lp, old.day_good);
@@ -1061,12 +1083,13 @@ pub struct MatchState {
     pub tab: String,
     pub filter: String,
     pub recent: Option<Vec<Game>>,
+    pub lp: Option<i64>,
 }
 
 pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
     a.match_.game = None;
     a.match_.frames.clear();
-    a.match_.puuid = puuid;
+    a.match_.puuid = puuid.clone();
     a.match_.metric = "cs".into();
     a.match_.histories.clear();
     a.match_.tab = "resume".into();
@@ -1077,7 +1100,10 @@ pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
     spawn(async move {
         let (dd, g, q) = tokio::join!(ddragon(), game_details(game_id), queue_names());
         let res = match (dd, g) {
-            (Ok(d), Ok(g)) => Ok((d, g, q.unwrap_or_default())),
+            (Ok(d), Ok(g)) => {
+                let lp = stored_lp(&puuid, &g);
+                Ok((d, g, q.unwrap_or_default(), lp))
+            }
             (Err(e), _) | (_, Err(e)) => Err(e),
         };
         on_ui(move |a| {
@@ -1085,11 +1111,15 @@ pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
                 return;
             }
             match res {
-                Ok((d, g, q)) => {
+                Ok((d, g, q, lp)) => {
                     a.d = Some(d);
-                    let players: Vec<String> = g.participant_identities.iter().map(|x| x.player.puuid.clone()).filter(|p| !p.is_empty()).collect();
+                    a.match_.lp = lp;
+                    let mut players: Vec<String> = g.participant_identities.iter().map(|x| x.player.puuid.clone()).filter(|p| !p.is_empty()).collect();
                     a.match_.game = Some(g);
                     a.match_.queues = q;
+                    players.sort();
+                    players.dedup();
+                    let count = players.len();
                     render_match(a);
                     for puuid in players {
                         spawn(async move {
@@ -1097,7 +1127,9 @@ pub fn open_match(a: &mut App, game_id: i64, puuid: String) {
                             on_ui(move |a| {
                                 if a.gen == gen {
                                     a.match_.histories.insert(puuid, ids);
-                                    render_match(a);
+                                    if a.match_.histories.len() == count {
+                                        render_match(a);
+                                    }
                                 }
                             });
                         });
@@ -1340,7 +1372,7 @@ fn render_match(a: &mut App) {
         error: ss(""),
         result: if remake { 2 } else if win(p) { 0 } else { 1 },
         title: ss(if remake { "Remake" } else if win(p) { "Victoire" } else { "Défaite" }),
-        sub: ss(format!("{qlabel}, {}, le {}{}", mmss(g.game_duration as f64), date_long_time(g.game_creation), lp_delta(&puuid, &g, &store::load::<Vec<Game>>(&format!("rw-games-{puuid}")).unwrap_or_default()).map(|x| format!(", {}{x} LP", if x >= 0 { "+" } else { "" })).unwrap_or_default())),
+        sub: ss(format!("{qlabel}, {}, le {}{}", mmss(g.game_duration as f64), date_long_time(g.game_creation), a.match_.lp.map(|x| format!(", {}{x} LP", if x >= 0 { "+" } else { "" })).unwrap_or_default())),
         champ: ss(img_champ(&d, p.champion_id)),
         badges: badge_list(&bd, 8),
         build_label: ss(format!("Build {}", d.champs.get(&p.champion_id).map(|c| c.name.clone()).unwrap_or_default())),

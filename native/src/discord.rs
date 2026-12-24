@@ -112,7 +112,7 @@ pub fn start() {
         let mut last = None;
         let mut since = 0;
         loop {
-            std::thread::sleep(Duration::from_secs(5));
+            std::thread::sleep(Duration::from_secs(if STATE.load(Ordering::SeqCst) == 2 { 15 } else { 5 }));
             if !crate::store::settings().discord_rpc {
                 (pipe, last) = (None, None);
                 STATE.store(0, Ordering::SeqCst);

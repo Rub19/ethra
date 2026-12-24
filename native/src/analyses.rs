@@ -79,13 +79,14 @@ fn own(a: &App, puuid: &str) -> bool {
 }
 
 fn build(puuid: &str, games: &[Game], deep: &HashMap<i64, (Arc<Game>, Vec<Value>)>) -> Vec<Fact> {
+    let pts: Vec<LpPt> = crate::store::load(&format!("rw-lp-{puuid}")).unwrap_or_default();
     let mut out: Vec<Fact> = games
         .iter()
         .filter(|g| !is_remake(g) && g.map_id == 11)
         .map(|g| {
             let d = deep.get(&g.game_id);
             let mut f = bilan::fact(g, puuid, d.map(|x| x.0.clone()), d.map(|x| &x.1[..]).unwrap_or(&[]));
-            f.lp = lp_delta(puuid, g, games);
+            f.lp = lp_delta(&pts, g, games);
             f
         })
         .collect();
@@ -107,17 +108,25 @@ pub fn open(a: &mut App, tab: Option<String>, puuid: Option<String>) {
     let run = a.an.run + 1;
     a.an = AnState { run, ..Default::default() };
     a.data().set_an(AnData { loading: true, tabs: tabs(a), ..Default::default() });
-    if let (None, Some(s), Some(_)) = (&puuid, a.self_.clone(), &a.d) {
-        let kept: Vec<Game> = crate::store::load(&format!("rw-games-{}", s.puuid)).unwrap_or_default();
-        a.an.facts = build(&s.puuid, &kept, &HashMap::new());
-        a.an.who = s.puuid.clone();
-        a.an.sum = s;
-        a.an.todo = 1;
-        if !a.an.facts.is_empty() {
-            render(a);
-        }
-    }
+    let known = a.self_.clone().filter(|_| puuid.is_none() && a.d.is_some());
+    let mine = a.self_.as_ref().map(|s| s.puuid.clone());
     spawn(async move {
+        if let Some(s) = known {
+            let kept: Vec<Game> = crate::store::load(&format!("rw-games-{}", s.puuid)).unwrap_or_default();
+            let facts = build(&s.puuid, &kept, &HashMap::new());
+            on_ui(move |a| {
+                if a.an.run != run {
+                    return;
+                }
+                a.an.facts = facts;
+                a.an.who = s.puuid.clone();
+                a.an.sum = s;
+                a.an.todo = 1;
+                if !a.an.facts.is_empty() {
+                    render(a);
+                }
+            });
+        }
         let r: Result<_, String> = async {
             let s = match &puuid {
                 Some(p) => summoner(p).await?,
@@ -128,7 +137,10 @@ pub fn open(a: &mut App, tab: Option<String>, puuid: Option<String>) {
                 Ok(h) => h,
                 Err(_) => history(&s.puuid, 20).await?,
             };
-            Ok((s, r.unwrap_or_default(), h, dd?))
+            let dd = dd?;
+            let games = if puuid.is_some() && mine.as_ref() != Some(&s.puuid) { h } else { keep_games(&s.puuid, h) };
+            let facts = build(&s.puuid, &games, &HashMap::new());
+            Ok((s, r.unwrap_or_default(), games, facts, dd))
         }
         .await;
         on_ui(move |a| {
@@ -136,15 +148,14 @@ pub fn open(a: &mut App, tab: Option<String>, puuid: Option<String>) {
                 return;
             }
             match r {
-                Ok((s, ranks, h, dd)) => {
-                    let games = if puuid.is_some() && !own(a, &s.puuid) { h } else { keep_games(&s.puuid, h) };
+                Ok((s, ranks, games, facts, dd)) => {
                     a.d = Some(dd);
                     a.an.lp = crate::store::load(&format!("rw-lp-{}", s.puuid)).unwrap_or_default();
                     a.an.who = s.puuid.clone();
                     a.an.sum = s;
                     a.an.ranks = ranks;
                     a.an.at = now_ms();
-                    a.an.facts = build(&a.an.who, &games, &HashMap::new());
+                    a.an.facts = facts;
                     let ids: Vec<i64> = a.an.facts.iter().take(DEEP).map(|f| f.id).collect();
                     a.an.todo = ids.len();
                     render(a);

@@ -235,8 +235,8 @@ pub fn render(a: &App) {
     let pins = flags(a);
     if !a.tabs.is_empty() {
         let keep = (routes.iter().cloned().zip(pins.iter().copied()).collect::<Vec<_>>(), tab);
-        if store::load("rw-tabs").as_ref() != Some(&keep) {
-            store::save("rw-tabs", &keep);
+        if let Ok(text) = serde_json::to_string(&keep) {
+            store::set_later("rw-tabs", text);
         }
     }
     let list = routes

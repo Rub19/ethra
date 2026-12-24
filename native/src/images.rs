@@ -1,6 +1,7 @@
 use crate::net::net;
 use crate::store::data_dir;
 use base64::Engine;
+use slint::private_unstable_api::re_exports::{ImageCacheKey, ImageInner, SharedImageBuffer};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -10,7 +11,7 @@ use tokio::sync::Semaphore;
 
 const MAX_DIM: u32 = 1280;
 const MAX_WIDE: u32 = 2560;
-const MAX_BYTES: usize = 96 * 1024 * 1024;
+const MAX_BYTES: usize = 48 * 1024 * 1024;
 const MAX_AGE_DAYS: u64 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,10 +28,17 @@ enum Decoded {
     Svg(Vec<u8>),
 }
 
+struct Kept {
+    image: Image,
+    size: usize,
+    used: u64,
+}
+
 thread_local! {
-    static CACHE: RefCell<HashMap<String, Image>> = RefCell::new(HashMap::new());
+    static CACHE: RefCell<HashMap<String, Kept>> = RefCell::new(HashMap::new());
     static PENDING: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
-    static USED: Cell<usize> = const { Cell::new(0) };
+    static CLOCK: Cell<u64> = const { Cell::new(0) };
+    static SHOWN: Cell<u64> = const { Cell::new(0) };
     static DIRTY: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -59,7 +67,7 @@ pub fn parse_data_url(url: &str) -> Option<Vec<u8>> {
 pub fn decode_bytes(bytes: &[u8]) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     let im = image::load_from_memory(bytes).ok()?;
     let im = if im.width() > MAX_DIM || im.height() > MAX_DIM { im.thumbnail(MAX_DIM, MAX_DIM) } else { im };
-    let rgba = im.to_rgba8();
+    let rgba = im.into_rgba8();
     Some(SharedPixelBuffer::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height()))
 }
 
@@ -90,7 +98,7 @@ fn parse_round(url: &str) -> Option<([u32; 3], &str)> {
 fn rounded(bytes: &[u8], [w, h, r]: [u32; 3]) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     let im = image::load_from_memory(bytes).ok()?;
     let k = 2;
-    let mut out = im.resize_to_fill(w * k, h * k, image::imageops::FilterType::Triangle).to_rgba8();
+    let mut out = im.resize_to_fill(w * k, h * k, image::imageops::FilterType::Triangle).into_rgba8();
     let (fw, fh) = (out.width() as f32, out.height() as f32);
     let rad = ((r * k) as f32).min(fw / 2.0).min(fh / 2.0);
     for (x, y, p) in out.enumerate_pixels_mut() {
@@ -179,13 +187,13 @@ fn styled(bytes: &[u8], look: Look) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
         Look::Plain => return decode_bytes(bytes),
         Look::Round(d) => return rounded(bytes, d),
         Look::Wide { ratio, x, y } => {
-            let im = image::load_from_memory(bytes).ok()?.to_rgba8();
+            let im = image::load_from_memory(bytes).ok()?.into_rgba8();
             let area = wide_box(im.width(), im.height(), ratio, x, y);
             fit(crop(im, area), MAX_WIDE, MAX_WIDE)
         }
-        Look::Small(h) => fit(image::load_from_memory(bytes).ok()?.to_rgba8(), MAX_DIM, h),
+        Look::Small(h) => fit(image::load_from_memory(bytes).ok()?.into_rgba8(), MAX_DIM, h),
         Look::Trim => {
-            let im = image::load_from_memory(bytes).ok()?.to_rgba8();
+            let im = image::load_from_memory(bytes).ok()?.into_rgba8();
             let area = solid_box(&im);
             fit(crop(im, area), MAX_DIM, MAX_DIM)
         }
@@ -242,6 +250,8 @@ async fn fetch(asked: String) -> Option<Decoded> {
     if looks_svg(&bytes) {
         return Some(Decoded::Svg(bytes));
     }
+    static DECODE: Semaphore = Semaphore::const_new(3);
+    let _turn = DECODE.acquire().await.ok()?;
     let made = tokio::task::spawn_blocking(move || styled(&bytes, look).map(|b| Decoded::Rgba(if gray { grayscale(&b) } else { b }))).await.ok().flatten();
     if made.is_none() {
         let _ = std::fs::remove_file(disk(&url));
@@ -249,11 +259,27 @@ async fn fetch(asked: String) -> Option<Decoded> {
     made
 }
 
+fn tick() -> u64 {
+    CLOCK.with(|c| {
+        c.set(c.get() + 1);
+        c.get()
+    })
+}
+
+fn shared(b: SharedPixelBuffer<Rgba8Pixel>) -> Image {
+    Image::from(ImageInner::EmbeddedImage { cache_key: ImageCacheKey::EmbeddedData(tick() as usize), buffer: SharedImageBuffer::RGBA8(b) })
+}
+
 pub fn img(url: &str) -> Image {
     if url.is_empty() {
         return Image::default();
     }
-    if let Some(i) = CACHE.with(|c| c.borrow().get(url).cloned()) {
+    if let Some(i) = CACHE.with(|c| {
+        c.borrow_mut().get_mut(url).map(|k| {
+            k.used = tick();
+            k.image.clone()
+        })
+    }) {
         return i;
     }
     if PENDING.with(|p| p.borrow_mut().insert(url.to_string())) {
@@ -270,14 +296,15 @@ pub fn img(url: &str) -> Image {
             let _ = slint::invoke_from_event_loop(move || {
                 let image = match d {
                     Some(Decoded::Rgba(b)) => {
-                        USED.with(|x| x.set(x.get() + (b.width() * b.height() * 4) as usize));
-                        Some(Image::from_rgba8(b))
+                        let size = b.width() as usize * b.height() as usize * 4;
+                        Some((shared(b), size))
                     }
-                    Some(Decoded::Svg(b)) => Image::load_from_svg_data(&b).ok(),
+                    Some(Decoded::Svg(b)) => Image::load_from_svg_data(&b).ok().map(|i| (i, b.len() * 16 + 8192)),
                     None => None,
                 };
-                if let Some(i) = image {
-                    CACHE.with(|c| c.borrow_mut().insert(u, i));
+                if let Some((image, size)) = image {
+                    PENDING.with(|p| p.borrow_mut().remove(&u));
+                    CACHE.with(|c| c.borrow_mut().insert(u, Kept { image, size, used: tick() }));
                     DIRTY.with(|d| d.set(true));
                 }
             });
@@ -287,16 +314,44 @@ pub fn img(url: &str) -> Image {
 }
 
 pub fn take_dirty() -> bool {
-    DIRTY.with(|d| d.replace(false))
+    let dirty = DIRTY.with(|d| d.replace(false));
+    if dirty {
+        trim(MAX_BYTES);
+        mark();
+    }
+    dirty
 }
 
-pub fn trim_if_needed() {
-    if USED.with(|x| x.get()) > MAX_BYTES {
-        CACHE.with(|c| c.borrow_mut().clear());
-        PENDING.with(|p| p.borrow_mut().clear());
-        USED.with(|x| x.set(0));
-        DIRTY.with(|d| d.set(true));
+pub fn mark() {
+    let now = tick();
+    SHOWN.with(|s| s.set(now));
+}
+
+fn oldest(mut all: Vec<(u64, usize, String)>, shown: u64, max: usize) -> Vec<String> {
+    let mut total: usize = all.iter().map(|x| x.1).sum();
+    all.sort_unstable();
+    let mut out = vec![];
+    for (used, size, url) in all {
+        if total <= max || used >= shown {
+            break;
+        }
+        total -= size;
+        out.push(url);
     }
+    out
+}
+
+pub fn trim(max: usize) {
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.values().map(|k| k.size).sum::<usize>() <= max {
+            return;
+        }
+        let all = c.iter().map(|(u, k)| (k.used, k.size, u.clone())).collect();
+        for u in oldest(all, SHOWN.with(|s| s.get()), max) {
+            c.remove(&u);
+        }
+    });
 }
 
 pub fn clear_disk_cache() -> u64 {
@@ -320,6 +375,26 @@ mod tests {
         assert!(parse_data_url("https://x").is_none());
         assert!(looks_svg(b"<?xml version=\"1.0\"?><svg>"));
         assert!(!looks_svg(b"\x89PNG"));
+    }
+
+    #[test]
+    fn oldest_images_leave_first() {
+        let all = || vec![(5, 10, "c".to_string()), (1, 10, "a".to_string()), (9, 10, "d".to_string()), (3, 10, "b".to_string())];
+        assert!(oldest(all(), 9, 40).is_empty());
+        assert_eq!(oldest(all(), 9, 25), ["a", "b"]);
+        assert_eq!(oldest(all(), 9, 0), ["a", "b", "c"]);
+        assert!(oldest(all(), 1, 0).is_empty());
+    }
+
+    #[test]
+    fn shown_images_stay() {
+        let put = |u: &str| CACHE.with(|c| c.borrow_mut().insert(u.to_string(), Kept { image: shared(SharedPixelBuffer::new(1, 1)), size: 4, used: tick() }));
+        put("vieille");
+        put("visible");
+        mark();
+        assert_eq!(img("visible").size().width, 1);
+        trim(0);
+        CACHE.with(|c| assert!(c.borrow().len() == 1 && c.borrow().contains_key("visible")));
     }
 
     #[test]

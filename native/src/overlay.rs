@@ -575,7 +575,7 @@ fn ensure_window() {
         *PLACE.lock().unwrap() = None;
         crate::OVERLAY_NEXT.store(true, Ordering::SeqCst);
         let Ok(win) = OverlayWindow::new() else { return };
-        win.global::<crate::Api>().on_img(|u, _| crate::images::img(&u));
+        win.global::<crate::Api>().on_img(|u, _| crate::load_img(&u));
         win.global::<OvG>().set_hidden(HIDDEN.load(Ordering::SeqCst));
         let _ = win.show();
         crate::OVERLAY_NEXT.store(false, Ordering::SeqCst);
@@ -1049,7 +1049,8 @@ pub fn start() {
         let mut tick = 0u32;
         loop {
             let g = if let Ok(path) = std::env::var("KAIRO_FAKE_LIVE") { std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()) } else { live("allgamedata").await.ok() };
-            let playing = g.is_some() || crate::net::get("/lol-gameflow/v1/gameflow-phase").await.ok().and_then(|v| v.as_str().map(|p| p == "InProgress" || p == "GameStart")).unwrap_or(false);
+            let phase = if g.is_some() { None } else { crate::net::get("/lol-gameflow/v1/gameflow-phase").await.ok() };
+            let playing = g.is_some() || phase.as_ref().and_then(|v| v.as_str()).is_some_and(|p| p == "InProgress" || p == "GameStart");
             if !playing {
                 idle += 1;
                 tick = 0;
@@ -1065,7 +1066,7 @@ pub fn start() {
                 *NOW.lock().unwrap() = None;
                 watch = CardWatch::default();
                 relics = Default::default();
-                tokio::time::sleep(Duration::from_secs(1)).await;
+                tokio::time::sleep(Duration::from_secs(if phase.is_none() && idle > 5 { 4 } else { 1 })).await;
                 continue;
             }
             idle = 0;

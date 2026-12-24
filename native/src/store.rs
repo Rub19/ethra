@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 static FROZEN: AtomicBool = AtomicBool::new(false);
+static LATE: AtomicBool = AtomicBool::new(false);
+static DISK: Mutex<()> = Mutex::new(());
 static STORE: OnceLock<Mutex<BTreeMap<String, String>>> = OnceLock::new();
 
 pub fn data_dir() -> PathBuf {
@@ -130,15 +132,39 @@ fn read_or(path: &Path, fresh: impl FnOnce() -> BTreeMap<String, String>) -> BTr
     })
 }
 
-fn write(m: &BTreeMap<String, String>) {
+fn small_text(m: &BTreeMap<String, String>) -> Option<String> {
     if FROZEN.load(Ordering::SeqCst) {
-        return;
+        return None;
     }
     let dir = data_dir();
-    let _ = std::fs::create_dir_all(&dir);
     let small: BTreeMap<&String, &String> = m.iter().filter(|(k, _)| !games_file(&dir, k).is_some_and(|f| f.exists())).collect();
-    if let Ok(text) = serde_json::to_string(&small) {
+    serde_json::to_string(&small).ok()
+}
+
+fn write(m: &BTreeMap<String, String>) {
+    if let Some(text) = small_text(m) {
         put(&file(), &text);
+    }
+}
+
+pub fn flush() {
+    let _turn = DISK.lock().unwrap();
+    let text = small_text(&map().lock().unwrap());
+    if let Some(text) = text {
+        put(&file(), &text);
+    }
+}
+
+pub fn set_later(key: &str, value: String) {
+    if map().lock().unwrap().insert(key.to_string(), value.clone()) == Some(value) {
+        return;
+    }
+    if !LATE.swap(true, Ordering::SeqCst) {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            LATE.store(false, Ordering::SeqCst);
+            flush();
+        });
     }
 }
 
@@ -163,7 +189,8 @@ pub fn set(key: &str, value: String) {
     } else {
         m.insert(key.to_string(), value);
     }
-    write(&m);
+    drop(m);
+    flush();
 }
 
 pub fn remove(keys: &[String]) {
@@ -174,7 +201,8 @@ pub fn remove(keys: &[String]) {
         }
         m.remove(k);
     }
-    write(&m);
+    drop(m);
+    flush();
 }
 
 pub fn keys_with(prefix: &str) -> Vec<String> {

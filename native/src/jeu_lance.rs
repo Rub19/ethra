@@ -1,5 +1,8 @@
 use crate::{on_ui, spawn, App};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+pub static PLAYING: AtomicBool = AtomicBool::new(false);
 
 const PROGRAMS: [(&str, &str); 9] = [
     ("LeagueClientUx.exe", "lol"),
@@ -15,6 +18,10 @@ const PROGRAMS: [(&str, &str); 9] = [
 
 pub fn opened(before: &[&'static str], now: &[&'static str]) -> Option<&'static str> {
     now.iter().find(|g| !before.contains(g)).copied()
+}
+
+fn playing(now: &[&str]) -> bool {
+    now.iter().any(|g| !["lol", "valo"].contains(g))
 }
 
 fn running() -> Vec<&'static str> {
@@ -47,6 +54,7 @@ pub fn start() {
             if let Some(g) = opened(&before, &now) {
                 on_ui(move |a| follow(a, g));
             }
+            PLAYING.store(playing(&now), Ordering::SeqCst);
             before = now;
             let user = tokio::task::spawn_blocking(crate::page_jeux::steam_id).await.unwrap_or_default();
             if user.is_some() && user != steam {
@@ -60,7 +68,7 @@ pub fn start() {
                 }
                 steam = user;
             }
-            tokio::time::sleep(Duration::from_secs(3)).await;
+            tokio::time::sleep(Duration::from_secs(5)).await;
         }
     });
 }
@@ -74,5 +82,6 @@ mod tests {
         assert_eq!(opened(&[], &["lol"]), Some("lol"));
         assert_eq!(opened(&["lol"], &["lol", "valo"]), Some("valo"));
         assert_eq!(opened(&["lol", "valo"], &["lol"]), None);
+        assert!(playing(&["lol", "cs2"]) && !playing(&["lol", "valo"]) && !playing(&[]));
     }
 }

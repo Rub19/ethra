@@ -248,10 +248,9 @@ impl App {
     pub fn after_nav(&mut self) {
         let owner = owner_of(&self.page());
         if owner.as_deref() == Some(self.game.as_str()) {
-            store::set(&format!("rw-route-{}", self.game), self.route());
+            store::set_later(&format!("rw-route-{}", self.game), self.route());
         }
         self.ui.set_account(false);
-        images::trim_if_needed();
         self.refresh_view();
         self.ui.invoke_restore_focus();
     }
@@ -616,7 +615,7 @@ fn dispatch(a: &mut App, key: &str) {
         "win-close" => {
             keep_window(a);
             if store::settings().close_to_tray && !offscreen() {
-                let _ = a.ui.hide();
+                tray::hide_window(a);
             } else {
                 let _ = slint::quit_event_loop();
             }
@@ -669,13 +668,61 @@ fn dispatch(a: &mut App, key: &str) {
     }
 }
 
+const CALM: Duration = Duration::from_secs(20);
+const LOADING: u32 = 125;
+
+thread_local! {
+    static TOUCHED: std::cell::Cell<std::time::Instant> = std::cell::Cell::new(std::time::Instant::now());
+    static REV: slint::Timer = slint::Timer::default();
+    static WANTED: std::cell::Cell<u32> = const { std::cell::Cell::new(LOADING) };
+}
+
+fn lively(focused: bool, seen: bool, playing: bool, still: Duration) -> bool {
+    focused && seen && !playing && still < CALM
+}
+
+fn breathe(a: &App) {
+    let w = a.ui.window();
+    let focused = w.with_winit_window(|x: &winit::window::Window| x.has_focus()).unwrap_or(false);
+    let playing = matches!(a.phase.as_deref(), Some("GameStart" | "InProgress" | "Reconnect")) || a.vph.as_deref() == Some("INGAME") || jeu_lance::PLAYING.load(Ordering::SeqCst);
+    a.ui.global::<Motion>().set_awake(lively(focused, w.is_visible() && !w.is_minimized(), playing, TOUCHED.get().elapsed()));
+}
+
+pub fn load_img(url: &str) -> slint::Image {
+    if WANTED.replace(LOADING) == 0 {
+        REV.with(|t| t.set_interval(Duration::from_millis(80)));
+    }
+    images::img(url)
+}
+
+fn watch_images() {
+    let tick = || {
+        if images::take_dirty() {
+            with_app(|a| {
+                let api = a.ui.global::<Api>();
+                api.set_rev(api.get_rev() + 1);
+                overlay::bump();
+            });
+        }
+        let left = WANTED.get();
+        if left == 1 {
+            REV.with(|t| t.set_interval(Duration::from_secs(1)));
+        }
+        WANTED.set(left.saturating_sub(1));
+    };
+    REV.with(|t| t.start(slint::TimerMode::Repeated, Duration::from_millis(80), tick));
+}
+
 fn poll_lcu() {
     spawn(async {
         let mut real = false;
         loop {
             let p = net::get("/lol-gameflow/v1/gameflow-phase").await.ok().map(|v| v.as_str().unwrap_or_default().to_string());
             let phase = p.clone();
-            on_ui(move |a| page_builds::on_phase(a, phase));
+            on_ui(move |a| {
+                page_builds::on_phase(a, phase);
+                breathe(a);
+            });
             let back = p.is_some() && !real && net::lcu("GET", "/lol-summoner/v1/current-summoner", None).await.is_ok();
             real = p.is_some() && (real || back);
             if back || with_self_missing().await {
@@ -704,7 +751,7 @@ fn poll_lcu() {
                     });
                 }
             }
-            tokio::time::sleep(Duration::from_secs(2)).await;
+            tokio::time::sleep(Duration::from_secs(if p.is_some() { 2 } else { 4 })).await;
         }
     });
 }
@@ -779,7 +826,7 @@ fn reduced_motion() -> bool {
 }
 
 fn install_img(ui: &AppWindow) {
-    ui.global::<Api>().on_img(|url, _| images::img(&url));
+    ui.global::<Api>().on_img(|url, _| load_img(&url));
     ui.global::<Act>().on_act(|k| act(&k));
 }
 
@@ -893,18 +940,10 @@ fn main() {
         spawn(async {
             tokio::time::sleep(Duration::from_secs(1)).await;
             meta_tabs::warm().await;
+            tray::free_heap();
         });
     }
-    let rev = slint::Timer::default();
-    rev.start(slint::TimerMode::Repeated, Duration::from_millis(80), || {
-        if images::take_dirty() {
-            with_app(|a| {
-                let api = a.ui.global::<Api>();
-                api.set_rev(api.get_rev() + 1);
-                overlay::bump();
-            });
-        }
-    });
+    watch_images();
     let hooked = ui.as_weak();
     slint::Timer::single_shot(Duration::from_millis(50), move || {
         let Some(ui) = hooked.upgrade() else { return };
@@ -912,6 +951,14 @@ fn main() {
             use winit::event::{ElementState, MouseButton, WindowEvent};
             if offscreen() && matches!(e, WindowEvent::Resized(s) if s.height < 200) {
                 return slint::winit_030::EventResult::PreventDefault;
+            }
+            if matches!(e, WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } | WindowEvent::KeyboardInput { .. } | WindowEvent::Focused(true)) {
+                TOUCHED.set(std::time::Instant::now());
+                with_app(|a| {
+                    if !a.ui.global::<Motion>().get_awake() {
+                        breathe(a);
+                    }
+                });
             }
             match e {
                 WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
@@ -944,7 +991,7 @@ fn main() {
                 }
                 WindowEvent::Focused(f) => {
                     with_app(|a| {
-                        a.ui.global::<Motion>().set_awake(*f);
+                        breathe(a);
                         if !*f {
                             keep_window(a);
                         }
@@ -954,6 +1001,7 @@ fn main() {
                     with_app(|a| {
                         let m = a.ui.window().is_maximized();
                         a.data().set_maximized(m);
+                        breathe(a);
                     });
                 }
                 _ => {}
@@ -965,6 +1013,7 @@ fn main() {
             w.set_undecorated_shadow(true);
         });
         apply_look(&ui);
+        with_app(|a| breathe(a));
     });
     page_misc::start_script();
     if let Some(h) = std::env::var("KAIRO_H").ok().and_then(|h| h.parse::<f32>().ok()) {
@@ -990,6 +1039,7 @@ fn main() {
     }));
     let _tray = if offscreen() { None } else { tray::start() };
     slint::run_event_loop_until_quit().unwrap();
+    store::flush();
 }
 
 #[cfg(test)]
@@ -1000,6 +1050,13 @@ mod tests {
     fn window_place_needs_a_screen() {
         assert!(!on_screen(&(-90000, -90000, 1360, 800, false)));
         assert!(!on_screen(&(100, 100, 50, 50, false)));
+    }
+
+    #[test]
+    fn snow_rests() {
+        let (now, late) = (Duration::ZERO, CALM);
+        assert!(lively(true, true, false, now));
+        assert!(!lively(false, true, false, now) && !lively(true, false, false, now) && !lively(true, true, true, now) && !lively(true, true, false, late));
     }
 
     #[test]

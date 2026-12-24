@@ -4,8 +4,9 @@ use crate::lol::*;
 use crate::opgg::{call, main_position, pos_label, POS_LABEL};
 use crate::page_profile::{col, iconed, row, toned, txt};
 use crate::text::pct0;
-use crate::{good, ms, on_ui, opt, spawn, ss, App, MatchupsData, MuChamp};
+use crate::{good, ms, on_ui, opt, refill, spawn, ss, App, MatchupsData, MuChamp, TRow};
 use serde_json::{json, Value};
+use slint::{Model, ModelRc};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -122,7 +123,23 @@ fn fill_duel(a: &App, m: &mut MatchupsData) {
     m.feels = ms(duel.feels());
 }
 
+fn keep_rows(old: ModelRc<TRow>, new: ModelRc<TRow>) -> ModelRc<TRow> {
+    if old.row_count() != new.row_count() {
+        return new;
+    }
+    for (i, (x, y)) in old.iter().zip(new.iter()).enumerate() {
+        if x.route != y.route || x.me != y.me || !x.cells.iter().eq(y.cells.iter()) {
+            old.set_row_data(i, y);
+        }
+    }
+    old
+}
+
 fn show(a: &App, champ: i64, opp: Option<i64>, mut m: MatchupsData) {
+    let old = a.data().get_matchups();
+    m.rows = keep_rows(old.rows, m.rows);
+    m.cloud = refill(old.cloud, m.cloud.iter().collect());
+    m.positions = refill(old.positions, m.positions.iter().collect());
     if let Some(foe) = opp {
         BOOK.with(|b| {
             let mut b = b.borrow_mut();
@@ -334,6 +351,16 @@ fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Val
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rows_are_kept_when_equal() {
+        let list = |names: &[&str]| ms(names.iter().map(|n| row(vec![txt(*n)], n.to_string())).collect());
+        let old: ModelRc<TRow> = list(&["a", "b"]);
+        let same = keep_rows(old.clone(), list(&["a", "c"]));
+        assert!(same == old);
+        assert_eq!(old.row_data(1).unwrap().route.as_str(), "c");
+        assert_eq!(keep_rows(old, list(&["a"])).row_count(), 1);
+    }
 
     #[test]
     fn foes_and_cloud() {

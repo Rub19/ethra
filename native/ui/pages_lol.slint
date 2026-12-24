@@ -1023,8 +1023,14 @@ export component MatchupsView inherits Rectangle {
             text: Data.matchups.error;
         }
         if Data.matchups.loading && Data.matchups.error == "": Skeleton { rows: 7; }
-        if !Data.matchups.loading && Data.matchups.error == "": VerticalLayout {
+        if !Data.matchups.loading && Data.matchups.error == "": body := VerticalLayout {
+            property <int> step;
             spacing: 16px;
+            Timer {
+                interval: 16ms;
+                running: body.step < 3;
+                triggered => { body.step += 1; }
+            }
             HorizontalLayout {
                 spacing: 14px;
                 Pic {
@@ -1088,7 +1094,7 @@ export component MatchupsView inherits Rectangle {
                             }
                             cl := Rectangle {
                                 height: Data.matchups.lanes * 40px;
-                                for c in Data.matchups.cloud: Rectangle {
+                                for c in (body.step >= 2 ? Data.matchups.cloud : []): Rectangle {
                                     x: c.x * (cl.width - 36px);
                                     y: c.lane * 40px;
                                     width: 36px;
@@ -1144,7 +1150,7 @@ export component MatchupsView inherits Rectangle {
                             CardTitle { text: "Fort contre, faible contre"; }
                             Table {
                                 cols: Data.matchups.cols;
-                                rows: Data.matchups.rows;
+                                rows: body.step >= 3 ? Data.matchups.rows : [];
                                 row-height: 44px;
                             }
                         }
@@ -1183,7 +1189,7 @@ export component MatchupsView inherits Rectangle {
                             }
                         }
                     }
-                    if Data.matchups.duel-key != "": Card {
+                    if body.step >= 1 && Data.matchups.duel-key != "": Card {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 10px;
@@ -1202,7 +1208,7 @@ export component MatchupsView inherits Rectangle {
                             }
                         }
                     }
-                    Card {
+                    if body.step >= 1: Card {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 12px;
@@ -2693,8 +2699,14 @@ export component BuildsBody inherits Rectangle {
         }
         if root.show-build && Data.builds.loading: Skeleton { rows: 2; row-height: 220px; }
         if root.show-build && !Data.builds.loading && Data.builds.none: Empty { text: "Aucun build disponible pour ce champion."; }
-        if root.show-build && !Data.builds.loading && !Data.builds.none: VerticalLayout {
+        if root.show-build && !Data.builds.loading && !Data.builds.none: body := VerticalLayout {
+            property <int> step;
             spacing: 16px;
+            Timer {
+                interval: 16ms;
+                running: body.step < 3;
+                triggered => { body.step += 1; }
+            }
             HorizontalLayout {
                 spacing: 16px;
                 Reveal {
@@ -2801,7 +2813,7 @@ export component BuildsBody inherits Rectangle {
                                 CardTitle { text: "Objets"; }
                                 AutoSwitch { label: "Item set auto"; key: "auto:autoItems"; on: Data.builds.auto-items; }
                             }
-                            for row in Data.builds.opts: HorizontalLayout {
+                            for row in (body.step >= 1 ? Data.builds.opts : []): HorizontalLayout {
                                 spacing: 12px;
                                 padding-top: 4px;
                                 padding-bottom: 4px;
@@ -2854,16 +2866,16 @@ export component BuildsBody inherits Rectangle {
                     }
                 }
             }
-            if Data.builds.has-skills: Reveal {
+            if body.step >= 2 && Data.builds.has-skills: Reveal {
                 index: 2;
                 min-height: so.min-height;
                 so := SkillOrderCard { }
             }
-            if Data.builds.jungle.show: JunglePathView {
+            if body.step >= 3 && Data.builds.jungle.show: JunglePathView {
                 j: Data.builds.jungle;
                 min-height: 460px;
             }
-            if Data.builds.has-counters: Reveal {
+            if body.step >= 3 && Data.builds.has-counters: Reveal {
                 index: 3;
                 min-height: 130px;
                 Card {
@@ -3181,10 +3193,10 @@ export component WaitPanel inherits Rectangle {
                                 background: Theme.accent;
                                 property <bool> dim;
                                 opacity: dim ? 0.3 : 1;
-                                animate opacity { duration: Motion.reduced ? 0ms : 800ms; easing: ease-in-out; }
+                                animate opacity { duration: Motion.reduced ? 0ms : 240ms; easing: ease-in-out; }
                                 Timer {
-                                    interval: 800ms;
-                                    running: !Motion.reduced;
+                                    interval: 1200ms;
+                                    running: !Motion.reduced && Motion.awake;
                                     triggered => { parent.dim = !parent.dim; }
                                 }
                             }
