@@ -161,6 +161,11 @@ fn role_label(r: &str) -> &'static str {
 }
 
 pub fn page_name(d: &DD, champ: i64, b: &Build, role: &str, aram: bool) -> String {
+    let title = if b.title.is_empty() { build_title(d, champ, b, role, aram) } else { b.title.clone() };
+    tf!("Kairo : {title}", "Kairo: {title}")
+}
+
+pub fn build_title(d: &DD, champ: i64, b: &Build, role: &str, aram: bool) -> String {
     let pos = if aram {
         "ARAM"
     } else {
@@ -173,9 +178,9 @@ pub fn page_name(d: &DD, champ: i64, b: &Build, role: &str, aram: bool) -> Strin
     };
     let name = d.champs.get(&champ).map(|c| c.name.clone()).unwrap_or_else(|| champ.to_string());
     if pos.is_empty() {
-        tf!("Kairo : {name}", "Kairo: {name}")
+        name
     } else {
-        tf!("Kairo : {name} {pos}", "Kairo: {name} {pos}")
+        format!("{name} {pos}")
     }
 }
 
@@ -206,11 +211,13 @@ pub fn item_blocks(b: &Build) -> Value {
     let title = match b.source {
         "opgg" => tf!("Build méta OP.GG ({} parties)", "OP.GG meta build ({} games)", fr(b.games)),
         "otp" => tf!("Build des spécialistes ({} parties)", "Specialist build ({} games)", b.games),
+        "perso" => tr!("Ton build", "Your build").into(),
         _ => tf!("Ton build ({} parties)", "Your build ({} games)", b.games),
     };
     blocks.push(block(title, &items));
-    if let Some(x) = b.extra.as_ref().filter(|x| !x.boots.is_empty()) {
-        blocks.push(block(tr!("Bottes", "Boots").into(), &x.boots));
+    let boots = b.extra.as_ref().map_or(&b.boots, |x| &x.boots);
+    if !boots.is_empty() {
+        blocks.push(block(tr!("Bottes", "Boots").into(), boots));
     }
     Value::Array(blocks)
 }
@@ -333,6 +340,7 @@ mod tests {
         assert_eq!(page_name(&d, 1, &b, "", true), "Kairo : Annie ARAM");
         assert_eq!(page_name(&d, 1, &Build::default(), "UTILITY", false), "Kairo : Annie Support");
         assert_eq!(page_name(&d, 1, &Build::default(), "", false), "Kairo : Annie");
+        assert_eq!(page_name(&d, 1, &Build { title: "Burst".into(), ..b }, "", true), "Kairo : Burst");
     }
 
     #[test]
@@ -341,5 +349,7 @@ mod tests {
         let v = item_blocks(&b);
         assert_eq!(v[0]["type"], "Départ");
         assert_eq!(v[1]["items"].as_array().unwrap().len(), 3);
+        let mine = item_blocks(&Build { source: "perso", order: vec![1], boots: vec![3020], ..Default::default() });
+        assert_eq!((mine[0]["type"].as_str(), mine[1]["items"][0]["id"].as_str()), (Some("Ton build"), Some("3020")));
     }
 }

@@ -53,7 +53,7 @@ export struct MatchPage {
     has-chart: bool, chart: ChartData, objs: [ObjTeam], cols: [Col], rows: [TRow], note: string,
     tabs: [Opt], tab: string, x-cols: [Col], x-rows: [TRow], x-good: [string], x-work: [string], x-note: string, x-filters: [Opt],
 }
-export struct TierData { loading: bool, busy: bool, tabs: [Opt], tab: string, note: string, champ-opts: [Opt], champ-label: string, region-opts: [Opt], error: string, q-opts: [Opt], fav: [Opt], roles: [Opt], cols: [Col], rows: [TRow], empty-title: string, empty-text: string }
+export struct TierData { loading: bool, busy: bool, tabs: [Opt], tab: string, note: string, champ-opts: [Opt], champ-label: string, region-opts: [Opt], error: string, q-opts: [Opt], fav: [Opt], roles: [Opt], ranks: [Opt], cols: [Col], rows: [TRow], empty-title: string, empty-text: string }
 export struct GridChamp { icon: string, name: string, sub: string, route: string }
 export struct ChampionsData { loading: bool, text: string, lanes: [Opt], class-label: string, classes: [Opt], played: [Opt], show-table: bool, cols: [Col], rows: [TRow], grid: [GridChamp] }
 export struct RuneCell { icon: string, on: bool, name: string }
@@ -73,7 +73,8 @@ export struct Ability { tier: int, icon: string, key: string, name: string, meta
 export struct OvAug { icon: string, name: string, letter: string, tone: int }
 export struct OvAugs { title: string, color: color, rows: [OvAug] }
 export struct CollCard { title: string, sub: string, pic: string, gem: color, gem-on: bool, idx: int, owned: bool }
-export struct BuildsData { augs: [OvAugs], skins: [CollCard], skin-opts: [Opt],
+export struct SavedCard { id: string, name: string, sub: string, runes: [string], spells: [string], items: [ItemStep], armed: bool }
+export struct BuildsData { saved: [SavedCard], saved-opts: [Opt], saved-label: string, can-save: bool, augs: [OvAugs], skins: [CollCard], skin-opts: [Opt],
     loading: bool, none: bool, compact: bool, champ: string, name: string, tags: string, splash: string, has-stats: bool, tier: string, tier-tone: int, stats: [Stat], route: string,
     sources: [Opt], modes: [Opt], roles: [Opt], ranks: [Opt], msg: string, can-apply: bool,
     rune-chips: [Chip], page-name: string, trees: [RuneTree], shards: [string], auto-runes: bool, auto-spells: bool, auto-items: bool,
@@ -189,7 +190,7 @@ export struct JeuxGroup { title: string, route: string, cards: [JeuxCard], cols:
 export struct JeuxBar { label: string, value: string, part: float }
 export struct JeuxSpell { icon: string, mono: bool, kind: string, name: string, text: string, color: color, stats: [Stat] }
 export struct JeuxGun { image: string, name: string, kind: string, ammo: string, color: color, bars: [JeuxBar], route: string }
-export struct JeuxData { loading: bool, error: string, empty: string, button: string, key: string, title: string, text: string, badge: string, search: bool, cats: [Opt], pick-label: string, pick: [Opt], stats: [Stat], cols: [Col], rows: [TRow], cards: [JeuxCard], news: [JeuxCard], news-title: string, picture: string, banner: string, portrait: string, tags: [string], home: bool, flat: bool, wide: bool, groups: [JeuxGroup], tall: bool, news-long: bool, color: color, figure: string, lore: string, foot: string, spells: [JeuxSpell], guns: [JeuxGun], bars: [JeuxBar] }
+export struct JeuxData { loading: bool, error: string, empty: string, button: string, key: string, title: string, text: string, badge: string, search: bool, cats: [Opt], pick-label: string, pick: [Opt], stats: [Stat], cols: [Col], rows: [TRow], cards: [JeuxCard], news: [JeuxCard], news-title: string, picture: string, banner: string, portrait: string, tags: [string], home: bool, flat: bool, wide: bool, longest: int, groups: [JeuxGroup], tall: bool, news-long: bool, color: color, figure: string, lore: string, foot: string, spells: [JeuxSpell], guns: [JeuxGun], bars: [JeuxBar] }
 export struct GsLine { icon: string, title: string, sub: string, value: string, note: string, tone: int, bar: float, wide: bool, route: string }
 export struct GsList { title: string, note: string, lines: [GsLine] }
 export struct GsMode { title: string, sub: string, value: string, label: string, tone: int, bar: float, stats: [Stat] }

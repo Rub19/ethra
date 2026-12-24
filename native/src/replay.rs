@@ -365,7 +365,7 @@ mod tests {
         assert_eq!(step("retryDownload", 0, None), Ok(Step::Download));
         assert_eq!(step("download", 9, Some(9)), Ok(Step::Wait));
         assert_eq!(step("retryDownload", 9, Some(1)), Ok(Step::Wait));
-        assert_eq!(step("retryDownload", 9, Some(9)), Err(DOWNLOAD_FAILED));
+        assert_eq!(step("retryDownload", 9, Some(9)), Err(DOWNLOAD_FAILED.get()));
         assert_eq!(step("downloading", 9, Some(9)), Ok(Step::Wait));
         assert_eq!(step("watch", 9, Some(9)), Ok(Step::Watch));
         assert!(step("missingOrExpired", 0, None).unwrap_err().contains("expiré"));

@@ -39,6 +39,9 @@ pub struct TierState {
     pub tab: String,
     pub trick: i64,
     pub region: String,
+    pub rank: String,
+    pub ranked: Option<(Vec<MetaRow>, usize)>,
+    pub rank_err: String,
 }
 
 pub fn rerender_tier(a: &mut App) {
@@ -47,8 +50,36 @@ pub fn rerender_tier(a: &mut App) {
     }
 }
 
+const TIER_RANK: &str = "rw-tier-rank";
+
+fn tier_rank() -> String {
+    let kept = store::get(TIER_RANK).unwrap_or_else(|| settings().rank_filter);
+    if RANK_FILTERS.iter().any(|x| x.0 == kept) { kept } else { LIST_RANK.into() }
+}
+
+fn load_rank(a: &mut App) {
+    a.tier.ranked = None;
+    a.tier.rank_err.clear();
+    render_tier(a);
+    let Some(d) = a.d.clone().filter(|_| a.tier.rank != LIST_RANK) else { return };
+    let (gen, rank) = (a.gen, a.tier.rank.clone());
+    spawn(async move {
+        let r = meta_by_rank(&d, &rank).await;
+        on_ui(move |a| {
+            if a.gen != gen || a.tier.rank != rank {
+                return;
+            }
+            match r {
+                Ok(x) => a.tier.ranked = Some(x),
+                Err(e) => a.tier.rank_err = crate::text::friendly_error(&e),
+            }
+            rerender_tier(a);
+        });
+    });
+}
+
 pub fn open_tier(a: &mut App) {
-    a.tier = TierState { pos: "all".into(), sort: "tier".into(), tab: "champions".into(), region: "euw".into(), ..Default::default() };
+    a.tier = TierState { pos: "all".into(), sort: "tier".into(), tab: "champions".into(), region: "euw".into(), rank: tier_rank(), ..Default::default() };
     a.data().set_tier_q(ss(""));
     a.data().set_tier(TierData { loading: true, ..Default::default() });
     let gen = a.gen;
@@ -67,7 +98,7 @@ pub fn open_tier(a: &mut App) {
                 Ok((d, rows)) => {
                     a.d = Some(d);
                     a.tier.rows = Some(rows);
-                    render_tier(a);
+                    load_rank(a);
                 }
                 Err(e) => a.data().set_tier(TierData { error: ss(crate::text::friendly_error(&e)), ..Default::default() }),
             }
@@ -124,6 +155,34 @@ fn render_tier(a: &mut App) {
         });
         return;
     }
+    let ranks: Vec<Opt> = RANK_FILTERS.iter().map(|(k, l)| opt(format!("trank:{k}"), l, st.rank == *k)).collect();
+    let listed = st.rank == LIST_RANK;
+    let rank_name = RANK_FILTERS.iter().find(|x| x.0 == st.rank).map(|x| x.1.get()).unwrap_or_default();
+    let (rows, missing) = match &st.ranked {
+        _ if listed => (rows, 0),
+        Some((r, missing)) => (r, *missing),
+        None => {
+            let failed = !st.rank_err.is_empty();
+            a.data().set_tier(TierData {
+                busy: !failed,
+                tabs: ms(tabs),
+                tab: ss("champions"),
+                roles: ms(roles),
+                ranks: ms(ranks),
+                fav: ms(vec![opt("tfav", tr!("Favoris", "Favorites"), st.fav_only)]),
+                note: ss(if failed { "" } else { tr!("Lecture des chiffres de ce rang, champion par champion. Quelques secondes la première fois.", "Reading the numbers for this rank, champion by champion. A few seconds the first time.") }),
+                empty_title: ss(if failed { tr!("OP.GG ne répond pas", "OP.GG isn't responding") } else { "" }),
+                empty_text: ss(if failed { tf!("{} Clique de nouveau sur {rank_name} pour réessayer.", "{} Click {rank_name} again to retry.", st.rank_err) } else { String::new() }),
+                ..Default::default()
+            });
+            return;
+        }
+    };
+    let rate = |x: f64| if listed { pct1(x) } else { pct0(x) };
+    let mut note = if listed { String::new() } else { tr!("Pour ce rang, OP.GG arrondit les winrates au point près.", "For this rank, OP.GG rounds win rates to the nearest point.").to_string() };
+    if missing > 0 {
+        note += &tf!(" Champions sans réponse : {missing}.", " Champions with no answer: {missing}.");
+    }
     let favs = fav_champs();
     let q = fold(st.q.trim());
     let mut list: Vec<&MetaRow> = rows.iter().filter(|r| (!st.fav_only || favs.contains(&r.champ)) && (st.pos == "all" || r.position == st.pos) && fold(&r.name).contains(&q)).collect();
@@ -161,7 +220,7 @@ fn render_tier(a: &mut App) {
             star.on = favs.contains(&r.champ);
             star.key = ss(format!("fav:{}", r.champ));
             let delta = if r.rank_prev != 0 { r.rank_prev - r.rank } else { 0 };
-            let mut cells = vec![toned((i + 1).to_string(), 4), role, iconed(name, img_champ(&d, r.champ)), tier_cell(r.tier), toned(pct1(r.win_rate), good(r.win_rate >= 0.5)), txt(pct1(r.pick_rate)), txt(pct1(r.ban_rate)), txt(d2(r.kda)), txt(fr(r.play))];
+            let mut cells = vec![toned((i + 1).to_string(), 4), role, iconed(name, img_champ(&d, r.champ)), tier_cell(r.tier), toned(rate(r.win_rate), if !listed && r.win_rate == 0.5 { 0 } else { good(r.win_rate >= 0.5) }), txt(pct0(r.pick_rate)), txt(pct0(r.ban_rate)), txt(d2(r.kda)), txt(fr(r.play))];
             cells.insert(3, star);
             if moves {
                 cells.push(if delta != 0 {
@@ -186,7 +245,8 @@ fn render_tier(a: &mut App) {
     };
     let empty_text = if st.fav_only && favs.is_empty() { tr!("Clique sur l'étoile d'un champion pour le retrouver ici et dans la recherche.", "Click a champion's star to find it here and in the search.") } else { tr!("Change de rôle ou de recherche.", "Change the role or the search.") };
     let fav_label = if favs.is_empty() { tr!("Favoris", "Favorites").to_string() } else { tf!("Favoris ({})", "Favorites ({})", favs.len()) };
-    let rest = if a.data().get_tier().loading { out.split_off(out.len().min(30)) } else { vec![] };
+    let was = a.data().get_tier();
+    let rest = if was.loading || was.busy { out.split_off(out.len().min(30)) } else { vec![] };
     let model = std::rc::Rc::new(slint::VecModel::from(out));
     feed(model.clone(), rest);
     a.data().set_tier(TierData {
@@ -194,6 +254,8 @@ fn render_tier(a: &mut App) {
         error: ss(""),
         q_opts: ms(vec![]),
         fav: ms(vec![opt("tfav", fav_label, st.fav_only)]),
+        ranks: ms(ranks),
+        note: ss(note),
         roles: ms(roles),
         cols: ms(cols),
         rows: slint::ModelRc::from(model),
@@ -374,6 +436,7 @@ pub struct BuildsState {
     pub gen: u64,
     pub tab: String,
     pub region: String,
+    pub armed: i64,
 }
 
 pub fn open_builds(a: &mut App, champ: i64, role: String, compact: bool, mode: &str) {
@@ -383,6 +446,11 @@ pub fn open_builds(a: &mut App, champ: i64, role: String, compact: bool, mode: &
 }
 
 pub fn load_builds(a: &mut App) {
+    if let Some(id) = crate::mes_builds::id_of(&a.builds.src) {
+        if !crate::mes_builds::get(id).is_some_and(|s| s.aram == (a.builds.mode == "aram")) {
+            a.builds.src = "opgg".into();
+        }
+    }
     a.builds.gen += 1;
     a.builds.loaded = false;
     a.builds.msg.clear();
@@ -414,6 +482,7 @@ pub fn load_builds(a: &mut App) {
                 (Ok(crate::otp::build(&d, champ, p.as_deref().unwrap_or_default()).await), p)
             }
             "toi" => (my_build(&d, champ, map).await, None),
+            s if s.starts_with("perso:") => (Ok(crate::mes_builds::id_of(s).and_then(crate::mes_builds::get).map(|s| crate::mes_builds::build(&s))), None),
             _ => {
                 let pos = if mode == "aram" { "NONE" } else { riot_pos(&role) };
                 (Ok(riot_build(champ, pos, map).await), None)
@@ -544,7 +613,8 @@ pub fn render_builds(a: &mut App) {
     let aram = st.mode == "aram";
     let o = st.b.as_ref().and_then(|b| b.extra.as_deref());
     let mut roles = vec![];
-    if st.src != "toi" && !aram {
+    let perso = crate::mes_builds::id_of(&st.src).and_then(crate::mes_builds::get);
+    if st.src != "toi" && perso.is_none() && !aram {
         for (k, l) in POS_LABEL {
             let mut x = opt(format!("brole:{k}"), l, st.role == k);
             x.icon = ss(img_role(k));
@@ -556,6 +626,7 @@ pub fn render_builds(a: &mut App) {
         sources.insert(1, opt("bsrc:otp", tr!("Spécialistes", "Specialists"), st.src == "otp"));
     }
     let ranks = if st.src == "opgg" && !aram { RANK_FILTERS.iter().map(|(k, l)| opt(format!("brank:{k}"), l, st.rank == *k)).collect() } else { vec![] };
+    let (saved_opts, saved_label) = crate::mes_builds::choices(st.champ, aram, &st.src);
     let mut data = BuildsData {
         loading: !st.loaded,
         none: st.loaded && st.b.is_none(),
@@ -571,6 +642,9 @@ pub fn render_builds(a: &mut App) {
         ranks: ms(ranks),
         msg: ss(&st.msg),
         can_apply: st.b.is_some(),
+        can_save: st.b.is_some() && perso.is_none(),
+        saved_opts: ms(saved_opts),
+        saved_label: ss(saved_label),
         auto_runes: cfg.auto_runes,
         auto_spells: cfg.auto_spells,
         auto_items: cfg.auto_items,
@@ -594,6 +668,8 @@ pub fn render_builds(a: &mut App) {
                 v.push(chip(tf!("{} de tes parties", "{} of your games", b.games), 4));
             }
             v
+        } else if let Some(s) = &perso {
+            vec![chip(crate::mes_builds::origin_line(s), 4)]
         } else {
             vec![chip(tr!("Recommandation Riot", "Riot recommendation"), 4)]
         });
@@ -636,7 +712,8 @@ pub fn render_builds(a: &mut App) {
             data.opts = ms(rows);
         } else {
             let mut plain = vec![];
-            for (t, ids, arrows) in [(tr!("Objets de départ", "Starting items"), &b.start, false), (tr!("Ordre d'achat", "Build order"), &b.order, true), (tr!("Objets finis les plus joués", "Most played finished items"), &b.core, false)] {
+            let last = if perso.is_some() { tr!("Objets suivants", "Next items") } else { tr!("Objets finis les plus joués", "Most played finished items") };
+            for (t, ids, arrows) in [(tr!("Objets de départ", "Starting items"), &b.start, false), (tr!("Ordre d'achat", "Build order"), &b.order, true), (tr!("Bottes", "Boots"), &b.boots, false), (last, &b.core, false)] {
                 if !ids.is_empty() {
                     plain.push(ItemsPlain { title: ss(t), items: steps(&d, ids, arrows) });
                 }
@@ -1274,6 +1351,10 @@ pub fn action(a: &mut App, key: &str) -> bool {
     } else if let Some(k) = key.strip_prefix("ttab:") {
         a.tier.tab = k.into();
         render_tier(a);
+    } else if let Some(k) = key.strip_prefix("trank:") {
+        a.tier.rank = k.into();
+        store::set(TIER_RANK, k.into());
+        load_rank(a);
     } else if let Some(k) = key.strip_prefix("ttrick:") {
         a.tier.trick = k.parse().unwrap_or(0);
         render_tier(a);

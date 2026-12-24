@@ -1,5 +1,5 @@
 import { Theme, Badge, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip, PartyTag } from "theme.slint";
-import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, LiveTile, PickSheet } from "data.slint";
+import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, LiveTile, PickSheet, SavedCard } from "data.slint";
 import { CardGrid } from "analyses.slint";
 
 component PlayerName {
@@ -2160,7 +2160,7 @@ export component TierListView inherits Rectangle {
                 alignment: start;
                 Seg { options: Data.tier.tabs; }
             }
-            HorizontalLayout {
+            if Data.tier.tab != "duos" && Data.tier.tab != "neuf": HorizontalLayout {
                 spacing: 10px;
                 alignment: start;
                 if Data.tier.tab == "champions": SearchBox {
@@ -2170,9 +2170,14 @@ export component TierListView inherits Rectangle {
                     value <=> Data.tier-q;
                 }
                 if Data.tier.tab == "champions": Seg { options: Data.tier.fav; }
-                if Data.tier.tab != "duos" && Data.tier.tab != "tricks" && Data.tier.tab != "neuf": Seg { options: Data.tier.roles; }
+                if Data.tier.tab != "tricks": Seg { options: Data.tier.roles; }
                 if Data.tier.tab == "tricks": Select { options: Data.tier.champ-opts; label: Data.tier.champ-label; list-width: 220px; }
                 if Data.tier.tab == "tricks": Seg { options: Data.tier.region-opts; }
+                if Theme.win-w >= 1480px && Data.tier.ranks.length > 0: Seg { options: Data.tier.ranks; }
+            }
+            if Theme.win-w < 1480px && Data.tier.ranks.length > 0: HorizontalLayout {
+                alignment: start;
+                Seg { options: Data.tier.ranks; }
             }
             if Data.tier.note != "": Small { text: Data.tier.note; font-size: 12.5px; }
             if Data.tier.busy: Skeleton { rows: 8; row-height: 56px; }
@@ -2537,8 +2542,52 @@ export component AbilityCard inherits Rectangle {
     }
 }
 
+component SavedRow inherits Rectangle {
+    in property <SavedCard> b;
+    min-height: 84px;
+    Card {
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 18px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                horizontal-stretch: 0;
+                field := SearchBox {
+                    width: 236px;
+                    placeholder: @tr("Nom du build");
+                    key: "mb-name:" + root.b.id + ":";
+                    value: root.b.name;
+                }
+                Small { text: root.b.sub; font-size: 12px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for u in root.b.runes: Pic { url: u; width: 32px; height: 32px; fit: ImageFit.contain; }
+                    Rectangle { width: 6px; }
+                    for u in root.b.spells: Pic { url: u; width: 32px; height: 32px; radius: 6px; }
+                    Rectangle { width: 6px; }
+                    for u in root.b.items: Pic { url: u.icon; width: 32px; height: 32px; radius: 6px; back: Theme.panel2; }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Ghost { label: @tr("Ouvrir"); a11y: @tr("Ouvrir ") + field.value; clicked => { Act.act("mb-open:" + root.b.id); } }
+                    Ghost { label: root.b.armed ? @tr("Confirmer") : @tr("Supprimer"); a11y: @tr("Supprimer ") + field.value; armed: root.b.armed; clicked => { Act.act("mb-drop:" + root.b.id); } }
+                }
+            }
+        }
+    }
+}
+
 export component BuildsBody inherits Rectangle {
-    property <bool> two-rows: Data.builds.compact || Theme.win-w < 1480px;
+    property <bool> two-rows: Data.builds.compact || Theme.win-w < 1640px;
     property <bool> show-build: Data.builds.compact || Data.builds.ctab == "build" || Data.builds.ctab == "aram";
     VerticalLayout {
         spacing: 16px;
@@ -2649,7 +2698,12 @@ export component BuildsBody inherits Rectangle {
             if !root.two-rows && Data.builds.roles.length > 0: Seg { options: Data.builds.roles; fsize: 13px; pad: 7px; }
             if !root.two-rows && Data.builds.ranks.length > 0: Seg { options: Data.builds.ranks; fsize: 13px; pad: 7px; }
             Rectangle { horizontal-stretch: 1; }
-            if Data.builds.msg != "": Small { text: Data.builds.msg; }
+            if !root.two-rows && Data.builds.saved-opts.length > 0: Select { options: Data.builds.saved-opts; label: Data.builds.saved-label; list-width: 250px; }
+            if Data.builds.can-save: Ghost {
+                label: @tr("Enregistrer");
+                a11y: @tr("Enregistrer dans Mes builds");
+                clicked => { Act.act("mb-save"); }
+            }
             Primary {
                 label: @tr("Importer dans le client");
                 enabled: Data.builds.can-apply;
@@ -2661,7 +2715,9 @@ export component BuildsBody inherits Rectangle {
             alignment: start;
             if Data.builds.roles.length > 0: Seg { options: Data.builds.roles; fsize: 13px; pad: 7px; }
             if Data.builds.ranks.length > 0: Seg { options: Data.builds.ranks; fsize: 13px; pad: 7px; }
+            if Data.builds.saved-opts.length > 0: Select { options: Data.builds.saved-opts; label: Data.builds.saved-label; list-width: 250px; }
         }
+        if root.show-build && Data.builds.msg != "": Small { text: Data.builds.msg; wrap: word-wrap; }
         if Data.builds.ctab == "aram" && Data.builds.augs.length > 0: Card {
             min-height: ag.preferred-height;
             ag := VerticalLayout {
@@ -2932,6 +2988,14 @@ export component BuildsBody inherits Rectangle {
             if Data.builds.ctab == "tricks": HorizontalLayout {
                 alignment: start;
                 Seg { options: Data.builds.region-opts; }
+            }
+            if Data.builds.ctab == "mine": VerticalLayout {
+                spacing: 10px;
+                CardTitle { text: @tr("Builds enregistrés"); }
+                if Data.builds.saved.length == 0: Small { text: @tr("Aucun pour l'instant. Ouvre l'onglet Build ou ARAM et clique sur Enregistrer : runes, sorts et objets sont gardés sur ce PC."); wrap: word-wrap; }
+                for b in Data.builds.saved: SavedRow { b: b; }
+                Rectangle { height: 4px; }
+                CardTitle { text: @tr("Dans tes parties"); }
             }
             if Data.builds.cnote != "": Small { text: Data.builds.cnote; font-size: 12.5px; }
             if Data.builds.cloading: Skeleton { rows: 6; row-height: 56px; }

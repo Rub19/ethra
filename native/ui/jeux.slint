@@ -433,9 +433,9 @@ export component JeuxView inherits Rectangle {
             if Data.jeux.guns.length > 0: GunGrid { }
             if Data.jeux.rows.length > 0: Table { cols: Data.jeux.cols; rows: Data.jeux.rows; }
             if Data.jeux.cards.length > 0: g := Rectangle {
-                property <int> cols: max(1, floor(self.width / (Data.jeux.wide ? 340px : Data.jeux.tall ? 190px : 210px)));
+                property <int> cols: max(1, floor(self.width / (Data.jeux.wide ? 460px : Data.jeux.tall ? 190px : 210px)));
                 property <length> cw: (self.width - (cols - 1) * 14px) / cols;
-                property <length> ch: Data.jeux.wide ? 148px : Data.jeux.flat ? 108px : Data.jeux.tall ? cw * 1.26 + 60px : 230px;
+                property <length> ch: Data.jeux.wide ? max(112px, 74px + 17px * ceil(Data.jeux.longest / max(20, floor((cw - 114px) / 7.4px)))) : Data.jeux.flat ? 108px : Data.jeux.tall ? cw * 1.26 + 60px : 230px;
                 height: ceil(Data.jeux.cards.length / cols) * (ch + 14px);
                 for c[i] in Data.jeux.cards: Rectangle {
                     x: mod(i, g.cols) * (g.cw + 14px);

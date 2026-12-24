@@ -792,7 +792,9 @@ pub fn render(a: &mut App) {
             out.wide = true;
             let tabs: Vec<(&str, &str)> = kinds.iter().map(|k| (k.0, k.1.get())).collect();
             out.cats = ms(select(&tabs, &st.cat));
-            out.cards = ms(tft_cards(&get("tft"), kinds, &st.cat, &st.q));
+            let cards = tft_cards(&get("tft"), kinds, &st.cat, &st.q);
+            out.longest = cards.iter().map(|c| c.sub.chars().count()).max().unwrap_or(0) as i32;
+            out.cards = ms(cards);
         }
         "d-heros-fiche" => {
             let h = get("heros1");

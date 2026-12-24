@@ -216,6 +216,7 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
     let name = d.champs.get(&champ).map(|c| c.name.clone()).unwrap_or_default();
     match tab {
         "mine" => {
+            data.saved = ms(crate::mes_builds::cards(d, champ, st.armed));
             let Some(list) = with(|c| c.mine.get(&champ).cloned()) else {
                 data.cloading = true;
                 return fetch(d, format!("mine:{champ}"));
@@ -324,6 +325,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
     if let Some(k) = key.strip_prefix("ctab:") {
         let was_aram = a.builds.mode == "aram";
         a.builds.tab = k.into();
+        a.builds.armed = 0;
         with(|c| {
             c.mine.clear();
             c.skins.clear();

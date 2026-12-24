@@ -434,9 +434,10 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
         "stats" => {
             let list: Vec<&MetaRow> = rows.iter().filter(in_pos).filter(|r| r.champ != 0 && r.pick_rate >= 0.005).collect();
             let best = |f: &dyn Fn(&MetaRow) -> f64, low: bool| -> Option<&MetaRow> { list.iter().copied().max_by(|a, b| if low { f(b).total_cmp(&f(a)) } else { f(a).total_cmp(&f(b)) }) };
+            let worst = tr!("Pire taux de victoire", "Lowest win rate");
             let lines: Vec<(&str, Option<&MetaRow>, Box<dyn Fn(&MetaRow) -> String>)> = vec![
                 (tr!("Meilleur taux de victoire", "Highest win rate"), best(&|r| r.win_rate, false), Box::new(|r| pct1(r.win_rate))),
-                (tr!("Pire taux de victoire", "Lowest win rate"), best(&|r| r.win_rate, true), Box::new(|r| pct1(r.win_rate))),
+                (worst, best(&|r| r.win_rate, true), Box::new(|r| pct1(r.win_rate))),
                 (tr!("Le plus joué", "Most played"), best(&|r| r.pick_rate, false), Box::new(|r| tf!("{} des parties", "{} of games", pct1(r.pick_rate)))),
                 (tr!("Le plus banni", "Most banned"), best(&|r| r.ban_rate, false), Box::new(|r| tf!("{} des parties", "{} of games", pct1(r.ban_rate)))),
                 (tr!("Meilleur KDA", "Best KDA"), best(&|r| r.kda, false), Box::new(|r| crate::text::d2(r.kda))),
@@ -445,7 +446,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
             out.cols = vec![col("Record", 240.0), col("Champion", 0.0), col(tr!("Rôle", "Role"), 120.0), col(tr!("Valeur", "Value"), 220.0)];
             out.rows = lines
                 .into_iter()
-                .filter_map(|(l, r, v)| r.map(|r| row(vec![txt(l), iconed(name(r.champ), img_champ(&d, r.champ)), txt(pos_label(&r.position)), toned(v(r), 1)], link(r.champ, &r.position))))
+                .filter_map(|(l, r, v)| r.map(|r| row(vec![txt(l), iconed(name(r.champ), img_champ(&d, r.champ)), txt(pos_label(&r.position)), toned(v(r), if l == worst { 2 } else { 1 })], link(r.champ, &r.position))))
                 .collect();
             for p in ["top", "jungle", "mid", "adc", "support"] {
                 let l: Vec<&&MetaRow> = list.iter().filter(|r| r.position == p).collect();
