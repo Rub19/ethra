@@ -1,6 +1,8 @@
 import outils from "/outils.js";
 import analyses from "/analyses.js";
 import objets from "/objets.js";
+import legal from "/legal.js";
+import { vu } from "/mesure.js";
 
 const DD = "https://ddragon.leagueoflegends.com";
 const CD = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/";
@@ -362,13 +364,12 @@ async function news() {
   return ["Nouveautés de l'app", h`<div class="head"><div><h1>Nouveautés de l'app</h1><p class="sub">Ce qui change dans Kairo pour Windows, version par version.</p></div></div>${versions.map(([title, ...l]) => { const [name, date] = title.split(", "); const notes = l.join("\n").split(/^(?=### )/m); return h`<section class="ver"><h2>${name}${date ? h`<small>${date}</small>` : ""}</h2><div class="notes">${notes.map((n) => h`<div>${n.split("\n").map(line)}</div>`)}</div></section>`; })}`];
 }
 
-const privacy = async () => ["Confidentialité", h`<div class="text"><h1>Confidentialité</h1><p class="sub">Ce site n'a ni compte, ni publicité, ni outil de suivi.</p><h2>Ce qui reste chez toi</h2><p>Ta dernière région, ton thème et ta tier list sont gardés dans ton navigateur.</p><h2>Ce qui part ailleurs</h2><p>Quand tu cherches un joueur, son nom est envoyé à OP.GG, qui fournit les statistiques. La réponse est gardée deux minutes sur notre serveur. Les images viennent de Riot Games, de CommunityDragon et d'OP.GG : ces services voient ton adresse IP, comme pour toute image. La page de l'app demande à GitHub le numéro de la dernière version.</p></div>`];
-
 const an = analyses({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, champ, face });
 const shop = objets({ get S() { return S; }, h, raw: (x) => new Html(x), num, norm, pic, seg, later: (f) => after.push(f) });
 const extra = outils({ get S() { return S; }, h, raw: (x) => new Html(x), pct, num, norm, cur, face, champ, splash, tier, pic, item, rankText, regions, profile, crest, meta, api, json, find, ROLES, TIERS, go: (u, stay) => go(u, stay), later: (f) => after.push(f) });
-const PAGES = { ...extra.pages, "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets: shop, nouveautes: news, confidentialite: privacy };
-const FIXED = ["outils", "profils", "faq", "nouveautes", "confidentialite"], META = ["", "tier-list", "champion", "duos", "donnees", "patch", "ma-tier-list"];
+const law = legal({ h, later: (f) => after.push(f) });
+const PAGES = { ...extra.pages, ...law, "": home, "tier-list": tierList, champion, duos, pros, meilleurs: leaders, joueur, esport, patch, multi, objets: shop, nouveautes: news };
+const FIXED = ["outils", "profils", "faq", "nouveautes", ...Object.keys(law)], META = ["", "tier-list", "champion", "duos", "donnees", "patch", "ma-tier-list"];
 let after = [], turn = 0;
 
 async function render() {
@@ -402,9 +403,11 @@ async function render() {
 }
 
 function go(url, stay) {
+  const old = location.pathname;
   history[stay ? "replaceState" : "pushState"](null, "", url);
   if (!stay) { scrollTo(0, 0); vue.focus({ preventScroll: true }); }
   render();
+  if (location.pathname !== old) seen();
 }
 
 document.querySelector(".theme").onclick = () => {
@@ -413,7 +416,8 @@ document.querySelector(".theme").onclick = () => {
   else d.theme = "clair";
   localStorage.theme = d.theme || "";
 };
-addEventListener("popstate", render);
+const seen = () => { const p = location.pathname.split("/")[1]; if (Object.hasOwn(PAGES, p)) vu(p); };
+addEventListener("popstate", () => { render(); seen(); });
 document.addEventListener("change", (e) => { if (e.target.dataset.go !== undefined) go(e.target.value, true); });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a");
@@ -439,3 +443,4 @@ document.addEventListener("submit", (e) => {
   f.querySelector(".hint").innerHTML = '<p class="muted" style="padding:9px 12px">Ajoute le tag du joueur, par exemple Caps#EUW.</p>';
 });
 render();
+seen();

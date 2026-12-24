@@ -270,3 +270,4 @@ a.mini:hover{background:var(--fond2)}p.mini{color:var(--cendre)}
 @media(max-width:760px){.tiles2{grid-template-columns:1fr 1fr}.tile{padding:9px;gap:9px;font-size:.84rem}.tile .ic{width:36px;height:36px}#objets .head .tools{width:100%}#filtre{flex:1;min-width:0}}
 @media (prefers-reduced-motion:reduce){#fiche[open]{transition:none}}
 @media(max-width:760px){.tbl .who{font-size:.86rem}.toolgrid{gap:10px}.toolgrid a{grid-template-columns:44px 1fr;gap:2px 14px;padding:16px}.toolgrid svg{grid-row:span 2;margin:0}}
+.text p+p{margin-top:10px}.text .tbl{margin:14px 0}.text .tbl :is(th,td){text-align:left;padding:9px 12px 9px 0}

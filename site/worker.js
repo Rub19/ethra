@@ -1,3 +1,5 @@
+import { clean, count, mesure } from "./mesure.js";
+
 const ROLES = ["top", "jungle", "mid", "adc", "support"];
 const REGIONS = ["euw", "eune", "na", "kr", "br", "tr", "jp", "lan", "las", "oce", "me", "vn", "sg", "tw"];
 const LEAGUES = ["lec", "lck", "lpl", "lcs", "cblol", "lcp", "worlds", "msi"];
@@ -192,6 +194,8 @@ const API = {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    const own = mesure(req, env, ctx);
+    if (own) return own;
     const hit = API[url.pathname.replace("/api/", "")];
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     if (!hit || req.method !== "GET") return Response.json({ erreur: "inconnu" }, { status: 404 });
@@ -200,15 +204,21 @@ export default {
     const old = await caches.default.match(key);
     if (old) return old;
     if (url.pathname.startsWith("/api/stats-") && env.LIMIT && !(await env.LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "" })).success) return Response.json({ erreur: "Trop de demandes" }, { status: 429 });
+    const name = url.pathname.slice(5);
     try {
       const data = await hit[1](url.searchParams, env, url);
+      count(env, ctx, [["source", name]]);
       const r = Response.json(data, { headers: { "cache-control": `public, max-age=${hit[0]}` } });
       ctx.waitUntil(caches.default.put(key, r.clone()));
       return r;
     } catch (e) {
       const bad = e instanceof Bad;
+      if (!bad && ![403, 404].includes(e.status)) count(env, ctx, [["erreur", name]]);
       if (e instanceof Up) return Response.json({ erreur: "Donnée introuvable" }, { status: e.status });
       return Response.json({ erreur: bad ? "Demande invalide" : "Donnée introuvable" }, { status: bad ? 400 : 502 });
     }
+  },
+  scheduled(_, env, ctx) {
+    ctx.waitUntil(clean(env));
   },
 };

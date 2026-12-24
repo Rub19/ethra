@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS compteurs (
+  jour TEXT NOT NULL,
+  type TEXT NOT NULL,
+  nom TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (jour, type, nom)
+) WITHOUT ROWID;

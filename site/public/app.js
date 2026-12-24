@@ -159,7 +159,7 @@ tabs.addEventListener("keydown", (e) => {
 });
 pick(0);
 
-fetch("https://api.github.com/repos/Rub19/ethra/releases/latest")
+fetch("https://api.github.com/repos/Rub19/kairo/releases/latest")
   .then((r) => (r.ok ? r.json() : Promise.reject()))
   .then((r) => {
     document.querySelector("[data-version]").textContent = `Gratuit, sans compte. Version ${r.tag_name.replace("v", "")}`;

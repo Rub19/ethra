@@ -1,0 +1,27 @@
+.admin .login{max-width:420px;margin:70px auto;display:grid;gap:14px}
+.admin .login h1{font-size:1.9rem}
+.admin .login input{width:100%;font-size:1rem;padding:14px 16px}
+.admin .login .msg{color:var(--rouge);min-height:1.6em}
+.quit{margin-left:auto;background:none;border:1px solid var(--trait);border-radius:10px;color:var(--os);font:600 .88rem Sora;padding:9px 15px;cursor:pointer}
+.quit:hover{background:var(--fond2)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:22px}
+.tiles b{display:block;font:600 2.1rem/1.15 Barlow,Sora,sans-serif;margin:4px 0}
+.tiles :is(span,small){color:var(--cendre);font-size:.86rem}
+.chart{margin-bottom:22px}
+.chart .seg{width:fit-content}
+.plot{display:flex;align-items:flex-end;gap:2px;height:190px;margin-top:14px;border-bottom:1px solid var(--trait);background:linear-gradient(var(--fil),var(--fil)) 0 0/100% 1px no-repeat,linear-gradient(var(--fil),var(--fil)) 0 50%/100% 1px no-repeat}
+.plot button{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;background:none;border:0;padding:0;cursor:default}
+.plot i{display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--braise)}
+.plot button:is(:hover,:focus-visible) i{background:var(--flamme)}
+.plot.dense{gap:0}
+.axis{display:flex;justify-content:space-between;color:var(--cendre);font-size:.8rem;margin-top:8px}
+.lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-bottom:22px}
+.bars{padding:0;list-style:none}
+.bars li{padding:8px 0;border-top:1px solid var(--fil)}
+.bars li:first-child{border:0}
+.bars p{display:flex;justify-content:space-between;gap:12px}
+.bars p span{overflow-wrap:anywhere}
+.tip{position:fixed;z-index:9;pointer-events:none;background:var(--champ);border:1px solid var(--trait);border-radius:10px;padding:8px 12px;font-size:.85rem;white-space:pre-line;translate:0 -100%}
+.admin .tbl :is(th,td){padding:9px 8px;text-align:right}
+.admin .tbl :is(th,td):first-child{text-align:left}
+@media(max-width:860px){.tiles{grid-template-columns:1fr 1fr}.lists{grid-template-columns:minmax(0,1fr)}}
