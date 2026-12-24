@@ -109,7 +109,7 @@
   - [x] Accueils des autres jeux affichés sans attendre toutes les sources ; réglages écrits en fond ; neige et animations au repos (à mesurer fenêtre active).
   - [~] Mémoire : images de fond limitées à la largeur de la fenêtre, mémoire rendue à Windows quand Kairo est réduit ou en partie. Codé, pas encore mesuré.
   - [ ] Pistes : `skins.json` lu dans des structures légères (`collection.rs`, `meta_tabs.rs`), cache des matchs VALORANT borné (`valo_api.rs`), rendus groupés de `track` (`page_valo.rs`), `OverlaysView` créée par étapes.
-- [~] App en anglais avec un petit drapeau dans la barre du haut (sous-agent en cours le 24 décembre). Puis essais dans les deux langues et vérification des débordements.
+- [~] App en anglais avec un petit drapeau dans la barre du haut : textes traduits et enregistrés (`1e1d5e4`), mais pas encore compilés ni essayés. Reste : compiler, textes oubliés, essais dans les deux langues et vérification des débordements.
 - [ ] Version suivante (0.7.2) : numéro, nouveautés, installeur, publication seulement avec l'accord de Rub19.
 - [ ] Chat avec une IA : coûte de l'argent à chaque message, à décider par Rub19.
 - [ ] Recherche de duo : demande un serveur et une modération.
