@@ -16,6 +16,7 @@ pub fn steam_app(game: &str) -> Option<u32> {
         "cs2" => Some(730),
         "apex" => Some(1_172_470),
         "rivals" => Some(2_767_030),
+        "dota" => Some(570),
         _ => None,
     }
 }

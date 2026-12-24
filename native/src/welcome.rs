@@ -121,6 +121,7 @@ fn scene(game: &str) -> WelcomeData {
         "cs2" => ("Counter-Strike 2", steam(730, 100), String::new(), String::new()),
         "deadlock" => ("Deadlock", steam(1_422_450, 39), logo(1_422_450), String::new()),
         "apex" => ("Apex Legends", steam(1_172_470, 100), String::new(), logo(1_172_470)),
+        "dota" => ("Dota 2", steam(570, 50), String::new(), logo(570)),
         "rivals" => ("Marvel Rivals", steam(2_767_030, 62), String::new(), logo(2_767_030)),
         _ => ("Fortnite", format!("hd:0:0:0:{FORTNITE}"), String::new(), String::new()),
     };
@@ -224,7 +225,7 @@ mod tests {
 
     #[test]
     fn scenes_are_large() {
-        for g in ["cs2", "deadlock", "apex", "rivals", "fortnite"] {
+        for g in ["cs2", "deadlock", "apex", "rivals", "fortnite", "dota"] {
             let w = scene(g);
             assert!(w.splash.starts_with("hd:") && !w.icon.starts_with("cover:") && !w.name.is_empty());
         }

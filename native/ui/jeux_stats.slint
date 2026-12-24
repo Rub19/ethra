@@ -156,7 +156,7 @@ component Setup inherits Rectangle {
                 if Data.gs.can-cancel: Ghost { label: @tr("Annuler"); clicked => { Act.act("gs-cancel"); } }
                 if Data.gs.key-saved != "": Ghost { label: @tr("Oublier ma clé"); clicked => { Act.act("gs-forget"); } }
             }
-            Small { text: Data.gs.link == "" ? @tr("Ton pseudo passe par le site Kairo.") : @tr("Sans clé, ton pseudo passe par le site Kairo. Ta clé, elle, reste sur ce PC et va seulement au site qui te l'a donnée."); font-size: 12.5px; wrap: word-wrap; }
+            Small { text: Data.gs.setup-foot != "" ? Data.gs.setup-foot : Data.gs.link == "" ? @tr("Ton pseudo passe par le site Kairo.") : @tr("Sans clé, ton pseudo passe par le site Kairo. Ta clé, elle, reste sur ce PC et va seulement au site qui te l'a donnée."); font-size: 12.5px; wrap: word-wrap; }
         }
     }
 }

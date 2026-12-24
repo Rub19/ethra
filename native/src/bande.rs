@@ -586,7 +586,7 @@ mod tests {
         assert_eq!(find("champions classee")[0], 1);
         assert!(find("banane").is_empty() && find("").is_empty());
         for (i, q) in QUESTIONS.iter().enumerate() {
-            assert_eq!(find(q.0)[0], i, "{}", q.0);
+            assert_eq!(find(q.0.get())[0], i, "{}", q.0);
         }
     }
 

@@ -33,12 +33,12 @@ impl JeuxState {
     }
 }
 
-struct Line {
-    name: String,
-    group: String,
-    nums: Vec<f64>,
-    route: String,
-    cells: Vec<Cell>,
+pub struct Line {
+    pub name: String,
+    pub group: String,
+    pub nums: Vec<f64>,
+    pub route: String,
+    pub cells: Vec<Cell>,
 }
 
 pub fn game_of(page: &str) -> Option<&'static str> {
@@ -51,6 +51,7 @@ pub fn game_of(page: &str) -> Option<&'static str> {
         "c-" => Some("cs2"),
         "a-" => Some("apex"),
         "r-" => Some("rivals"),
+        "o-" => Some("dota"),
         _ => None,
     }
 }
@@ -62,6 +63,7 @@ pub fn home(game: &str) -> Option<&'static str> {
         "cs2" => Some("c-accueil"),
         "apex" => Some("a-accueil"),
         "rivals" => Some("r-accueil"),
+        "dota" => Some("o-accueil"),
         _ => None,
     }
 }
@@ -114,6 +116,8 @@ fn sources(view: &str, id: i64, slug: &str) -> Vec<(&'static str, String, bool)>
         "c-accueil" => [home_sources(view), sources("c-caisses", 0, "")].concat(),
         "a-accueil" => [home_sources(view), sources("a-legendes", 0, "")].concat(),
         "f-accueil" => [sources("f-actus", 0, ""), sources("f-boutique", 0, ""), sources("f-nouveautes", 0, "")].concat(),
+        "o-accueil" => [home_sources(view), crate::dota::sources("o-heros", 0)].concat(),
+        "o-heros" | "o-heros-fiche" => crate::dota::sources(view, id),
         "r-heros-fiche" => vec![("fiche", format!("plus:rival/{slug}"), true), ("rivals", "plus:rivals".into(), true)],
         "a-legendes-fiche" => vec![("fiche", format!("plus:legende/{slug}"), true)],
         "d-heros-fiche" => vec![
@@ -196,7 +200,7 @@ fn load(a: &mut App, view: String, id: i64) {
                     left.retain(|x| *x != k);
                     match r {
                         Ok(v) => got.push((k, Arc::new(v))),
-                        Err(_) if ["rang", "moi", "enligne", "duels", "sorts", "arsenal"].contains(&k) => {}
+                        Err(_) if ["rang", "moi", "enligne", "duels", "sorts", "arsenal", "pros", "magasin"].contains(&k) => {}
                         Err(e) => err = crate::text::friendly_error(&e),
                     }
                     early |= left.iter().all(|k| LATE.contains(k));
@@ -247,7 +251,8 @@ fn title(view: &str) -> &'static str {
         "c-accueil" => "Counter-Strike 2",
         "a-accueil" => "Apex Legends",
         "r-accueil" => "Marvel Rivals",
-        "r-heros" | "r-heros-fiche" | "d-heros-fiche" => tr!("Héros", "Hero"),
+        "o-accueil" => "Dota 2",
+        "o-heros" | "o-heros-fiche" | "r-heros" | "r-heros-fiche" | "d-heros-fiche" => tr!("Héros", "Hero"),
         "a-legendes-fiche" => tr!("Légende", "Legend"),
         "a-armes-fiche" => tr!("Arme", "Weapon"),
         "a-legendes" => tr!("Légendes", "Legends"),
@@ -286,7 +291,7 @@ pub fn letter(rank: usize, total: usize) -> (&'static str, i32) {
     }
 }
 
-fn tier(name: &str, tone: i32) -> Cell {
+pub fn tier(name: &str, tone: i32) -> Cell {
     Cell { kind: 1, ..toned(name, tone) }
 }
 
@@ -794,6 +799,41 @@ pub fn render(a: &mut App) {
             out.cats = ms(select(&tabs, &st.cat));
             out.cards = ms(tft_cards(&get("tft"), kinds, &st.cat, &st.q));
         }
+        "o-heros" => {
+            let v = get("stats");
+            out.text = ss(tr!("Parties publiques des 7 derniers jours, d'après OpenDota. Les 15 % de héros qui gagnent le plus sont en S. Clique sur un héros pour voir ses sorts.", "Public games from the last 7 days, from OpenDota. The top 15% of heroes by win rate are S. Click a hero to see their abilities."));
+            let mut tabs = vec![("", tr!("Tous", "All"))];
+            tabs.extend(crate::dota::ATTRS.map(|x| (x.0, x.1.get())));
+            out.cats = ms(select(&tabs, &st.cat));
+            let ranks = crate::dota::ranks(&v);
+            out.pick = ms(ranks.iter().map(|(k, l)| opt(format!("jrank:{k}"), l, *k == st.rank)).collect());
+            out.pick_label = ss(ranks.iter().find(|x| x.0 == st.rank).map(|x| x.1.as_str()).unwrap_or_default());
+            table(&[(tr!("Héros", "Hero"), 0.0), ("-Tier", 80.0), (tr!("-Attribut", "-Attribute"), 130.0), (tr!("-Attaque", "-Attack"), 130.0), (tr!("Winrate", "Win rate"), 110.0), (tr!("Présence", "Pick rate"), 110.0), (tr!("Parties", "Games"), 120.0)], crate::dota::hero_lines(&v, &st.rank), &mut out);
+        }
+        "o-heros-fiche" => {
+            let (sheet, stats) = (get("heros1"), get("stats"));
+            let h = crate::dota::hero(&sheet);
+            let (tags, color) = crate::dota::head(h, &stats, st.id);
+            out.search = false;
+            if h.is_null() {
+                if st.err.is_empty() {
+                    out.error = ss(tr!("Ce héros n'est pas dans la liste de Valve.", "This hero isn't in Valve's list."));
+                }
+            } else {
+                out.title = ss(text(&h["name_loc"]));
+                out.text = ss(plus::strip_tags(text(&h["npe_desc_loc"])));
+                out.figure = ss(crate::dota::figure(h));
+                out.color = tint(color);
+                out.tags = ms(tags.iter().map(ss).collect());
+                out.stats = ms([crate::dota::summary(&stats, st.id), crate::dota::facts(h)].concat());
+                out.spells = ms(spells(&crate::dota::spells(h), color));
+                out.lore = ss(crate::dota::lore(h));
+                out.groups = ms(crate::dota::bought(&get("pros"), &get("magasin")));
+                out.cols = ms(vec![col(tr!("Rang moyen de la partie", "Average rank of the game"), 0.0), col(tr!("Winrate", "Win rate"), 130.0), col(tr!("Présence", "Pick rate"), 130.0), col(tr!("Parties", "Games"), 130.0)]);
+                out.rows = ms(crate::dota::rank_rows(&stats, st.id));
+                out.foot = ss(tr!("Textes et images officiels de Valve, sur dota2.com. Winrates des 7 derniers jours et achats des 100 dernières parties de pros connues, d'après OpenDota.", "Official texts and images from Valve, on dota2.com. Win rates from the last 7 days and purchases from the latest 100 known pro games, from OpenDota."));
+            }
+        }
         "d-heros-fiche" => {
             let h = get("heros1");
             let all = hero_lines(&get("heros"), &get("stats"));
@@ -952,6 +992,16 @@ pub fn render(a: &mut App) {
                     let played = tall(&lines, 1, tr!("Présence", "Pick rate"), &pic, &color);
                     out.groups = ms([(tr!("Les héros qui gagnent le plus", "Heroes with the highest win rate"), best), (tr!("Les héros les plus joués", "Most played heroes"), played)].into_iter().map(|(t, c)| JeuxGroup { title: ss(t), route: ss("go:d-heros"), cards: ms(c), cols: 8, tall: true }).collect());
                 }
+                "dota" => {
+                    let v = get("stats");
+                    let pic = |id: &str| crate::dota::portrait(&v, id);
+                    let color = |k: &str| crate::dota::attr(k).1;
+                    let mut lines = crate::dota::hero_lines(&v, "all");
+                    let best = tall(&lines, 0, tr!("Winrate", "Win rate"), &pic, &color);
+                    lines.sort_by(|x, y| y.nums[1].total_cmp(&x.nums[1]));
+                    let played = tall(&lines, 1, tr!("Présence", "Pick rate"), &pic, &color);
+                    out.groups = ms([(tr!("Les héros qui gagnent le plus", "Heroes with the highest win rate"), best), (tr!("Les héros les plus joués", "Most played heroes"), played)].into_iter().map(|(t, c)| JeuxGroup { title: ss(t), route: ss("go:o-heros"), cards: ms(c), cols: 8, tall: true }).collect());
+                }
                 "rivals" => {
                     let v = get("rivals");
                     let pic = |id: &str| v["heroes"][id]["card"].as_str().unwrap_or(text(&v["heroes"][id]["image"])).to_string();
@@ -1045,7 +1095,7 @@ mod tests {
 
     #[test]
     fn home_waits_for_its_main_source() {
-        for v in ["d-accueil", "f-accueil", "c-accueil", "a-accueil", "r-accueil"] {
+        for v in ["d-accueil", "f-accueil", "c-accueil", "a-accueil", "r-accueil", "o-accueil"] {
             assert!(sources(v, 0, "").iter().any(|s| !LATE.contains(&s.0)), "{v}");
         }
     }
@@ -1071,7 +1121,7 @@ mod tests {
         let vdf = "\"users\"\n{\n\"76561197960265729\"\n{\n\"MostRecent\" \"0\"\n}\n\"76561197960265738\"\n{\n\"MostRecent\" \"1\"\n}\n}";
         assert_eq!(last_user(vdf), Some(10));
         assert_eq!(last_user(""), None);
-        assert_eq!((game_of("d-heros"), game_of("champion"), game_of("x")), (Some("deadlock"), None, None));
+        assert_eq!((game_of("d-heros"), game_of("o-stats"), game_of("champion"), game_of("x")), (Some("deadlock"), Some("dota"), None, None));
     }
 
     #[test]

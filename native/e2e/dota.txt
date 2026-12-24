@@ -1,0 +1,77 @@
+# Dota 2 : accueil, héros, fiche, stats par numéro, par pseudo et anglais (KAIRO_STEAM_ID rempli avec un joueur public)
+wait 2500
+act game:dota
+wait 5000
+expect Dota 2
+snap o-accueil
+go o-heros
+wait 3000
+expect Anti-Mage
+snap o-heros
+click Force
+wait 800
+absent Anti-Mage
+snap o-heros-force
+go o-heros-fiche/1
+wait 5000
+expect Mana Break
+snap o-fiche
+key PageDown
+wait 1500
+snap o-fiche-bas
+key PageDown
+wait 1500
+snap o-fiche-fin
+go o-heros-fiche/74
+wait 4000
+expect Invoker
+snap o-invoker
+go o-stats
+wait 6000
+expect Parties récentes
+snap o-stats
+key PageDown
+wait 1200
+snap o-stats-bas
+key Home
+wait 800
+click 30 derniers jours
+wait 5000
+snap o-stats-30
+click Modifier
+wait 1000
+snap o-reglage
+type Ton pseudo en jeu|Miracle-
+click Voir mes stats
+wait 4000
+expect Quel joueur
+snap o-recherche
+go o-stats/105248644
+wait 6000
+snap o-stats-numero
+go o-stats/1
+wait 5000
+expect Aucune partie publique
+snap o-stats-prive
+act game:lol
+wait 1500
+key Ctrl+9
+wait 2000
+click Passer en anglais
+wait 3000
+go o-accueil
+wait 4000
+anglais
+snap o-home-en
+go o-heros
+wait 2000
+anglais
+snap o-heroes-en
+go o-heros-fiche/8
+wait 5000
+anglais
+snap o-hero-en
+go o-stats/105248644
+wait 6000
+anglais
+snap o-stats-en

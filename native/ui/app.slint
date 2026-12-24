@@ -178,6 +178,14 @@ component GameMark {
             fill: #ffd83d;
             commands: "M3 21V3l9 9 9-9v18h-4.6v-7.4L12 18l-4.4-4.4V21z";
         }
+        if root.game == "dota": Path {
+            width: root.size * 0.66;
+            height: root.size * 0.66;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: #e0503a;
+            commands: "M4 3 9 3 21 15 21 21 15 21 3 9 3 4zM16 3 21 3 21 9 20 9 15 4zM3 15 4 15 9 20 8 21 3 21z";
+        }
         if root.game == "deadlock": Path {
             width: root.size * 0.68;
             height: root.size * 0.68;
@@ -1525,7 +1533,7 @@ export component AppWindow inherits Window {
     changed height => { Theme.win-h = root.height; }
     changed width => { Theme.win-w = root.width - root.sw - 10px; }
     pure function game-of(k: string) -> string {
-        k == "1" || k == "&" ? "lol" : k == "2" || k == "é" ? "valo" : k == "3" || k == "\"" ? "tft" : k == "4" || k == "'" ? "deadlock" : k == "5" || k == "(" ? "rivals" : k == "6" || k == "-" ? "apex" : k == "7" || k == "è" ? "cs2" : k == "8" || k == "_" ? "fortnite" : ""
+        k == "1" || k == "&" ? "lol" : k == "2" || k == "é" ? "valo" : k == "3" || k == "\"" ? "tft" : k == "4" || k == "'" ? "deadlock" : k == "5" || k == "(" ? "rivals" : k == "6" || k == "-" ? "apex" : k == "7" || k == "è" ? "cs2" : k == "8" || k == "_" ? "fortnite" : k == "9" || k == "ç" ? "dota" : ""
     }
     function scroll-page(by: float) {
         Act.page-move = by;
