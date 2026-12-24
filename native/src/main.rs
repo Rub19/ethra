@@ -19,6 +19,7 @@ mod onboard;
 mod meta_tabs;
 mod match_tabs;
 mod moments;
+mod ov_carnet;
 mod ov_extra;
 #[cfg(feature = "e2e")]
 mod bench;

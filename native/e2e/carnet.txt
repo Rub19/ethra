@@ -1,0 +1,50 @@
+# Overlays personnels : objectif, carnet de duel et build fixe (None)
+wait 3000
+key Ctrl+1
+waitfor Testeur|20000
+click Overlays
+wait 1500
+click Ton objectif
+wait 800
+expect L'objectif choisi sur l'accueil
+expect 6 morts au plus
+snap 01-objectif
+act ov:ovTarget
+wait 500
+click Carnet de duel
+wait 800
+expect contre Yasuo
+expect 4 V - 3 D
+expect 5 premières minutes
+snap 02-duel
+click Toute la partie
+act ov:ovDuel
+wait 500
+snap 03-duel-allume
+click Ordre d'achat
+wait 800
+expect Selon la partie
+snap 04-achat-partie
+click Build fixe
+wait 800
+absent Choisi contre
+snap 05-achat-fixe
+click Passer en anglais
+wait 2500
+go overlays
+wait 1000
+act ovsel:goal
+wait 800
+expect 6 deaths at most
+anglais
+snap 06-goal
+act ovsel:duel
+wait 800
+expect vs Yasuo
+anglais
+snap 07-duel
+act ovsel:buy
+wait 800
+expect Fixed build
+anglais
+snap 08-buy

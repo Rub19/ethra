@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Pic, Num, Seg, Opt, Card, Page, PageHead, Switch, Press, Ghost, Small, T, CardTitle } from "theme.slint";
-import { Data, OvPlayer, OvStat, OvObj, OvPart, OvBuy, OvPos, OvAug, OvAugs, OvMark, OvScout, OvRunes, OvRow, OvItem, VLiveData, VLiveTeam, VLiveRow } from "data.slint";
+import { Data, OvPlayer, OvStat, OvObj, OvPart, OvBuy, OvGoal, OvDuel, OvPos, OvAug, OvAugs, OvMark, OvScout, OvRunes, OvRow, OvItem, VLiveData, VLiveTeam, VLiveRow } from "data.slint";
 
 export global OvG {
     in property <string> mode;
@@ -15,6 +15,10 @@ export global OvG {
     in property <int> skill;
     in property <bool> buy-show;
     in property <OvBuy> buy;
+    in property <bool> goal-show;
+    in property <OvGoal> goal;
+    in property <bool> duel-show;
+    in property <OvDuel> duel;
     in property <[OvAugs]> augs;
     in property <string> aug-champ;
     in property <string> aug-face;
@@ -66,6 +70,8 @@ export global OvG {
     in property <OvPos> pos-buy;
     in property <OvPos> pos-jungle;
     in property <OvPos> pos-aram;
+    in property <OvPos> pos-goal;
+    in property <OvPos> pos-duel;
     pure public function vis(p: OvPos) -> bool {
         return self.demo ? !self.tab : self.front && !self.hidden && (p.show == 1 ? self.tab : p.show == 2 ? self.hold : !(self.tab && self.yield));
     }
@@ -371,6 +377,52 @@ component OvBuyView inherits OvBoxed {
                 Rectangle { border-radius: 5px; border-width: p.state == 1 ? 1.5px : 0px; border-color: Ov.gold; }
             }
         }
+    }
+}
+
+component OvGoalView inherits OvBoxed {
+    in property <OvGoal> g: OvG.goal;
+    width: 236px;
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 10px;
+        padding-top: 8px;
+        spacing: 5px;
+        OvHead { note: g.head; }
+        HorizontalLayout {
+            height: 20px;
+            spacing: 8px;
+            OvText { text: g.title; font-size: 12.5px; font-weight: 600; horizontal-stretch: 1; min-width: 0px; }
+            Num { text: g.value; font-size: 14.5px; font-weight: 700; color: Ov.tone(g.tone); vertical-alignment: center; }
+        }
+        Rectangle {
+            height: 3px;
+            border-radius: 1.5px;
+            background: Ov.hair;
+            Rectangle { x: 0; width: parent.width * g.bar; border-radius: 1.5px; background: g.tone == 0 ? Ov.label : Ov.tone(g.tone); }
+        }
+    }
+}
+
+component OvDuelView inherits OvBoxed {
+    in property <OvDuel> u: OvG.duel;
+    width: 270px;
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 9px;
+        spacing: 7px;
+        HorizontalLayout {
+            spacing: 9px;
+            height: 34px;
+            Pic { url: u.art; width: 34px; height: 34px; radius: 6px; }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                OvText { text: u.title; font-size: 13.5px; font-weight: 700; min-width: 0px; }
+                if u.facts != "": OvText { text: u.facts; font-size: 11.5px; color: Ov.label; min-width: 0px; }
+            }
+        }
+        if u.note != "": Text { width: 252px; text: u.note; font-size: 12.5px; color: Ov.gold; wrap: word-wrap; }
     }
 }
 
@@ -959,6 +1011,8 @@ export component OvScene inherits Rectangle {
     out property <length> perf-h: pp.height;
     out property <length> buy-h: bb.height;
     out property <length> aug-h: aa.height;
+    out property <length> goal-h: gg.height;
+    out property <length> duel-h: uu.height;
     out property <length> runes-h: rr.height;
     out property <length> draft-h: dd.height;
     pure function over(shown: bool, x: length, y: length, w: length, k: float) -> bool {
@@ -985,6 +1039,8 @@ export component OvScene inherits Rectangle {
         visible: root.game && OvG.vis(OvG.pos-jungle) && OvG.jungle.length > 0;
         jj := OvList { x: 0; y: 0; width: 210px; title: OvG.jungle-title; rows: OvG.jungle; steps: true; }
     }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-goal; iw: gg.width; ih: gg.height; visible: root.game && OvG.vis(OvG.pos-goal) && OvG.goal-show; gg := OvGoalView { x: 0; y: 0; } }
+    OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-duel; iw: uu.width; ih: uu.height; visible: root.game && OvG.vis(OvG.pos-duel) && OvG.duel-show; uu := OvDuelView { x: 0; y: 0; } }
     OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-aram; iw: aa.width; ih: aa.height; visible: root.game && OvG.vis(OvG.pos-aram) && OvG.augs.length > 0 && (OvG.cards.length == 0 || OvG.demo); aa := OvAugsView { x: 0; y: 0; } }
     pr := OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-runes; iw: rr.width; ih: rr.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.runes.champ != ""; rr := OvRunesCard { x: 0; y: 0; } OvClose { x: rr.width - 38px; on: root.on-runes; } }
     pd := OvPlace { sw: root.width; sh: root.height; pos: OvG.pos-draft; iw: dd.width; ih: dd.height; visible: OvG.mode == "select" && OvG.front && !OvG.hidden && OvG.draft.length > 0; dd := OvDraftCard { x: 0; y: 0; } OvClose { x: dd.width - 38px; on: root.on-draft; } }
@@ -1172,6 +1228,8 @@ component OvGlyph inherits Path {
         : key == "buy" ? "M8 3A5.5 5.5 0 1 0 8.01 3M18 10.5A5.5 5.5 0 1 1 10.4 18M8 6.5V10.5"
         : key == "skill" ? "M6 9L12 15L18 9"
         : key == "map" ? "M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21"
+        : key == "goal" ? "M5 21V4H18L15 8.5L18 13H5"
+        : key == "duel" ? "M6 3H19V21H6A2 2 0 0 1 4 19V5A2 2 0 0 1 6 3M8.5 3V21M12 8H16M12 12H16"
         : key == "scout" ? "M12 6V20M3 4H8A4 4 0 0 1 12 8A4 4 0 0 1 16 4H21V18H15A3 3 0 0 0 12 20A3 3 0 0 0 9 18H3Z"
         : key == "jungle" ? "M12 3L6 11H9L4 18H20L15 11H18ZM12 18V22"
         : key == "tab" ? "M4 4H20V20H4ZM4 9.5H20M4 14.5H20M9.5 4V20"
@@ -1309,6 +1367,8 @@ component OvAlone inherits Rectangle {
             if root.sel == "aram": OvAugsView { }
             if root.sel == "runes": OvRunesCard { }
             if root.sel == "draft": OvDraftCard { }
+            if root.sel == "goal": OvGoalView { }
+            if root.sel == "duel": OvDuelView { }
             if root.sel == "scout": OvScoutCard { }
             if root.sel == "valo": OvValo { }
             if root.sel == "tab" && OvG.a.length > 2: OvTabCard { p: OvG.a[2]; width: 304px; }
@@ -1413,6 +1473,8 @@ export component OverlaysView inherits Rectangle {
                             if OvG.objs.length > 0: OvHandle { key: "top"; pos: OvG.pos-top; w: view.top-w; h: view.top-h; s: stage.s; pw: stage.width; ph: stage.height; }
                             if OvG.perf.length > 0: OvHandle { key: "perf"; pos: OvG.pos-perf; w: 206px; h: view.perf-h; s: stage.s; pw: stage.width; ph: stage.height; }
                             if OvG.buy-show: OvHandle { key: "buy"; pos: OvG.pos-buy; w: 270px; h: view.buy-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                            if OvG.goal-show: OvHandle { key: "goal"; pos: OvG.pos-goal; w: 236px; h: view.goal-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                            if OvG.duel-show: OvHandle { key: "duel"; pos: OvG.pos-duel; w: 270px; h: view.duel-h; s: stage.s; pw: stage.width; ph: stage.height; }
                             if OvG.jungle.length > 0: OvHandle { key: "jungle"; pos: OvG.pos-jungle; w: 210px; h: 42px + 26px * OvG.jungle.length; s: stage.s; pw: stage.width; ph: stage.height; }
                             if OvG.augs.length > 0: OvHandle { key: "aram"; pos: OvG.pos-aram; w: 270px; h: view.aug-h; s: stage.s; pw: stage.width; ph: stage.height; }
                         }

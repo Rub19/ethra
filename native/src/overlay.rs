@@ -5,7 +5,7 @@ use crate::net::live;
 use crate::opgg::{champ_id, opgg_build};
 use crate::store::{settings, Settings};
 use crate::text::{fr, mmss};
-use crate::{ms, spawn, ss, OvAugs, OvBuy, OvG, OvMark, OvObj, OvPart, OvPos, OvRunes, OvScout, OvStat, OverlayWindow};
+use crate::{ms, spawn, ss, OvAugs, OvBuy, OvDuel, OvG, OvGoal, OvMark, OvObj, OvPart, OvPos, OvRunes, OvScout, OvStat, OverlayWindow};
 use serde_json::Value;
 use slint::winit_030::{winit, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -114,6 +114,8 @@ pub struct Frame {
     pub drakes: [Vec<String>; 2],
     pub camps: Vec<OvMark>,
     pub blue: bool,
+    pub goal: Option<OvGoal>,
+    pub duel: Option<OvDuel>,
 }
 
 pub fn drakes(g: &Value, team: &str) -> Vec<String> {
@@ -336,7 +338,7 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
         let owned: Vec<i64> = me["items"].as_array().into_iter().flatten().filter_map(|i| i["itemID"].as_i64()).collect();
         let t = crate::build_live::threat(g, d);
         out.buy = skills.and_then(|k| {
-            let plan = crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t);
+            let plan = if cfg.ov_fixed { crate::build_live::Plan { path: k.items.clone(), ..Default::default() } } else { crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t) };
             let mut b = buy_view(d, &plan.path, &owned, gold)?;
             if !plan.why.is_empty() {
                 b.why = ss(tf!("Choisi {}", "Picked by {}", plan.why));
@@ -452,6 +454,10 @@ pub fn fill(o: &OvG, f: Frame) {
     sync(o.get_drakes_b(), foes.iter().map(ss).collect(), |m| o.set_drakes_b(m));
     sync(o.get_camps(), f.camps, |m| o.set_camps(m));
     o.set_skill(f.skill);
+    o.set_goal_show(f.goal.is_some());
+    o.set_goal(f.goal.unwrap_or_default());
+    o.set_duel_show(f.duel.is_some());
+    o.set_duel(f.duel.unwrap_or_default());
     o.set_buy_show(f.buy.is_some());
     if let Some(b) = f.buy {
         let old = o.get_buy();
@@ -896,37 +902,44 @@ pub fn apply_pos(o: &OvG) {
     o.set_pos_buy(p("buy"));
     o.set_pos_jungle(p("jungle"));
     o.set_pos_aram(p("aram"));
+    o.set_pos_goal(p("goal"));
+    o.set_pos_duel(p("duel"));
     o.set_k(scale());
 }
 
 thread_local! {
-    static LOAD_DUEL: RefCell<(String, String)> = RefCell::default();
+    static DUELS: RefCell<(String, Vec<crate::bilan::Fact>)> = RefCell::default();
+}
+
+fn own_duel(list: &[crate::ov_extra::Pl], champ: i64, foe: i64) -> crate::suivi::Duel {
+    let key: String = list.iter().map(|p| format!("{}{}", p.puuid, p.champ)).chain([format!("-{champ}-{foe}")]).collect();
+    let puuid = list.iter().find(|p| p.me).map(|p| p.puuid.clone()).unwrap_or_default();
+    DUELS.with(|l| {
+        let mut l = l.borrow_mut();
+        if l.0 != key {
+            *l = (key.clone(), vec![]);
+            if !puuid.is_empty() {
+                spawn(async move {
+                    let facts: Vec<_> = crate::page_matchups::own_facts(&puuid, champ).await.into_iter().map(|f| crate::bilan::Fact { full: None, ..f }).collect();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        DUELS.with(|l| {
+                            let mut l = l.borrow_mut();
+                            if l.0 == key {
+                                l.1 = facts;
+                            }
+                        });
+                    });
+                });
+            }
+        }
+        crate::suivi::duel(&l.1, champ, foe)
+    })
 }
 
 fn load_duel(d: Option<&DD>, list: &[crate::ov_extra::Pl]) -> String {
     let Some(me) = list.iter().find(|p| p.me && p.champ > 0 && !p.pos.is_empty()) else { return String::new() };
     let Some(foe) = list.iter().find(|p| !p.ally && p.champ > 0 && p.pos == me.pos) else { return String::new() };
-    let key: String = list.iter().map(|p| format!("{}{}", p.puuid, p.champ)).collect();
-    let line = LOAD_DUEL.with(|l| {
-        let mut l = l.borrow_mut();
-        if l.0 != key {
-            *l = (key.clone(), String::new());
-            let (puuid, champ, foe) = (me.puuid.clone(), me.champ, foe.champ);
-            spawn(async move {
-                let facts = crate::page_matchups::own_facts(&puuid, champ).await;
-                let line = crate::suivi::duel(&facts, champ, foe).line();
-                let _ = slint::invoke_from_event_loop(move || {
-                    LOAD_DUEL.with(|l| {
-                        let mut l = l.borrow_mut();
-                        if l.0 == key {
-                            l.1 = line;
-                        }
-                    });
-                });
-            });
-        }
-        l.1.clone()
-    });
+    let line = own_duel(list, me.champ, foe.champ).line();
     if line.is_empty() {
         return line;
     }
@@ -1171,7 +1184,16 @@ pub fn start() {
                 let champ = my_champ(&g).unwrap_or_default();
                 let face = dd.as_ref().map(|d| img_champ(d, champ_id(d, &champ))).unwrap_or_default();
                 with_win(|_, o| set_marks(o, &champ, &face, marks, soins));
-                show_game(build_frame(&g, dd.as_deref(), sk.as_ref(), &mine, &cfg), dd.as_deref(), &list, augs);
+                let frame = build_frame(&g, dd.as_deref(), sk.as_ref(), &mine, &cfg).map(|f| {
+                    let ward = crate::ov_carnet::ward_seen(&g);
+                    let goal = crate::suivi::goal_saved().filter(|_| cfg.ov_target).and_then(|x| crate::ov_carnet::goal_view(&x, &g, ward));
+                    let duel = dd.as_deref().filter(|_| crate::ov_carnet::duel_time(&cfg, now)).and_then(|d| {
+                        let (champ, foe) = crate::ov_carnet::rivals(&g, d)?;
+                        crate::ov_carnet::duel_view(&own_duel(&list, champ, foe), d)
+                    });
+                    Frame { goal, duel, ..f }
+                });
+                show_game(frame, dd.as_deref(), &list, augs);
             });
             tokio::time::sleep(Duration::from_millis(wait)).await;
         }
@@ -1239,6 +1261,8 @@ mod tests {
         assert_eq!(f.perf_title, "contre Yasuo");
         assert_eq!(f.perf.iter().find(|x| x.label == "Niveau").map(|x| (x.value.to_string(), x.goal.to_string(), x.tone)), Some(("4".into(), "3".into(), 1)));
         assert!(build_frame(&json!({"allPlayers": []}), Some(&d), None, &[], &cfg).is_none());
+        let fixed = |on: bool| build_frame(&game(280.0, json!([])), Some(&d), Some(&s), &[], &Settings { ov_item: true, ov_fixed: on, ..Default::default() }).unwrap().buy.unwrap();
+        assert_eq!((fixed(true).name.as_str(), fixed(true).why.as_str(), fixed(false).name.as_str()), ("Rabadon", "", "Rabadon"));
     }
 
     #[test]

@@ -260,6 +260,8 @@ const OVERLAYS: [(Tr, &[OvDef]); 6] = [
         ov("buy", Tr("Ordre d'achat", "Build order"), Tr("L'objet suivant de ton build et l'or qu'il te manque. Coupé de base.", "The next item in your build and the gold you still need. Off by default."), "ovItem", false),
         ov("skill", Tr("Prochain sort", "Next ability"), Tr("La case à monter, selon le build de ton champion.", "The slot to level up, based on your champion's build."), "ovSkill", true),
         ov("map", Tr("Timers de la minicarte", "Minimap timers"), Tr("Le retour de chaque inhibiteur, à sa place.", "When each inhibitor respawns, right on its spot."), "ovMinimap", true),
+        ov("goal", Tr("Ton objectif", "Your goal"), Tr("L'objectif choisi sur l'accueil, et où tu en es. Sans objectif, rien ne s'affiche.", "The goal you picked on the home page, and where you stand. Without a goal, nothing shows."), "ovTarget", false),
+        ov("duel", Tr("Carnet de duel", "Matchup notebook"), Tr("Ta note et ton bilan contre le champion en face. Seulement tes données.", "Your note and your record against the champion you face. Only your own data."), "ovDuel", false),
         ov("scout", Tr("Analyse d'un joueur", "Player scouting"), Tr("La fiche de ton adversaire de lane. Une touche l'ouvre et la ferme.", "Your lane opponent's card. One key opens and closes it."), "ovScout", true),
         ov("jungle", Tr("Trajet de jungle", "Jungle path"), Tr("Ton premier tour, camp par camp, si tu joues jungle.", "Your first clear, camp by camp, if you play jungle."), "ovJungle", false),
     ]),
@@ -323,8 +325,14 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
             v.extend(picks(&PERF_STATS, &s.ov_perf, "ovperf"));
             v
         }
-        "buy" | "jungle" | "aram" => {
+        "buy" | "jungle" | "aram" | "goal" | "duel" => {
             let mut v = when();
+            if sel == "buy" {
+                v.push(two(tr!("Objets", "Items"), "fixed", tr!("Selon la partie", "Based on the game"), tr!("Build fixe", "Fixed build"), s.ov_fixed));
+            }
+            if sel == "duel" && !matches!(s.ov_show.get("duel").map(String::as_str), Some("tab" | "key")) {
+                v.push(two(tr!("Durée", "Duration"), "long", tr!("5 premières minutes", "First 5 minutes"), tr!("Toute la partie", "Whole game"), s.ov_duel_long));
+            }
             if sel == "aram" {
                 v.insert(0, sw(tr!("Fond derrière les lettres", "Background behind letters"), tr!("Remet le cadre sombre sous chaque carte.", "Puts the dark frame back under each card."), "ovCardsBack", s.ov_cards_back));
                 v.push(only());
@@ -438,6 +446,12 @@ pub fn render_overlays(a: &mut App) {
         let cfg = Settings { ov_enabled: true, ov_timers: s.ov_timers && !aram, ov_minimap: s.ov_minimap && !aram, ov_soon: false, ..s.clone() };
         let cfg = crate::overlay::in_map(cfg, if aram { 12 } else { 11 });
         frame = crate::overlay::build_frame(&live, d.as_deref(), Some(&skills), &list[2].info.as_ref().map(|i| i.games.clone()).unwrap_or_default(), &cfg).unwrap_or_default();
+        if s.ov_target && !aram {
+            frame.goal = crate::ov_carnet::goal_view(&crate::ov_carnet::demo_goal(), &live, false);
+        }
+        if s.ov_duel && !aram {
+            frame.duel = d.as_deref().and_then(|d| crate::ov_carnet::duel_view(&crate::ov_carnet::demo_duel(103, 157), d));
+        }
         if sel == "jungle" {
             frame.jungle_title = tr!("Jungle, si tu y joues", "Jungle, if you play it").into();
             frame.jungle = [tr!("Buff rouge", "Red Buff"), "Krugs", "Raptors", tr!("Loups", "Wolves"), tr!("Buff bleu", "Blue Buff"), "Gromp", tr!("Carapateur", "Scuttle")].iter().enumerate().map(|(i, n)| crate::OvStat { label: ss(n), value: ss(if i == 6 { "1:12" } else { "" }), goal: ss(if i == 6 { "C".to_string() } else { (i + 1).to_string() }), tone: 0 }).collect();
@@ -517,6 +531,8 @@ pub fn ov_action(a: &mut App, key: &str) -> bool {
                 "next" => s.ov_next_first = on,
                 "sides" => s.ov_real_sides = on,
                 "arrows" => s.ov_arrows = on,
+                "fixed" => s.ov_fixed = on,
+                "long" => s.ov_duel_long = on,
                 _ => s.ov_strips = on,
             }
         }
@@ -573,6 +589,8 @@ fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
         "ovBench" => &mut s.ov_bench,
         "ovDeaths" => &mut s.ov_deaths,
         "ovItem" => &mut s.ov_item,
+        "ovTarget" => &mut s.ov_target,
+        "ovDuel" => &mut s.ov_duel,
         "ovJungle" => &mut s.ov_jungle,
         "ovLoading" => &mut s.ov_loading,
         "ovTab" => &mut s.ov_tab,
