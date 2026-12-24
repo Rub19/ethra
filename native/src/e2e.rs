@@ -159,6 +159,7 @@ async fn step<T: ComponentHandle>(ui: &T, verb: &str, arg: &str, snap: &Snap<T>)
             crate::with_app(|a| crate::dispatch(a, &format!("go:{arg}")));
             Ok(String::new())
         }
+        "ovdrag" => crate::overlay::drag_check(left.parse().unwrap_or(0), right.parse().unwrap_or(0)),
         "act" => {
             crate::with_app(|a| crate::dispatch(a, arg));
             Ok(String::new())

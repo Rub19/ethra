@@ -1,0 +1,55 @@
+# Autres jeux : accueils, fiches, armes, stats
+wait 2500
+go d-accueil
+wait 4000
+absent Page en préparation
+snap d-accueil
+go d-heros-fiche/1
+wait 4000
+absent Page en préparation
+snap d-heros-fiche
+go d-stats
+wait 4000
+absent Page en préparation
+snap d-stats
+go r-accueil
+wait 4000
+absent Page en préparation
+snap r-accueil
+go r-heros-fiche/004fazux9pvyb
+wait 4000
+absent Page en préparation
+snap r-heros-fiche----fazux-pvyb
+go r-stats
+wait 4000
+absent Page en préparation
+snap r-stats
+go a-accueil
+wait 4000
+absent Page en préparation
+snap a-accueil
+go a-armes
+wait 4000
+absent Page en préparation
+snap a-armes
+go a-armes-fiche/R-301 Carbine
+wait 4000
+absent Page en préparation
+snap a-armes-fiche--------arbine
+go a-legendes
+wait 4000
+absent Page en préparation
+snap a-legendes
+go a-legendes-fiche/bloodhound
+wait 4000
+absent Page en préparation
+snap a-legendes-fiche-bloodhound
+go a-stats
+wait 4000
+absent Page en préparation
+snap a-stats
+type Ton pseudo en jeu|ImperialHal
+click Voir mes stats
+wait 5000
+expect Niveau
+snap a-stats-joueur

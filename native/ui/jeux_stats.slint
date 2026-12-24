@@ -1,0 +1,350 @@
+import { Theme, Act, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Bar, Card, Skeleton, Empty, Page } from "theme.slint";
+import { Data, GsLine, GsList, GsMode, GsGame } from "data.slint";
+
+component DarkStat inherits VerticalLayout {
+    in property <string> value;
+    in property <string> label;
+    in property <int> tone;
+    in property <length> size: 24px;
+    alignment: end;
+    spacing: 2px;
+    Text { text: root.value; font-family: Theme.num; font-size: root.size; font-weight: 700; color: root.tone == 1 ? #5fd4a8 : root.tone == 2 ? #ff7a8e : Theme.on-dark; }
+    Text { text: root.label; font-size: 13px; color: Theme.on-dark.with-alpha(0.72); }
+}
+
+component Head inherits Rectangle {
+    height: 286px;
+    border-radius: 18px;
+    clip: true;
+    background: #14121a;
+    if Data.gs.banner == "": Rectangle { background: @radial-gradient(circle, Theme.accent.with-alpha(0.42) 0%, #14121a 72%); x: parent.width * 0.35; width: parent.width; }
+    if Data.gs.banner != "": Pic { url: Data.gs.banner; width: 100%; height: 100%; }
+    Rectangle { background: @linear-gradient(90deg, #0d0c10f5 0%, #0d0c10c0 45%, #0d0c1066 100%); }
+    Rectangle { background: @linear-gradient(0deg, #0d0c10e0 0%, #0d0c1000 70%); }
+    if Data.gs.rank != "": Rectangle { background: @linear-gradient(270deg, #0d0c10d8 0%, #0d0c10b0 18%, #0d0c1000 42%); }
+    VerticalLayout {
+        padding: 26px;
+        spacing: 18px;
+        HorizontalLayout {
+            height: 96px;
+            spacing: 18px;
+            if Data.gs.avatar != "": Pic { url: Data.gs.avatar; width: 96px; height: 96px; radius: 18px; back: #ffffff14; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Text { text: Data.gs.title; font-size: 13.5px; font-weight: 600; color: Theme.on-dark.with-alpha(0.72); }
+                Text { text: Data.gs.name; font-family: Theme.num; font-size: 38px; font-weight: 700; color: Theme.on-dark; overflow: elide; }
+                if Data.gs.sub != "": Text { text: Data.gs.sub; font-size: 14px; color: Theme.on-dark.with-alpha(0.82); overflow: elide; }
+            }
+            if Data.gs.rank != "": HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: Data.gs.rank; font-family: Theme.num; font-size: 24px; font-weight: 700; color: Theme.on-dark; horizontal-alignment: right; }
+                    if Data.gs.rank-sub != "": Text { text: Data.gs.rank-sub; font-size: 13px; color: Theme.on-dark.with-alpha(0.72); horizontal-alignment: right; }
+                }
+                if Data.gs.badge != "": VerticalLayout {
+                    alignment: center;
+                    Pic { url: Data.gs.badge; width: 84px; height: 84px; fit: contain; }
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            height: 74px;
+            spacing: 34px;
+            alignment: start;
+            if Data.gs.big.value != "": DarkStat { value: Data.gs.big.value; label: Data.gs.big.label; tone: Data.gs.big.tone; size: 52px; }
+            for s in Data.gs.stats: DarkStat { value: s.value; label: s.label; tone: s.tone; }
+        }
+        HorizontalLayout {
+            height: 8px;
+            spacing: 3px;
+            alignment: start;
+            for w in Data.gs.strip: Rectangle { width: 16px; border-radius: 4px; background: w ? #5fd4a8 : #ff5470; }
+        }
+    }
+}
+
+component Field inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> secret;
+    in-out property <string> value;
+    callback done;
+    height: 62px;
+    VerticalLayout {
+        spacing: 6px;
+        Small { text: root.label; font-size: 13px; height: 18px; }
+        Rectangle {
+            height: 38px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: ti.has-focus ? Theme.accent : Theme.line;
+            background: Theme.bg;
+            clip: true;
+            ti := TextInput {
+                x: 12px;
+                width: parent.width - 24px;
+                height: 100%;
+                vertical-alignment: center;
+                color: Theme.text;
+                selection-background-color: Theme.accent.transparentize(0.65);
+                input-type: root.secret ? InputType.password : InputType.text;
+                single-line: true;
+                text <=> root.value;
+                accessible-label: root.label;
+                accepted => { root.done(); }
+            }
+            if ti.text == "": Text { x: 12px; width: parent.width - 24px; text: root.hint; color: Theme.muted; vertical-alignment: center; overflow: elide; }
+        }
+    }
+}
+
+component Setup inherits Rectangle {
+    in property <length> room;
+    background: Theme.panel;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Theme.accent.with-alpha(0.35);
+    HorizontalLayout {
+        padding: 26px;
+        spacing: 40px;
+        VerticalLayout {
+            width: root.room - 52px - 40px - 340px;
+            alignment: start;
+            spacing: 12px;
+            Text { text: Data.gs.setup-title; font-family: Theme.num; font-size: 24px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+            Text { text: Data.gs.setup-text; font-size: 14.5px; color: Theme.muted; wrap: word-wrap; }
+            for s[i] in Data.gs.steps: HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 13px;
+                        background: Theme.accent.with-alpha(0.16);
+                        Text { text: i + 1; font-family: Theme.num; font-size: 14px; font-weight: 700; color: Theme.accent; }
+                    }
+                }
+                Text { text: s; font-size: 14.5px; color: Theme.text; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+            }
+            if Data.gs.link != "": HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                padding-top: 4px;
+                Ghost { label: "Utiliser ma propre clé"; clicked => { Act.act("open:" + Data.gs.link); } }
+                Small { text: Data.gs.link-text; font-size: 13px; }
+            }
+        }
+        VerticalLayout {
+            width: 340px;
+            alignment: start;
+            spacing: 14px;
+            if Data.gs.ask-name: Field { label: "Ton pseudo en jeu"; hint: Data.gs.name-hint; value <=> Data.gs-name; done => { Act.act("gs-save"); } }
+            if Data.gs.platforms.length > 0: HorizontalLayout { alignment: start; Seg { options: Data.gs.platforms; } }
+            if Data.gs.link != "": Field { label: Data.gs.key-saved != "" ? "Ta clé (enregistrée : " + Data.gs.key-saved + ")" : "Ta clé (facultatif)"; hint: Data.gs.key-saved != "" ? "Laisse vide pour la garder" : "Colle ta clé ici"; secret: true; value <=> Data.gs-key; done => { Act.act("gs-save"); } }
+            if Data.gs.setup-error != "": Text { text: Data.gs.setup-error; font-size: 13.5px; color: Theme.loss; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 10px;
+                Primary { label: "Voir mes stats"; clicked => { Act.act("gs-save"); } }
+                if Data.gs.can-cancel: Ghost { label: "Annuler"; clicked => { Act.act("gs-cancel"); } }
+                if Data.gs.key-saved != "": Ghost { label: "Oublier ma clé"; clicked => { Act.act("gs-forget"); } }
+            }
+            Small { text: Data.gs.link == "" ? "Ton pseudo passe par le site Kairo." : "Sans clé, ton pseudo passe par le site Kairo. Ta clé, elle, reste sur ce PC et va seulement au site qui te l'a donnée."; font-size: 12.5px; wrap: word-wrap; }
+        }
+    }
+}
+
+component Tip inherits Rectangle {
+    background: Theme.accent.with-alpha(0.09);
+    border-radius: 14px;
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 20px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            Text { text: Data.gs.tip-title; font-size: 16px; font-weight: 600; color: Theme.text; }
+            Text { text: Data.gs.tip-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+        }
+        if Data.gs.tip-button != "": VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Primary { label: Data.gs.tip-button; clicked => { Act.act(Data.gs.tip-key); } }
+        }
+    }
+}
+
+component ModeCard inherits Rectangle {
+    in property <GsMode> m;
+    in property <bool> first;
+    height: 172px;
+    border-radius: 16px;
+    background: Theme.panel;
+    clip: true;
+    if root.first: Rectangle { background: @linear-gradient(135deg, Theme.accent.with-alpha(0.20) 0%, Theme.accent.with-alpha(0) 65%); }
+    VerticalLayout {
+        padding: 18px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 20px;
+            T { text: m.title; font-size: 15px; font-weight: 600; horizontal-stretch: 1; }
+            Small { text: m.sub; font-size: 13px; horizontal-stretch: 0; }
+        }
+        HorizontalLayout {
+            height: 44px;
+            spacing: 8px;
+            alignment: start;
+            Num { text: m.value; font-size: root.first ? 38px : 30px; font-weight: 700; color: Theme.tone(m.tone); }
+            Small { text: m.label; font-size: 13px; }
+        }
+        Bar { value: m.bar; fill: m.tone == 0 ? Theme.accent : Theme.tone(m.tone); }
+        HorizontalLayout {
+            height: 40px;
+            spacing: 20px;
+            alignment: start;
+            for s in m.stats: VerticalLayout {
+                alignment: center;
+                Num { text: s.value; font-size: 16px; }
+                Small { text: s.label; font-size: 12px; }
+            }
+        }
+    }
+}
+
+component Line inherits Rectangle {
+    in property <GsLine> l;
+    height: 56px;
+    border-radius: 10px;
+    background: p.hover && l.route != "" ? Theme.panel2 : transparent;
+    p := Press { enabled: l.route != ""; ring-radius: 10px; clicked => { Act.act("go:" + l.route); } }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 12px;
+        if l.icon != "": VerticalLayout {
+            alignment: center;
+            Pic { url: l.icon; width: l.wide ? 62px : 40px; height: 40px; radius: l.wide ? 0px : 10px; back: l.wide ? transparent : Theme.panel2; fit: l.wide ? ImageFit.contain : ImageFit.cover; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            T { text: l.title; font-size: 14.5px; font-weight: 600; }
+            if l.sub != "": Small { text: l.sub; font-size: 12.5px; }
+            if l.bar > 0: Bar { value: l.bar; thick: 4px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            if l.value != "": Num { text: l.value; font-size: 17px; font-weight: 700; color: Theme.tone(l.tone); horizontal-alignment: right; }
+            if l.note != "": Small { text: l.note; font-size: 12px; horizontal-alignment: right; }
+        }
+    }
+}
+
+component ListCard inherits Card {
+    in property <GsList> g;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 4px;
+        Text { text: g.title; font-family: Theme.num; font-size: 19px; font-weight: 700; color: Theme.text; }
+        if g.note != "": Small { text: g.note; font-size: 13px; wrap: word-wrap; }
+        Rectangle { height: 4px; }
+        for l in g.lines: Line { l: l; }
+    }
+}
+
+component GameLine inherits Rectangle {
+    in property <GsGame> g;
+    height: 62px;
+    border-radius: 12px;
+    clip: true;
+    background: p.hover && g.route != "" ? Theme.panel2 : Theme.panel;
+    p := Press { enabled: g.route != ""; ring-radius: 12px; clicked => { Act.act("go:" + g.route); } }
+    Rectangle { x: 0px; width: 4px; background: g.result == 1 ? Theme.teal : g.result == 2 ? Theme.loss : Theme.line; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 14px;
+        if g.icon != "": VerticalLayout {
+            alignment: center;
+            Pic { url: g.icon; width: 42px; height: 42px; radius: 10px; back: Theme.panel2; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            T { text: g.title; font-size: 14.5px; font-weight: 600; }
+            Small { text: g.sub; font-size: 12.5px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: 104px;
+            Num { text: g.kda; font-size: 16px; horizontal-alignment: center; }
+            Small { text: g.kd; font-size: 12.5px; color: Theme.tone(g.kd-tone); horizontal-alignment: center; }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: 92px;
+            Num { text: g.score; font-size: 16px; font-weight: 700; color: g.result == 0 ? Theme.text : Theme.tone(g.result); horizontal-alignment: right; }
+            Small { text: g.result-text; font-size: 12.5px; horizontal-alignment: right; }
+        }
+    }
+}
+
+export component GameStatsView inherits Rectangle {
+    property <length> room: min(root.width - 58px, 1560px);
+    property <length> main-w: Data.gs.right.length == 0 ? root.room : (root.room - 16px) * 0.58;
+    Page {
+        width: 100%;
+        height: 100%;
+        VerticalLayout {
+            spacing: 16px;
+            Head { }
+            if Data.gs.periods.length > 0 || Data.gs.can-edit: HorizontalLayout {
+                height: 36px;
+                spacing: 12px;
+                if Data.gs.periods.length > 0: Seg { options: Data.gs.periods; }
+                Rectangle { horizontal-stretch: 1; }
+                if Data.gs.can-edit: Ghost { label: "Modifier"; clicked => { Act.act("gs-edit"); } }
+            }
+            if Data.gs.error != "": Empty { title: "Stats indisponibles"; text: Data.gs.error; button: "Réessayer"; key: "retry"; }
+            if Data.gs.tip-title != "": Tip { }
+            if Data.gs.setup: Setup { room: root.room; }
+            if Data.gs.loading: Skeleton { rows: 5; row-height: 72px; }
+            if Data.gs.modes.length > 0: HorizontalLayout {
+                spacing: 14px;
+                for m[i] in Data.gs.modes: ModeCard { m: m; first: i == 0; preferred-width: 200px; min-width: 0px; horizontal-stretch: i == 0 ? 1.4 : 1; }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    width: root.main-w;
+                    alignment: start;
+                    spacing: 16px;
+                    if Data.gs.games.length > 0: VerticalLayout {
+                        spacing: 8px;
+                        Text { text: "Parties récentes"; font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; }
+                        for g in Data.gs.games: GameLine { g: g; }
+                    }
+                    for g in Data.gs.left: ListCard { g: g; }
+                }
+                if Data.gs.right.length > 0: VerticalLayout {
+                    width: root.room - 16px - root.main-w;
+                    alignment: start;
+                    spacing: 16px;
+                    for g in Data.gs.right: ListCard { g: g; }
+                }
+            }
+            if Data.gs.note != "": Small { text: Data.gs.note; font-size: 13px; wrap: word-wrap; }
+        }
+    }
+}

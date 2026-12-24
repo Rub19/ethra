@@ -234,7 +234,7 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                     row(vec![toned((i + 1).to_string(), 4), icons([b.keystone, b.sub].iter().filter(|x| **x != 0).map(|x| img_rune(d, *x)).collect()), icons(b.spells.iter().map(|x| img_spell(d, *x)).collect()), items, txt(b.games.to_string()), toned(pct1(rate), good(rate >= 0.5)), txt(format!("{:.2}", b.kda).replace('.', ","))], "")
                 })
                 .collect());
-            data.cnote = ss(format!("{} builds différents sur {} parties gardées avec {name}, regroupés par rune clé, arbre secondaire, sorts et 3 objets les plus chers.", list.len(), total));
+            data.cnote = ss(format!("{} sur {} parties gardées avec {name}, regroupés par rune clé, arbre secondaire, sorts et 3 objets les plus chers.", if list.len() == 1 { "1 build".into() } else { format!("{} builds différents", list.len()) }, total));
         }
         "tricks" => {
             let region = if st.region.is_empty() { "euw" } else { st.region.as_str() };

@@ -49,7 +49,7 @@
 - [ ] Accepter une partie depuis le téléphone.
 - [ ] Langues, thèmes, sons, serveur MCP.
 - [x] Publier la 0.7.0 : https://github.com/Rub19/ethra/releases/tag/v0.7.0
-- [ ] Mettre le site en ligne (accord de Rub19, inscription sur le portail développeur de Riot).
+- [x] Mettre le site en ligne : https://kairo.ethone.dev
 
 - [x] Overlays : mêmes réglages de base que Blitz, les autres gardés mais coupés (ordre d'achat, compétence, cartes des joueurs, liste des augments), fonds à 50 %, réglages existants mis à jour une seule fois.
 - [x] Or avec Tab : flèche verte pour nous, rouge pour eux, montant au milieu du tableau.
@@ -71,7 +71,38 @@
 
 ## Version 0.7.1 (demandée par Rub19 le 23 décembre)
 
-- [ ] VALORANT, Mon compte : boîte de réception, historique des achats, objectifs de saison, missions du jour, passe de combat, et le plus d'options possible.
 - [ ] Nouveautés pour LoL et amélioration des autres jeux (CS2, Deadlock, Fortnite, Apex, Marvel Rivals, TFT).
-- [ ] Chat avec une IA et recherche de duo, comme LegendsTracker.
-- [ ] Tester la mise à jour automatique de la 0.7.0 vers la 0.7.1.
+
+### Retours de Rub19 sur la 0.7.0 (24 décembre 2026)
+
+[~] veut dire : écrit et essayé avec de fausses parties, pas encore vérifié dans une vraie partie.
+
+- [~] Overlay VALORANT : à droite au milieu, jamais sur les agents ni la minicarte, plus propre.
+- [~] Overlay VALORANT déplaçable à la souris par sa barre du haut, surtout pendant la sélection des agents. La place est gardée.
+- [~] Overlay VALORANT : Alt+H le cache pour de bon ; en partie, il s'ouvre seulement quand on garde Tab.
+- [~] Partie en direct VALORANT : côté de départ, déroulement de la partie, duos repérés avec les anciennes parties, interface refaite.
+- [~] Clic droit sur un joueur : équipement complet, inviter, ajouter en ami.
+- [~] Mon compte VALORANT : Groupe, Boutique, missions, objectifs de saison et passe de combat refaits.
+- [ ] Mon compte VALORANT : boîte de réception et historique des achats. Aucune source fiable trouvée.
+- [~] Fonds nets pour Fortnite, CS2, Apex, Marvel Rivals, Deadlock, et images des skins CS2.
+- [~] Stats de joueur : CS2, Fortnite et Apex marchent, Deadlock aussi.
+- [x] Stats de joueur Marvel Rivals : marvelrivalsapi.com est en panne, remplacé par rivalstracker.com, sans clé. Relais en ligne.
+- [x] Stats pour tout le monde sans clé : relais en ligne sur kairo.ethone.dev, clés posées par Rub19.
+- [~] Apex : page Armes avec images et fiches.
+- [~] Fiches complètes des héros et légendes, avec rôles et sorts. Celles de Marvel Rivals sont en anglais.
+- [~] Section Analyses de League refaite en 5 pages simples, texte légal sorti du menu des jeux.
+- [x] Revue de tous les écrans : captures, avis honnête, puis correction des écrans faibles.
+- [~] Site : page Objets refaite avec fiches, menus déroulants, icônes, pages adaptées au téléphone. Reste à mettre en ligne.
+
+### Avant de publier la 0.7.1
+
+- [x] Tous les scénarios (18) et les tests internes (194) au vert.
+- [ ] Essai en vraie partie VALORANT : déplacer l'overlay, Alt+H, Tab, clic droit sur un joueur.
+- [ ] Changer le numéro de version, écrire les nouveautés, construire l'installeur, publier.
+- [ ] Mise à jour automatique de la 0.7.0 vers la 0.7.1.
+
+### Plus tard
+
+- [ ] Petits conforts d'usage (QoL) dans toute l'app, demandés par Rub19 le 24 décembre : faire la liste, puis les ajouter après la 0.7.1.
+- [ ] Chat avec une IA : coûte de l'argent à chaque message, à décider par Rub19.
+- [ ] Recherche de duo : demande un serveur et une modération.

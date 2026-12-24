@@ -1,8 +1,8 @@
 use crate::bilan::{fact, letter, letter_tone, Fact, MIN_GROUP};
 use crate::history::{is_remake, queues_in, Game, REMAKE_SECONDS};
-use crate::page_profile::{col, row, spark, toned, txt, LpPt};
+use crate::page_profile::{col, row, toned, txt, LpPt};
 use crate::text::{d1, d2, date_long, date_short, now_ms, pct0, signed};
-use crate::{good, ms, opt, ss, store, AnCard, AnLine, AnTable, App, Cell, Opt};
+use crate::{good, ms, opt, ss, store, AnCard, AnTable, App, Cell, Opt};
 use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -11,7 +11,6 @@ const GOAL: &str = "rw-goal-one";
 const LEAVE: &str = "rw-leave";
 const MINUTE: i64 = 60_000;
 const DAY: i64 = 86_400_000;
-const SESSION: i64 = 90;
 const EXTRA: i64 = 8 * 60;
 const FEW: usize = 5;
 const NOTE_MAX: usize = 300;
@@ -376,90 +375,6 @@ fn start_ms(d: NaiveDate) -> i64 {
     d.and_hms_opt(0, 0, 0).and_then(|t| Local.from_local_datetime(&t).earliest()).map(|t| t.timestamp_millis()).unwrap_or(0)
 }
 
-fn trend(title: &str, vals: &[(Option<f64>, usize)], fmt: fn(f64) -> String, before: &str, better: Option<bool>) -> Option<AnLine> {
-    let known: Vec<(f64, usize)> = vals.iter().filter_map(|(v, n)| Some(((*v)?, *n))).collect();
-    let (now, n) = *known.last()?;
-    let old = Some(known[known.len().checked_sub(2)?]);
-    let sure = old.is_some_and(|o| o.1 >= MIN_GROUP && n >= MIN_GROUP && fmt(o.0) != fmt(now));
-    let tone = match (better, old) {
-        (Some(up), Some(o)) if sure => good((now > o.0) == up),
-        _ => 4,
-    };
-    let path: Vec<f64> = known.iter().map(|k| k.0).collect();
-    Some(AnLine { title: ss(title), value: ss(fmt(now)), sub: ss(old.map(|o| format!("{} {before}", fmt(o.0))).unwrap_or_default()), path: ss(spark(&path, 300.0, 60.0)), tone, delta: ss("") })
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Week {
-    pub start: i64,
-    pub games: usize,
-    pub after_loss: usize,
-    pub quick: usize,
-    pub streak: usize,
-    pub after_two: usize,
-    pub after_two_wins: usize,
-    pub deaths_after: Option<f64>,
-    pub deaths_other: Option<f64>,
-}
-
-pub fn mental(f: &[Fact]) -> Vec<Week> {
-    let near = |i: usize, minutes: i64| -> Option<&Fact> { f.get(i + 1).filter(|o| f[i].at - (o.at + o.secs * 1000) < minutes * MINUTE) };
-    let lost = |i: usize| near(i, SESSION).is_some_and(|x| !x.win);
-    let mut weeks: BTreeMap<NaiveDate, Vec<usize>> = BTreeMap::new();
-    for (i, x) in f.iter().enumerate() {
-        if let Some(d) = period(x.at, false) {
-            weeks.entry(d).or_default().push(i);
-        }
-    }
-    weeks
-        .into_iter()
-        .map(|(d, l)| {
-            let two: Vec<usize> = l.iter().copied().filter(|&i| lost(i) && lost(i + 1)).collect();
-            Week {
-                start: start_ms(d),
-                games: l.len(),
-                after_loss: l.iter().filter(|&&i| lost(i)).count(),
-                quick: l.iter().filter(|&&i| near(i, 10).is_some_and(|x| !x.win)).count(),
-                streak: l.iter().map(|&i| f[i..].iter().take_while(|x| !x.win).count()).max().unwrap_or(0),
-                after_two: two.len(),
-                after_two_wins: two.iter().filter(|&&i| f[i].win).count(),
-                deaths_after: avg(l.iter().filter(|&&i| lost(i)).map(|&i| f[i].stat("deaths"))),
-                deaths_other: avg(l.iter().filter(|&&i| !lost(i)).map(|&i| f[i].stat("deaths"))),
-            }
-        })
-        .collect()
-}
-
-pub fn mental_table(w: &[Week]) -> AnTable {
-    let part = |a: usize, b: usize| or_dash((b > 0).then(|| format!("{a} sur {b}")));
-    let rows = w
-        .iter()
-        .rev()
-        .take(12)
-        .map(|w| row(vec![txt(format!("Semaine du {}", date_short(w.start))), txt(w.games.to_string()), part(w.quick, w.after_loss), txt(w.streak.to_string()), part(w.after_two_wins, w.after_two), or_dash(w.deaths_after.map(d1)), or_dash(w.deaths_other.map(d1))], ""))
-        .collect();
-    AnTable {
-        title: ss("Semaine par semaine"),
-        note: ss("Des comptes, sans jugement. « Après une défaite » : la partie suivante, lancée moins de 90 minutes après. « Relancées vite » : moins de 10 minutes après."),
-        cols: ms(vec![col("Semaine", 0.0), col("Parties", 80.0), col("Relancées vite", 130.0), col("Défaites de suite", 140.0), col("Gagnées après 2 défaites", 190.0), col("Morts après défaite", 160.0), col("Morts sinon", 110.0)]),
-        rows: ms(rows),
-    }
-}
-
-pub fn mental_lines(w: &[Week]) -> Vec<AnLine> {
-    let w = &w[w.len().saturating_sub(12)..];
-    let line = |title: &str, f: &dyn Fn(&Week) -> (Option<f64>, usize), fmt: fn(f64) -> String| trend(title, &w.iter().map(f).collect::<Vec<_>>(), fmt, "la semaine d'avant", None);
-    [
-        line("Relancées moins de 10 min après une défaite", &|w| ((w.after_loss > 0).then(|| w.quick as f64 / w.after_loss as f64), w.after_loss), pct0),
-        line("Plus longue série de défaites", &|w| (Some(w.streak as f64), w.games), |v| v.to_string()),
-        line("Victoires après deux défaites", &|w| ((w.after_two > 0).then(|| w.after_two_wins as f64 / w.after_two as f64), w.after_two), pct0),
-        line("Morts après une défaite", &|w| (w.deaths_after, w.after_loss), d1),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Month {
     pub start: i64,
@@ -537,22 +452,6 @@ pub fn season_table(m: &[Month]) -> AnTable {
         cols: ms(vec![col("Mois", 0.0), col("Parties", 80.0), col("Victoires", 90.0), col("KDA", 80.0), col("CS / min", 90.0), col("Vision / min", 110.0), col("Note", 80.0), col("LP", 80.0)]),
         rows: ms(rows),
     }
-}
-
-pub fn season_lines(m: &[Month]) -> Vec<AnLine> {
-    let m = &m[m.len().saturating_sub(12)..];
-    let before = m.len().checked_sub(2).map(|_| "au relevé d'avant").unwrap_or_default();
-    let line = |title: &str, f: &dyn Fn(&Month) -> (Option<f64>, usize), fmt: fn(f64) -> String| trend(title, &m.iter().map(f).collect::<Vec<_>>(), fmt, before, Some(true));
-    [
-        line("Victoires", &|m| (Some(m.wins as f64 / m.games.max(1) as f64), m.games), pct0),
-        line("KDA", &|m| (Some(m.kda), m.games), d2),
-        line("CS par minute", &|m| (m.cs, m.games), d1),
-        line("Vision par minute", &|m| (m.vision, m.games), d2),
-        line("Note moyenne", &|m| (m.note, m.noted), |v| v.round().to_string()),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 fn own_facts(a: &App) -> Vec<Fact> {
@@ -652,17 +551,6 @@ mod tests {
     }
 
     #[test]
-    fn mental_by_week() {
-        let l = vec![f(5, at(22, 15, 0), true, 2, 100), f(4, at(22, 14, 0), false, 8, 100), f(3, at(22, 13, 25), false, 6, 100), f(2, at(22, 10, 0), true, 4, 100), f(1, at(15, 10, 0), false, 5, 100)];
-        let w = mental(&l);
-        assert_eq!(w.len(), 2);
-        assert_eq!((w[1].start, w[1].games, w[1].after_loss, w[1].quick, w[1].streak), (at(21, 0, 0), 4, 2, 1, 2));
-        assert_eq!((w[1].after_two, w[1].after_two_wins, w[1].deaths_after, w[1].deaths_other), (1, 1, Some(5.0), Some(5.0)));
-        assert_eq!(mental_lines(&w).len(), 1);
-        assert!(mental_lines(&[]).is_empty());
-    }
-
-    #[test]
     fn season_by_month() {
         let nov = Local.with_ymd_and_hms(2026, 11, 20, 12, 0, 0).unwrap().timestamp_millis();
         let l = vec![f(3, at(20, 12, 0), true, 4, 240), f(2, at(2, 12, 0), false, 4, 180), f(1, nov, true, 2, 180)];
@@ -671,6 +559,5 @@ mod tests {
         assert_eq!((m.len(), m[1].games, m[1].wins, m[1].kda, m[1].cs, m[1].lp), (2, 2, 1, 2.0, Some(7.0), Some(34)));
         assert_eq!((m[0].lp, m[1].note), (None, None));
         assert_eq!(month_name(m[1].start), "décembre 2026");
-        assert_eq!(season_lines(&m).len(), 4);
     }
 }

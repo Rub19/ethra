@@ -1,0 +1,22 @@
+wait 3000
+go f-accueil
+wait 4000
+absent Page en préparation
+snap f-accueil
+go f-stats
+wait 4000
+absent Page en préparation
+snap f-stats
+type Ton pseudo en jeu|Ninja
+click Voir mes stats
+wait 5000
+expect K/D
+snap f-stats-joueur
+go c-accueil
+wait 4000
+absent Page en préparation
+snap c-accueil
+go c-stats
+wait 4000
+absent Page en préparation
+snap c-stats

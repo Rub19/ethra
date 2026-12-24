@@ -1,5 +1,6 @@
-import { Theme, PlayBtn, Motion, Act, Press, Pic, T, Small, Num, Bar, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, SearchBox, Skeleton, Empty, Notice, PageHead, Page } from "theme.slint";
-import { Data, VcItem, VcLine, VcRack } from "data.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, PlayBtn, Chevron, Motion, Act, Press, Pic, T, Small, Num, Bar, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, SearchBox, Skeleton, Empty, Notice, PageHead, Page } from "theme.slint";
+import { Data, VcItem, VcLine, VcRack, VcCoin } from "data.slint";
 
 component Star inherits Rectangle {
     in property <bool> on;
@@ -31,18 +32,141 @@ component Price inherits HorizontalLayout {
     in property <string> now;
     in property <string> old;
     in property <string> coin;
+    in property <length> size: 15px;
+    in property <color> ink: Theme.text;
+    in property <color> faint: Theme.muted;
     spacing: 6px;
     alignment: start;
     if root.coin != "": VerticalLayout {
         alignment: center;
-        Pic { width: 15px; height: 15px; url: root.coin; fit: ImageFit.contain; }
+        Pic { width: root.size; height: root.size; url: root.coin; fit: ImageFit.contain; }
     }
-    Num { text: root.now; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+    Num { text: root.now; color: root.ink; font-size: root.size; font-weight: 700; vertical-alignment: center; }
     if root.old != "": Rectangle {
         width: o.preferred-width;
-        o := Small { text: root.old; vertical-alignment: center; height: 100%; }
-        Rectangle { y: parent.height / 2; height: 1px; background: Theme.muted; }
+        o := Small { text: root.old; color: root.faint; font-size: root.size * 0.8; vertical-alignment: center; height: 100%; }
+        Rectangle { y: parent.height / 2; height: 1px; background: root.faint; }
     }
+}
+
+component HeroTile inherits Rectangle {
+    in property <VcItem> k;
+    in property <string> coin;
+    border-radius: 18px;
+    background: Theme.panel;
+    clip: true;
+    Rectangle { border-radius: 18px; background: @linear-gradient(160deg, root.k.color.with-alpha(0.42) 0%, root.k.color.with-alpha(0.12) 48%, transparent 100%); }
+    p := Press {
+        enabled: root.k.act != "";
+        ring-radius: 18px;
+        accessible-role: button;
+        accessible-label: root.k.name + ", " + root.k.sub + ", " + root.k.price + " VP";
+        clicked => { Act.act(root.k.act); }
+    }
+    if root.k.pic != "": Pic {
+        x: 22px;
+        y: 44px;
+        width: parent.width - 44px;
+        height: parent.height - 148px;
+        url: root.k.pic;
+        fit: ImageFit.contain;
+        transform-scale: p.hover && !Motion.reduced ? 1.05 : 1;
+        animate transform-scale { duration: Motion.fast; easing: ease-out; }
+    }
+    Text { x: 18px; y: 15px; width: parent.width - 66px; text: root.k.sub; color: Theme.legible(root.k.color); font-size: 13px; font-weight: 700; overflow: elide; }
+    T { x: 18px; y: parent.height - 84px; width: parent.width - 36px; height: 24px; text: root.k.name; font-size: 16.5px; font-weight: 700; }
+    if root.k.price != "": Price { x: 18px; y: parent.height - 52px; width: parent.width - 80px; height: 32px; now: root.k.price; old: root.k.old; coin: root.coin; size: 23px; }
+    Rectangle { x: 0px; y: parent.height - 4px; height: 4px; background: root.k.color; }
+    Rectangle {
+        border-radius: 18px;
+        border-width: 1px;
+        border-color: p.hover ? root.k.color : Theme.line-soft;
+        animate border-color { duration: Motion.fast; }
+    }
+    if root.k.star != "": Star { x: parent.width - 40px; y: 9px; on: root.k.starred; key: root.k.star; name: root.k.name; }
+    if root.k.video != "": PlayBtn { x: parent.width - 48px; y: parent.height - 52px; key: root.k.video; name: root.k.name; }
+}
+
+component NightTile inherits Rectangle {
+    in property <VcItem> k;
+    in property <string> coin;
+    border-radius: 14px;
+    background: #0d0820b0;
+    border-width: 1px;
+    border-color: p.hover ? #c79bff : #ffffff1f;
+    animate border-color { duration: Motion.fast; }
+    clip: true;
+    Rectangle { border-radius: 14px; background: @linear-gradient(0deg, root.k.color.with-alpha(0.34) 0%, transparent 60%); }
+    p := Press {
+        enabled: root.k.act != "";
+        ring-radius: 14px;
+        accessible-role: button;
+        accessible-label: root.k.name + ", " + root.k.price + " VP au lieu de " + root.k.old;
+        clicked => { Act.act(root.k.act); }
+    }
+    Text { x: 14px; y: 10px; text: root.k.off; color: #ffd36b; font-family: Theme.num; font-size: 25px; font-weight: 700; }
+    if root.k.pic != "": Pic { x: 16px; y: 44px; width: parent.width - 32px; height: parent.height - 136px; url: root.k.pic; fit: ImageFit.contain; }
+    Text { x: 14px; y: parent.height - 80px; width: parent.width - 28px; text: root.k.name; color: #ffffff; font-size: 14px; font-weight: 600; overflow: elide; }
+    Text { x: 14px; y: parent.height - 59px; width: parent.width - 28px; text: root.k.sub; color: #ffffffa8; font-size: 12px; overflow: elide; }
+    Price { x: 14px; y: parent.height - 38px; width: parent.width - 60px; height: 26px; now: root.k.price; old: root.k.old; coin: root.coin; size: 18px; ink: #ffffff; faint: #ffffffa0; }
+    if root.k.star != "": Rectangle {
+        x: parent.width - 38px;
+        y: 9px;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: Theme.panel;
+        Star { on: root.k.starred; key: root.k.star; name: root.k.name; }
+    }
+    if root.k.video != "": Rectangle {
+        x: parent.width - 42px;
+        y: parent.height - 42px;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: Theme.panel;
+        PlayBtn { key: root.k.video; name: root.k.name; }
+    }
+}
+
+component Slim inherits Rectangle {
+    in property <VcItem> k;
+    in property <string> coin;
+    property <length> lead: root.k.pic != "" ? 126px : 16px;
+    border-radius: 13px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: root.k.on ? Theme.accent.with-alpha(0.6) : p.hover ? Theme.accent.with-alpha(0.6) : Theme.line-soft;
+    clip: true;
+    Rectangle { border-radius: 13px; background: @linear-gradient(90deg, root.k.color.with-alpha(0.24) 0%, transparent 55%); }
+    p := Press {
+        enabled: root.k.act != "";
+        ring-radius: 13px;
+        accessible-role: button;
+        accessible-label: root.k.name + (root.k.sub != "" ? ", " + root.k.sub : "");
+        clicked => { Act.act(root.k.act); }
+    }
+    if root.k.pic != "": Pic {
+        x: 10px;
+        y: 10px;
+        width: 104px;
+        height: parent.height - 20px;
+        radius: root.k.wide ? 8px : 0px;
+        url: root.k.pic;
+        fit: root.k.wide ? ImageFit.cover : ImageFit.contain;
+    }
+    VerticalLayout {
+        x: root.lead;
+        width: max(0px, parent.width - root.lead - 10px - (root.k.star != "" ? 32px : 0px) - (root.k.video != "" ? 38px : 0px));
+        height: 100%;
+        alignment: center;
+        spacing: 2px;
+        T { text: root.k.name; font-size: 13.5px; font-weight: 600; }
+        if root.k.sub != "": Small { text: root.k.sub; }
+        if root.k.price != "": Price { now: root.k.price; old: root.k.old; coin: root.coin; }
+    }
+    if root.k.video != "": PlayBtn { x: parent.width - 42px - (root.k.star != "" ? 32px : 0px); y: (parent.height - 32px) / 2; key: root.k.video; name: root.k.name; }
+    if root.k.star != "": Star { x: parent.width - 38px; y: (parent.height - 28px) / 2; on: root.k.starred; key: root.k.star; name: root.k.name; }
 }
 
 component Tile inherits Rectangle {
@@ -118,7 +242,9 @@ component Grid inherits Rectangle {
     in property <length> least: 210px;
     in property <length> art: 84px;
     in property <length> tall: 162px;
-    property <int> cols: max(1, floor((self.width + 12px) / (root.least + 12px)));
+    in property <int> mode;
+    in property <int> cap: 99;
+    property <int> cols: max(1, min(root.cap, floor((self.width + 12px) / (root.least + 12px))));
     property <length> cw: (self.width - (cols - 1) * 12px) / cols;
     height: max(0px, ceil(root.items.length / cols) * (root.tall + 12px) - 12px);
     for k[i] in root.items: Rectangle {
@@ -127,7 +253,10 @@ component Grid inherits Rectangle {
         width: root.cw;
         height: root.tall;
         property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
-        if near: Tile { k: k; coin: root.coin; art: root.art; }
+        if near && root.mode == 0: Tile { k: k; coin: root.coin; art: root.art; }
+        if near && root.mode == 1: HeroTile { k: k; coin: root.coin; }
+        if near && root.mode == 2: NightTile { k: k; coin: root.coin; }
+        if near && root.mode == 3: Slim { k: k; coin: root.coin; }
     }
 }
 
@@ -170,7 +299,83 @@ component Shell inherits Page {
     @children
 }
 
+component Coin inherits HorizontalLayout {
+    in property <VcCoin> c;
+    spacing: 7px;
+    padding-left: 12px;
+    VerticalLayout { alignment: center; Pic { width: 18px; height: 18px; url: root.c.icon; fit: ImageFit.contain; } }
+    VerticalLayout {
+        alignment: center;
+        Num { text: root.c.value; font-size: 17px; font-weight: 700; }
+        Small { text: root.c.trend != "" ? root.c.trend : root.c.name; font-size: 11.5px; }
+    }
+}
+
+component Pack inherits VerticalLayout {
+    in property <VcLine> l;
+    in property <string> coin;
+    property <bool> open: root.l.part > 0;
+    spacing: 12px;
+    banner := Rectangle {
+        height: root.open ? clamp(self.width * 0.29, 220px, 440px) : 150px;
+        border-radius: 20px;
+        background: #15121a;
+        clip: true;
+        if root.l.art != "": Pic { width: 100%; height: 100%; url: root.l.art; fit: ImageFit.cover; }
+        Rectangle { background: @linear-gradient(90deg, #09070ef2 0%, #09070ea6 30%, #09070e00 66%); }
+        bp := Press {
+            ring-radius: 20px;
+            accessible-role: button;
+            accessible-label: (root.open ? "Masquer le contenu du pack " : "Voir le contenu du pack ") + root.l.name;
+            clicked => { Act.act(root.l.act); }
+        }
+        VerticalLayout {
+            x: 28px;
+            width: parent.width * 0.55;
+            height: 100%;
+            alignment: center;
+            spacing: 6px;
+            Text { text: "Pack, " + root.l.sub; color: #ffffffc8; font-size: 14px; font-weight: 600; overflow: elide; }
+            Text { text: root.l.name; color: #ffffff; font-family: Theme.num; font-size: root.open ? 42px : 30px; font-weight: 700; overflow: elide; }
+            Price { now: root.l.value; old: root.l.tag; coin: root.coin; size: 24px; ink: #ffffff; faint: #ffffffb0; }
+        }
+        HorizontalLayout {
+            x: parent.width - self.preferred-width - 22px;
+            y: parent.height - 42px;
+            width: self.preferred-width;
+            height: 24px;
+            spacing: 7px;
+            Text { text: root.open ? "Masquer le contenu" : "Voir le contenu"; color: #ffffff; font-size: 13.5px; font-weight: 600; vertical-alignment: center; }
+            VerticalLayout { alignment: center; Chevron { up: root.open; color: #ffffff; } }
+        }
+        Rectangle { border-radius: 20px; border-width: 1px; border-color: bp.hover ? Theme.accent : Theme.line-soft; }
+    }
+    if root.open && root.l.items.length > 0: Grid { items: root.l.items; coin: root.coin; mode: 3; least: 270px; tall: 84px; }
+}
+
+component Night inherits Rectangle {
+    in property <string> coin;
+    border-radius: 22px;
+    clip: true;
+    background: @linear-gradient(125deg, #120b2e 0%, #2c1458 55%, #4a1a52 100%);
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Path { width: 24px; height: 24px; viewbox-width: 24; viewbox-height: 24; commands: "M20 14.5A8.5 8.5 0 0 1 9.5 4A8.5 8.5 0 1 0 20 14.5Z"; fill: #ffd36b; }
+            }
+            Text { text: "Marché nocturne"; color: #ffffff; font-family: Theme.num; font-size: 24px; font-weight: 700; vertical-alignment: center; }
+            Text { text: Data.vc.night-left; color: #ffffffb8; font-size: 13.5px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        }
+        Grid { items: Data.vc.night; coin: root.coin; mode: 2; cap: 6; least: self.width > 1060px ? 160px : 220px; tall: 226px; }
+    }
+}
+
 export component VShopView inherits Rectangle {
+    property <bool> past;
     property <string> vp: "https://media.valorant-api.com/currencies/85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741/displayicon.png";
     property <string> kc: "https://media.valorant-api.com/currencies/85ca954a-41f2-ce94-9b45-8ca3dd39a00d/displayicon.png";
     Shell {
@@ -180,45 +385,38 @@ export component VShopView inherits Rectangle {
         sub: Data.vc.who;
         if !Data.vc.login && !Data.vc.loading && Data.vc.error == "": VerticalLayout {
             spacing: 14px;
-            HorizontalLayout {
-                spacing: 12px;
-                for c in Data.vc.wallet: Card {
-                    horizontal-stretch: 1;
-                    HorizontalLayout {
-                        padding: 14px;
-                        spacing: 12px;
-                        VerticalLayout { alignment: center; Pic { width: 26px; height: 26px; url: c.icon; fit: ImageFit.contain; } }
-                        VerticalLayout {
-                            alignment: center;
-                            Num { text: c.value; font-size: 20px; font-weight: 700; }
-                            Small { text: c.trend != "" ? c.name + ", " + c.trend : c.name; }
-                        }
-                    }
-                }
-            }
             if Data.vc.note != "": Notice { title: "Un de tes souhaits est là"; text: Data.vc.note; }
-            Head { title: "Offres du jour"; sub: Data.vc.daily-left; }
-            Grid { items: Data.vc.daily; coin: root.vp; tall: 178px; }
-            if Data.vc.night.length > 0: Head { title: "Marché nocturne"; sub: Data.vc.night-left; }
-            if Data.vc.night.length > 0: Grid { items: Data.vc.night; coin: root.vp; tall: 178px; }
-            if Data.vc.packs.length > 0: Head { title: "Packs"; sub: "Clique sur un pack pour voir ce qu'il contient"; }
-            if Data.vc.packs.length > 0: Grid { items: Data.vc.packs; coin: root.vp; least: 380px; art: 170px; tall: 266px; }
-            if Data.vc.pack.length > 0: Grid { items: Data.vc.pack; coin: root.vp; tall: 178px; }
+            Head {
+                title: "Offres du jour";
+                sub: Data.vc.daily-left;
+                for c in Data.vc.wallet: Coin { c: c; }
+            }
+            Grid { items: Data.vc.daily; coin: root.vp; mode: 1; cap: 4; least: self.width > 940px ? 215px : 320px; tall: 292px; }
+            if Data.vc.daily.length == 0: Small { text: "Aucune offre du jour pour le moment."; font-size: 14px; }
+            for l in Data.vc.packs: Pack { l: l; coin: root.vp; }
+            if Data.vc.night.length > 0: Night { coin: root.vp; }
             if Data.vc.extras.length > 0: Head { title: "Accessoires"; sub: Data.vc.extras-left; }
-            if Data.vc.extras.length > 0: Grid { items: Data.vc.extras; coin: root.kc; tall: 178px; }
+            if Data.vc.extras.length > 0: Grid { items: Data.vc.extras; coin: root.kc; mode: 3; least: 240px; cap: clamp(Data.vc.extras.length, 2, 6); tall: 84px; }
             Head {
                 title: "Liste de souhaits";
-                sub: "Kairo te prévient ici quand un skin arrive dans ta boutique";
+                sub: "Kairo te prévient quand un skin arrive dans ta boutique";
                 SearchBox { placeholder: "Ajouter un skin"; key: "vc-wq:"; value <=> Data.vc-wq; }
             }
             if Data.vc.picks.length > 0: Grid { items: Data.vc.picks; }
-            if Data.vc.wish.length > 0: Grid { items: Data.vc.wish; }
+            if Data.vc.wish.length > 0: Grid { items: Data.vc.wish; mode: 3; least: 290px; tall: 76px; }
             if Data.vc.wish.length == 0 && Data.vc.picks.length == 0: Small { text: "Cherche un skin puis clique sur l'étoile."; font-size: 14px; }
-            if Data.vc.lines.length > 0: Head { title: "Boutiques passées"; sub: "Enregistrées à chaque visite"; }
-            for l in Data.vc.lines: VerticalLayout {
-                spacing: 8px;
-                Small { text: l.name; font-size: 13.5px; }
-                Grid { items: l.items; }
+            if Data.vc.lines.length > 0: Head {
+                title: "Boutiques passées";
+                sub: "Enregistrées à chaque visite";
+                Ghost { label: root.past ? "Masquer" : "Afficher"; a11y: root.past ? "Masquer les boutiques passées" : "Afficher les boutiques passées"; clicked => { root.past = !root.past; } }
+            }
+            if root.past: VerticalLayout {
+                spacing: 14px;
+                for l in Data.vc.lines: VerticalLayout {
+                    spacing: 8px;
+                    Small { text: l.name; font-size: 13.5px; }
+                    Grid { items: l.items; mode: 3; cap: 4; least: 250px; tall: 76px; }
+                }
             }
         }
     }
@@ -444,62 +642,409 @@ component Person inherits Rectangle {
     }
 }
 
+component BigBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked;
+    min-width: bl.preferred-width + 60px;
+    height: 54px;
+    horizontal-stretch: 0;
+    border-radius: 14px;
+    background: bp.hover ? Theme.accent.brighter(0.08) : Theme.accent;
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.label;
+    bp := Press { enabled: root.enabled; ring-radius: 14px; clicked => { root.clicked(); } }
+    bl := Text { text: root.label; color: Theme.on-accent; font-size: 18px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+component Mate inherits Rectangle {
+    in property <VcItem> k;
+    border-radius: 18px;
+    background: #15121a;
+    clip: true;
+    Pic { width: 100%; height: 100%; url: root.k.pic; fit: ImageFit.cover; }
+    Rectangle { background: @linear-gradient(0deg, #07050af2 0%, #07050ab0 28%, #07050a00 58%); }
+    p := Press {
+        enabled: root.k.act != "";
+        ring-radius: 18px;
+        accessible-role: button;
+        accessible-label: "Profil de " + root.k.name + ", " + root.k.sub + (root.k.on ? ", prêt" : ", pas prêt") + (root.k.off != "" ? ", chef du groupe" : "");
+        clicked => { Act.act(root.k.act); }
+    }
+    if root.k.off != "": Rectangle {
+        x: 12px;
+        y: 12px;
+        width: cl.preferred-width + 18px;
+        height: 25px;
+        border-radius: 8px;
+        background: #ffd36b;
+        cl := Text { text: root.k.off; color: #2a1c00; font-size: 12.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    VerticalLayout {
+        x: 14px;
+        y: parent.height - self.height - 14px;
+        width: parent.width - 28px;
+        height: self.preferred-height;
+        spacing: 3px;
+        HorizontalLayout {
+            spacing: 9px;
+            if root.k.badge != "": Pic { width: 42px; height: 42px; url: root.k.badge; fit: ImageFit.contain; }
+            Text { text: root.k.sub; color: #ffffff; font-size: 14px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        }
+        Text { text: root.k.name; color: #ffffff; font-size: 18px; font-weight: 700; overflow: elide; }
+        Text { text: root.k.price; color: #ffffffa8; font-size: 12.5px; overflow: elide; }
+        HorizontalLayout {
+            padding-top: 5px;
+            spacing: 7px;
+            VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 5px; background: root.k.on ? #5fd4a8 : #ff7a8e; } }
+            Text { text: root.k.on ? "Prêt" : "Pas prêt"; color: root.k.on ? #5fd4a8 : #ff7a8e; font-size: 13.5px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+        }
+    }
+    Rectangle { border-radius: 18px; border-width: root.k.on ? 2px : 1px; border-color: p.hover ? Theme.accent : root.k.on ? #5fd4a8 : Theme.line; }
+}
+
+component Seat inherits Rectangle {
+    border-radius: 18px;
+    background: p.hover ? Theme.ink.with-alpha(0.06) : Theme.ink.with-alpha(0.025);
+    border-width: 1px;
+    border-color: p.hover ? Theme.accent : Theme.line;
+    animate background, border-color { duration: Motion.fast; }
+    p := Press {
+        ring-radius: 18px;
+        accessible-role: button;
+        accessible-label: "Place libre, inviter un ami";
+        clicked => { pop.show(); }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        HorizontalLayout {
+            alignment: center;
+            Path { width: 34px; height: 34px; viewbox-width: 24; viewbox-height: 24; commands: "M12 4V20M4 12H20"; stroke: p.hover ? Theme.accent : Theme.muted; stroke-width: 2px; stroke-line-cap: round; fill: transparent; }
+        }
+        Text { text: "Inviter"; color: p.hover ? Theme.text : Theme.muted; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
+    }
+    pop := PopupWindow {
+        x: (root.width - 290px) / 2;
+        y: 60px;
+        width: 290px;
+        height: Data.vc.asks.length == 0 ? 92px : min(300px, Data.vc.asks.length * 50px + 12px);
+        Rectangle {
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            border-radius: 12px;
+            clip: true;
+            if Data.vc.asks.length == 0: Text { x: 14px; width: parent.width - 28px; text: "Aucun ami en ligne dans VALORANT. Tu peux inviter avec un pseudo ou un code."; color: Theme.muted; font-size: 13.5px; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
+            if Data.vc.asks.length > 0: ScrollView {
+                width: 100%;
+                height: 100%;
+                content-width: self.visible-width;
+                content-height: Data.vc.asks.length * 50px + 12px;
+                VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    padding: 6px;
+                    width: 288px;
+                    for k in Data.vc.asks: Rectangle {
+                        height: 50px;
+                        border-radius: 9px;
+                        background: ip.hover ? Theme.panel2 : transparent;
+                        ip := Press {
+                            ring-radius: 9px;
+                            accessible-role: button;
+                            accessible-label: "Inviter " + k.name;
+                            clicked => {
+                                pop.close();
+                                Act.act(k.act);
+                            }
+                        }
+                        HorizontalLayout {
+                            padding: 7px;
+                            spacing: 10px;
+                            Pic { width: 36px; height: 36px; radius: 9px; url: k.pic; back: Theme.panel2; }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                T { text: k.name; font-size: 13.5px; font-weight: 600; }
+                                Small { text: k.sub; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Team inherits Rectangle {
+    property <int> n: Data.vc.members.length;
+    property <length> cw: (self.width - 48px) / 5;
+    property <length> tall: 372px;
+    height: ceil(max(5, root.n) / 5) * (root.tall + 12px) - 12px;
+    for m[i] in Data.vc.members: Mate {
+        x: mod(i, 5) * (root.cw + 12px);
+        y: floor(i / 5) * (root.tall + 12px);
+        width: root.cw;
+        height: root.tall;
+        k: m;
+    }
+    for j in max(0, 5 - root.n): Seat {
+        x: (root.n + j) * (root.cw + 12px);
+        y: 0px;
+        width: root.cw;
+        height: root.tall;
+    }
+}
+
+component DoorAsk inherits VerticalLayout {
+    spacing: 12px;
+    alignment: start;
+    Text { text: "Inviter ou rejoindre"; color: Theme.text; font-family: Theme.num; font-size: 19px; font-weight: 700; }
+    HorizontalLayout {
+        spacing: 8px;
+        SearchBox { horizontal-stretch: 1; min-width: 140px; placeholder: "Inviter Pseudo#TAG"; key: "vc-invite:"; value <=> Data.vc-invite; entered => { Act.act("vc-invite-go"); } }
+        Ghost { label: "Inviter"; enabled: !Data.vc.busy; clicked => { Act.act("vc-invite-go"); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        SearchBox { horizontal-stretch: 1; min-width: 140px; placeholder: "Code d'un ami"; key: "vc-join:"; value <=> Data.vc-code; entered => { Act.act("vc-join-go"); } }
+        Ghost { label: "Rejoindre"; enabled: !Data.vc.busy; clicked => { Act.act("vc-join-go"); } }
+    }
+}
+
+component DoorCode inherits VerticalLayout {
+    spacing: 12px;
+    alignment: start;
+    Small { text: "Code de ton groupe"; font-size: 13px; }
+    if Data.vc.code != "": Num { text: Data.vc.code; font-size: 32px; font-weight: 700; color: Theme.accent; }
+    if Data.vc.code == "": Small { text: "Crée un code pour laisser entrer tes amis."; font-size: 13.5px; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        if Data.vc.code != "": Ghost { label: "Copier le code"; clicked => { Act.act("vc-copy"); } }
+        Ghost { label: Data.vc.code != "" ? "Supprimer" : "Créer un code"; a11y: Data.vc.code != "" ? "Supprimer le code" : "Créer un code"; enabled: !Data.vc.busy; clicked => { Act.act("vc-code"); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Small { text: Data.vc.open ? "Ouvert à tes amis" : "Sur invitation"; font-size: 13.5px; horizontal-stretch: 1; }
+        Ghost { label: Data.vc.open ? "Fermer le groupe" : "Ouvrir le groupe"; enabled: !Data.vc.busy; clicked => { Act.act("vc-open"); } }
+    }
+}
+
+component Door inherits Card {
+    in property <bool> wide;
+    VerticalLayout {
+        padding: 18px;
+        alignment: start;
+        if root.wide: HorizontalLayout {
+            spacing: 22px;
+            DoorAsk { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; }
+            Rectangle { width: 1px; background: Theme.line-soft; }
+            DoorCode { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; }
+        }
+        if !root.wide: VerticalLayout {
+            spacing: 12px;
+            DoorAsk { }
+            Rectangle { height: 1px; background: Theme.line-soft; }
+            DoorCode { }
+        }
+    }
+}
+
 export component VPartyView inherits Rectangle {
+    property <bool> wide: self.width >= 1400px;
     Shell {
         width: 100%;
         height: 100%;
         title: "Groupe";
-        sub: Data.vc.busy ? "Un instant…" : Data.vc.has-party ? Data.vc.queue : "";
+        sub: Data.vc.busy ? "Un instant…" : "";
         if !Data.vc.login && !Data.vc.loading && Data.vc.error == "": VerticalLayout {
             spacing: 14px;
             if !Data.vc.has-party: Notice { title: "Aucun groupe"; text: "Lance VALORANT pour voir ton groupe, inviter tes amis et lancer une partie."; }
             if Data.vc.has-party: Card {
-                VerticalLayout {
-                    padding: 16px;
+                border-color: Data.vc.searching ? Theme.accent : Theme.line-soft;
+                Rectangle { border-radius: 16px; background: @linear-gradient(100deg, Theme.accent.with-alpha(Data.vc.searching ? 0.26 : 0.10) 0%, transparent 60%); }
+                HorizontalLayout {
+                    padding: 20px;
                     spacing: 12px;
-                    HorizontalLayout {
-                        spacing: 10px;
-                        CardTitle { text: Data.vc.searching ? "Recherche en cours" : "Prêt à jouer"; font-size: 17px; }
-                        Select { options: Data.vc.queues; label: Data.vc.queue; width: 190px; }
-                        Ghost { label: Data.vc.ready ? "Je ne suis pas prêt" : "Je suis prêt"; enabled: !Data.vc.busy; clicked => { Act.act("vc-ready"); } }
-                        Primary { label: Data.vc.searching ? "Arrêter" : "Lancer la partie"; enabled: !Data.vc.busy && (Data.vc.leader || Data.vc.searching); clicked => { Act.act("vc-play"); } }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Small { text: Data.vc.queue; font-size: 14.5px; }
+                        Num { text: Data.vc.party-state; font-size: 28px; font-weight: 700; color: Data.vc.searching ? Theme.accent : Theme.text; }
+                        Small { text: Data.vc.party-text; font-size: 13.5px; }
                     }
-                    if !Data.vc.leader: Small { text: "Seul le chef du groupe choisit le mode et lance la partie."; font-size: 13.5px; }
-                    for m in Data.vc.members: Person { k: m; button: "Profil"; }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        Small { text: Data.vc.open ? "Groupe ouvert à tes amis" : "Groupe sur invitation"; font-size: 13.5px; vertical-alignment: center; horizontal-stretch: 1; }
-                        if Data.vc.code != "": Num { text: Data.vc.code; font-size: 18px; font-weight: 700; vertical-alignment: center; }
-                        if Data.vc.code != "": Ghost { label: "Copier le code"; clicked => { Act.act("vc-copy"); } }
-                        Ghost { label: Data.vc.code != "" ? "Supprimer le code" : "Créer un code"; enabled: !Data.vc.busy; clicked => { Act.act("vc-code"); } }
-                        Ghost { label: Data.vc.open ? "Fermer le groupe" : "Ouvrir le groupe"; enabled: !Data.vc.busy; clicked => { Act.act("vc-open"); } }
-                    }
+                    if Data.vc.leader: VerticalLayout { alignment: center; Select { options: Data.vc.queues; label: Data.vc.queue; width: 180px; } }
+                    VerticalLayout { alignment: center; Ghost { label: Data.vc.ready ? "Je ne suis pas prêt" : "Je suis prêt"; enabled: !Data.vc.busy; clicked => { Act.act("vc-ready"); } } }
+                    VerticalLayout { alignment: center; BigBtn { label: Data.vc.searching ? "Arrêter" : "Lancer la partie"; enabled: !Data.vc.busy && (Data.vc.leader || Data.vc.searching); clicked => { Act.act("vc-play"); } } }
                 }
             }
-            if Data.vc.has-party: HorizontalLayout {
+            if Data.vc.has-party && root.wide: HorizontalLayout {
                 spacing: 12px;
-                Card {
-                    horizontal-stretch: 1;
-                    HorizontalLayout {
-                        padding: 14px;
-                        spacing: 8px;
-                        SearchBox { horizontal-stretch: 1; placeholder: "Inviter Pseudo#TAG"; key: "vc-invite:"; value <=> Data.vc-invite; entered => { Act.act("vc-invite-go"); } }
-                        Ghost { label: "Inviter"; enabled: !Data.vc.busy; clicked => { Act.act("vc-invite-go"); } }
-                    }
-                }
-                Card {
-                    horizontal-stretch: 1;
-                    HorizontalLayout {
-                        padding: 14px;
-                        spacing: 8px;
-                        SearchBox { horizontal-stretch: 1; placeholder: "Code de groupe"; key: "vc-join:"; value <=> Data.vc-code; entered => { Act.act("vc-join-go"); } }
-                        Ghost { label: "Rejoindre"; enabled: !Data.vc.busy; clicked => { Act.act("vc-join-go"); } }
-                    }
-                }
+                VerticalLayout { horizontal-stretch: 1; alignment: start; Team { } }
+                Door { width: 340px; }
             }
+            if Data.vc.has-party && !root.wide: Team { }
+            if Data.vc.has-party && !root.wide: Door { wide: true; }
             Head { title: "Amis"; sub: Data.vc.friends-on; SearchBox { placeholder: "Chercher un ami"; key: "vc-q:"; value <=> Data.vc-q; } }
             if Data.vc.friends.length == 0: Small { text: "Tes amis s'affichent quand le client Riot est ouvert."; font-size: 14px; }
-            for f in Data.vc.friends: Person { k: f; button: "Inviter"; }
+            pals := Rectangle {
+                property <int> cols: self.width > 1180px ? 3 : self.width > 760px ? 2 : 1;
+                property <length> cw: (self.width - (cols - 1) * 12px) / cols;
+                height: max(0px, ceil(Data.vc.friends.length / cols) * 64px - 8px);
+                for f[i] in Data.vc.friends: Person {
+                    x: mod(i, pals.cols) * (pals.cw + 12px);
+                    y: floor(i / pals.cols) * 64px;
+                    width: pals.cw;
+                    k: f;
+                    button: "Inviter";
+                }
+            }
+        }
+    }
+}
+
+component QuestGrid inherits Rectangle {
+    in property <[VcLine]> items;
+    property <int> cols: self.width > 1080px ? 3 : self.width > 640px ? 2 : 1;
+    property <length> cw: (self.width - (cols - 1) * 12px) / cols;
+    height: max(0px, ceil(root.items.length / cols) * 128px - 12px);
+    for l[i] in root.items: Card {
+        x: mod(i, root.cols) * (root.cw + 12px);
+        y: floor(i / root.cols) * 128px;
+        width: root.cw;
+        height: 116px;
+        opacity: l.part >= 1 ? 0.62 : 1;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 9px;
+            alignment: center;
+            T { text: l.name; font-size: 15px; font-weight: 600; }
+            HorizontalLayout {
+                spacing: 10px;
+                Num { text: l.sub; font-size: 16px; font-weight: 700; color: Theme.accent; horizontal-stretch: 1; }
+                Num { text: l.value; font-size: 16px; font-weight: 700; color: l.part >= 1 ? Theme.teal : Theme.text; }
+            }
+            Bar { value: l.part; thick: 7px; fill: l.part >= 1 ? Theme.teal : Theme.accent; }
+            if l.tag != "": Small { text: l.tag; }
+        }
+    }
+}
+
+export component VQuestView inherits Rectangle {
+    Shell {
+        width: 100%;
+        height: 100%;
+        title: "Suivi";
+        sub: Data.vc.who;
+        if !Data.vc.login && !Data.vc.loading && Data.vc.error == "": VerticalLayout {
+            spacing: 14px;
+            if Data.vc.marks.length > 0: Card {
+                Rectangle { border-radius: 16px; background: @linear-gradient(100deg, Theme.accent.with-alpha(0.16) 0%, transparent 55%); }
+                HorizontalLayout {
+                    padding: 22px;
+                    spacing: 26px;
+                    VerticalLayout {
+                        width: 220px;
+                        alignment: center;
+                        spacing: 3px;
+                        Text { text: "Points de contrôle du jour"; color: Theme.text; font-family: Theme.num; font-size: 21px; font-weight: 700; wrap: word-wrap; }
+                        Small { text: Data.vc.marks-left; font-size: 13.5px; }
+                    }
+                    for l in Data.vc.marks: VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 9px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Path { width: 40px; height: 40px; viewbox-width: 24; viewbox-height: 24; commands: "M12 2L22 12L12 22L2 12Z"; stroke: l.part > 0 ? Theme.accent : Theme.muted; stroke-width: 2px; fill: l.part >= 1 ? Theme.accent : Theme.accent.with-alpha(l.part * 0.45); }
+                        }
+                        Bar { value: l.part; thick: 7px; }
+                        Num { text: l.value; font-size: 16px; font-weight: 700; horizontal-alignment: center; color: l.part >= 1 ? Theme.accent : Theme.text; }
+                    }
+                }
+            }
+            Head { title: "Missions du jour"; sub: Data.vc.day-sum; }
+            if Data.vc.day.length == 0: Small { text: "Aucune mission du jour en cours."; font-size: 14px; }
+            QuestGrid { items: Data.vc.day; }
+            Head { title: "Missions de la semaine"; sub: Data.vc.week-sum; }
+            if Data.vc.week.length == 0: Small { text: "Aucune mission de la semaine en cours."; font-size: 14px; }
+            QuestGrid { items: Data.vc.week; }
+        }
+    }
+}
+
+export component VPassView inherits Rectangle {
+    property <bool> all;
+    Shell {
+        width: 100%;
+        height: 100%;
+        title: "Passe";
+        sub: Data.vc.act-left != "" ? "Fin de l'acte : " + Data.vc.act-left : "";
+        if !Data.vc.login && !Data.vc.loading && Data.vc.error == "": VerticalLayout {
+            spacing: 14px;
+            if Data.vc.pass.name == "": Small { text: "Aucun passe de combat trouvé pour cet acte."; font-size: 14px; }
+            if Data.vc.pass.name != "": Rectangle {
+                height: 236px;
+                border-radius: 20px;
+                background: Theme.panel;
+                clip: true;
+                Rectangle { border-radius: 20px; background: @linear-gradient(110deg, Theme.accent.with-alpha(0.34) 0%, Theme.accent.with-alpha(0.05) 60%, transparent 100%); }
+                HorizontalLayout {
+                    padding: 26px;
+                    spacing: 30px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 8px;
+                        Small { text: "Passe de combat, " + Data.vc.pass.name; font-size: 14.5px; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 10px;
+                            Num { text: "Niveau " + Data.vc.pass.value; font-size: 46px; font-weight: 700; }
+                            Num { text: Data.vc.pass.tag; font-size: 22px; color: Theme.muted; vertical-alignment: center; }
+                        }
+                        Bar { value: Data.vc.pass.part; thick: 10px; }
+                        Num { text: Data.vc.pass.sub; font-size: 16px; }
+                        Small { text: Data.vc.pass-text; font-size: 13.5px; }
+                    }
+                    if Data.vc.pass-next.name != "": VerticalLayout {
+                        width: 300px;
+                        alignment: center;
+                        spacing: 8px;
+                        Pic { height: 118px; url: Data.vc.pass-next.pic; fit: ImageFit.contain; }
+                        T { text: Data.vc.pass-next.name; font-size: 16px; font-weight: 700; horizontal-alignment: center; }
+                        Small { text: "Prochaine récompense, " + Data.vc.pass-next.sub.to-lowercase(); font-size: 13px; horizontal-alignment: center; }
+                    }
+                }
+            }
+            if Data.vc.extras.length > 0: Head { title: "Récompenses à venir"; sub: "Avec le passe premium"; }
+            if Data.vc.extras.length > 0: Grid { items: Data.vc.extras; cap: 4; least: 215px; art: 92px; tall: 164px; }
+            if Data.vc.pass-free.length > 0: Head { title: "Récompenses gratuites"; sub: "À la fin de chaque chapitre"; }
+            if Data.vc.pass-free.length > 0: Grid { items: Data.vc.pass-free; mode: 3; least: 270px; tall: 76px; }
+            for l in Data.vc.heads: VerticalLayout {
+                spacing: 12px;
+                Head { title: l.name; sub: l.tag; Num { text: l.value; font-size: 19px; font-weight: 700; } }
+                Bar { value: l.part; thick: 8px; }
+                Small { text: l.sub; font-size: 13.5px; }
+                Grid { items: l.items; mode: 3; least: 270px; tall: 76px; }
+            }
+            if Data.vc.lines.length > 0: Head {
+                title: "Tout le passe";
+                sub: "Les chapitres et leurs récompenses";
+                Ghost { label: root.all ? "Masquer" : "Afficher"; a11y: root.all ? "Masquer tout le passe" : "Afficher tout le passe"; clicked => { root.all = !root.all; } }
+            }
+            if root.all: VerticalLayout {
+                spacing: 14px;
+                for l in Data.vc.lines: VerticalLayout {
+                    spacing: 8px;
+                    Small { text: l.name + ", " + l.sub; font-size: 13.5px; }
+                    Grid { items: l.items; mode: 3; cap: 5; least: 215px; tall: 76px; }
+                }
+            }
         }
     }
 }
@@ -508,8 +1053,9 @@ component Meter inherits Card {
     in property <VcLine> l;
     horizontal-stretch: 1;
     min-width: 0px;
+    preferred-width: 0px;
     VerticalLayout {
-        padding: 16px;
+        padding: 14px;
         spacing: 8px;
         Small { text: root.l.name; font-size: 13.5px; }
         Num { text: root.l.value; font-size: 22px; font-weight: 700; }
@@ -528,13 +1074,14 @@ component Honors inherits Rectangle {
         y: floor(i / root.cols) * 98px;
         width: root.cw;
         height: 88px;
-        opacity: k.on ? 1 : 0.5;
+        background: k.on ? Theme.panel : transparent;
+        border-color: k.on ? Theme.accent.with-alpha(0.4) : Theme.line-soft;
         VerticalLayout {
             padding: 12px;
             padding-left: 16px;
             alignment: center;
             Num { text: k.price; font-size: 21px; font-weight: 700; color: k.on ? Theme.accent : Theme.muted; }
-            T { text: k.name; font-size: 13.5px; font-weight: 600; }
+            T { text: k.name; font-size: 13.5px; font-weight: 600; color: k.on ? Theme.text : Theme.muted; }
             Small { text: k.sub; }
         }
     }
@@ -655,16 +1202,16 @@ export component VMasteryView inherits Rectangle {
                 for k in Data.vc.extras: Card {
                     horizontal-stretch: 1;
                     min-width: 0px;
-                    opacity: k.on ? 1 : 0.55;
+                    preferred-width: 0px;
                     border-color: k.on ? Theme.accent.with-alpha(0.6) : Theme.line-soft;
                     HorizontalLayout {
                         padding: 14px;
                         spacing: 12px;
-                        Pic { width: 48px; height: 48px; radius: 10px; url: k.pic; }
+                        Pic { width: 48px; height: 48px; radius: 10px; url: k.pic; dim: k.on ? 1 : 0.45; }
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 1;
-                            T { text: k.name; font-size: 14.5px; font-weight: 600; }
+                            T { text: k.name; font-size: 14.5px; font-weight: 600; color: k.on ? Theme.text : Theme.muted; }
                             Small { text: k.on ? "Obtenu" : k.sub; }
                         }
                     }
@@ -751,5 +1298,51 @@ export component VProgress inherits VerticalLayout {
         for l[i] in Data.vc.mastery: VerticalLayout { if i == 0: TopAgent { l: l; } if i > 0: Mastery { l: l; } }
         if Data.vc.friends.length > 0: Head { title: "Pas encore joués cet acte"; }
         if Data.vc.friends.length > 0: Grid { items: Data.vc.friends; least: 130px; art: 62px; tall: 118px; }
+    }
+}
+
+export component VAimView inherits Rectangle {
+    Shell {
+        width: 100%;
+        height: 100%;
+        title: "Suivi";
+        sub: Data.vc.act-left != "" ? "Fin de l'acte : " + Data.vc.act-left : "";
+        if !Data.vc.login && !Data.vc.loading && Data.vc.error == "": VerticalLayout {
+            spacing: 14px;
+            Card {
+                Rectangle { border-radius: 16px; background: @linear-gradient(100deg, Theme.accent.with-alpha(0.18) 0%, transparent 60%); }
+                HorizontalLayout {
+                    padding: 22px;
+                    spacing: 22px;
+                    VerticalLayout {
+                        width: 130px;
+                        alignment: center;
+                        spacing: 6px;
+                        Pic { height: 78px; url: Data.vc.rank-pic; fit: ImageFit.contain; }
+                        Small { text: Data.vc.rank-name; font-size: 13px; horizontal-alignment: center; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 10px;
+                        Text { text: "Ton rang visé"; color: Theme.text; font-family: Theme.num; font-size: 23px; font-weight: 700; }
+                        if Data.vc.goal-pic != "": Bar { value: Data.vc.goal-part; thick: 10px; }
+                        Text { text: Data.vc.goal-text; color: Theme.muted; font-size: 14px; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        width: 180px;
+                        alignment: center;
+                        spacing: 10px;
+                        if Data.vc.goal-pic != "": Pic { height: 62px; url: Data.vc.goal-pic; fit: ImageFit.contain; }
+                        Select { options: Data.vc.goals; label: Data.vc.goal; }
+                    }
+                }
+            }
+            VHeads { }
+            if Data.vc.honors.length > 0: Head { title: "Distinctions de l'acte"; sub: "Combien de fois, et ton record"; }
+            if Data.vc.honors.length > 0: Honors { items: Data.vc.honors; }
+            if Data.vc.mastery.length > 0: Head { title: "Ton agent le plus avancé"; sub: "Clique pour voir ses récompenses"; }
+            for l[i] in Data.vc.mastery: VerticalLayout { if i == 0: TopAgent { l: l; } }
+        }
     }
 }

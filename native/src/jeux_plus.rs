@@ -3,6 +3,9 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 const RIVALS: &str = "https://www.marvelrivals.com/heroes_data/";
+const RIVAL: &str = "https://www.marvelrivals.com/heroes/";
+const EA: &str = "https://www.ea.com/fr/games/apex-legends/apex-legends/characters-hub";
+const WIKI: &str = "https://apexlegends.wiki.gg/api.php?format=json&formatversion=2&action=query&prop=imageinfo&iiprop=url&iiurlwidth=640&titles=";
 const APEX: &str = "https://apexlegends.fandom.com/api.php?format=json&formatversion=2";
 const STEAM_IMG: &str = "https://clan.fastly.steamstatic.com/images/";
 
@@ -17,11 +20,18 @@ pub fn steam_app(game: &str) -> Option<u32> {
 }
 
 pub fn banner(app: u32) -> String {
-    format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{app}/library_hero.jpg")
+    format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{app}/library_hero_2x.jpg")
 }
 
 pub async fn load(what: &str) -> Result<Value, String> {
-    let key = format!("json:plus:{what}");
+    let key = format!("json:plus2:{what}");
+    let slug = |p: &str| what.strip_prefix(p).filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).map(String::from);
+    if let Some(s) = slug("rival/") {
+        return cached(&key, rival(s)).await;
+    }
+    if let Some(s) = slug("legende/") {
+        return cached(&key, one_legend(s)).await;
+    }
     match what {
         "rivals" => cached(&key, rivals()).await,
         "tft-objets" => {
@@ -47,11 +57,142 @@ fn between<'a>(s: &'a str, a: &str, b: &str) -> Option<&'a str> {
     Some(&s[..s.find(b)?])
 }
 
+async fn rival(id: String) -> Result<Value, String> {
+    parse_rival(&page(format!("{RIVAL}{id}/")).await?).ok_or_else(|| "page du héros changée".into())
+}
+
+async fn one_legend(slug: String) -> Result<Value, String> {
+    next_data(&page(format!("{EA}/{slug}")).await?).and_then(|v| parse_legend(&v)).ok_or_else(|| "page de la légende changée".into())
+}
+
 async fn rivals() -> Result<Value, String> {
     let html = page(RIVALS.into()).await?;
     let src = html.split("src=\"").skip(1).filter_map(|x| x.split('"').next()).find(|x| x.contains("/js/index")).ok_or("page des héros changée")?.to_string();
     let base = src.split("/js/").next().unwrap_or_default().to_string();
-    parse_rivals(&page(src).await?, &base).ok_or_else(|| "page des héros changée".into())
+    let mut v = parse_rivals(&page(src).await?, &base).ok_or("page des héros changée")?;
+    let first = v["heroes"].as_object().and_then(|h| h.keys().next().cloned()).unwrap_or_default();
+    if let Ok(html) = page(format!("{RIVAL}{first}/")).await {
+        for (id, card) in rival_cards(&html) {
+            if v["heroes"][&id].is_object() {
+                v["heroes"][&id]["card"] = json!(card);
+            }
+        }
+    }
+    Ok(v)
+}
+
+fn rival_cards(html: &str) -> Vec<(String, String)> {
+    html.split("data-id=\"")
+        .skip(1)
+        .filter_map(|p| Some((p.split('"').next()?.to_string(), between(p, "src=\"", "\"").filter(|u| u.contains("select-card"))?.to_string())))
+        .collect()
+}
+
+const RIVAL_STATS: [(&str, &str); 15] = [
+    ("DAMAGE", "Dégâts"),
+    ("HEALING AMOUNT", "Soin"),
+    ("HEALING OVER TIME", "Soin continu"),
+    ("COOLDOWN", "Recharge"),
+    ("ENERGY COST", "Énergie"),
+    ("DURATION", "Durée"),
+    ("ABILITY DURATION", "Durée"),
+    ("RANGE", "Zone"),
+    ("MAXIMUM DISTANCE", "Portée"),
+    ("DASH DISTANCE", "Ruée"),
+    ("AMMO", "Munitions"),
+    ("FIRE RATE", "Cadence"),
+    ("CHARGES", "Charges"),
+    ("BONUS HEALTH", "Vie bonus"),
+    ("SLOW RATE", "Ralentit"),
+];
+
+fn rival_value(v: &str) -> String {
+    let mut out = v.trim().to_string();
+    for (a, b) in [(" damage per round", ""), (" rounds per second", " tirs/s"), (" strikes per second", " coups/s"), (" hits per second", " coups/s"), (" per round", ""), (" per hit", ""), ("m spherical radius", " m"), ("Infinite", "Infini")] {
+        out = out.replace(a, b);
+    }
+    out
+}
+
+fn rival_stats(list: &Value) -> Vec<Value> {
+    let mut out: Vec<(&str, String)> = vec![];
+    for (key, label) in RIVAL_STATS {
+        let found = list.as_array().into_iter().flatten().find(|s| s["label"].as_str().is_some_and(|l| l.trim() == key));
+        let Some(value) = found.and_then(|s| s["value"].as_str()).map(rival_value).filter(|v| !v.is_empty() && v.chars().count() <= 18) else { continue };
+        if out.len() < 5 && !out.iter().any(|x| x.0 == label) {
+            out.push((label, value));
+        }
+    }
+    out.into_iter().map(|(l, v)| json!([l, v])).collect()
+}
+
+pub fn parse_rival(html: &str) -> Option<Value> {
+    let raw = html.split("window.__HERO_DATA__ = ").nth(1)?;
+    let d = serde_json::Deserializer::from_str(raw).into_iter::<Value>().next()?.ok()?;
+    let name = title_case(d["nickname"].as_str()?);
+    let mut spells: Vec<Value> = vec![];
+    for s in d["skills"].as_array()? {
+        let (kind, text) = (s["type"].as_str().unwrap_or_default(), plain(s["description"].as_str().unwrap_or_default()));
+        let label = title_case(s["name"].as_str().unwrap_or_default());
+        if kind == "unused" || label.is_empty() || spells.iter().any(|x| x["name"] == label.as_str() && x["text"] == text.as_str()) {
+            continue;
+        }
+        let key = match s["key"].as_str().unwrap_or_default() {
+            "mouse-left" => "clic gauche",
+            "mouse-right" => "clic droit",
+            "shift" => "Maj",
+            "space" => "Espace",
+            "none" => "",
+            k => k,
+        };
+        let ult = key == "Q" && s["stats"].as_array().into_iter().flatten().any(|x| x["label"].as_str().is_some_and(|l| l.trim() == "ENERGY COST"));
+        let base = if ult { "Ultime" } else if kind == "normal" { "Attaque" } else { "Capacité" };
+        let kind = if key == "passive" { "Passif".to_string() } else if key.is_empty() { base.to_string() } else { format!("{base}, {key}") };
+        spells.push(json!({"icon": s["icon"], "kind": kind, "name": label, "text": text, "stats": rival_stats(&s["stats"])}));
+    }
+    for t in d["teamups"].as_array().into_iter().flatten() {
+        let text = t["tiers"][0]["description"].as_str().unwrap_or_default().split("Enhanced Effect").next().unwrap_or_default().trim().trim_start_matches("Base Effect:");
+        if let Some(n) = t["name"].as_str().filter(|_| !text.is_empty()) {
+            spells.push(json!({"icon": t["icon"], "kind": "Combo d'équipe", "name": title_case(n), "text": plain(text), "stats": []}));
+        }
+    }
+    let pic = |k: &str| html.split(['"', '\'', '(', ')']).find(|u| u.starts_with("https://") && u.contains(k)).unwrap_or_default().to_string();
+    let base = |k: &str| d["variants"][0]["stats"].as_array().into_iter().flatten().find(|s| s["label"] == k).and_then(|s| s["value"].as_str()).unwrap_or_default().to_string();
+    let lore = html.split("hero-intro").nth(1).and_then(|x| between(x, "<p>", "</p>")).map(|x| unescape(&plain(x))).unwrap_or_default();
+    (!spells.is_empty()).then(|| json!({"name": name, "real": title_case(d["realName"].as_str().unwrap_or_default()), "role": d["jobs"][0], "lore": lore, "figure": pic("career-icon-extra"), "health": base("HEALTH"), "spells": spells}))
+}
+
+pub fn strip_tags(s: &str) -> String {
+    let mut text = s.to_string();
+    while let Some(a) = text.find("<svg") {
+        let end = text[a..].find("</svg>").map(|e| a + e + 6).unwrap_or(text.len());
+        text.replace_range(a..end, "");
+    }
+    let mut out = String::new();
+    let mut inside = false;
+    for c in text.replace("<br", " <br").chars() {
+        match c {
+            '<' => inside = true,
+            '>' if inside => inside = false,
+            _ if !inside => out.push(c),
+            _ => {}
+        }
+    }
+    unescape(&out).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub fn unescape(s: &str) -> String {
+    let mut out = s.to_string();
+    for (a, b) in [("&#39;", "'"), ("&#x27;", "'"), ("&quot;", "\""), ("&lt;", "<"), ("&gt;", ">"), ("&nbsp;", " "), ("&amp;", "&")] {
+        out = out.replace(a, b);
+    }
+    out
+}
+
+fn next_data(html: &str) -> Option<Value> {
+    let raw = between(html.split("id=\"__NEXT_DATA__\"").nth(1)?, ">", "</script>")?;
+    let mut v: Value = serde_json::from_str(raw).ok()?;
+    v.pointer_mut("/props/pageProps").map(Value::take)
 }
 
 pub fn title_case(s: &str) -> String {
@@ -89,19 +230,48 @@ pub fn parse_rivals(js: &str, base: &str) -> Option<Value> {
     (!heroes.is_empty() && !sets.is_empty()).then(|| json!({"heroes": heroes, "sets": sets, "start": day("start:\""), "end": day("end:\"")}))
 }
 
-pub fn parse_legends(wiki: &str) -> Vec<(String, String, String)> {
-    let mut out = vec![];
-    for part in wiki.split("=== [[File:").skip(1) {
-        let class = part.split(" Class").next().unwrap_or_default();
-        let Some(list) = part.split("<gallery").nth(1).and_then(|x| between(x, ">", "</gallery>")) else { continue };
-        for l in list.lines() {
-            let Some((_, rest)) = l.split_once('|') else { continue };
-            let Some(link) = between(rest, "[[", "]]") else { continue };
-            let line = plain(rest.rsplit("]]").next().unwrap_or_default());
-            out.push((class.to_string(), link.split('|').next().unwrap_or(link).trim().to_string(), line));
+pub fn parse_legends(page: &Value) -> Vec<Value> {
+    page["gameObjectBasePage"]["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| Some(json!({"slug": x["slug"].as_str()?, "name": x["name"].as_str()?, "class": x["categories"][0]["slug"].as_str()?, "image": x["image"]["ar3X4"]})))
+        .collect()
+}
+
+pub fn parse_legend(page: &Value) -> Option<Value> {
+    let g = &page["gameObject"];
+    let (mut quote, mut line) = (String::new(), String::new());
+    let (mut lore, mut facts) = (vec![], vec![]);
+    for l in unescape(g["description"].as_str().unwrap_or_default()).lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if let Some(f) = l.strip_prefix("- ") {
+            let f = f.replace('*', "");
+            if let Some((k, v)) = f.split_once(':').map(|(k, v)| (k.trim(), v.trim())).filter(|(k, v)| !v.is_empty() && !k.starts_with("Classe") && !k.starts_with("Capacité")) {
+                facts.push(json!([k, v]));
+            }
+        } else if !l.starts_with("**Classe") {
+            let clean = l.trim_matches(|c: char| "*#\"«» \u{a0}".contains(c)).to_string();
+            if quote.is_empty() {
+                quote = clean;
+            } else if line.is_empty() {
+                line = clean;
+            } else {
+                lore.push(l.replace('*', ""));
+            }
         }
     }
-    out
+    let spells: Vec<Value> = g["properties"]
+        .as_array()?
+        .iter()
+        .filter_map(|p| {
+            let raw = p["description"].as_str()?;
+            let (head, text) = raw.split_once(':').filter(|x| x.0.starts_with("CAPACIT")).unwrap_or(("", raw));
+            let kind = [("TACTIQUE", "Tactique"), ("PASSIVE", "Passif"), ("ULTIME", "Ultime")].iter().find(|k| head.contains(k.0)).map(|k| k.1).unwrap_or("Capacité");
+            Some(json!({"icon": p["iconUrl"], "kind": kind, "name": p["name"].as_str()?.trim(), "text": unescape(&plain(text)), "stats": []}))
+        })
+        .collect();
+    let class = g["categories"][0]["slug"].as_str().unwrap_or_default();
+    Some(json!({"name": g["name"].as_str()?, "class": class, "quote": quote, "line": line, "lore": lore.join("\n\n"), "facts": facts, "figure": g["image"]["ar16X9"], "spells": spells})).filter(|_| !spells.is_empty())
 }
 
 pub fn effect(s: &str) -> String {
@@ -147,12 +317,25 @@ fn plain(s: &str) -> String {
 }
 
 async fn legends() -> Result<Value, String> {
-    let v = json_now(format!("{APEX}&action=parse&page=Legend&prop=wikitext")).await?;
-    let list = parse_legends(v["parse"]["wikitext"].as_str().unwrap_or_default());
-    if list.is_empty() {
+    let mut out: Vec<Value> = vec![];
+    for n in 1..=4 {
+        let Some(v) = next_data(&page(format!("{EA}?page={n}")).await?) else { break };
+        let got = parse_legends(&v);
+        let total = v["gameObjectBasePage"]["totalItems"].as_u64().unwrap_or(0) as usize;
+        let more = !got.is_empty();
+        for x in got {
+            if !out.iter().any(|y| y["slug"] == x["slug"]) {
+                out.push(x);
+            }
+        }
+        if !more || out.len() >= total {
+            break;
+        }
+    }
+    if out.is_empty() {
         return Err("page des légendes changée".into());
     }
-    Ok(list.into_iter().map(|(class, name, line)| json!({"class": class, "name": name, "line": line})).collect())
+    Ok(json!(out))
 }
 
 pub fn field(wiki: &str, key: &str) -> String {
@@ -177,7 +360,7 @@ async fn weapons() -> Result<Value, String> {
             }
             let e = out.entry(name.clone()).or_insert_with(|| json!({"name": name}));
             if let Some(w) = p["revisions"][0]["slots"]["main"]["content"].as_str() {
-                for (k, f) in [("type", "type"), ("body", "damageBody"), ("head", "damageHead"), ("rate", "rateOfFire"), ("mag", "magazineSize"), ("ammo", "ammoType")] {
+                for (k, f) in [("type", "type"), ("body", "damageBody"), ("head", "damageHead"), ("rate", "rateOfFire"), ("mag", "magazineSize"), ("ammo", "ammoType"), ("legs", "damageLegs"), ("dps", "dps"), ("quick", "tacReload"), ("full", "fullReload")] {
                     e[k] = json!(field(w, f));
                 }
             }
@@ -185,11 +368,26 @@ async fn weapons() -> Result<Value, String> {
         let Some(c) = v["continue"].as_object() else { break };
         next = c.iter().map(|(k, x)| format!("&{k}={}", x.as_str().unwrap_or_default().replace('|', "%7C"))).collect();
     }
-    let list: Vec<Value> = out.into_values().filter(|x| x["type"].as_str().is_some_and(|t| !t.is_empty()) && x["body"].as_str().is_some_and(|t| !t.is_empty())).collect();
+    let mut list: Vec<Value> = out.into_values().filter(|x| x["type"].as_str().is_some_and(|t| !t.is_empty()) && x["body"].as_str().is_some_and(|t| !t.is_empty())).collect();
     if list.is_empty() {
         return Err("page des armes changée".into());
     }
+    for part in list.chunks_mut(50) {
+        let titles: Vec<String> = part.iter().map(|x| format!("File:{}.png", x["name"].as_str().unwrap_or_default())).collect();
+        let Ok(v) = json_now(format!("{WIKI}{}", titles.join("%7C").replace(' ', "%20"))).await else { break };
+        gun_images(part, &v);
+    }
     Ok(json!(list))
+}
+
+fn gun_images(guns: &mut [Value], v: &Value) {
+    for p in v["query"]["pages"].as_array().into_iter().flatten() {
+        let name = p["title"].as_str().and_then(|t| between(t, "File:", ".png")).unwrap_or_default();
+        if let (Some(g), Some(u)) = (guns.iter_mut().find(|g| g["name"] == name), p["imageinfo"][0]["thumburl"].as_str()) {
+            g["image"] = json!(u);
+            g["big"] = p["imageinfo"][0]["url"].clone();
+        }
+    }
 }
 
 pub struct News {
@@ -254,12 +452,37 @@ mod tests {
 
     #[test]
     fn apex_wiki() {
-        let w = "=== [[File:Assault Class.svg|25px]] Assault ===\n<gallery widths=\"200\">\nFile:Fuse Legend Card.png|link=Fuse|<big>'''[[Fuse]]'''</big><br>Bombastic Expert\nFile:Revenant Reborn Legend Card.png|<big>[[Revenant|'''Revenant''']]</big> Synthetic Nightmare  \n</gallery>";
-        let l = parse_legends(w);
-        assert_eq!((l.len(), l[0].0.as_str(), l[0].1.as_str(), l[0].2.as_str()), (2, "Assault", "Fuse", "Bombastic Expert"));
-        assert_eq!((l[1].1.as_str(), l[1].2.as_str()), ("Revenant", "Synthetic Nightmare"));
         let i = "| damageHead = 23 <small>(1.75×)</small>\n| magazineSize = {{Level0123|21|23|28|31}}\n| type = Assault rifle";
         assert_eq!((field(i, "damageHead").as_str(), field(i, "magazineSize").as_str(), field(i, "type").as_str(), field(i, "dps").as_str()), ("23", "21 à 31", "Assault rifle", ""));
+    }
+
+    #[test]
+    fn apex_images() {
+        let mut g = vec![json!({"name": "R-99 SMG"}), json!({"name": "P2020"})];
+        gun_images(&mut g, &json!({"query": {"pages": [{"title": "File:R-99 SMG.png", "imageinfo": [{"thumburl": "u"}]}, {"title": "File:P2020.png", "missing": true}]}}));
+        assert_eq!((g[0]["image"].as_str(), g[1]["image"].as_str()), (Some("u"), None));
+    }
+
+    #[test]
+    fn apex_legend() {
+        let html = r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"gameObjectBasePage":{"items":[{"slug":"axle","name":"Axle","categories":[{"slug":"skirmisher"}],"image":{"ar3X4":"i"}}]}}}}</script>"#;
+        assert_eq!(parse_legends(&next_data(html).unwrap()), vec![json!({"slug": "axle", "name": "Axle", "class": "skirmisher", "image": "i"})]);
+        let v = json!({"gameObject": {"name": "Seer", "categories": [{"slug": "recon"}], "image": {"ar16X9": "f"}, "description": "\n\"S&#39;ils vous fixent.\"\n*Artiste*\n\n**Classe\u{a0}: Reconnaissance**\n\nObi est né.\n\n- **Âge**: 27\n- **Classe**: Reconnaissance\n- **Capacité ultime**: Exposition", "properties": [{"name": "Exposition", "description": "CAPACITÉ ULTIME\u{a0}: \r\nCrée une sphère.", "iconUrl": "u"}, {"name": "Élan", "description": "Cours.", "iconUrl": null}]}});
+        let l = parse_legend(&v).unwrap();
+        assert_eq!((l["quote"].as_str(), l["line"].as_str(), l["lore"].as_str()), (Some("S'ils vous fixent."), Some("Artiste"), Some("Obi est né.")));
+        assert_eq!(l["facts"], json!([["Âge", "27"]]));
+        assert_eq!((l["spells"][0]["kind"].as_str(), l["spells"][0]["text"].as_str(), l["spells"][1]["kind"].as_str()), (Some("Ultime"), Some("Crée une sphère."), Some("Capacité")));
+    }
+
+    #[test]
+    fn rival_fiche() {
+        let html = r#"<img src="https://x/career-icon-extra_1.png"><div class="hero-intro"><p>Frank&#39;s war</p></div><li data-id="a1"><img src="https://x/select-card_9.png"></li><script>window.__HERO_DATA__ = {"nickname":"THE PUNISHER","realName":"FRANK CASTLE","jobs":["duelist"],"variants":[{"stats":[{"label":"HEALTH","value":"300"}]}],"skills":[{"type":"ability","name":"FINAL","key":"Q","icon":"i","description":"Boom","stats":[{"label":"ENERGY COST","value":"3400"},{"label":"DAMAGE","value":"8 damage per round"}]},{"type":"ability","name":"FINAL","key":"Q","icon":"i","description":"Boom","stats":[]},{"type":"unused","name":"X","key":"C","description":"d","stats":[]}],"teamups":[{"name":"HUNT","icon":"t","tiers":[{"description":"Base Effect: Pierce.\nEnhanced Effect: More."}]}]};window.b={};</script>"#;
+        let v = parse_rival(html).unwrap();
+        assert_eq!((v["name"].as_str(), v["health"].as_str(), v["figure"].as_str(), v["lore"].as_str()), (Some("The Punisher"), Some("300"), Some("https://x/career-icon-extra_1.png"), Some("Frank's war")));
+        assert_eq!((v["spells"].as_array().unwrap().len(), v["spells"][0]["kind"].as_str(), v["spells"][1]["text"].as_str()), (2, Some("Ultime, Q"), Some("Pierce.")));
+        assert_eq!(v["spells"][0]["stats"], json!([["Dégâts", "8"], ["Énergie", "3400"]]));
+        assert_eq!(rival_cards(html), vec![("a1".to_string(), "https://x/select-card_9.png".to_string())]);
+        assert!(parse_rival("rien").is_none());
     }
 
     #[test]

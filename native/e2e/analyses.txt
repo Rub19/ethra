@@ -1,64 +1,53 @@
-# Analyses LoL : les neuf onglets, filtres, preuves, choix du contre
+# Analyses LoL : les cinq pages, filtres, preuves, choix du contre
 wait 3000
 key Ctrl+1
 waitfor Testeur|20000
 wait 1500
 snap 00-historique
 click Analyses
-waitfor Lecture du profil|20000
+waitfor Ta dernière partie|20000
 wait 4000
-expect Postes joués
+expect Ce qui te fait perdre
 snap 01-resume
-click Débrief
+click À corriger
+wait 900
+expect Selon l'heure
+snap 02-corriger
+act an-open:tot
 wait 700
-expect Ton plan d'action
-snap 02-debrief
-click Patterns
-wait 700
-expect Coût d'une mort selon le moment
-snap 03-patterns
-click Voir les parties
+expect Vu dans
+snap 03-ouvert
+scrollto Pose une question|700,600
+snap 03b-questions
+act ask-pick:3
 wait 600
-expect Masquer les parties
-scrollto Les parties concernées|700,600
-snap 03b-parties
-click Accueil
-wait 600
-click Analyses
-waitfor Lecture du profil|20000
+snap 03c-reponse
 click Progression
-wait 700
-expect Ta progression
+wait 900
 snap 04-progression
-scrollto Succès|700,600
+scrollto Tes succès|700,600
+expect Tes records
 snap 04b-succes
-click Accueil
+scrollto Mois par mois|700,600
+snap 04c-mois
+click Résumé
 wait 600
-click Analyses
-waitfor Lecture du profil|20000
 click Classées seulement
 wait 600
 snap 05-classees
 click Classées seulement
-click ADN
-wait 700
-expect Tes six familles
-snap 06-adn
-click Stats
-wait 700
-expect Records personnels
-snap 07-stats
-click Duo
-wait 700
-expect Tes coéquipiers
-snap 08-duo
-click Contres
-wait 500
+go analyses/champions
+wait 900
+expect Qui prendre contre
+snap 06-champions
 click Choisis l'adversaire
 wait 500
 click Akali
 waitfor Premier choix|30000
-snap 09-contres
+snap 07-contre
+go analyses/amis
+wait 900
+snap 08-amis
 click Profil
 waitfor Session du jour|20000
 click 30:00

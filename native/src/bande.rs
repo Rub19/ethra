@@ -68,7 +68,7 @@ fn card(tag: &str, title: impl AsRef<str>, text: impl AsRef<str>, proof: impl As
 
 fn bar(label: &str, f: &[&Fact]) -> AnBar {
     let few = f.len() < TOGETHER;
-    AnBar { label: ss(label), value: wr(f) as f32, text: ss(if f.is_empty() { "–".into() } else { pct0(wr(f)) }), sub: ss(if f.is_empty() { "aucune partie".into() } else { games(f.len()) }), tone: if few { 4 } else { good(wr(f) >= 0.5) } }
+    AnBar { label: ss(label), value: wr(f) as f32, text: ss(if f.is_empty() { "–".into() } else { pct0(wr(f)) }), sub: ss(if f.is_empty() { "aucune partie".into() } else { games(f.len()) }), tone: if few { 4 } else { good(wr(f) >= 0.5) }, ..Default::default() }
 }
 
 fn most<K: Ord>(it: impl Iterator<Item = K>) -> Option<K> {
@@ -232,7 +232,7 @@ fn members(seen: &[Seen], mates: &[Mate], d: &DD) -> AnTable {
         .collect();
     AnTable {
         title: ss("Les membres"),
-        note: ss("Du plus présent au moins présent. Poste et champion : ceux que ton ami joue le plus avec toi."),
+        note: ss(""),
         cols: ms(vec![col("Joueur", 0.0), col("Ensemble", 90.0), col("Victoires", 90.0), col("Bilan", 110.0), col("Poste", 80.0), col("Champion", 170.0), col("Vu", 110.0)]),
         rows: ms(rows),
     }
@@ -241,7 +241,6 @@ fn members(seen: &[Seen], mates: &[Mate], d: &DD) -> AnTable {
 pub fn bande(f: &[Fact], who: &str, d: &DD, loading: bool, out: &mut AnData) {
     let mates = mates(f, who);
     let known: Vec<&Fact> = f.iter().filter(|x| x.full.is_some()).collect();
-    out.title = ss("La bande");
     NIGHT.with(|n| n.replace(None));
     if mates.is_empty() {
         out.text = ss(if loading { "Kairo lit tes parties…".into() } else { format!("Un ami entre dans la bande après {TOGETHER} parties dans ton équipe. Personne pour l'instant, sur {} en détail.", if known.len() > 1 { format!("{} parties lues", known.len()) } else { format!("{} partie lue", known.len()) }) });
@@ -250,7 +249,6 @@ pub fn bande(f: &[Fact], who: &str, d: &DD, loading: bool, out: &mut AnData) {
     let seen = seen(f, &mates);
     let group: Vec<&Fact> = seen.iter().map(|s| s.x).collect();
     let alone: Vec<&Fact> = known.iter().filter(|x| !group.iter().any(|g| g.id == x.id)).copied().collect();
-    out.text = ss(format!("Les joueurs présents dans ton équipe au moins {TOGETHER} fois, sur tes {} lues en détail.", games(known.len())));
     out.tiles = ms(vec![
         stat(mates.len().to_string(), if mates.len() > 1 { "amis dans la bande" } else { "ami dans la bande" }, 3),
         stat(group.len().to_string(), if group.len() > 1 { "parties ensemble" } else { "partie ensemble" }, 0),
@@ -469,27 +467,19 @@ pub fn answer(i: usize, f: &[Fact], d: &DD) -> AnCard {
 
 pub fn coach(f: &[Fact], d: &DD, out: &mut AnData) {
     let (query, pick) = ASK.with(|x| x.borrow().clone());
-    out.title = ss("Questions au coach");
-    out.text = ss(format!("Réponses calculées avec des règles fixes, sans IA, sur {} de ton historique.", games(f.len())));
     out.ask_box = true;
+    out.asks_title = ss("Pose une question");
+    let mut cards: Vec<AnCard> = pick.map(|i| answer(i, f, d)).into_iter().collect();
     if !query.trim().is_empty() {
         let hits = find(&query);
-        out.cards = ms(if hits.is_empty() {
-            vec![card("Rien trouvé", "Aucune question ne correspond", "Essaie un mot comme mort, champion, heure ou vision, ou choisis une question dans la liste.", "", "", 4)]
+        cards = if hits.is_empty() {
+            vec![card("Rien trouvé", "Aucune question ne correspond", "Essaie un mot comme mort, champion ou heure.", "", "", 4)]
         } else {
             hits.into_iter().take(3).map(|i| answer(i, f, d)).collect()
-        });
+        };
     }
-    out.more_title = ss("Toutes les questions");
-    out.more = ms((0..QUESTIONS.len())
-        .map(|i| {
-            let on = pick == Some(i);
-            let mut k = if on { answer(i, f, d) } else { card("", QUESTIONS[i].0, "", "", "", 0) };
-            k.key = ss(format!("ask-pick:{i}"));
-            k.button = ss(if on { "Fermer" } else { "Voir la réponse" });
-            k
-        })
-        .collect());
+    out.cards = ms(cards);
+    out.asks = ms(QUESTIONS.iter().enumerate().map(|(i, q)| AnCard { title: ss(q.0), key: ss(format!("ask-pick:{i}")), tone: if pick == Some(i) { 3 } else { 0 }, ..Default::default() }).collect());
 }
 
 fn save(b: &slint::SharedPixelBuffer<slint::Rgba8Pixel>, at: i64) -> Result<String, String> {

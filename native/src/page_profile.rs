@@ -673,7 +673,7 @@ fn fill_plus(a: &mut App, dd: &Arc<DD>) {
         times_label: ss(label),
         times_opts: ms(times_opts),
         times_note: ss(if times.is_empty() { "Choisis ton heure de départ : Kairo regarde quels modes finissent à temps, d'après tes parties." } else { "" }),
-        times: ms(times.into_iter().map(|c| crate::AnBar { label: c.title, value: c.bar, text: c.tag, sub: c.text, tone: c.tone }).collect()),
+        times: ms(times.into_iter().map(|c| crate::AnBar { label: c.title, value: c.bar, text: c.tag, sub: c.text, tone: c.tone, ..Default::default() }).collect()),
     };
     a.data().set_plus(plus);
     if a.news_asked || games.is_empty() {
@@ -907,7 +907,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
         pin_label: ss(match st.puuid.as_deref() {
             Some(puuid) => {
                 let pinned: Vec<Value> = crate::store::load("rw-pinned").unwrap_or_default();
-                if pinned.iter().any(|p| p["puuid"] == puuid) { "Retirer des épinglés" } else { "Épingler ce joueur" }
+                if pinned.iter().any(|p| p["puuid"] == puuid) { "Détacher" } else { "Épingler" }
             }
             None => "",
         }),

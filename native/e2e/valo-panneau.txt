@@ -1,0 +1,11 @@
+# VALORANT : déplacer le panneau pendant la sélection des agents (PREGAME)
+wait 3000
+key Ctrl+2
+waitfor TesteurV|20000
+wait 3000
+ovdrag -300|-200
+wait 500
+ovdrag 120|90
+go v-overlays
+wait 2500
+snap 01-overlays

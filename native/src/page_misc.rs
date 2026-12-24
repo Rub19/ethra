@@ -257,7 +257,7 @@ const OVERLAYS: [(&str, &[OvDef]); 6] = [
         ov("top", "Objectifs", "Dragon, larves, Héraut, Nashor, dragons pris et ennemis morts.", "ovTimers", false),
         ov("perf", "Performances", "Tes stats en direct, comparées à ton adversaire ou à ta moyenne.", "ovBench", false),
         ov("buy", "Ordre d'achat", "L'objet suivant de ton build et l'or qu'il te manque. Coupé de base.", "ovItem", false),
-        ov("skill", "Prochaine compétence", "La case à monter, selon le build de ton champion.", "ovSkill", true),
+        ov("skill", "Prochain sort", "La case à monter, selon le build de ton champion.", "ovSkill", true),
         ov("map", "Timers de la minicarte", "Le retour de chaque inhibiteur, à sa place.", "ovMinimap", true),
         ov("scout", "Analyse d'un joueur", "La fiche de ton adversaire de lane. Une touche l'ouvre et la ferme.", "ovScout", true),
         ov("jungle", "Trajet de jungle", "Ton premier tour, camp par camp, si tu joues jungle.", "ovJungle", false),
@@ -270,7 +270,7 @@ const OVERLAYS: [(&str, &[OvDef]); 6] = [
         ov("aram", "Tier des augments", "La lettre S, A ou B en bas de chaque carte, selon ton champion.", "ovAram", false),
         ov("relics", "Soins de l'ARAM", "Le temps avant le retour de chaque soin, sur la minicarte.", "ovRelics", true),
     ]),
-    ("VALORANT", &[ov("valo", "Joueurs de la partie", "Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et avec Tab.", "ovValo", true)]),
+    ("VALORANT", &[ov("valo", "Joueurs de la partie", "Ton équipe pendant la sélection, puis les 10 joueurs avec Tab. Attrape sa barre du haut pour le déplacer.", "ovValo", false)]),
 ];
 
 fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
@@ -294,6 +294,10 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
             v.push(hot("Touche à garder appuyée", "La même pour tous les blocs réglés ainsi.", "show", &s.ov_show_key));
         }
         v
+    };
+    let hide = || {
+        let help = if crate::overlay::HIDDEN.load(std::sync::atomic::Ordering::SeqCst) { "Cachés en ce moment. Refais la touche en jeu pour les remettre." } else { "Une fois pour cacher, une fois pour remettre." };
+        hot("Tout masquer avec une touche", help, "hide", &s.ov_hide_key)
     };
     let clock = || sw("Fond derrière les temps", "Remet le cadre sombre derrière chaque minuteur de la minicarte.", "ovClockBack", s.ov_clock_back);
     let only = || sw("En ARAM, seulement ces overlays", "Cache objectifs, performances, ordre d'achat et compétence pendant une ARAM.", "ovAramOnly", s.ov_aram_only);
@@ -346,14 +350,16 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
         }
         "valo" => vec![
             sw("Activer les overlays", "Ctrl Maj O les coupe ou les remet, même en jeu.", "ovEnabled", s.ov_enabled),
+            hide(),
             slide("Fond", "ovbg", s.ov_bg, 20.0, 100.0),
+            size(),
         ],
         "all" => vec![
             sw("Activer les overlays", "Ctrl Maj O les coupe ou les remet, même en jeu.", "ovEnabled", s.ov_enabled),
             slide("Fond", "ovbg", s.ov_bg, 20.0, 100.0),
             sw("Magnétisme au déplacement", "Un bloc se colle aux bords et au milieu de l'écran.", "ovSnap", s.ov_snap),
             sw("Laisser la place au tableau des scores", "Les blocs disparaissent tant que tu gardes Tab appuyée.", "ovYield", s.ov_yield),
-            hot("Tout masquer avec une touche", "Une fois pour cacher, une fois pour remettre.", "hide", &s.ov_hide_key),
+            hide(),
         ],
         _ => vec![],
     }
@@ -879,7 +885,7 @@ pub fn deck_view(k: &Value, t: &TftData) -> TftDeckV {
         tags: ms(tags),
         stats: ms(vec![stat(d2(f("avgPlacement")), "Place moyenne", 0), stat(pct1(f("top4Rate")), "Top 4", good(f("top4Rate") >= 0.5)), stat(pct1(f("winRate")), "1re place", 0), stat(pct1(f("pickRate")), "Popularité", 0)]),
         units: ms(uv.chunks(9).map(|c| ms(c.to_vec())).collect()),
-        traits: ms(tv.chunks(4).map(|c| ms(c.to_vec())).collect()),
+        traits: ms(tv.chunks(2).map(|c| ms(c.to_vec())).collect()),
     }
 }
 

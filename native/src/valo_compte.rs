@@ -21,7 +21,8 @@ const AGENT: &str = "01bb38e1-da47-4e6a-9b3d-945fe4655707";
 const WISH: &str = "rw-vwish";
 const STEP: usize = 60;
 const PLAIN: u32 = 0x9d95a3;
-const PAGES: [&str; 5] = ["v-boutique", "v-equipement", "v-groupe", "v-profil", "v-maitrise"];
+const PAGES: [&str; 8] = ["v-boutique", "v-equipement", "v-groupe", "v-missions", "v-passe", "v-objectifs", "v-profil", "v-maitrise"];
+const TIMED: [&str; 3] = ["v-boutique", "v-missions", "v-passe"];
 const QUEUES: [&str; 10] = ["competitive", "unrated", "swiftplay", "spikerush", "deathmatch", "hurm", "ggteam", "onefa", "premier", "newmap"];
 const STEPS: [(i64, i64); 6] = [(0, 2000), (2000, 10500), (-1, -1), (-1, -1), (-1, 42300), (42300, 56100)];
 const GOAL: &str = "rw-vgoal";
@@ -100,6 +101,7 @@ pub struct Cat {
     passes: Vec<Value>,
     agents: HashMap<String, (String, String, String, bool)>,
     acts: Vec<(String, i64, i64)>,
+    events: HashMap<String, (i64, i64)>,
 }
 
 #[derive(Default)]
@@ -242,7 +244,8 @@ fn parse_cat(j: &HashMap<&str, Value>) -> Cat {
     for x in list(of("agents")) {
         c.agents.insert(low(&x["uuid"]), (t(&x["displayName"]), t(&x["displayIcon"]), t(&x["backgroundGradientColors"][0]).chars().take(6).collect(), x["isBaseContent"] == true));
     }
-    c.passes = list(of("contracts")).filter(|x| x["content"]["relationType"] == "Season").cloned().collect();
+    c.passes = list(of("contracts")).filter(|x| x["content"]["relationType"] == "Season" || x["content"]["relationType"] == "Event").cloned().collect();
+    c.events = list(of("events")).map(|x| (low(&x["uuid"]), (when(&x["startTime"]), when(&x["endTime"])))).collect();
     c.acts = list(of("seasons")).filter(|x| x["parentUuid"].is_string()).map(|x| (low(&x["uuid"]), when(&x["startTime"]), when(&x["endTime"]))).collect();
     c
 }
@@ -257,8 +260,8 @@ async fn catalog() -> Result<Arc<Cat>, String> {
         };
         let (a, b, c, d, e) = tokio::join!(get("weapons"), get("playercards"), get("sprays"), get("flex"), get("playertitles"));
         let (f, g, h, i, k) = tokio::join!(get("buddies"), get("bundles"), get("missions"), get("agents"), get("contracts"));
-        let s = get("seasons").await;
-        let j = HashMap::from([a, b, c, d, e, f, g, h, i, k, s]);
+        let (s, v) = tokio::join!(get("seasons"), get("events"));
+        let j = HashMap::from([a, b, c, d, e, f, g, h, i, k, s, v]);
         if j["weapons"].is_null() {
             return Err("catalogue VALORANT indisponible".to_string());
         }
@@ -292,7 +295,7 @@ pub fn open(a: &mut App) {
     c.shown = STEP;
     a.data().set_vc_q(ss(""));
     a.data().set_vc(VcData { loading: true, ..Default::default() });
-    a.data().set_vc_pages(ms([("v-boutique", "Boutique"), ("v-equipement", "Équipement"), ("v-groupe", "Groupe")].iter().map(|(k, l)| opt(format!("go:{k}"), l, page == *k)).collect()));
+    a.data().set_vc_pages(ms([("v-boutique", "Boutique"), ("v-equipement", "Équipement"), ("v-groupe", "Groupe"), ("v-missions", "Missions"), ("v-passe", "Passe"), ("v-objectifs", "Objectifs")].iter().map(|(k, l)| opt(format!("go:{k}"), l, page == *k)).collect()));
     load(a, page);
     crate::page_valo::vdata_ready(a, render);
 }
@@ -343,6 +346,9 @@ fn load(a: &App, page: String) {
             if page == "v-boutique" && c.front.is_null() {
                 c.err = "La boutique ne répond pas. Riot est peut-être en maintenance.".into();
             }
+            if TIMED[1..].contains(&page.as_str()) && c.contracts.is_null() {
+                c.err = "Riot ne répond pas. Réessaie dans un moment.".into();
+            }
             if page == "v-boutique" {
                 remember(c);
                 if c.wallet.is_object() {
@@ -355,6 +361,33 @@ fn load(a: &App, page: String) {
             render(a);
             if page == "v-groupe" {
                 follow(gen);
+            }
+            if TIMED.contains(&page.as_str()) && a.compte.err.is_empty() {
+                beat(gen);
+            }
+        });
+    });
+}
+
+fn ends(c: &CompteState, page: &str) -> i64 {
+    let v = if page == "v-boutique" { &c.front["SkinsPanelLayout"]["SingleItemOffersRemainingDurationInSeconds"] } else { &c.daily["DailyRewards"]["RemainingLifetimeSeconds"] };
+    if v.is_number() { c.at + int(v) * 1000 } else { i64::MAX }
+}
+
+fn beat(gen: u64) {
+    spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        on_ui(move |a| {
+            let page = a.page();
+            if a.gen != gen || !TIMED.contains(&page.as_str()) {
+                return;
+            }
+            let now = now_ms();
+            if now >= ends(&a.compte, &page) && now - a.compte.at > 300_000 {
+                a.reload();
+            } else {
+                render(a);
+                beat(gen);
             }
         });
     });
@@ -378,6 +411,10 @@ async fn fetch(page: &str, me: &str) -> Value {
         "v-groupe" => {
             let (party, friends) = tokio::join!(party(me), friends());
             json!({"party": party, "friends": friends})
+        }
+        "v-missions" | "v-passe" => {
+            let (c, d) = tokio::join!(pd(format!("/contracts/v1/contracts/{me}")), pd(format!("/daily-ticket/v1/{me}")));
+            json!({"contracts": c, "daily": d})
         }
         _ => {
             let (c, x, d, m, ag) = tokio::join!(pd(format!("/contracts/v1/contracts/{me}")), pd(format!("/account-xp/v1/players/{me}")), pd(format!("/daily-ticket/v1/{me}")), pd(format!("/bloomline/v0/players/{me}")), own(AGENT));
@@ -625,10 +662,26 @@ fn shop(c: &CompteState, cat: &Cat, out: &mut VcData) {
         let now = b["TotalDiscountedCost"][VP].as_i64().unwrap_or_else(|| sum("DiscountedPrice"));
         let full = b["TotalBaseCost"][VP].as_i64().unwrap_or_else(|| sum("BasePrice"));
         let id = t(&b["ID"]);
-        packs.push(VcItem { act: ss(format!("vc-pack:{id}")), pic: ss(pic), name: ss(name), sub: ss(left(int(&b["DurationRemainingInSeconds"]) - gone)), price: ss(fr(now)), old: ss(if full > now { fr(full) } else { String::new() }), on: c.pick == id, color: tint(PLAIN), ..Default::default() });
-        if c.pick == id {
-            out.pack = ms(list(&b["Items"]).filter_map(|i| thing_item(c, cat, &low(&i["Item"]["ItemTypeID"]), &low(&i["Item"]["ItemID"]), int(&i["DiscountedPrice"]))).collect());
-        }
+        let open = c.pick == id || (c.pick.is_empty() && packs.is_empty());
+        let items = list(&b["Items"])
+            .filter_map(|i| {
+                let (base, now) = (int(&i["BasePrice"]), int(&i["DiscountedPrice"]));
+                let mut x = thing_item(c, cat, &low(&i["Item"]["ItemTypeID"]), &low(&i["Item"]["ItemID"]), now)?;
+                x.old = ss(if now > 0 && base > now { fr(base) } else { String::new() });
+                Some(x)
+            })
+            .collect();
+        packs.push(VcLine {
+            act: ss(format!("vc-pack:{}", if open { "-" } else { id.as_str() })),
+            art: ss(pic),
+            name: ss(name),
+            sub: ss(left(int(&b["DurationRemainingInSeconds"]) - gone)),
+            value: ss(fr(now)),
+            tag: ss(if full > now { fr(full) } else { String::new() }),
+            part: if open { 1.0 } else { 0.0 },
+            items: ms(items),
+            ..Default::default()
+        });
     }
     out.packs = ms(packs);
     let price = |id: &str| list(&f["SkinsPanelLayout"]["SingleItemStoreOffers"]).find(|o| low(&o["OfferID"]) == id).map(|o| cost(&o["Cost"])).unwrap_or(0);
@@ -797,6 +850,11 @@ fn group(a: &App, c: &CompteState, out: &mut VcData) {
     out.ready = mine.is_some_and(|m| m["IsReady"] == true);
     out.open = p["Accessibility"] == "OPEN";
     out.searching = p["State"] == "MATCHMAKING";
+    let wait = list(&p["Members"]).filter(|m| m["IsReady"] != true).count();
+    let from = when(&p["QueueEntryTime"]);
+    let (state, text) = party_state(out.searching, wait, out.leader, if from > 0 { (now_ms() - from) / 1000 } else { 0 });
+    out.party_state = ss(state);
+    out.party_text = ss(text);
     out.code = ss(p["InviteCode"].as_str().unwrap_or_default());
     let q = t(&p["MatchmakingData"]["QueueID"]);
     out.queue = ss(queue_label(&q));
@@ -811,9 +869,11 @@ fn group(a: &App, c: &CompteState, out: &mut VcData) {
             let tier = c.ranks.get(&id).and_then(|r| tiers.get(r).filter(|_| *r > 2));
             VcItem {
                 act: ss(if n.is_some() { format!("go:v-profil/{id}") } else { String::new() }),
-                pic: ss(format!("https://media.valorant-api.com/playercards/{}/smallart.png", low(&m["PlayerIdentity"]["PlayerCardID"]))),
-                name: ss(n.map(|n| format!("{}#{}", n.0, n.1)).unwrap_or_else(|| "Joueur masqué".into())),
-                sub: ss([Some(if m["IsReady"] == true { "Prêt" } else { "Pas prêt" }.to_string()), tier.map(|t| t.name.clone()), (m["IsOwner"] == true).then(|| "Chef du groupe".to_string())].into_iter().flatten().collect::<Vec<_>>().join(", ")),
+                pic: ss(format!("https://media.valorant-api.com/playercards/{}/largeart.png", low(&m["PlayerIdentity"]["PlayerCardID"]))),
+                name: ss(n.map(|n| n.0.as_str()).unwrap_or("Joueur masqué")),
+                price: ss(n.map(|n| format!("#{}", n.1)).unwrap_or_default()),
+                sub: ss(tier.map(|t| t.name.as_str()).unwrap_or("Sans rang")),
+                off: ss(if m["IsOwner"] == true { "Chef" } else { "" }),
                 badge: ss(tier.map(|t| t.icon.as_str()).unwrap_or_default()),
                 on: m["IsReady"] == true,
                 color: tint(PLAIN),
@@ -824,16 +884,34 @@ fn group(a: &App, c: &CompteState, out: &mut VcData) {
     let q = fold(c.q.trim());
     let there: HashSet<String> = c.names.iter().filter(|(k, _)| list(&p["Members"]).any(|m| m["Subject"] == k.as_str())).map(|(_, n)| format!("{}#{}", n.0, n.1)).collect();
     out.friends_on = ss(format!("{} dans VALORANT, {} en tout", c.friends.iter().filter(|f| f.online).count(), c.friends.len()));
-    out.friends = ms(c
-        .friends
-        .iter()
-        .filter(|f| q.is_empty() || fold(&f.name).contains(&q))
-        .take(c.shown)
-        .map(|f| {
-            let id = format!("{}#{}", f.name, f.tag);
-            VcItem { act: ss(if f.online && !there.contains(&id) && out.has_party { format!("vc-ask:{id}") } else { String::new() }), name: ss(&id), sub: ss(if there.contains(&id) { "Dans ton groupe".to_string() } else { [f.state.clone(), maps.get(&f.map).map(|m| m.0.clone()).unwrap_or_default(), if f.party > 1 { format!("groupe de {}", f.party) } else { String::new() }].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ") }), on: f.free, pic: ss(if f.card.is_empty() { String::new() } else { format!("https://media.valorant-api.com/playercards/{}/smallart.png", f.card) }), badge: ss(tiers.get(&f.tier).filter(|_| f.tier > 2).map(|t| t.icon.as_str()).unwrap_or_default()), color: tint(PLAIN), ..Default::default() }
-        })
-        .collect());
+    let live = out.has_party;
+    let person = |f: &Friend| {
+        let id = format!("{}#{}", f.name, f.tag);
+        let here = there.contains(&id);
+        VcItem {
+            act: ss(if f.online && !here && live { format!("vc-ask:{id}") } else { String::new() }),
+            name: ss(&id),
+            sub: ss(if here { "Dans ton groupe".to_string() } else { [f.state.clone(), maps.get(&f.map).map(|m| m.0.clone()).unwrap_or_default(), if f.party > 1 { format!("groupe de {}", f.party) } else { String::new() }].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ") }),
+            on: f.free,
+            pic: ss(if f.card.is_empty() { String::new() } else { format!("https://media.valorant-api.com/playercards/{}/smallart.png", f.card) }),
+            badge: ss(tiers.get(&f.tier).filter(|_| f.tier > 2).map(|t| t.icon.as_str()).unwrap_or_default()),
+            color: tint(PLAIN),
+            ..Default::default()
+        }
+    };
+    out.asks = ms(c.friends.iter().map(&person).filter(|x| !x.act.is_empty()).take(30).collect());
+    out.friends = ms(c.friends.iter().filter(|f| q.is_empty() || fold(&f.name).contains(&q)).take(c.shown).map(&person).collect());
+}
+
+pub fn party_state(searching: bool, wait: usize, leader: bool, sec: i64) -> (String, String) {
+    let who = if leader { "Tu es le chef du groupe." } else { "Seul le chef du groupe choisit le mode et lance la partie." };
+    match (searching, wait) {
+        (true, _) if (1..36_000).contains(&sec) => ("Recherche en cours".into(), format!("Depuis {}", crate::text::mmss(sec as f64))),
+        (true, _) => ("Recherche en cours".into(), "Une partie arrive bientôt.".into()),
+        (_, 0) => ("Prêt à jouer".into(), who.into()),
+        (_, 1) => ("En attente de 1 joueur".into(), who.into()),
+        (_, n) => (format!("En attente de {n} joueurs"), who.into()),
+    }
 }
 
 pub fn to_next(level: i64, points: i64) -> Option<(i64, i64)> {
@@ -841,40 +919,207 @@ pub fn to_next(level: i64, points: i64) -> Option<(i64, i64)> {
     (from >= 0 && points >= from).then_some((points - from, to - from))
 }
 
+fn share(a: i64, b: i64) -> f32 {
+    if b > 0 { (a as f32 / b as f32).clamp(0.0, 1.0) } else { 0.0 }
+}
+
+struct Quest {
+    name: String,
+    xp: i64,
+    goal: i64,
+    done: i64,
+    over: bool,
+    week: bool,
+    end: i64,
+}
+
+fn quests(contracts: &Value, cat: &Cat) -> Vec<Quest> {
+    let mut l: Vec<Quest> = list(&contracts["Missions"])
+        .filter_map(|m| {
+            let (name, xp, goal, week) = cat.missions.get(&low(&m["ID"]))?;
+            let over = m["Complete"] == true;
+            let done = if over { *goal } else { m["Objectives"].as_object().and_then(|o| o.values().next()).map(int).unwrap_or(0) };
+            Some(Quest { name: name.clone(), xp: *xp, goal: *goal, done, over, week: *week, end: when(&m["ExpirationTime"]) })
+        })
+        .collect();
+    l.sort_by_key(|q| (q.week, q.over));
+    l
+}
+
+fn quest_line(q: &Quest, now: i64) -> VcLine {
+    VcLine {
+        name: ss(&q.name),
+        sub: ss(if q.xp > 0 { format!("{} XP", fr(q.xp)) } else { String::new() }),
+        value: ss(if q.over { "Terminée".into() } else { format!("{} / {}", fr(q.done), fr(q.goal)) }),
+        tag: ss(if q.over || q.end <= now { String::new() } else { left((q.end - now) / 1000) }),
+        part: share(q.done, q.goal),
+        ..Default::default()
+    }
+}
+
+fn quest_sum(l: &[&Quest]) -> String {
+    let over = l.iter().filter(|q| q.over).count();
+    let xp: i64 = l.iter().filter(|q| !q.over).map(|q| q.xp.max(0)).sum();
+    match (l.len(), over) {
+        (0, _) => String::new(),
+        (n, o) if n == o => "Tout est terminé".into(),
+        (n, o) => format!("{o} sur {n} terminée{}, {} XP à gagner", if o > 1 { "s" } else { "" }, fr(xp)),
+    }
+}
+
+fn todo(c: &CompteState, cat: &Cat, out: &mut VcData) {
+    let now = now_ms();
+    let all = quests(&c.contracts, cat);
+    let (week, day): (Vec<&Quest>, Vec<&Quest>) = all.iter().partition(|q| q.week);
+    out.day = ms(day.iter().map(|q| quest_line(q, now)).collect());
+    out.week = ms(week.iter().map(|q| quest_line(q, now)).collect());
+    out.day_sum = ss(quest_sum(&day));
+    let next = when(&c.contracts["MissionMetadata"]["WeeklyRefillTime"]);
+    let more = if next > now { format!("nouvelles missions {}", left((next - now) / 1000).replacen("encore", "dans", 1)) } else { String::new() };
+    out.week_sum = ss([quest_sum(&week), more].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", "));
+    let d = &c.daily["DailyRewards"];
+    if d.is_object() {
+        out.marks = ms(list(&d["Milestones"])
+            .enumerate()
+            .map(|(i, m)| {
+                let n = if m["BonusApplied"] == true { 4 } else { int(&m["Progress"]).clamp(0, 4) };
+                VcLine { name: ss(format!("Point {}", i + 1)), value: ss(if n == 4 { "Validé".into() } else { format!("{n} / 4") }), part: share(n, 4), ..Default::default() }
+            })
+            .collect());
+        out.marks_left = ss(left(int(&d["RemainingLifetimeSeconds"]) - (now - c.at) / 1000));
+    }
+}
+
+fn standing<'a>(c: &CompteState, p: &'a Value) -> (i64, i64, Vec<&'a Value>) {
+    let mine = list(&c.contracts["Contracts"]).find(|k| low(&k["ContractDefinitionID"]) == low(&p["uuid"]));
+    let steps = list(&p["content"]["chapters"]).flat_map(|x| list(&x["levels"])).collect();
+    (mine.map(|m| int(&m["ProgressionLevelReached"])).unwrap_or(0).max(0), mine.map(|m| int(&m["ProgressionTowardsNextLevel"])).unwrap_or(0), steps)
+}
+
+fn step_text(steps: &[&Value], at: i64, got: i64) -> String {
+    match steps.get(at as usize).map(|s| int(&s["xp"])) {
+        None => "Terminé".into(),
+        Some(0) => "Joue une partie pour commencer".into(),
+        Some(next) => format!("{} / {} XP", fr(got), fr(next)),
+    }
+}
+
+pub fn pass_plan(xps: &[i64], at: usize, got: i64, days: i64) -> String {
+    match (xps.iter().skip(at).sum::<i64>() - got).max(0) {
+        _ if at >= xps.len() => "Tu as fini le passe, bravo.".into(),
+        0 => String::new(),
+        n if days > 0 => format!("Il reste {} XP pour tout finir, soit environ {} XP par jour.", fr(n), fr((n + days - 1) / days)),
+        n => format!("Il reste {} XP pour tout finir.", fr(n)),
+    }
+}
+
+fn prize(c: &CompteState, cat: &Cat, r: &Value, sub: String) -> Option<VcItem> {
+    let id = low(&r["uuid"]);
+    let mut x = if r["type"] == "Currency" {
+        let name = match id.as_str() {
+            RP => "Radianite",
+            KC => "Kingdom Credits",
+            VP => "VP",
+            _ => return None,
+        };
+        let n = int(&r["amount"]);
+        VcItem { pic: ss(format!("https://media.valorant-api.com/currencies/{id}/displayicon.png")), name: ss(if n > 1 { format!("{} {name}", fr(n)) } else { name.into() }), color: tint(PLAIN), ..Default::default() }
+    } else if cat.at.contains_key(&id) {
+        skin_item(c, cat, &id, 0, String::new())?
+    } else {
+        thing_item(c, cat, "", &id, 0)?
+    };
+    x.star = ss("");
+    x.sub = ss(sub);
+    Some(x)
+}
+
+fn pass(c: &CompteState, cat: &Cat, out: &mut VcData) {
+    let now = now_ms();
+    let act = cat.acts.iter().find(|x| x.1 <= now && now < x.2);
+    out.act_left = ss(act.map(|x| left((x.2 - now) / 1000)).unwrap_or_default());
+    if let Some((x, p)) = act.and_then(|x| cat.passes.iter().find(|p| low(&p["content"]["relationUuid"]) == x.0).map(|p| (x, p))) {
+        let (at, got, steps) = standing(c, p);
+        let xps: Vec<i64> = steps.iter().map(|s| int(&s["xp"])).collect();
+        let next = xps.get(at as usize).copied().unwrap_or(0);
+        out.pass = VcLine {
+            name: ss(t(&p["displayName"]).replace(" // ", ", ")),
+            value: ss(at.to_string()),
+            tag: ss(format!("sur {}", steps.len())),
+            sub: ss(step_text(&steps, at, got)),
+            part: if at as usize >= steps.len() { 1.0 } else { share(got, next) },
+            ..Default::default()
+        };
+        out.pass_text = ss(pass_plan(&xps, at as usize, got, (x.2 - now + 86_399_999) / 86_400_000));
+        let mut soon = steps.iter().enumerate().skip(at as usize).filter_map(|(i, s)| prize(c, cat, &s["reward"], format!("Niveau {}", i + 1)));
+        out.pass_next = soon.next().unwrap_or_default();
+        out.extras = ms(soon.take(8).collect());
+        let (mut free, mut chapters, mut n) = (vec![], vec![], 0i64);
+        for (i, h) in list(&p["content"]["chapters"]).enumerate() {
+            let from = n;
+            let items: Vec<VcItem> = list(&h["levels"])
+                .enumerate()
+                .filter_map(|(k, s)| {
+                    let lv = from + k as i64 + 1;
+                    let mut x = prize(c, cat, &s["reward"], if at >= lv { format!("Niveau {lv}, atteint") } else { format!("Niveau {lv}") })?;
+                    x.on = at >= lv;
+                    Some(x)
+                })
+                .collect();
+            n += list(&h["levels"]).count() as i64;
+            free.extend(list(&h["freeRewards"]).filter_map(|r| {
+                let mut x = prize(c, cat, r, if at >= n { format!("Niveau {n}, atteint") } else { format!("Niveau {n}") })?;
+                x.on = at >= n;
+                Some(x)
+            }));
+            chapters.push(VcLine { name: ss(if h["isEpilogue"] == true { "Épilogue".into() } else { format!("Chapitre {}", i + 1) }), sub: ss(format!("Niveaux {} à {n}", from + 1)), items: ms(items), ..Default::default() });
+        }
+        out.pass_free = ms(free);
+        out.lines = ms(chapters);
+    }
+    out.heads = ms(cat
+        .passes
+        .iter()
+        .filter_map(|p| {
+            let (from, to) = *cat.events.get(&low(&p["content"]["relationUuid"]))?;
+            if now < from || now >= to {
+                return None;
+            }
+            let (at, got, steps) = standing(c, p);
+            let items = steps.iter().enumerate().filter_map(|(i, s)| {
+                let mut x = prize(c, cat, &s["reward"], format!("Niveau {}", i + 1))?;
+                x.on = at > i as i64;
+                Some(x)
+            });
+            Some(VcLine { name: ss(t(&p["displayName"])), sub: ss(step_text(&steps, at, got)), tag: ss(left((to - now) / 1000)), value: ss(format!("{at} / {}", steps.len())), part: share(at, steps.len() as i64), items: ms(items.collect()), ..Default::default() })
+        })
+        .collect());
+}
+
+fn aim(a: &App, c: &CompteState, out: &mut VcData) {
+    let tiers = a.valo.d.as_ref().map(|d| d.tiers.clone()).unwrap_or_default();
+    let pic = |t: i64| ss(tiers.get(&t).filter(|_| t > 2).map(|x| x.icon.as_str()).unwrap_or_default());
+    let (at, rr, goal) = (int(&c.rank["tier"]), int(&c.rank["rr"]), store::load::<i64>(GOAL).unwrap_or(0));
+    out.rank_name = ss(tiers.get(&at).filter(|_| at > 2).map(|x| format!("{}, {rr} RR", x.name)).unwrap_or_else(|| "Non classé".into()));
+    out.rank_pic = pic(at);
+    out.goal_pic = pic(goal);
+    out.goal_part = if at > 2 && goal > 2 { share(crate::valo_api::rr_total(at, rr) - 300, goal.min(25) * 100 - 300) } else { 0.0 };
+}
+
 fn progress(a: &App, c: &CompteState, cat: &Cat, out: &mut VcData) {
     let tiers = a.valo.d.as_ref().map(|d| d.tiers.clone()).unwrap_or_default();
     let now = now_ms();
     let act = cat.acts.iter().find(|x| x.1 <= now && now < x.2);
     out.act_left = ss(act.map(|x| left((x.2 - now) / 1000)).unwrap_or_default());
-    let share = |a: i64, b: i64| if b > 0 { (a as f32 / b as f32).clamp(0.0, 1.0) } else { 0.0 };
     let mut heads = vec![];
     let xp = &c.xp["Progress"];
     if xp.is_object() {
         heads.push(VcLine { name: ss("Niveau de compte"), sub: ss([format!("{} / 5\u{202f}000 XP", fr(int(&xp["XP"]))), since(&read(track_file()), &c.me, "level")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")), value: ss(fr(int(&xp["Level"]))), part: share(int(&xp["XP"]), 5000), ..Default::default() });
     }
     if let Some(p) = act.and_then(|x| cat.passes.iter().find(|p| low(&p["content"]["relationUuid"]) == x.0)) {
-        let mine = list(&c.contracts["Contracts"]).find(|k| low(&k["ContractDefinitionID"]) == low(&p["uuid"]));
-        let steps: Vec<&Value> = list(&p["content"]["chapters"]).flat_map(|x| list(&x["levels"])).collect();
-        let at = mine.map(|m| int(&m["ProgressionLevelReached"])).unwrap_or(0);
-        let next = steps.get(at as usize).map(|s| int(&s["xp"])).unwrap_or(0);
-        let got = mine.map(|m| int(&m["ProgressionTowardsNextLevel"])).unwrap_or(0);
-        heads.push(VcLine { name: ss("Passe de combat"), sub: ss(if next > 0 { format!("{} / {} XP", fr(got), fr(next)) } else { "Terminé".into() }), value: ss(format!("{at} / {}", steps.len())), part: share(at, steps.len() as i64), ..Default::default() });
-        out.extras = ms(steps
-            .iter()
-            .enumerate()
-            .skip(at as usize)
-            .filter_map(|(i, s)| {
-                let id = low(&s["reward"]["uuid"]);
-                let mut x = match cat.at.get(&id) {
-                    Some(_) => skin_item(c, cat, &id, 0, String::new())?,
-                    None => thing_item(c, cat, "", &id, 0)?,
-                };
-                x.star = ss("");
-                x.sub = ss(format!("Niveau {}", i + 1));
-                Some(x)
-            })
-            .take(6)
-            .collect());
+        let (at, got, steps) = standing(c, p);
+        heads.push(VcLine { name: ss("Passe de combat"), sub: ss(step_text(&steps, at, got)), value: ss(format!("{at} / {}", steps.len())), part: share(at, steps.len() as i64), ..Default::default() });
+        out.extras = ms(steps.iter().enumerate().skip(at as usize).filter_map(|(i, s)| prize(c, cat, &s["reward"], format!("Niveau {}", i + 1))).take(6).collect());
     }
     let day = list(&c.daily["DailyRewards"]["Milestones"]).map(|m| if m["BonusApplied"] == true { 4 } else { int(&m["Progress"]).min(4) }).sum::<i64>();
     if c.daily["DailyRewards"].is_object() {
@@ -909,15 +1154,13 @@ fn progress(a: &App, c: &CompteState, cat: &Cat, out: &mut VcData) {
         _ if goal > 24 => "À partir d'Immortel, le rang dépend aussi du classement de ta région.".into(),
         _ => pace(goal * 100 - crate::valo_api::rr_total(at, int(&c.rank["rr"])), &earned),
     });
-    let mut lines: Vec<(bool, VcLine)> = list(&c.contracts["Missions"])
-        .filter_map(|m| {
-            let (name, xp, goal, week) = cat.missions.get(&low(&m["ID"]))?;
-            let done = if m["Complete"] == true { *goal } else { m["Objectives"].as_object().and_then(|o| o.values().next()).map(int).unwrap_or(0) };
-            Some((*week, VcLine { name: ss(name), sub: ss(format!("{}{} XP", if *week { "Hebdomadaire, " } else { "" }, fr(*xp))), value: ss(if m["Complete"] == true { "Terminée".into() } else { format!("{} / {}", fr(done), fr(*goal)) }), part: share(done, *goal), ..Default::default() }))
+    out.lines = ms(quests(&c.contracts, cat)
+        .iter()
+        .map(|q| {
+            let l = quest_line(q, now);
+            VcLine { sub: if q.week { ss(format!("Hebdomadaire, {}", l.sub)) } else { l.sub.clone() }, ..l }
         })
-        .collect();
-    lines.sort_by_key(|x| x.0);
-    out.lines = ms(lines.into_iter().map(|x| x.1).collect());
+        .collect());
     let mut l: Vec<(i64, VcLine)> = vec![];
     let mut rest = vec![];
     for b in list(&c.mastery["Bonsais"]) {
@@ -984,6 +1227,12 @@ pub fn render(a: &mut App) {
             "v-boutique" => shop(c, &cat, &mut out),
             "v-equipement" => dress(c, &cat, &mut out),
             "v-groupe" => group(a, c, &mut out),
+            "v-missions" => todo(c, &cat, &mut out),
+            "v-passe" => pass(c, &cat, &mut out),
+            "v-objectifs" => {
+                progress(a, c, &cat, &mut out);
+                aim(a, c, &mut out);
+            }
             "v-maitrise" => {
                 progress(a, c, &cat, &mut out);
                 agent(c, &cat, a.route().split('/').nth(1).unwrap_or_default(), &mut out);
@@ -1121,7 +1370,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         }
         "vc-refresh" => a.reload(),
         "vc-pack" => {
-            a.compte.pick = if a.compte.pick == v { String::new() } else { v };
+            a.compte.pick = v;
             render(a);
         }
         "vc-wish" => {
@@ -1339,6 +1588,31 @@ mod tests {
         let l = note_day(&l, "me", 12, &json!({"level": 8}));
         assert!(since(&l, "me", "level").starts_with("+3 depuis le ") && since(&l, "me", "vp").is_empty() && since(&l, "x", "level").is_empty());
         assert!(pace(100, &[20, 20, -10]).contains("10 parties") && pace(0, &[]).contains("atteint") && pace(50, &[-10]).contains("perds"));
+    }
+
+    #[test]
+    fn quests_are_split_and_summed() {
+        let mut cat = Cat::default();
+        cat.missions.insert("d".into(), ("Jour".into(), 2000, 10, false));
+        cat.missions.insert("w".into(), ("Semaine".into(), 15000, 100, true));
+        let l = quests(&json!({"Missions": [{"ID": "W", "Objectives": {"o": 25}, "Complete": false}, {"ID": "D", "Objectives": {"o": 0}, "Complete": true}, {"ID": "inconnue"}]}), &cat);
+        assert_eq!(l.iter().map(|q| (q.name.as_str(), q.done, q.over)).collect::<Vec<_>>(), [("Jour", 10, true), ("Semaine", 25, false)]);
+        assert_eq!(quest_line(&l[1], 0).part, 0.25);
+        assert_eq!(quest_sum(&[&l[0]]), "Tout est terminé");
+        assert!(quest_sum(&l.iter().collect::<Vec<_>>()).starts_with("1 sur 2 terminée, 15"));
+    }
+
+    #[test]
+    fn pass_and_party_say_where_you_are() {
+        assert_eq!(pass_plan(&[0, 200, 300], 1, 50, 3), "Il reste 450 XP pour tout finir, soit environ 150 XP par jour.");
+        assert_eq!(pass_plan(&[0, 200], 2, 0, 3), "Tu as fini le passe, bravo.");
+        let p = json!({"uuid": "P", "content": {"chapters": [{"levels": [{"xp": 0}, {"xp": 200}]}]}});
+        let c = CompteState { contracts: json!({"Contracts": [{"ContractDefinitionID": "p", "ProgressionLevelReached": 1, "ProgressionTowardsNextLevel": 50}]}), ..Default::default() };
+        let (at, got, steps) = standing(&c, &p);
+        assert_eq!((at, got, step_text(&steps, at, got)), (1, 50, "50 / 200 XP".to_string()));
+        assert_eq!(party_state(true, 0, true, 83).0, "Recherche en cours");
+        assert_eq!(party_state(false, 2, true, 0).0, "En attente de 2 joueurs");
+        assert_eq!(party_state(false, 0, false, 0).0, "Prêt à jouer");
     }
 
     #[test]

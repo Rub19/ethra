@@ -55,10 +55,10 @@ scrollto Joueur3|900,700
 expect Trio
 snap 02b-groupes
 click Joueur3
-waitfor Épingler ce joueur|20000
-click Épingler ce joueur
+waitfor Épingler|20000
+click Épingler
 expect épinglé
-expect Retirer des épinglés
+expect Détacher
 expect Toi face à Joueur3
 snap 02b-epingle
 key Alt+Left

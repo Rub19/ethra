@@ -2,8 +2,8 @@ use crate::jeux_plus as plus;
 use crate::net::{json_now, json_url};
 use crate::page_profile::{col, iconed, row, sort_col, toned, txt};
 use crate::text::{ago, d1, d2, fold, fr, mmss, pct1};
-use crate::{good, ms, on_ui, opt, spawn, ss, App, Cell, Data, JeuxCard, JeuxData, JeuxGroup, Opt};
-use serde_json::Value;
+use crate::{good, ms, on_ui, opt, spawn, ss, App, Cell, Data, JeuxBar, JeuxCard, JeuxData, JeuxGroup, JeuxGun, JeuxSpell, Opt};
+use serde_json::{json, Value};
 use slint::{ComponentHandle, Model};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -19,6 +19,7 @@ pub struct JeuxState {
     cat: String,
     rank: String,
     id: i64,
+    slug: String,
     err: String,
     data: HashMap<String, Arc<Value>>,
 }
@@ -101,14 +102,17 @@ fn home_sources(view: &str) -> Vec<(&'static str, String, bool)> {
     ]
 }
 
-fn sources(view: &str, id: i64) -> Vec<(&'static str, String, bool)> {
+fn sources(view: &str, id: i64, slug: &str) -> Vec<(&'static str, String, bool)> {
     let heroes = ("heros", format!("{DL}/assets/heroes?language=french&only_active=true"), true);
     match view {
         "d-heros" => vec![heroes, ("stats", format!("{DL}/analytics/hero-stats"), true)],
-        "d-accueil" => [home_sources(view), sources("d-heros", 0)].concat(),
-        "r-accueil" => [home_sources(view), sources("r-heros", 0)].concat(),
-        "c-accueil" | "a-accueil" => home_sources(view),
-        "f-accueil" => [sources("f-actus", 0), sources("f-boutique", 0)].concat(),
+        "d-accueil" => [home_sources(view), sources("d-heros", 0, "")].concat(),
+        "r-accueil" => [home_sources(view), sources("r-heros", 0, "")].concat(),
+        "c-accueil" => [home_sources(view), sources("c-caisses", 0, "")].concat(),
+        "a-accueil" => [home_sources(view), sources("a-legendes", 0, "")].concat(),
+        "f-accueil" => [sources("f-actus", 0, ""), sources("f-boutique", 0, ""), sources("f-nouveautes", 0, "")].concat(),
+        "r-heros-fiche" => vec![("fiche", format!("plus:rival/{slug}"), true), ("rivals", "plus:rivals".into(), true)],
+        "a-legendes-fiche" => vec![("fiche", format!("plus:legende/{slug}"), true)],
         "d-heros-fiche" => vec![
             heroes,
             ("heros1", format!("{DL}/assets/heroes/{id}?language=french"), true),
@@ -116,12 +120,13 @@ fn sources(view: &str, id: i64) -> Vec<(&'static str, String, bool)> {
             ("objets", format!("{DL}/assets/items/by-type/upgrade?language=french"), true),
             ("achats", format!("{DL}/analytics/item-stats?hero_id={id}"), true),
             ("duels", format!("{DL}/analytics/hero-counter-stats"), true),
+            ("sorts", format!("{DL}/assets/items/by-hero-id/{id}?language=french"), true),
         ],
         "t-objets" => vec![("tft", "plus:tft-objets".into(), true)],
         "t-augments" => vec![("tft", "plus:tft-augments".into(), true)],
         "r-heros" => vec![("rivals", "plus:rivals".into(), true)],
         "a-legendes" => vec![("legendes", "plus:legendes".into(), true)],
-        "a-armes" => vec![("armes", "plus:armes".into(), true)],
+        "a-armes" | "a-armes-fiche" => vec![("armes", "plus:armes".into(), true)],
         "c-caisses" => vec![("caisses", "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/crates.json".into(), true)],
         "f-nouveautes" => vec![("neuf", "https://fortnite-api.com/v2/cosmetics/new?language=fr".into(), true)],
         "d-objets" => vec![("objets", format!("{DL}/assets/items/by-type/upgrade?language=french"), true), ("achats", format!("{DL}/analytics/item-stats"), true)],
@@ -133,30 +138,32 @@ fn sources(view: &str, id: i64) -> Vec<(&'static str, String, bool)> {
         },
         "f-boutique" => vec![("boutique", format!("https://fortnite-api.com/v2/shop?language=fr&jour={}", chrono::Utc::now().format("%Y-%m-%d")), true)],
         "f-carte" => vec![("carte", "https://fortnite-api.com/v1/map?language=fr".into(), true)],
+        "c-direct" => vec![("arsenal", "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/base_weapons.json".into(), true)],
         "f-actus" => vec![("actus", "https://fortnite-api.com/v2/news/br?language=fr".into(), true)],
         _ => vec![("skins", "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json".into(), true)],
     }
 }
 
 pub fn open(a: &mut App, view: &str, id: Option<String>) {
-    let id = id.and_then(|x| x.parse().ok()).unwrap_or(0);
+    let slug = id.unwrap_or_default();
+    let id = slug.parse().unwrap_or(0);
     a.jeux = JeuxState { view: view.into(), sort: if view == "d-direct" { 4 } else { 1 }, asc: view == "d-classement", cat: match view {
         "c-skins" => "Rifles".into(),
         "c-caisses" => "Case".into(),
         "t-objets" => "core".into(),
         _ => String::new(),
-    }, rank: "all".into(), id, ..Default::default() };
+    }, rank: "all".into(), id, slug, ..Default::default() };
     a.ui.global::<Data>().set_jeux_q(ss(""));
     a.ui.global::<Data>().set_jeux(JeuxData { loading: true, title: ss(title(view)), ..Default::default() });
     if view == "c-direct" {
         crate::cs2::listen();
-        return render(a);
+        render(a);
     }
     load(a, view.into(), id);
 }
 
 fn load(a: &mut App, view: String, id: i64) {
-    let list = sources(&view, id);
+    let list = sources(&view, id, &a.jeux.slug);
     if list.is_empty() {
         a.jeux.err = "Ouvre Steam une première fois sur ce PC pour que Kairo trouve ton compte.".into();
         return render(a);
@@ -178,7 +185,7 @@ fn load(a: &mut App, view: String, id: i64) {
                     Ok(v) => {
                         a.jeux.data.insert(k.into(), Arc::new(v));
                     }
-                    Err(_) if ["rang", "moi", "enligne", "duels"].contains(&k) => {}
+                    Err(_) if ["rang", "moi", "enligne", "duels", "sorts", "arsenal"].contains(&k) => {}
                     Err(e) => a.jeux.err = crate::text::friendly_error(&e),
                 }
             }
@@ -210,7 +217,9 @@ fn title(view: &str) -> &'static str {
         "c-accueil" => "Counter-Strike 2",
         "a-accueil" => "Apex Legends",
         "r-accueil" => "Marvel Rivals",
-        "r-heros" => "Héros",
+        "r-heros" | "r-heros-fiche" | "d-heros-fiche" => "Héros",
+        "a-legendes-fiche" => "Légende",
+        "a-armes-fiche" => "Arme",
         "a-legendes" => "Légendes",
         "a-armes" => "Armes",
         "c-caisses" => "Caisses",
@@ -251,7 +260,14 @@ fn tier(name: &str, tone: i32) -> Cell {
     Cell { kind: 1, ..toned(name, tone) }
 }
 
+const KINDS: [(&str, &str, u32); 5] = [("mystic", "Mystique", 0x8e6be6), ("marksman", "Tireur", 0xe0a63c), ("brawler", "Bagarreur", 0xe05a3c), ("healer", "Soigneur", 0x55b36a), ("assassin", "Assassin", 0x3fb7c9)];
+
+fn hero_kind(key: &str) -> (&'static str, u32) {
+    KINDS.iter().find(|k| k.0 == key).map(|k| (k.1, k.2)).unwrap_or(("Autre", 0x8f97a8))
+}
+
 fn hero_lines(names: &Value, stats: &Value) -> Vec<Line> {
+    let kinds: HashMap<i64, String> = list(names).filter_map(|h| Some((h["id"].as_i64()?, text(&h["hero_type"]).to_string()))).collect();
     let names = heroes(names);
     let total: f64 = list(stats).map(|s| num(&s["matches"])).sum::<f64>() / 12.0;
     let mut rows: Vec<&Value> = list(stats).filter(|s| num(&s["matches"]) > 0.0 && s["hero_id"].as_i64().is_some_and(|i| names.contains_key(&i))).collect();
@@ -266,7 +282,8 @@ fn hero_lines(names: &Value, stats: &Value) -> Vec<Line> {
             let kda = (num(&s["total_kills"]) + num(&s["total_assists"])) / num(&s["total_deaths"]).max(1.0);
             let (pick, souls) = (m / total.max(1.0), num(&s["total_net_worth"]) / m);
             let (l, t) = letter(i, n);
-            Line { name: name.clone(), group: String::new(), route: format!("d-heros-fiche/{}", s["hero_id"]), nums: vec![wr(s), pick, kda, souls, m], cells: vec![iconed(name, icon), tier(l, t), toned(pct1(wr(s)), good(wr(s) >= 0.5)), txt(pct1(pick)), txt(d2(kda)), txt(fr(souls as i64)), txt(fr(m as i64))] }
+            let kind = kinds.get(&s["hero_id"].as_i64().unwrap_or(0)).cloned().unwrap_or_default();
+            Line { name: name.clone(), group: kind.clone(), route: format!("d-heros-fiche/{}", s["hero_id"]), nums: vec![wr(s), pick, kda, souls, m], cells: vec![iconed(name, icon), tier(l, t), toned(hero_kind(&kind).0, 4), toned(pct1(wr(s)), good(wr(s) >= 0.5)), txt(pct1(pick)), txt(d2(kda)), txt(fr(souls as i64)), txt(fr(m as i64))] }
         })
         .collect()
 }
@@ -410,6 +427,15 @@ fn rivals_set<'a>(v: &'a Value, rank: &str) -> &'a Value {
     list(&v["sets"]).find(|s| s["platform"] == "pc" && s["mode"] == "competitive" && s["rank"] == rank).map(|s| &s["rows"]).unwrap_or(&Value::Null)
 }
 
+fn role(key: &str) -> (&'static str, u32) {
+    match key {
+        "vanguard" => ("Avant-garde", 0x5fa8e0),
+        "duelist" => ("Duelliste", 0xe05a3c),
+        "strategist" => ("Stratège", 0x55b36a),
+        _ => ("Héros", 0x8f97a8),
+    }
+}
+
 fn rival_lines(v: &Value, rows: &Value) -> Vec<Line> {
     let mut rows: Vec<&Value> = list(rows).collect();
     rows.sort_by(|x, y| num(&y["win"]).total_cmp(&num(&x["win"])));
@@ -419,10 +445,10 @@ fn rival_lines(v: &Value, rows: &Value) -> Vec<Line> {
         .filter_map(|(i, r)| {
             let h = &v["heroes"][text(&r["id"])];
             let name = h["name"].as_str()?;
-            let role = text(&r["role"]);
+            let kind = text(&r["role"]);
             let (win, pick, ban) = (num(&r["win"]) / 100.0, num(&r["pick"]) / 100.0, num(&r["ban"]) / 100.0);
             let (l, t) = letter(i, n);
-            Some(Line { name: name.into(), group: role.into(), route: String::new(), nums: vec![win, pick, ban], cells: vec![iconed(name, text(&h["image"])), toned(ROLES.iter().find(|x| x.0 == role).map(|x| x.1.trim_end_matches('s')).unwrap_or_default(), 4), tier(l, t), toned(pct1(win), good(win >= 0.5)), txt(pct1(pick)), txt(pct1(ban))] })
+            Some(Line { name: name.into(), group: kind.into(), route: format!("r-heros-fiche/{}", text(&r["id"])), nums: vec![win, pick, ban], cells: vec![iconed(name, text(&h["image"])), toned(role(kind).0, 4), tier(l, t), toned(pct1(win), good(win >= 0.5)), txt(pct1(pick)), txt(pct1(ban))] })
         })
         .collect()
 }
@@ -451,33 +477,122 @@ fn duels(names: &Value, all: &Value, id: i64) -> Vec<JeuxGroup> {
         return vec![];
     }
     let card = |d: &(f64, i64)| JeuxCard { image: ss(&names[&d.1].1), title: ss(&names[&d.1].0), value: ss(pct1(d.0)), sub: ss("Winrate"), route: ss(format!("go:d-heros-fiche/{}", d.1)), ..Default::default() };
-    vec![JeuxGroup { title: ss("Gagne le plus contre"), route: ss(""), cards: ms(l.iter().take(5).map(card).collect()) }, JeuxGroup { title: ss("Perd le plus contre"), route: ss(""), cards: ms(l.iter().rev().take(5).map(card).collect()) }]
+    vec![JeuxGroup { title: ss("Gagne le plus contre"), cards: ms(l.iter().take(5).map(card).collect()), ..Default::default() }, JeuxGroup { title: ss("Perd le plus contre"), cards: ms(l.iter().rev().take(5).map(card).collect()), ..Default::default() }]
 }
 
-const CLASSES: [(&str, &str, u32); 5] = [("Assault", "Assaut", 0xe05a3c), ("Skirmisher", "Escarmouche", 0xe0a63c), ("Recon", "Reconnaissance", 0x8e6be6), ("Support", "Soutien", 0x3fb7c9), ("Controller", "Contrôle", 0x55b36a)];
+const CLASSES: [(&str, &str, u32); 5] = [("assault", "Assaut", 0xe05a3c), ("skirmisher", "Escarmouche", 0xe0a63c), ("recon", "Reconnaissance", 0x8e6be6), ("support", "Soutien", 0x3fb7c9), ("controller", "Contrôle", 0x55b36a)];
+
+fn class(key: &str) -> (&'static str, u32) {
+    CLASSES.iter().find(|c| c.0 == key).map(|c| (c.1, c.2)).unwrap_or(("Légende", 0x8f97a8))
+}
 
 fn legend(l: &Value) -> JeuxCard {
-    let c = CLASSES.iter().find(|c| l["class"] == c.0).unwrap_or(&CLASSES[0]);
-    JeuxCard { title: ss(text(&l["name"])), sub: ss(text(&l["line"])), value: ss(c.1), color: tint(c.2), ..Default::default() }
+    let c = class(text(&l["class"]));
+    JeuxCard { image: ss(text(&l["image"])), title: ss(text(&l["name"])), sub: ss(c.0), color: tint(c.1), route: ss(format!("go:a-legendes-fiche/{}", text(&l["slug"]))), ..Default::default() }
+}
+
+fn spells(v: &Value, color: u32) -> Vec<JeuxSpell> {
+    list(v)
+        .map(|s| JeuxSpell {
+            icon: ss(text(&s["icon"])),
+            mono: text(&s["icon"]).contains("marvelrivals.com"),
+            kind: ss(text(&s["kind"])),
+            name: ss(text(&s["name"])),
+            text: ss(text(&s["text"])),
+            color: tint(color),
+            stats: ms(list(&s["stats"]).map(|x| crate::stat(text(&x[1]), text(&x[0]), 0)).collect()),
+        })
+        .collect()
+}
+
+const DL_STATS: [(&str, &str); 4] = [("AbilityCooldown", "Recharge"), ("AbilityDuration", "Durée"), ("AbilityCastRange", "Portée"), ("AbilityCharges", "Charges")];
+
+fn dl_spells(hero: &Value, items: &Value) -> Value {
+    let name = text(&hero["name"]);
+    let clean = |v: &Value| plus::strip_tags(text(v)).replace("{s:hero_name}", name).replace(".0 ", " ");
+    (1..=4)
+        .filter_map(|i| {
+            let key = hero["items"][format!("signature{i}")].as_str()?;
+            let a = list(items).find(|x| x["class_name"] == key)?;
+            let d = &a["description"];
+            let mut body: Vec<String> = ["desc"].iter().map(|k| clean(&d[*k])).filter(|x| !x.is_empty()).collect();
+            if body.is_empty() {
+                body = ["active", "passive"].iter().map(|k| clean(&d[*k])).filter(|x| !x.is_empty()).collect();
+            }
+            if body.is_empty() {
+                body.push(clean(&d["quip"]));
+            }
+            body.extend((1..=3).map(|n| (n, clean(&d[format!("t{n}_desc")]))).filter(|x| !x.1.is_empty()).map(|(n, x)| format!("Amélioration {n} : {x}")));
+            let stats: Vec<Value> = DL_STATS
+                .iter()
+                .filter_map(|(k, label)| {
+                    let p = &a["properties"][*k];
+                    let n = p["value"].as_f64().or_else(|| text(&p["value"]).trim_end_matches(char::is_alphabetic).trim().parse().ok())?;
+                    let least = if *k == "AbilityCharges" { 1.0 } else { 0.0 };
+                    (n > least).then(|| json!([label, format!("{}{}", d1(n).trim_end_matches(",0"), text(&p["postfix"]))]))
+                })
+                .collect();
+            Some(json!({"icon": a["image"], "kind": if i == 4 { "Ultime".to_string() } else { format!("Capacité {i}") }, "name": a["name"], "text": body.join("\n"), "stats": stats}))
+        })
+        .collect()
 }
 
 const GUNS: [(&str, &str); 7] = [("Assault rifle", "Assaut"), ("Sub machine gun", "Mitraillettes"), ("Light machine gun", "Lourdes"), ("Marksman weapon", "Précision"), ("Sniper", "Sniper"), ("Shotgun", "Pompe"), ("Pistol", "Poing")];
 
+const AMMO: [(&str, &str, u32); 7] = [("heavyLight", "Légères ou lourdes", 0xe0a63c), ("Light", "Légères", 0xe0a63c), ("Heavy", "Lourdes", 0x3fb79a), ("Energy", "Énergie", 0xa5c93c), ("Shotgun", "Cartouches", 0xe05a3c), ("Sniper", "Sniper", 0x7f8cf0), ("Arrow", "Flèches", 0xc98a5a)];
+const GUN_SOURCE: &str = "Chiffres du wiki Apex Legends de Fandom (CC BY-SA), images de apexlegends.wiki.gg (CC BY-NC-SA). Un équilibrage récent peut manquer.";
+const GUN_SORTS: [&str; 6] = ["Nom", "Dégâts", "Dégâts à la tête", "Cadence", "Chargeur", "DPS"];
+const GUN_BARS: [(&str, &str); 5] = [("Dégâts", "body"), ("Tête", "head"), ("Tirs par minute", "rate"), ("Chargeur", "mag"), ("DPS", "dps")];
+
+fn gun_nums(g: &Value) -> [f64; 5] {
+    let numbers = |s: &str| s.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|x| x.parse::<f64>().ok()).collect::<Vec<_>>();
+    let first = |s: &str| numbers(s).first().copied().unwrap_or(0.0);
+    let total = |k: &str| {
+        let x = text(&g[k]);
+        x.split('×').map(first).filter(|n| *n > 0.0).product::<f64>() * f64::from(u8::from(first(x) > 0.0))
+    };
+    let mag = text(&g["mag"]);
+    [total("body"), total("head"), first(text(&g["rate"])), if mag.contains('∞') { f64::INFINITY } else { numbers(mag).last().copied().unwrap_or(0.0) }, first(text(&g["dps"]))]
+}
+
+fn gun_text(g: &Value, k: &str) -> String {
+    let x = text(&g[k]);
+    if x.is_empty() || x == "?" { "–".to_string() } else { x.replace('.', ",").replace('~', " à ") }
+}
+
+fn gun_kind(g: &Value) -> &'static str {
+    let kind = text(&g["type"]);
+    GUNS.iter().find(|x| x.0 == kind).map(|x| x.1).unwrap_or("Autre")
+}
+
+fn gun_ammo(g: &Value) -> (&'static str, u32) {
+    AMMO.iter().find(|x| text(&g["ammo"]).contains(x.0)).map(|x| (x.1, x.2)).unwrap_or(("Spéciales", 0x8f97a8))
+}
+
+fn gun_tops(v: &Value) -> [f64; 5] {
+    list(v).map(gun_nums).fold([1.0; 5], |mut top, n| {
+        for (t, x) in top.iter_mut().zip(n) {
+            if x.is_finite() {
+                *t = t.max(x);
+            }
+        }
+        top
+    })
+}
+
+fn gun_bars(g: &Value, tops: &[f64; 5], only: &[usize]) -> Vec<JeuxBar> {
+    let n = gun_nums(g);
+    only.iter().filter(|i| n[**i] > 0.0).map(|i| JeuxBar { label: ss(GUN_BARS[*i].0), value: ss(gun_text(g, GUN_BARS[*i].1)), part: (n[*i] / tops[*i]).min(1.0) as f32 }).collect()
+}
+
+fn gun_card(g: &Value, tops: &[f64; 5]) -> JeuxGun {
+    let (ammo, color) = gun_ammo(g);
+    let name = text(&g["name"]);
+    JeuxGun { image: ss(text(&g["image"])), name: ss(name), kind: ss(gun_kind(g)), ammo: ss(ammo), color: tint(color), bars: ms(gun_bars(g, tops, &[0, 2, 3])), route: ss(format!("go:a-armes-fiche/{name}")) }
+}
+
 fn gun_lines(v: &Value) -> Vec<Line> {
-    let first = |s: &str| s.split(|c: char| !c.is_ascii_digit() && c != '.').find_map(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
-    list(v)
-        .map(|g| {
-            let t = |k: &str| {
-                let x = text(&g[k]);
-                if x.is_empty() || x == "?" { "–".to_string() } else { x.replace('.', ",").replace('~', " à ") }
-            };
-            let kind = text(&g["type"]);
-            let ammo = text(&g["ammo"]);
-            let ammo = [("Light", "Légères"), ("Heavy", "Lourdes"), ("Energy", "Énergie"), ("Shotgun", "Cartouches"), ("Sniper", "Sniper"), ("Arrow", "Flèches")].iter().find(|x| ammo.contains(x.0)).map(|x| x.1).unwrap_or("–");
-            let total = |k: &str| { let x = text(&g[k]); x.split('×').map(first).filter(|n| *n > 0.0).product::<f64>() * f64::from(u8::from(first(x) > 0.0)) };
-            Line { name: text(&g["name"]).into(), group: kind.into(), route: String::new(), nums: vec![total("body"), total("head"), first(text(&g["rate"]))], cells: vec![txt(text(&g["name"])), toned(GUNS.iter().find(|x| x.0 == kind).map(|x| x.1).unwrap_or("Autre"), 4), txt(t("body")), txt(t("head")), txt(t("rate")), txt(t("mag")), toned(ammo, 4)] }
-        })
-        .collect()
+    list(v).map(|g| Line { name: text(&g["name"]).into(), group: text(&g["type"]).into(), route: String::new(), nums: gun_nums(g).to_vec(), cells: vec![] }).collect()
 }
 
 const CRATES: [(&str, &str); 6] = [("Case", "Caisses"), ("Souvenir", "Souvenirs"), ("Sticker Capsule", "Stickers"), ("Autograph Capsule", "Autographes"), ("Graffiti", "Graffitis"), ("Music Kit Box", "Musiques")];
@@ -535,8 +650,11 @@ pub fn render(a: &mut App) {
     };
     match st.view.as_str() {
         "d-heros" => {
-            out.text = ss("Toutes les parties des 30 derniers jours, d'après deadlock-api.com. Les 15 % de héros qui gagnent le plus sont en S.");
-            table(&[("Héros", 0.0), ("-Tier", 70.0), ("Winrate", 100.0), ("Présence", 100.0), ("KDA", 80.0), ("Âmes", 100.0), ("Parties", 120.0)], hero_lines(&get("heros"), &get("stats")), &mut out);
+            out.text = ss("Toutes les parties des 30 derniers jours, d'après deadlock-api.com. Les 15 % de héros qui gagnent le plus sont en S. Clique sur un héros pour voir ses sorts.");
+            let mut tabs = vec![("", "Tous")];
+            tabs.extend(KINDS.map(|k| (k.0, k.1)));
+            out.cats = ms(select(&tabs, &st.cat));
+            table(&[("Héros", 0.0), ("-Tier", 70.0), ("-Rôle", 110.0), ("Winrate", 100.0), ("Présence", 100.0), ("KDA", 80.0), ("Âmes", 100.0), ("Parties", 120.0)], hero_lines(&get("heros"), &get("stats")), &mut out);
         }
         "d-objets" => {
             out.text = ss("Winrate de chaque objet quand il est acheté, d'après deadlock-api.com.");
@@ -547,7 +665,7 @@ pub fn render(a: &mut App) {
         }
         "c-direct" => {
             if st.err.is_empty() {
-                crate::cs2::show(&mut out);
+                crate::cs2::show(&mut out, &get("arsenal"));
             }
         }
         "d-direct" => {
@@ -620,12 +738,13 @@ pub fn render(a: &mut App) {
         "f-actus" => {
             out.search = false;
             out.news = ms(motds(&get("actus")));
+            out.news_long = true;
         }
         "r-heros" => {
             let v = get("rivals");
             let set = rivals_set(&v, &st.rank);
             let day = |k: &str| text(&v[k]).split('-').rev().take(2).collect::<Vec<_>>().join("/");
-            out.text = ss(format!("Partie classée sur PC, du {} au {}. Chiffres officiels de marvelrivals.com : tier selon le winrate, dans chaque rôle la présence fait 100 %.", day("start"), day("end")));
+            out.text = ss(format!("Partie classée sur PC, du {} au {}. Chiffres officiels de marvelrivals.com : tier selon le winrate, dans chaque rôle la présence fait 100 %. Clique sur un héros pour voir ses sorts.", day("start"), day("end")));
             out.cats = ms(select(&ROLES, &st.cat));
             out.pick = ms(RANKS.iter().map(|(k, l)| opt(format!("jrank:{k}"), l, *k == st.rank)).collect());
             out.pick_label = ss(RANKS.iter().find(|x| x.0 == st.rank).map(|x| x.1).unwrap_or_default());
@@ -647,9 +766,14 @@ pub fn render(a: &mut App) {
             let route = format!("d-heros-fiche/{}", st.id);
             out.title = ss(text(&h["name"]));
             out.text = ss(text(&h["description"]["role"]));
-            out.banner = ss(h["images"]["background_image_webp"].as_str().unwrap_or(text(&h["images"]["background_image"])));
+            out.banner = ss(h["images"]["background_image_webp"].as_str().or(h["images"]["background_image"].as_str()).map(|u| format!("hd:500:50:30:{u}")).unwrap_or_default());
             out.portrait = ss(h["images"]["icon_hero_card_webp"].as_str().unwrap_or(text(&h["images"]["icon_hero_card"])));
-            out.tags = ms(list(&h["tags"]).map(|t| ss(text(t))).collect());
+            let kind = hero_kind(text(&h["hero_type"]));
+            let weapon = text(&h["gun_tag"]);
+            out.tags = ms(std::iter::once(kind.0).chain(list(&h["tags"]).map(text)).chain(Some(weapon).filter(|w| !w.is_empty())).map(ss).collect());
+            out.spells = ms(spells(&dl_spells(&h, &get("sorts")), kind.1));
+            out.lore = ss(["playstyle", "lore"].iter().map(|k| text(&h["description"][*k])).filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n\n"));
+            out.foot = ss("Sorts et textes du jeu en français, d'après deadlock-api.com.");
             if let Some((i, l)) = all.iter().enumerate().find(|x| x.1.route == route) {
                 out.stats = ms(vec![crate::stat(letter(i, all.len()).0, "Tier", 0), crate::stat(pct1(l.nums[0]), "Winrate", good(l.nums[0] >= 0.5)), crate::stat(pct1(l.nums[1]), "Présence", 0), crate::stat(d2(l.nums[2]), "KDA", 0), crate::stat(fr(l.nums[3] as i64), "Âmes par partie", 0)]);
             }
@@ -659,21 +783,84 @@ pub fn render(a: &mut App) {
             out.cats = ms(select(&tabs, &st.cat));
             table(&[("Objet", 0.0), ("-Type", 100.0), ("Winrate", 100.0), ("Prix", 90.0), ("Acheté vers", 120.0), ("Parties", 120.0)], item_lines(&get("objets"), &get("achats")), &mut out);
         }
+        "r-heros-fiche" => {
+            let (f, v) = (get("fiche"), get("rivals"));
+            let (role, color) = role(text(&f["role"]));
+            out.search = false;
+            out.title = ss(f["name"].as_str().unwrap_or("Héros"));
+            out.text = ss(text(&f["real"]));
+            out.figure = ss(text(&f["figure"]));
+            out.color = tint(color);
+            out.tags = ms(vec![ss(role)]);
+            let route = format!("r-heros-fiche/{}", st.slug);
+            let mut stats = vec![];
+            if let Some(l) = rival_lines(&v, rivals_set(&v, "all")).iter().find(|l| l.route == route) {
+                stats.extend([crate::stat(&l.cells[2].text, "Tier", 0), crate::stat(pct1(l.nums[0]), "Winrate en classé", good(l.nums[0] >= 0.5)), crate::stat(pct1(l.nums[1]), "Présence", 0), crate::stat(pct1(l.nums[2]), "Banni", 0)]);
+            }
+            if !text(&f["health"]).is_empty() {
+                stats.push(crate::stat(text(&f["health"]), "Points de vie", 0));
+            }
+            out.stats = ms(stats);
+            out.spells = ms(spells(&f["spells"], color));
+            out.lore = ss(text(&f["lore"]));
+            out.foot = ss("Fiche officielle de marvelrivals.com. Le site n'existe pas en français : les noms et les textes sont en anglais.");
+        }
+        "a-legendes-fiche" => {
+            let f = get("fiche");
+            let (label, color) = class(text(&f["class"]));
+            out.search = false;
+            out.title = ss(f["name"].as_str().unwrap_or("Légende"));
+            out.text = ss(text(&f["line"]));
+            out.figure = ss(text(&f["figure"]));
+            out.color = tint(color);
+            out.tags = ms(vec![ss(label)]);
+            out.stats = ms(list(&f["facts"]).map(|x| crate::stat(text(&x[1]), text(&x[0]), 0)).collect());
+            out.spells = ms(spells(&f["spells"], color));
+            let quote = text(&f["quote"]);
+            out.lore = ss(if quote.is_empty() { text(&f["lore"]).to_string() } else { format!("« {quote} »\n\n{}", text(&f["lore"])) });
+            out.foot = ss("Textes et images officiels d'Electronic Arts, sur ea.com.");
+        }
         "a-legendes" => {
-            out.text = ss("Les légendes et leur classe, d'après le wiki Apex Legends (Fandom, CC BY-SA). Les surnoms sont en anglais.");
+            out.text = ss("Toutes les légendes et leur classe, d'après ea.com. Clique sur une légende pour voir ses capacités.");
             let mut tabs = vec![("", "Toutes")];
             tabs.extend(CLASSES.map(|c| (c.0, c.1)));
             out.cats = ms(select(&tabs, &st.cat));
-            out.flat = true;
+            out.tall = true;
             let q = fold(st.q.trim());
             out.cards = ms(list(&get("legendes")).filter(|l| (st.cat.is_empty() || l["class"] == st.cat.as_str()) && fold(text(&l["name"])).contains(&q)).map(legend).collect());
         }
         "a-armes" => {
-            out.text = ss("Dégâts par balle, sans bonus. D'après le wiki Apex Legends (Fandom, CC BY-SA) : un équilibrage récent peut manquer.");
+            out.text = ss("Dégâts par balle, sans bonus. Les barres comparent chaque arme à la meilleure du jeu. Clique sur une arme pour tout voir.");
             let mut tabs = vec![("", "Toutes")];
             tabs.extend(GUNS);
             out.cats = ms(select(&tabs, &st.cat));
-            table(&[("Arme", 0.0), ("-Type", 150.0), ("Corps", 90.0), ("Tête", 90.0), ("Tirs par minute", 140.0), ("-Chargeur", 110.0), ("-Munitions", 120.0)], gun_lines(&get("armes")), &mut out);
+            out.pick = ms(GUN_SORTS.iter().enumerate().map(|(i, l)| opt(format!("jsort:{i}"), l, i == st.sort)).collect());
+            out.pick_label = ss(format!("Tri : {}", GUN_SORTS.get(st.sort).unwrap_or(&"Dégâts")));
+            let v = get("armes");
+            let tops = gun_tops(&v);
+            out.guns = ms(shown(st, gun_lines(&v)).iter().filter_map(|l| list(&v).find(|g| g["name"] == l.name.as_str())).map(|g| gun_card(g, &tops)).collect());
+            out.foot = ss(GUN_SOURCE);
+        }
+        "a-armes-fiche" => {
+            let v = get("armes");
+            let tops = gun_tops(&v);
+            out.search = false;
+            let gun = list(&v).find(|g| g["name"] == st.slug.as_str());
+            if let Some(g) = gun {
+                let (ammo, color) = gun_ammo(g);
+                out.title = ss(&st.slug);
+                out.text = ss("Dégâts par balle, sans bonus.");
+                out.figure = ss(g["big"].as_str().or(g["image"].as_str()).map(|u| format!("s:640:{u}")).unwrap_or_default());
+                out.color = tint(color);
+                out.tags = ms(vec![ss(gun_kind(g)), ss(format!("Munitions : {}", ammo.to_lowercase()))]);
+                out.bars = ms(gun_bars(g, &tops, &[0, 1, 2, 3, 4]));
+                let more = [("legs", "Dégâts aux jambes", ""), ("quick", "Rechargement rapide", " s"), ("full", "Rechargement complet", " s")];
+                out.stats = ms(more.iter().filter(|m| text(&g[m.0]).starts_with(|c: char| c.is_ascii_digit())).map(|m| crate::stat(format!("{}{}", gun_text(g, m.0), m.2), m.1, 0)).collect());
+                out.guns = ms(list(&v).filter(|x| x["type"] == g["type"] && x["name"] != g["name"]).map(|x| gun_card(x, &tops)).collect());
+                out.foot = ss(GUN_SOURCE);
+            } else if st.err.is_empty() {
+                out.error = ss("Cette arme n'est plus dans la liste.");
+            }
         }
         "c-caisses" => {
             out.text = ss("Toutes les caisses et capsules, de la plus récente à la plus ancienne. Les noms sont en anglais.");
@@ -697,34 +884,86 @@ pub fn render(a: &mut App) {
             out.home = true;
             let game = game_of(v).unwrap_or_default();
             let feed = get("actus");
+            let cut = |url: &str, y: u32| ss(if url.is_empty() { String::new() } else { format!("hd:500:50:{y}:{url}") });
             if let Some(app) = plus::steam_app(game) {
-                out.banner = ss(plus::banner(app));
+                out.banner = cut(&plus::banner(app), match game {
+                    "apex" => 0,
+                    "deadlock" => 20,
+                    _ => 30,
+                });
                 let n = num(&get("enligne")["response"]["player_count"]);
                 if n > 0.0 {
                     out.text = ss(format!("{} joueurs en ce moment sur Steam", fr(n as i64)));
                 }
-                out.news = ms(plus::news(&feed, app).into_iter().map(|n| JeuxCard { image: ss(n.image), title: ss(n.title), sub: ss(n.text), value: ss(ago(n.at)), route: ss(format!("open:{}", n.link)), ..Default::default() }).collect());
+                let mut news = plus::news(&feed, app);
+                if game == "rivals" {
+                    let mut seen = std::collections::HashSet::new();
+                    news.retain(|n| seen.insert(n.image.clone()));
+                }
+                news.truncate(if ["rivals", "deadlock"].contains(&game) { 4 } else { 8 });
+                out.news = ms(news.into_iter().map(|n| JeuxCard { image: ss(n.image), title: ss(n.title), sub: ss(n.text), value: ss(ago(n.at)), route: ss(format!("open:{}", n.link)), ..Default::default() }).collect());
                 out.news_title = ss("Actualités et patchs");
-            } else {
-                let motds = motds(&feed);
-                out.banner = motds.first().map(|m| m.image.clone()).unwrap_or_default();
-                out.text = ss("Boutique du jour, carte et nouveautés du jeu.");
-                let mut cards: Vec<JeuxCard> = shop(&get("boutique")).into_iter().map(|x| JeuxCard { route: ss("go:f-boutique"), ..x.1 }).collect();
-                cards.truncate(6);
-                out.groups = ms(vec![JeuxGroup { title: ss("En boutique aujourd'hui"), route: ss("go:f-boutique"), cards: ms(cards) }]);
-                out.news = ms(motds);
-                out.news_title = ss("Actualités");
             }
-            let top = |lines: Vec<Line>, images: &dyn Fn(&Line) -> (slint::SharedString, slint::SharedString), route: &str| -> Vec<JeuxCard> {
-                lines.into_iter().take(6).map(|l| { let (image, title) = images(&l); JeuxCard { image, title, value: ss(pct1(l.nums[0])), sub: ss("Winrate"), route: ss(if l.route.is_empty() { format!("go:{route}") } else { format!("go:{}", l.route) }), ..Default::default() } }).collect()
+            let tall = |lines: &[Line], n: usize, sub: &str, pic: &dyn Fn(&str) -> String, color: &dyn Fn(&str) -> u32| -> Vec<JeuxCard> {
+                lines.iter().take(8).map(|l| JeuxCard { image: ss(pic(l.route.rsplit('/').next().unwrap_or_default())), title: ss(&l.name), value: ss(pct1(l.nums[n])), sub: ss(sub), color: tint(color(&l.group)), route: ss(format!("go:{}", l.route)), ..Default::default() }).collect()
             };
-            let face = |l: &Line| (l.cells[0].icon.clone(), l.cells[0].text.clone());
-            if game == "deadlock" {
-                out.groups = ms(vec![JeuxGroup { title: ss("Les héros qui gagnent le plus"), route: ss("go:d-heros"), cards: ms(top(hero_lines(&get("heros"), &get("stats")), &face, "d-heros")) }]);
-            } else if game == "rivals" {
-                let v = get("rivals");
-                out.groups = ms(vec![JeuxGroup { title: ss("Les héros qui gagnent le plus en classé"), route: ss("go:r-heros"), cards: ms(top(rival_lines(&v, rivals_set(&v, "all")), &face, "r-heros")) }]);
+            match game {
+                "deadlock" => {
+                    let names = get("heros");
+                    let pic = |id: &str| list(&names).find(|h| h["id"].to_string() == id).map(|h| h["images"]["icon_hero_card_webp"].as_str().unwrap_or(text(&h["images"]["icon_hero_card"])).to_string()).unwrap_or_default();
+                    let color = |k: &str| hero_kind(k).1;
+                    let mut lines = hero_lines(&names, &get("stats"));
+                    let best = tall(&lines, 0, "Winrate", &pic, &color);
+                    lines.sort_by(|x, y| y.nums[1].total_cmp(&x.nums[1]));
+                    let played = tall(&lines, 1, "Présence", &pic, &color);
+                    out.groups = ms([("Les héros qui gagnent le plus", best), ("Les héros les plus joués", played)].into_iter().map(|(t, c)| JeuxGroup { title: ss(t), route: ss("go:d-heros"), cards: ms(c), cols: 8, tall: true }).collect());
+                }
+                "rivals" => {
+                    let v = get("rivals");
+                    let pic = |id: &str| v["heroes"][id]["card"].as_str().unwrap_or(text(&v["heroes"][id]["image"])).to_string();
+                    let color = |k: &str| role(k).1;
+                    out.groups = ms(ROLES[1..]
+                        .iter()
+                        .map(|(k, label)| {
+                            let lines: Vec<Line> = rival_lines(&v, rivals_set(&v, "all")).into_iter().filter(|l| l.group == *k).collect();
+                            JeuxGroup { title: ss(format!("{label}, les meilleurs winrates en classé")), route: ss("go:r-heros"), cards: ms(tall(&lines, 0, "Winrate", &pic, &color)), cols: 8, tall: true }
+                        })
+                        .collect());
+                }
+                "apex" => {
+                    out.groups = ms(vec![JeuxGroup { title: ss("Les légendes"), route: ss("go:a-legendes"), cards: ms(list(&get("legendes")).take(14).map(legend).collect()), cols: 7, tall: true }]);
+                }
+                "cs2" => {
+                    out.groups = ms(vec![JeuxGroup { title: ss("Les dernières caisses"), route: ss("go:c-caisses"), cards: ms(crates(&get("caisses"), "Case", "").into_iter().take(6).map(|c| JeuxCard { route: ss("go:c-caisses"), ..c }).collect()), cols: 6, ..Default::default() }]);
+                }
+                _ => {
+                    let motds = motds(&feed);
+                    out.banner = cut(crate::welcome::FORTNITE, 42);
+                    out.text = ss("Boutique du jour, carte et nouveautés du jeu.");
+                    let neuf = get("neuf");
+                    let fresh = &neuf["data"]["items"]["br"];
+                    let all = shop(&get("boutique"));
+                    let mut stats = vec![];
+                    if !all.is_empty() {
+                        stats.push(crate::stat(fr(all.len() as i64), "Articles en boutique", 0));
+                    }
+                    if list(fresh).count() > 0 {
+                        stats.push(crate::stat(fr(list(fresh).count() as i64), "Nouveaux objets", 0));
+                    }
+                    if let Some(n) = text(&neuf["data"]["build"]).split("Release-").nth(1).and_then(|x| x.split('-').next()) {
+                        stats.push(crate::stat(n, "Version du jeu", 0));
+                    }
+                    out.stats = ms(stats);
+                    let mut seen = std::collections::HashSet::new();
+                    let cards: Vec<JeuxCard> = all.into_iter().filter(|x| seen.insert(x.0.clone())).take(12).map(|x| JeuxCard { route: ss("go:f-boutique"), ..x.1 }).collect();
+                    let added: Vec<JeuxCard> = list(fresh).filter(|x| x["type"]["value"] == "outfit").chain(list(fresh).filter(|x| x["type"]["value"] != "outfit")).take(6).map(|x| JeuxCard { route: ss("go:f-nouveautes"), ..cosmetic(x) }).collect();
+                    out.groups = ms([("En boutique aujourd'hui", "go:f-boutique", cards), ("Nouveau dans le jeu", "go:f-nouveautes", added)].into_iter().filter(|g| !g.2.is_empty()).map(|(t, r, c)| JeuxGroup { title: ss(t), route: ss(r), cards: ms(c), cols: 6, tall: false }).collect());
+                    out.news = ms(motds);
+                    out.news_long = true;
+                    out.news_title = ss("Actualités");
+                }
             }
+            out.groups = ms(out.groups.iter().filter(|g| g.cards.row_count() > 0).collect());
             if out.news.row_count() > 0 {
                 out.error = ss("");
             }
@@ -799,6 +1038,29 @@ mod tests {
         let st = JeuxState { sort: 1, asc: true, ..Default::default() };
         assert_eq!(shown(&st, l)[0].name, "Abrams");
         assert!(won(&json!({"match_result": 1, "player_team": 1})));
+    }
+
+    #[test]
+    fn deadlock_spells() {
+        let h = json!({"name": "Infernus", "items": {"signature1": "a", "signature4": "b"}});
+        let i = json!([{"class_name": "a", "name": "Napalm", "image": "u", "description": {"desc": "Inflige <svg x=\"1\"><path/></svg><b>dégâts</b>.", "t2_desc": "<i>+20</i> %"}, "properties": {"AbilityCooldown": {"value": 25.0, "postfix": "\u{a0}s"}, "AbilityCastRange": {"value": "20m", "postfix": "\u{a0}m"}, "AbilityCharges": {"value": "1"}}}, {"class_name": "b", "name": "Bombe", "description": {"active": "{s:hero_name} explose"}}]);
+        let l = dl_spells(&h, &i);
+        assert_eq!((l[0]["text"].as_str(), l[0]["stats"].clone()), (Some("Inflige dégâts.\nAmélioration 2 : +20 %"), json!([["Recharge", "25\u{a0}s"], ["Portée", "20\u{a0}m"]])));
+        assert_eq!((l[1]["kind"].as_str(), l[1]["text"].as_str()), (Some("Ultime"), Some("Infernus explose")));
+        assert_eq!(spells(&l, 0).len(), 2);
+    }
+
+    #[test]
+    fn apex_guns() {
+        let v = json!([{"name": "Peacekeeper", "type": "Shotgun", "body": "11×9", "head": "14×9", "rate": "44 à 51", "mag": "5", "ammo": "Shotgun Shells"}, {"name": "R-301", "type": "Assault rifle", "body": "13", "head": "23", "rate": "810", "mag": "21 à 31", "ammo": "Light Rounds", "image": "u"}, {"name": "Bocek", "type": "Marksman weapon", "body": "25-70", "mag": "∞", "ammo": "Mythic Arrows"}]);
+        assert_eq!(gun_nums(&v[0]), [99.0, 126.0, 44.0, 5.0, 0.0]);
+        let tops = gun_tops(&v);
+        assert_eq!((tops[0], tops[2], tops[3]), (99.0, 810.0, 31.0));
+        let c = gun_card(&v[1], &tops);
+        assert_eq!((c.kind.as_str(), c.ammo.as_str(), c.bars.row_count(), c.bars.row_data(1).unwrap().part), ("Assaut", "Légères", 3, 1.0));
+        assert_eq!(gun_bars(&v[2], &tops, &[3])[0].part, 1.0);
+        assert_eq!(gun_ammo(&v[2]).0, "Flèches");
+        assert_eq!(shown(&JeuxState { sort: 3, ..Default::default() }, gun_lines(&v))[0].name, "R-301");
     }
 
     #[test]

@@ -313,7 +313,7 @@ export component VAgentView inherits Rectangle {
                     alignment: start;
                     for x[i] in Data.vagent.abilities: VerticalLayout {
                         padding-bottom: mod(i, 2) == side ? 12px : 0px;
-                        if mod(i, 2) == side: AbilityCard { a: x; }
+                        if mod(i, 2) == side: AbilityCard { a: x; mono: true; }
                     }
                 }
             }

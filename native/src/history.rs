@@ -520,7 +520,7 @@ pub fn minutes_text(seconds: i64) -> String {
 
 pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) -> Slot, champ: &dyn Fn(i64) -> String) -> Vec<crate::AnBar> {
     let mut lines = Vec::new();
-    let row = |label: &str, text: String, sub: String, value: f64, tone: i32| crate::AnBar { label: label.into(), text: text.into(), sub: sub.into(), value: value as f32, tone };
+    let row = |label: &str, text: String, sub: String, value: f64, tone: i32| crate::AnBar { label: label.into(), text: text.into(), sub: sub.into(), value: value as f32, tone, ..Default::default() };
     let rate = |list: &[&&Game]| list.iter().filter(|g| win(g.me())).count() as f64 / list.len().max(1) as f64;
     const PARTS: [(&str, u32, u32); 4] = [("La nuit", 0, 6), ("Le matin", 6, 12), ("L'après-midi", 12, 18), ("Le soir", 18, 24)];
     let best_part = PARTS

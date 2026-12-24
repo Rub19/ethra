@@ -5,6 +5,8 @@ use std::cell::RefCell;
 use std::time::Instant;
 
 const FRESH_SECS: u64 = 20;
+const TFT: &str = "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/";
+pub const FORTNITE: &str = "https://cdn2.unrealengine.com/fr-fn-og-42-10-c1sx-egs-launcher-blade-2560x1440-2560x1440-0d73208cdcb5.jpg";
 
 #[derive(Default)]
 struct State {
@@ -73,9 +75,10 @@ pub fn valo(a: &App, agent: &str) {
     let ranked = !p.rank_name.is_empty();
     show(a, WelcomeData {
         show: true,
-        splash: ss("https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png"),
+        splash: ss("hd:0:0:0:https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png"),
         figure: p.portrait.clone(),
         icon: ss(crate::page_misc::avatar_or("cover:valo")),
+        logo: ss(""),
         name: p.name.clone(),
         tag: ss(format!("#{}", p.tag)),
         ranked: !p.rank_icon.is_empty(),
@@ -96,7 +99,8 @@ pub fn tft(a: &App) {
     let top = p.top_units.row_data(0);
     show(a, WelcomeData {
         show: true,
-        splash: ss("cover:tft"),
+        splash: ss(format!("hd:0:0:0:{TFT}3b0ebb24308884cb9a4c05ab433ec804ee401081-3840x1458.png")),
+        figure: ss(format!("{TFT}12210015038f15148d157c5a4facdd8bd5cb5e78-1232x978.png")),
         icon: p.avatar.clone(),
         name: p.name.clone(),
         tag: ss(format!("#{}", p.tag)),
@@ -110,23 +114,21 @@ pub fn tft(a: &App) {
     });
 }
 
-fn other(a: &App) {
-    let (name, steam) = match a.game.as_str() {
-        "cs2" => ("Counter-Strike 2", 730),
-        "deadlock" => ("Deadlock", 1422450),
-        "apex" => ("Apex Legends", 1172470),
-        "rivals" => ("Marvel Rivals", 2767030),
-        _ => ("Fortnite", 0),
+fn scene(game: &str) -> WelcomeData {
+    let steam = |app: u32, x: u32| format!("hd:178:{x}:0:{}", crate::jeux_plus::banner(app));
+    let logo = |app: u32| format!("logo:https://cdn.cloudflare.steamstatic.com/steam/apps/{app}/logo_2x.png");
+    let (name, splash, icon, logo) = match game {
+        "cs2" => ("Counter-Strike 2", steam(730, 100), String::new(), String::new()),
+        "deadlock" => ("Deadlock", steam(1_422_450, 39), logo(1_422_450), String::new()),
+        "apex" => ("Apex Legends", steam(1_172_470, 100), String::new(), logo(1_172_470)),
+        "rivals" => ("Marvel Rivals", steam(2_767_030, 62), String::new(), logo(2_767_030)),
+        _ => ("Fortnite", format!("hd:0:0:0:{FORTNITE}"), String::new(), String::new()),
     };
-    let cover = format!("cover:{}", a.game);
-    show(a, WelcomeData {
-        show: true,
-        splash: ss(if steam > 0 { format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{steam}/library_hero.jpg") } else { cover.clone() }),
-        icon: ss(cover),
-        name: ss(name),
-        color: light(),
-        ..Default::default()
-    });
+    WelcomeData { show: true, splash: ss(splash), icon: ss(icon), logo: ss(logo), name: ss(name), color: light(), ..Default::default() }
+}
+
+fn other(a: &App) {
+    show(a, scene(&a.game));
 }
 
 pub fn points(p: i64) -> String {
@@ -167,6 +169,7 @@ pub fn start(a: &App, force: bool) {
             figure: ss(""),
             splash: ss(champ.as_ref().map(|(c, _)| img_splash(&c.id)).unwrap_or_default()),
             icon: ss(img_icon(&dd, s.profile_icon_id)),
+            logo: ss(""),
             name: ss(&s.game_name),
             tag: ss(format!("#{}", s.tag_line)),
             ranked: true,
@@ -217,5 +220,14 @@ mod tests {
         assert_eq!(points(147_320), "147k points");
         assert_eq!(points(950), "950 points");
         assert_eq!(points(1_250_000), "1,2M points");
+    }
+
+    #[test]
+    fn scenes_are_large() {
+        for g in ["cs2", "deadlock", "apex", "rivals", "fortnite"] {
+            let w = scene(g);
+            assert!(w.splash.starts_with("hd:") && !w.icon.starts_with("cover:") && !w.name.is_empty());
+        }
+        assert!(scene("deadlock").logo.is_empty() && !scene("apex").logo.is_empty());
     }
 }

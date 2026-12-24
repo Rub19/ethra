@@ -9,8 +9,18 @@ use std::sync::OnceLock;
 use tokio::sync::Semaphore;
 
 const MAX_DIM: u32 = 1280;
+const MAX_WIDE: u32 = 2560;
 const MAX_BYTES: usize = 96 * 1024 * 1024;
 const MAX_AGE_DAYS: u64 = 30;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Look {
+    Plain,
+    Round([u32; 3]),
+    Wide { ratio: u32, x: u32, y: u32 },
+    Small(u32),
+    Trim,
+}
 
 enum Decoded {
     Rgba(SharedPixelBuffer<Rgba8Pixel>),
@@ -93,12 +103,100 @@ fn rounded(bytes: &[u8], [w, h, r]: [u32; 3]) -> Option<SharedPixelBuffer<Rgba8P
     Some(SharedPixelBuffer::clone_from_slice(out.as_raw(), out.width(), out.height()))
 }
 
+fn parse_look(url: &str) -> (Look, &str) {
+    let numbers = |rest: &str, n: usize| -> Option<Vec<u32>> { rest.splitn(n + 1, ':').take(n).map(|x| x.parse().ok()).collect() };
+    if let Some((d, u)) = parse_round(url) {
+        return (Look::Round(d), u);
+    }
+    if let Some(u) = url.strip_prefix("logo:") {
+        return (Look::Trim, u);
+    }
+    if let Some(rest) = url.strip_prefix("s:") {
+        if let (Some(n), Some(u)) = (numbers(rest, 1), rest.splitn(2, ':').nth(1)) {
+            return (Look::Small(n[0].clamp(16, MAX_DIM)), u);
+        }
+    }
+    if let Some(rest) = url.strip_prefix("hd:") {
+        if let (Some(n), Some(u)) = (numbers(rest, 3), rest.splitn(4, ':').nth(3)) {
+            return (Look::Wide { ratio: n[0], x: n[1].min(100), y: n[2].min(100) }, u);
+        }
+    }
+    (Look::Plain, url)
+}
+
+fn scale(im: image::RgbaImage, w: u32, h: u32) -> image::RgbaImage {
+    if (w, h) == im.dimensions() {
+        return im;
+    }
+    let mut im = im;
+    for p in im.pixels_mut() {
+        let a = p.0[3] as u32;
+        for c in &mut p.0[..3] {
+            *c = (*c as u32 * a / 255) as u8;
+        }
+    }
+    let mut out = image::imageops::resize(&im, w.max(1), h.max(1), image::imageops::FilterType::CatmullRom);
+    for p in out.pixels_mut() {
+        let a = p.0[3] as u32;
+        if a > 0 {
+            for c in &mut p.0[..3] {
+                *c = (*c as u32 * 255 / a).min(255) as u8;
+            }
+        }
+    }
+    out
+}
+
+fn fit(im: image::RgbaImage, max_w: u32, max_h: u32) -> image::RgbaImage {
+    let (w, h) = im.dimensions();
+    let k = (max_w as f64 / w as f64).min(max_h as f64 / h as f64);
+    if k >= 1.0 { im } else { scale(im, (w as f64 * k).round() as u32, (h as f64 * k).round() as u32) }
+}
+
+fn wide_box(w: u32, h: u32, ratio: u32, x: u32, y: u32) -> [u32; 4] {
+    if ratio == 0 {
+        return [0, 0, w, h];
+    }
+    let want = (h as u64 * ratio as u64 / 100) as u32;
+    let (cw, ch) = if want <= w { (want.max(1), h) } else { (w, ((w as u64 * 100 / ratio as u64) as u32).clamp(1, h)) };
+    [(w - cw) * x / 100, (h - ch) * y / 100, cw, ch]
+}
+
+fn solid_box(im: &image::RgbaImage) -> [u32; 4] {
+    let (w, h) = im.dimensions();
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
+    for (x, y, p) in im.enumerate_pixels() {
+        if p.0[3] > 12 {
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+        }
+    }
+    if x1 > x0 && y1 > y0 { [x0, y0, x1 - x0, y1 - y0] } else { [0, 0, w, h] }
+}
+
+fn styled(bytes: &[u8], look: Look) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let crop = |im: image::RgbaImage, [x, y, w, h]: [u32; 4]| if (w, h) == im.dimensions() { im } else { image::imageops::crop_imm(&im, x, y, w, h).to_image() };
+    let out = match look {
+        Look::Plain => return decode_bytes(bytes),
+        Look::Round(d) => return rounded(bytes, d),
+        Look::Wide { ratio, x, y } => {
+            let im = image::load_from_memory(bytes).ok()?.to_rgba8();
+            let area = wide_box(im.width(), im.height(), ratio, x, y);
+            fit(crop(im, area), MAX_WIDE, MAX_WIDE)
+        }
+        Look::Small(h) => fit(image::load_from_memory(bytes).ok()?.to_rgba8(), MAX_DIM, h),
+        Look::Trim => {
+            let im = image::load_from_memory(bytes).ok()?.to_rgba8();
+            let area = solid_box(&im);
+            fit(crop(im, area), MAX_DIM, MAX_DIM)
+        }
+    };
+    Some(SharedPixelBuffer::clone_from_slice(out.as_raw(), out.width(), out.height()))
+}
+
 async fn fetch(asked: String) -> Option<Decoded> {
     let key = hash(&asked);
-    let (dims, full) = match parse_round(&asked) {
-        Some((d, u)) => (Some(d), u.to_string()),
-        None => (None, asked),
-    };
+    let (look, full) = parse_look(&asked);
+    let full = full.to_string();
     static GATE: OnceLock<Semaphore> = OnceLock::new();
     let _permit = GATE.get_or_init(|| Semaphore::new(8)).acquire().await.ok()?;
     let (gray, url) = match full.strip_prefix("gray:") {
@@ -144,7 +242,7 @@ async fn fetch(asked: String) -> Option<Decoded> {
     if looks_svg(&bytes) {
         return Some(Decoded::Svg(bytes));
     }
-    let made = tokio::task::spawn_blocking(move || dims.map_or_else(|| decode_bytes(&bytes), |d| rounded(&bytes, d)).map(|b| Decoded::Rgba(if gray { grayscale(&b) } else { b }))).await.ok().flatten();
+    let made = tokio::task::spawn_blocking(move || styled(&bytes, look).map(|b| Decoded::Rgba(if gray { grayscale(&b) } else { b }))).await.ok().flatten();
     if made.is_none() {
         let _ = std::fs::remove_file(disk(&url));
     }
@@ -241,5 +339,34 @@ mod tests {
         let b = rounded(out.get_ref(), [32, 32, 8]).unwrap();
         assert_eq!((b.width(), b.height()), (64, 64));
         assert_eq!((b.as_slice()[0].a, b.as_slice()[32 * 64 + 32].a, b.as_slice()[32].a), (0, 255, 255));
+    }
+
+    #[test]
+    fn looks_are_read() {
+        assert_eq!(parse_look("hd:178:100:0:https://a/b.jpg"), (Look::Wide { ratio: 178, x: 100, y: 0 }, "https://a/b.jpg"));
+        assert_eq!(parse_look("s:300:https://a/b.png"), (Look::Small(300), "https://a/b.png"));
+        assert_eq!(parse_look("logo:https://a/b.png"), (Look::Trim, "https://a/b.png"));
+        assert_eq!(parse_look("r:32:32:8:u"), (Look::Round([32, 32, 8]), "u"));
+        assert_eq!(parse_look("https://a/b.png"), (Look::Plain, "https://a/b.png"));
+    }
+
+    #[test]
+    fn wide_images_stay_sharp() {
+        assert_eq!(wide_box(3840, 1240, 178, 100, 0), [1633, 0, 2207, 1240]);
+        assert_eq!(wide_box(3840, 1240, 500, 50, 25), [0, 118, 3840, 768]);
+        let png = |im: image::RgbaImage| {
+            let mut out = std::io::Cursor::new(vec![]);
+            im.write_to(&mut out, image::ImageFormat::Png).unwrap();
+            out.into_inner()
+        };
+        let b = styled(&png(image::RgbaImage::new(1920, 620)), Look::Wide { ratio: 0, x: 0, y: 0 }).unwrap();
+        assert_eq!((b.width(), b.height()), (1920, 620));
+        let b = styled(&png(image::RgbaImage::from_pixel(400, 200, image::Rgba([200, 100, 0, 255]))), Look::Small(100)).unwrap();
+        assert_eq!((b.width(), b.height(), b.as_slice()[0].r), (200, 100, 200));
+        let mut logo = image::RgbaImage::new(40, 40);
+        logo.put_pixel(10, 5, image::Rgba([255; 4]));
+        logo.put_pixel(19, 9, image::Rgba([255; 4]));
+        let b = styled(&png(logo), Look::Trim).unwrap();
+        assert_eq!((b.width(), b.height()), (10, 5));
     }
 }

@@ -258,7 +258,7 @@ fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Val
         icon: ss(img_champ(d, f.champ)),
         name: ss(name(f.champ)),
         win: ss(pct0(f.rate())),
-        sub: ss(format!("{} parties", crate::text::fr(f.play))),
+        sub: ss(format!("{} partie{}", crate::text::fr(f.play), if f.play > 1 { "s" } else { "" })),
         tone: verdict(f.rate()),
         route: ss(route(f.champ)),
         on: Some(f.champ) == opp,

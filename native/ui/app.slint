@@ -9,9 +9,10 @@ export { BandeShareWindow }
 import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePage, MatchPageView, TierListView, ChampionsView, BuildsView, LiveView, ShareCard } from "pages_lol.slint";
 import { VProfileView, VMatchView, VLiveView } from "pages_valo.slint";
 import { VHomeView, VAgentsView, VAgentView, VMapsView, VMapView, VArmsView, VCollView } from "valo_meta.slint";
-import { VShopView, VLookView, VPartyView, VMasteryView } from "valo_compte.slint";
+import { VShopView, VLookView, VPartyView, VMasteryView, VQuestView, VPassView, VAimView } from "valo_compte.slint";
 import { OvG, OvScene, OverlaysView } from "overlay.slint";
 import { JeuxView } from "jeux.slint";
+import { GameStatsView } from "jeux_stats.slint";
 import { AnalysesView } from "analyses.slint";
 import { NewsView, SettingsView, TftDecksView, TftProfileView } from "pages_misc.slint";
 
@@ -617,12 +618,6 @@ component GameMenu inherits Rectangle {
                     T { text: g.name; font-weight: 600; font-size: 12.5px; }
                     Small { text: g.sub; width: 118px; font-size: 12px; }
                 }
-            }
-            Text {
-                text: "Kairo n'est pas approuvé par Riot Games et ne reflète pas ses opinions. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc. Deadlock et Counter-Strike sont des marques de Valve, Fortnite une marque d'Epic Games, Apex Legends une marque d'Electronic Arts, Marvel Rivals un jeu de NetEase Games et MARVEL.";
-                font-size: 11.5px;
-                color: Theme.muted;
-                wrap: word-wrap;
             }
         }
     }
@@ -1276,13 +1271,13 @@ component Snow inherits Rectangle {
     for i in 34: Rectangle {
         property <float> speed: 0.012 + mod(i * 7, 5) * 0.004;
         property <float> fy: mod(root.t * speed + i * 211, 1000) / 1000;
-        property <length> size: 2px + mod(i * 3, 4) * 1px;
+        property <length> size: 3px + mod(i * 3, 4) * 1px;
         x: (mod(i * 137 + 40, 1000) / 1000) * root.width + 14px * sin(root.t * 0.03deg + i * 40deg);
         y: fy * (root.height + 20px) - 10px;
         width: size;
         height: size;
         border-radius: size / 2;
-        background: #ffffff.with-alpha((0.18 + mod(i * 5, 4) * 0.08) * min(1, (1 - fy) * 4));
+        background: #ffffff.with-alpha((0.3 + mod(i * 5, 4) * 0.1) * min(1, (1 - fy) * 4));
     }
 }
 
@@ -1364,16 +1359,26 @@ component Welcome inherits Rectangle {
         alignment: end;
         padding-bottom: root.height * 0.12;
         spacing: 10px;
-        HorizontalLayout {
+        if Data.welcome.logo != "": HorizontalLayout {
             alignment: center;
-            Rectangle {
+            Pic {
+                url: Data.welcome.logo;
+                width: min(460px, root.width * 0.5);
+                height: 170px;
+                fit: contain;
+            }
+        }
+        if Data.welcome.logo == "": HorizontalLayout {
+            alignment: center;
+            if Data.welcome.icon == "": GameMark { size: 92px; game: Data.game; }
+            if Data.welcome.icon != "": Rectangle {
                 width: 92px;
                 height: 92px;
                 border-radius: 22px;
                 border-width: 2px;
                 border-color: Theme.accent;
                 clip: true;
-                background: Theme.panel2;
+                background: #17141d;
                 Pic { url: Data.welcome.icon; }
             }
         }
@@ -1384,7 +1389,7 @@ component Welcome inherits Rectangle {
             font-weight: 600;
             color: Theme.accent;
         }
-        HorizontalLayout {
+        if Data.welcome.logo == "": HorizontalLayout {
             alignment: center;
             spacing: 10px;
             Text {
@@ -1553,6 +1558,7 @@ export component AppWindow inherits Window {
             border-color: Theme.ink.with-alpha(0.059);
             background: Theme.bg;
             clip: true;
+            if Data.xmas: Snow { width: 100%; height: 100%; }
             main := Rectangle {
                 if Data.view == "accueil": HomeView { width: 100%; height: 100%; }
                 if Data.view == "matchups": MatchupsView { width: 100%; height: 100%; }
@@ -1568,6 +1574,7 @@ export component AppWindow inherits Window {
                 if Data.view == "partie": LiveView { width: 100%; height: 100%; }
                 if Data.view == "overlays" || Data.view == "v-overlays": OverlaysView { width: 100%; height: 100%; }
                 if Data.jeu-view: JeuxView { width: 100%; height: 100%; }
+                if Data.view == "d-stats" || Data.view == "f-stats" || Data.view == "c-stats" || Data.view == "a-stats" || Data.view == "r-stats": GameStatsView { width: 100%; height: 100%; }
                 if Data.view == "nouveautes": NewsView { width: 100%; height: 100%; }
                 if Data.view == "reglages": SettingsView { width: 100%; height: 100%; }
                 if Data.view == "v-profil": VProfileView { width: 100%; height: 100%; }
@@ -1582,17 +1589,14 @@ export component AppWindow inherits Window {
                 if Data.view == "v-boutique": VShopView { width: 100%; height: 100%; }
                 if Data.view == "v-equipement": VLookView { width: 100%; height: 100%; }
                 if Data.view == "v-groupe": VPartyView { width: 100%; height: 100%; }
+                if Data.view == "v-missions": VQuestView { width: 100%; height: 100%; }
+                if Data.view == "v-passe": VPassView { width: 100%; height: 100%; }
+                if Data.view == "v-objectifs": VAimView { width: 100%; height: 100%; }
                 if Data.view == "v-maitrise": VMasteryView { width: 100%; height: 100%; }
                 if Data.view == "v-collection": VCollView { width: 100%; height: 100%; }
                 if Data.view == "t-profil": TftProfileView { width: 100%; height: 100%; }
                 if Data.view == "t-decks": TftDecksView { width: 100%; height: 100%; }
             }
-        }
-        if Data.xmas: Snow {
-            x: root.sw;
-            y: 60px;
-            width: root.width - root.sw - 10px;
-            height: root.height - 70px;
         }
         if Data.xmas: Garland {
             x: root.sw + 14px;
@@ -1769,5 +1773,8 @@ export component OverlayWindow inherits Window {
     always-on-top: true;
     default-font-family: "Sora";
     out property <bool> close-over: scene.close-over;
+    out property <bool> grip-over: scene.grip-over;
+    out property <length> free-w: scene.free-w;
+    out property <length> free-h: scene.free-h;
     scene := OvScene { width: 100%; height: 100%; }
 }

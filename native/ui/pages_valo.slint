@@ -1,6 +1,7 @@
 import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, Seg, Select, Bar, Strip, StatBox, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Page, Switch, PartyTag } from "theme.slint";
 import { VHeads, VProgress } from "valo_compte.slint";
-import { Data, VDayHead, VDot, VCallout, VRowV, VLiveRow, VLiveTeam, PlayerChip } from "data.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Data, VDayHead, VDot, VCallout, VRowV, VLiveRow, VLiveTeam, VGearItem, PlayerChip } from "data.slint";
 import { WaitPanel, LpChart } from "pages_lol.slint";
 
 component Mini {
@@ -177,8 +178,8 @@ export component VLine inherits Rectangle {
                             font-weight: 700;
                             color: root.tint;
                         }
-                        Small { text: root.r.queue; font-size: 14px; }
-                        Small { text: root.r.when; font-size: 14px; min-width: self.preferred-width; }
+                        if !root.tight: Small { text: root.r.queue; font-size: 14px; }
+                        if !root.tight: Small { text: root.r.when; font-size: 14px; min-width: self.preferred-width; }
                         if !root.tight: Small { text: root.r.duration; font-size: 14px; }
                         if root.r.mvp != "": VerticalLayout { alignment: center; Em { text: root.r.mvp; } }
                         if root.r.multi != "": VerticalLayout { alignment: center; Em { text: root.r.multi; fg: Theme.legible(#f6c867); } }
@@ -218,13 +219,14 @@ export component VLine inherits Rectangle {
                             Small { text: s.l; font-size: 13px; }
                         }
                     }
+                    if root.tight: Small { text: root.r.queue + ", " + root.r.when; font-size: 13px; }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 if root.width > 660px && !root.r.dm: HorizontalLayout {
-                    width: root.width < 720px ? 176px : root.tight ? 200px : 236px;
+                    width: root.width < 720px ? 216px : root.tight ? 200px : 236px;
                     spacing: root.tight ? 4px : 10px;
                     for team in [root.r.team1, root.r.team2]: VerticalLayout {
-                        width: root.width < 720px ? 86px : root.tight ? 98px : 113px;
+                        width: root.width < 720px ? 106px : root.tight ? 98px : 113px;
                         alignment: center;
                         for pl in team: Mini { p: pl; }
                     }
@@ -716,6 +718,7 @@ export component VMatchView inherits Rectangle {
                                 spacing: 12px;
                                 Num { text: k.time; width: 52px; font-size: 14px; color: Theme.muted; }
                                 HorizontalLayout {
+                                    width: 210px;
                                     spacing: 8px;
                                     VerticalLayout {
                                         alignment: center;
@@ -729,6 +732,7 @@ export component VMatchView inherits Rectangle {
                                     if k.weapon-icon == "": Small { text: k.weapon-text; horizontal-alignment: center; }
                                 }
                                 HorizontalLayout {
+                                    horizontal-stretch: 1;
                                     spacing: 8px;
                                     VerticalLayout {
                                         alignment: center;
@@ -768,10 +772,12 @@ export component VMatchView inherits Rectangle {
                                 border-width: 1px;
                                 border-color: Theme.line;
                                 horizontal-stretch: 1;
+                                min-width: 0px;
+                                preferred-width: Theme.win-w > 1200px ? 0px : kl.preferred-width + 28px;
                                 VerticalLayout {
                                     padding: 14px;
                                     spacing: 6px;
-                                    Small { text: x.k; font-size: 13px; font-weight: 600; }
+                                    kl := Small { text: x.k; font-size: 13px; font-weight: 600; }
                                     HorizontalLayout {
                                         spacing: 3px;
                                         alignment: start;
@@ -867,152 +873,531 @@ export component VMatchView inherits Rectangle {
     }
 }
 
-component VLiveRowView inherits Rectangle {
+component VLiveMenuItem inherits Rectangle {
+    in property <string> label;
+    callback tap;
+    height: 34px;
+    border-radius: 7px;
+    background: ip.hover ? Theme.panel2 : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.tap(); }
+    ip := Press { ring-radius: 7px; clicked => { root.tap(); } }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        T { text: root.label; font-size: 13.5px; }
+    }
+}
+
+component VLiveRank inherits Rectangle {
     in property <VLiveRow> p;
-    height: 68px;
-    Rectangle {
-        border-radius: 12px;
-        background: root.p.me ? Theme.accent.transparentize(0.91) : lp.hover ? Theme.ink.with-alpha(0.039) : transparent;
-        animate background { duration: Motion.xfast; }
-        if root.p.in-party: Rectangle {
-            x: 0px;
-            y: 8px;
-            width: 5px;
-            height: parent.height - 16px;
-            border-radius: 2.5px;
-            background: root.p.party-color;
+    HorizontalLayout {
+        spacing: 9px;
+        if !root.p.loaded: Small { text: "…"; }
+        if root.p.loaded && root.p.rank-icon != "": VerticalLayout {
+            alignment: center;
+            Pic { url: root.p.rank-icon; width: 38px; height: 38px; fit: ImageFit.contain; }
         }
-        lp := Press {
-            enabled: !root.p.hidden;
-            ring-radius: 12px;
-            clicked => { Act.act("go:" + root.p.route); }
+        if root.p.loaded && root.p.rank-icon == "": VerticalLayout {
+            alignment: center;
+            Rectangle { width: 32px; height: 32px; border-radius: 16px; background: Theme.panel2; }
+        }
+        if root.p.loaded: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Num { text: root.p.rank; font-size: 15px; color: Theme.legible(root.p.rank-color); }
+            Small { text: root.p.peak; }
+        }
+    }
+}
+
+component VLiveForm inherits Rectangle {
+    in property <VLiveRow> p;
+    VerticalLayout {
+        alignment: center;
+        spacing: 5px;
+        HorizontalLayout {
+            spacing: 6px;
+            Num { text: root.p.wr; font-size: 18px; color: Theme.tone(root.p.wr-tone); horizontal-stretch: 0; }
+            Small { text: root.p.games; font-size: 11.5px; horizontal-stretch: 1; }
         }
         HorizontalLayout {
-            padding-left: 10px;
-            padding-right: 10px;
-            spacing: 12px;
-            VerticalLayout {
+            spacing: 3px;
+            for x in root.p.form: VerticalLayout {
                 alignment: center;
-                width: 58px;
                 Rectangle {
-                    width: 52px;
-                    height: 52px;
+                    width: 9px;
+                    height: 9px;
+                    border-radius: 3px;
+                    background: x > 0 ? Theme.teal : x < 0 ? Theme.loss : Theme.ink.with-alpha(0.15);
+                }
+            }
+            Num { text: root.p.net == "–" ? "" : " " + root.p.net; font-size: 12.5px; color: Theme.tone(root.p.net-tone); horizontal-stretch: 1; }
+        }
+    }
+}
+
+component VLiveRowView inherits Rectangle {
+    in property <VLiveRow> p;
+    in property <bool> compact;
+    property <length> mx;
+    property <length> my;
+    height: 88px;
+    zone := TouchArea {
+        width: 100%;
+        height: 100%;
+        Rectangle {
+            border-radius: 12px;
+            clip: true;
+            background: root.p.me ? Theme.accent.transparentize(0.9) : lp.hover ? Theme.ink.with-alpha(0.06) : Theme.ink.with-alpha(0.025);
+            animate background { duration: Motion.xfast; }
+            lp := Press {
+                ring-radius: 12px;
+                clicked => {
+                    if (root.p.route != "") {
+                        Act.act("go:" + root.p.route);
+                    } else {
+                        Act.act("vlive-gear:" + root.p.id);
+                    }
+                }
+                right-clicked => {
+                    root.mx = zone.mouse-x;
+                    root.my = zone.mouse-y;
+                    pop.show();
+                }
+            }
+            HorizontalLayout {
+                padding-right: 8px;
+                spacing: 12px;
+                Rectangle {
+                    width: 88px;
+                    background: @linear-gradient(135deg, root.p.tint.with-alpha(root.p.tint.alpha > 0 ? 0.55 : 0) 0%, root.p.tint.with-alpha(root.p.tint.alpha > 0 ? 0.12 : 0) 100%);
                     Pic {
+                        width: 76px;
+                        height: 76px;
+                        x: 6px;
+                        y: 12px;
                         url: root.p.face;
-                        radius: 12px;
-                        back: Theme.panel2;
+                        fit: ImageFit.contain;
                         dim: root.p.hover ? 0.4 : 1;
                     }
+                    if root.p.face == "": Text { text: "?"; font-family: Theme.num; font-size: 34px; font-weight: 700; color: Theme.muted.with-alpha(0.5); }
                     if root.p.role-icon != "": Rectangle {
-                        x: 37px;
-                        y: 37px;
+                        x: 62px;
+                        y: 6px;
                         width: 20px;
                         height: 20px;
                         border-radius: 10px;
                         background: Theme.bg;
-                        Pic {
-                            url: root.p.role-icon;
-                            tint: Theme.text;
-                            width: 14px;
-                            height: 14px;
-                            fit: ImageFit.contain;
+                        Pic { url: root.p.role-icon; tint: Theme.text; width: 13px; height: 13px; fit: ImageFit.contain; }
+                    }
+                    if root.p.in-party: Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: 5px;
+                        height: 100%;
+                        background: root.p.party-color;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 3px;
+                    horizontal-stretch: 2;
+                    min-width: 60px;
+                    preferred-width: 120px;
+                    HorizontalLayout {
+                        spacing: 4px;
+                        T { text: root.p.name; font-weight: 700; font-size: 15.5px; horizontal-stretch: 0; }
+                        if root.p.tag != "" && !root.compact: Small { text: "#" + root.p.tag; horizontal-stretch: 0; }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Small { text: root.p.sub; font-size: 13px; color: Theme.text.with-alpha(0.8); horizontal-stretch: 0; }
+                        if root.p.level != "" && !(root.compact && root.p.in-party): Small { text: root.p.level; font-size: 12.5px; horizontal-stretch: 0; }
+                        if root.p.locked: VerticalLayout { alignment: center; horizontal-stretch: 0; Em { text: "Verrouillé"; fg: Theme.teal; } }
+                        if root.compact && root.p.in-party: VerticalLayout { alignment: center; horizontal-stretch: 0; PartyTag { text: root.p.party; tint: Theme.legible(root.p.party-color); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    if !root.compact && root.p.in-party: HorizontalLayout {
+                        alignment: start;
+                        PartyTag { text: root.p.party; tint: Theme.legible(root.p.party-color); }
+                    }
+                    if root.compact && root.p.skins.length > 0: HorizontalLayout {
+                        spacing: 8px;
+                        height: 24px;
+                        alignment: start;
+                        for u in root.p.skins: Pic { url: u; width: 56px; height: 24px; fit: ImageFit.contain; }
+                    }
+                }
+                if !root.compact: HorizontalLayout {
+                    horizontal-stretch: 3;
+                    min-width: 280px;
+                    preferred-width: 280px;
+                    spacing: 10px;
+                    padding-top: 14px;
+                    padding-bottom: 14px;
+                    for u in root.p.skins: Pic { url: u; min-width: 80px; preferred-width: 80px; horizontal-stretch: 1; fit: ImageFit.contain; }
+                    for i in max(0, 3 - root.p.skins.length): Rectangle { min-width: 80px; preferred-width: 80px; horizontal-stretch: 1; }
+                }
+                VLiveRank { p: root.p; width: root.compact ? 150px : 190px; }
+                VLiveForm { p: root.p; width: 116px; }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 8px;
+                        background: mp.hover ? Theme.ink.with-alpha(0.1) : transparent;
+                        accessible-role: button;
+                        accessible-label: "Actions pour " + root.p.name;
+                        accessible-action-default => { mp.clicked(); }
+                        mp := Press {
+                            clicked => {
+                                root.mx = root.width - 232px;
+                                root.my = 60px;
+                                pop.show();
+                            }
+                        }
+                        for k in 3: Rectangle {
+                            x: 12px;
+                            y: 6px + k * 6px;
+                            width: 4px;
+                            height: 4px;
+                            border-radius: 2px;
+                            background: mp.hover ? Theme.text : Theme.muted;
                         }
                     }
                 }
             }
+        }
+    }
+    pop := PopupWindow {
+        x: root.mx;
+        y: root.my;
+        width: 224px;
+        height: root.p.menu.length * 34px + 12px;
+        Rectangle {
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            border-radius: 10px;
             VerticalLayout {
-                alignment: center;
-                spacing: 2px;
-                horizontal-stretch: 1;
-                min-width: 80px;
-                HorizontalLayout {
-                    spacing: 2px;
-                    alignment: start;
-                    T { text: root.p.name; font-weight: 700; }
-                    if root.p.tag != "": Small { text: "#" + root.p.tag; }
-                    if root.p.in-party: Rectangle { width: 6px; }
-                    if root.p.in-party: VerticalLayout { alignment: center; PartyTag { text: root.p.party; tint: Theme.legible(root.p.party-color); } }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    Small { text: root.p.sub; font-size: 13px; }
-                    if root.p.locked: VerticalLayout { alignment: center; Em { text: "Verrouillé"; fg: Theme.teal; } }
-                    if root.p.level != "": Small { text: root.p.level; font-size: 13px; }
-                }
-            }
-            if root.width > 860px: HorizontalLayout {
-                width: 236px;
-                spacing: 8px;
-                alignment: end;
-                for u in root.p.skins: VerticalLayout {
-                    alignment: center;
-                    Pic { url: u; width: 72px; height: 34px; fit: ImageFit.contain; }
-                }
-            }
-            HorizontalLayout {
-                width: 190px;
-                spacing: 9px;
-                if !root.p.loaded: Small { text: "…"; }
-                if root.p.loaded && root.p.rank-icon != "": VerticalLayout {
-                    alignment: center;
-                    Pic { url: root.p.rank-icon; width: 36px; height: 36px; fit: ImageFit.contain; }
-                }
-                if root.p.loaded && root.p.rank-icon == "": VerticalLayout {
-                    alignment: center;
-                    Rectangle { width: 32px; height: 32px; border-radius: 16px; background: Theme.panel2; }
-                }
-                if root.p.loaded: VerticalLayout {
-                    alignment: center;
-                    Num { text: root.p.rank; font-size: 14.5px; color: Theme.legible(root.p.rank-color); }
-                    Small { text: root.p.peak; }
-                }
-            }
-            VerticalLayout {
-                width: 74px;
-                alignment: center;
-                Num { text: root.p.wr; font-size: 17px; color: Theme.tone(root.p.wr-tone); horizontal-alignment: center; }
-                Small { text: root.p.games; horizontal-alignment: center; }
-            }
-            VerticalLayout {
-                width: 92px;
-                alignment: center;
-                spacing: 2px;
-                if root.p.form.length > 0: HorizontalLayout {
-                    spacing: 3px;
-                    alignment: center;
-                    for x in root.p.form: Rectangle {
-                        width: 10px;
-                        height: 10px;
-                        border-radius: 3px;
-                        background: x > 0 ? Theme.teal : x < 0 ? Theme.loss : Theme.panel2;
+                padding: 6px;
+                for o in root.p.menu: VLiveMenuItem {
+                    label: o.label;
+                    tap => {
+                        pop.close();
+                        Act.act(o.key);
                     }
                 }
-                Num { text: root.p.net; font-size: 13px; color: Theme.tone(root.p.net-tone); horizontal-alignment: center; }
+            }
+        }
+    }
+}
+
+component VLiveTeamCard inherits Card {
+    in property <VLiveTeam> team;
+    in property <bool> compact;
+    min-height: tc.preferred-height;
+    Rectangle {
+        x: 0px;
+        width: 3px;
+        y: 16px;
+        height: 30px;
+        border-radius: 1.5px;
+        background: root.team.mine ? Theme.teal : Theme.loss;
+    }
+    tc := VerticalLayout {
+        padding: 14px;
+        spacing: 6px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 10px;
+            height: 34px;
+            Text { text: root.team.title; font-weight: 700; font-size: 17px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 0; }
+            for c in root.team.parties: VerticalLayout { alignment: center; horizontal-stretch: 0; Em { text: c.text; fg: Theme.legible(c.color); } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.team.avg != "": HorizontalLayout {
+                spacing: 6px;
+                horizontal-stretch: 0;
+                VerticalLayout {
+                    alignment: center;
+                    Pic { url: root.team.avg-icon; width: 24px; height: 24px; fit: ImageFit.contain; }
+                }
+                if !root.compact: Small { text: "Rang moyen"; font-size: 13px; }
+                Num { text: root.team.avg; font-size: 14.5px; color: Theme.legible(root.team.avg-color); }
+            }
+        }
+        for p[i] in root.team.rows: Reveal {
+            index: i;
+            min-height: 88px;
+            VLiveRowView { p: p; compact: root.compact; }
+        }
+    }
+}
+
+component VLiveHead inherits Rectangle {
+    property <color> tint: Data.vlive.side-tone == 1 ? Theme.loss : Theme.teal;
+    min-height: hd.preferred-height;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    background: Theme.panel;
+    clip: true;
+    hd := VerticalLayout {
+        alignment: start;
+        Rectangle {
+            height: 196px;
+            clip: true;
+            Pic { url: Data.vlive.splash; }
+            Rectangle { background: @linear-gradient(90deg, Theme.bg 22%, Theme.bg.with-alpha(0.7) 58%, Theme.bg.with-alpha(0.0) 100%); }
+            HorizontalLayout {
+                padding-left: 26px;
+                padding-right: 26px;
+                spacing: 20px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Data.vlive.pre ? Theme.accent : Theme.teal; }
+                        }
+                        Text { text: Data.vlive.phase; font-size: 13px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Text { text: Data.vlive.map; font-family: Theme.num; font-weight: 700; font-size: 42px; color: Theme.text; }
+                        Text { text: Data.vlive.queue; font-family: Theme.num; font-size: 24px; color: Theme.muted; vertical-alignment: center; }
+                    }
+                    if Data.vlive.side != "": HorizontalLayout {
+                        alignment: start;
+                        spacing: 12px;
+                        Rectangle {
+                            height: 36px;
+                            border-radius: 10px;
+                            background: root.tint.transparentize(0.8);
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 14px;
+                                spacing: 8px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Path {
+                                        width: 16px;
+                                        height: 16px;
+                                        viewbox-width: 16;
+                                        viewbox-height: 16;
+                                        commands: Data.vlive.side-tone == 1 ? "M3 13L13 3M7 3h6v6" : "M8 1.5l5.5 2v4.2c0 3.4 -2.3 5.7 -5.5 6.8c-3.2 -1.1 -5.5 -3.4 -5.5 -6.8v-4.2z";
+                                        stroke: root.tint;
+                                        stroke-width: 1.8px;
+                                        stroke-line-cap: round;
+                                        stroke-line-join: round;
+                                        fill: transparent;
+                                    }
+                                }
+                                Text { text: Data.vlive.side; font-size: 15.5px; font-weight: 700; color: root.tint; vertical-alignment: center; }
+                            }
+                        }
+                        if Data.vlive.turn != "": Text { text: Data.vlive.turn; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                    }
+                    Small { text: Data.vlive.text; font-size: 13px; }
+                }
+                if Data.vlive.ours != "": VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    Rectangle {
+                        border-radius: 14px;
+                        background: #0d0c10d9;
+                        HorizontalLayout {
+                            padding: 14px;
+                            padding-left: 22px;
+                            padding-right: 22px;
+                            spacing: 18px;
+                            VerticalLayout {
+                                Text { text: Data.vlive.ours; font-family: Theme.num; font-weight: 700; font-size: 60px; color: #5fd4a8; horizontal-alignment: center; }
+                                Text { text: "Ton équipe"; font-size: 12px; color: #b5adb9; horizontal-alignment: center; }
+                            }
+                            Text { text: "–"; font-family: Theme.num; font-size: 40px; color: #b5adb9; vertical-alignment: center; }
+                            VerticalLayout {
+                                Text { text: Data.vlive.theirs; font-family: Theme.num; font-weight: 700; font-size: 60px; color: #ff7a8e; horizontal-alignment: center; }
+                                Text { text: "Adversaires"; font-size: 12px; color: #b5adb9; horizontal-alignment: center; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if Data.vlive.halves.length > 0: VerticalLayout {
+            padding: 16px;
+            padding-left: 26px;
+            padding-right: 26px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 30px;
+                alignment: start;
+                for h in Data.vlive.halves: VerticalLayout {
+                    spacing: 7px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Small { text: h.label; font-size: 13px; horizontal-stretch: 1; }
+                        if h.score != "": Num { text: h.score; font-size: 14px; horizontal-stretch: 0; }
+                    }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        alignment: start;
+                        for m in h.marks: Rectangle {
+                            width: 16px;
+                            height: 30px;
+                            Rectangle {
+                                width: m == 2 ? 5px : 16px;
+                                height: m == 2 ? 5px : 14px;
+                                x: (parent.width - self.width) / 2;
+                                y: m == 1 ? 0px : m == -1 ? 16px : (parent.height - self.height) / 2;
+                                border-radius: m == 2 ? 2.5px : 4px;
+                                background: m == 1 ? Theme.teal : m == -1 ? Theme.loss : m == 0 ? Theme.muted.with-alpha(0.6) : Theme.ink.with-alpha(0.18);
+                            }
+                        }
+                    }
+                }
+            }
+            if Data.vlive.halves-note != "": Small { text: Data.vlive.halves-note; }
+        }
+    }
+}
+
+component VGearTile inherits Rectangle {
+    in property <VGearItem> g;
+    height: 134px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: 12px;
+    clip: true;
+    background: Theme.panel2;
+    if root.g.color.alpha > 0: Rectangle {
+        background: @linear-gradient(0deg, root.g.color.with-alpha(0.28) 0%, root.g.color.with-alpha(0.0) 70%);
+    }
+    if root.g.charm != "": Pic { x: root.width - 36px; y: 8px; width: 28px; height: 28px; url: root.g.charm; fit: ImageFit.contain; }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 2px;
+        Small { text: root.g.gun; }
+        Pic { url: root.g.pic; height: 56px; fit: ImageFit.contain; }
+        T { text: root.g.name; font-size: 13px; font-weight: 600; }
+        Small { text: root.g.sub; font-size: 12px; color: Theme.text.with-alpha(0.78); }
+    }
+}
+
+component VGearPanel inherits Rectangle {
+    background: #050407cc;
+    TouchArea { clicked => { Act.act("vlive-gear-close"); } }
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                Act.act("vlive-gear-close");
+                return accept;
+            }
+            return reject;
+        }
+    }
+    box := Rectangle {
+        width: min(1140px, root.width - 48px);
+        height: min(760px, root.height - 48px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 18px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.panel;
+        clip: true;
+        TouchArea { }
+        HorizontalLayout {
+            padding: 22px;
+            spacing: 22px;
+            VerticalLayout {
+                width: 200px;
+                alignment: start;
+                spacing: 6px;
+                Pic {
+                    width: 200px;
+                    height: min(478px, box.height - 130px);
+                    url: Data.vgear.card;
+                    radius: 14px;
+                    back: Theme.panel2;
+                }
+                T { text: Data.vgear.card-name; font-size: 13.5px; font-weight: 600; }
+                Small { text: Data.vgear.player-title; font-size: 13px; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 14px;
+                HorizontalLayout {
+                    height: 48px;
+                    spacing: 12px;
+                    Pic { width: 48px; height: 48px; url: Data.vgear.face; radius: 12px; back: Theme.panel2; }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        T { text: Data.vgear.title; font-size: 19px; font-weight: 700; }
+                        Small { text: Data.vgear.sub; font-size: 13px; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Ghost { label: "Fermer"; clicked => { Act.act("vlive-gear-close"); } }
+                    }
+                }
+                if Data.vgear.note != "": Small { text: Data.vgear.note; font-size: 14px; wrap: word-wrap; }
+                sv := ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.visible-width;
+                    content-height: arms.preferred-height;
+                    arms := VerticalLayout {
+                        x: 0px;
+                        width: sv.width - 14px;
+                        spacing: 10px;
+                        alignment: start;
+                        for line in Data.vgear.arms: HorizontalLayout {
+                            spacing: 10px;
+                            for g in line: VGearTile { g: g; }
+                            for i in 4 - line.length: Rectangle { min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; }
+                        }
+                        if Data.vgear.sprays.length > 0: Text { text: "Sprays et gestes"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                        if Data.vgear.sprays.length > 0: HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            for s in Data.vgear.sprays: VerticalLayout {
+                                width: 104px;
+                                spacing: 4px;
+                                Rectangle {
+                                    height: 96px;
+                                    border-radius: 12px;
+                                    background: Theme.panel2;
+                                    Pic { width: 80px; height: 80px; url: s.pic; fit: ImageFit.contain; }
+                                }
+                                Small { text: s.name; horizontal-alignment: center; }
+                            }
+                        }
+                        if Data.vgear.loading: Small { text: "Chargement des noms, des sprays et des porte-bonheur"; }
+                    }
+                }
             }
         }
     }
 }
 
 export component VLiveView inherits Rectangle {
+    property <bool> duel: root.width >= 1380px && Data.vlive.teams.length == 2;
     Page {
         width: 100%;
         height: 100%;
-        Card {
-            HorizontalLayout {
-                padding: 14px;
-                padding-left: 18px;
-                spacing: 14px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: 2px;
-                    T { text: "Overlay dans VALORANT"; font-size: 15px; font-weight: 600; }
-                    Small { text: "Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et quand tu gardes Tab. Mets le jeu en fenêtré plein écran."; font-size: 13.5px; }
-                }
-                VerticalLayout { alignment: center; Switch { on: Data.vlive.overlay; key: "vlive-ov"; } }
-            }
-        }
         if Data.vlive.waiting: WaitPanel {
             status: Data.vlive.status;
             title: "Lance une file dans VALORANT";
@@ -1022,108 +1407,59 @@ export component VLiveView inherits Rectangle {
             btn2: "Tier list des agents";
             key2: "go:v-agents";
             steps: [
-                { title: "Sélection des agents", text: "Rang, winrate de l'acte, forme récente et groupes de ton équipe." },
-                { title: "En partie", text: "Les mêmes infos pour les adversaires, avec leur rang moyen. Les joueurs masqués le restent." },
+                { title: "Sélection des agents", text: "Ton côté de départ, le rang, le winrate de l'acte, la forme et les groupes de ton équipe." },
+                { title: "En partie", text: "Le score manche par manche et les mêmes infos pour les adversaires. Les joueurs masqués le restent." },
                 { title: "Après le match", text: "RR gagnés, détail des manches et tableau des scores dans ton profil." },
             ];
         }
         if !Data.vlive.waiting: VerticalLayout {
-            spacing: 16px;
-            Rectangle {
-                height: 170px;
-                border-radius: 18px;
-                border-width: 1px;
-                border-color: Theme.line-soft;
-                background: Theme.panel;
-                clip: true;
-                Pic { url: Data.vlive.splash; }
-                Rectangle { background: @linear-gradient(90deg, Theme.bg 25%, Theme.bg.with-alpha(0.651) 60%, Theme.bg.with-alpha(0.000) 100%); }
+            spacing: 14px;
+            VLiveHead { }
+            if Data.vlive.picks.length > 0: HorizontalLayout {
+                height: 34px;
+                padding-left: 14px;
+                spacing: 18px;
+                alignment: start;
+                Small { text: "Agents qui gagnent ici"; font-size: 13px; }
+                for f in Data.vlive.picks: Rectangle {
+                    border-radius: 9px;
+                    background: pk.hover ? Theme.ink.with-alpha(0.06) : transparent;
+                    pk := Press { ring-radius: 9px; clicked => { Act.act("go:" + f.route); } }
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-right: 8px;
+                        spacing: 7px;
+                        VerticalLayout { alignment: center; Pic { url: f.icon; width: 26px; height: 26px; radius: 7px; } }
+                        T { text: f.title; font-size: 13.5px; }
+                        Num { text: f.right; font-size: 14px; color: Theme.tone(f.tone); }
+                    }
+                }
+            }
+            if root.duel: HorizontalLayout {
+                spacing: 14px;
+                for team in Data.vlive.teams: VLiveTeamCard { team: team; compact: true; horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; }
+            }
+            if !root.duel: VerticalLayout {
+                spacing: 14px;
+                for team in Data.vlive.teams: VLiveTeamCard { team: team; compact: root.width < 1000px; }
+            }
+        }
+        Rectangle { height: 16px; }
+        Card {
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 18px;
+                spacing: 14px;
                 VerticalLayout {
-                    padding-left: 28px;
+                    horizontal-stretch: 1;
                     alignment: center;
-                    spacing: 8px;
-                    HorizontalLayout {
-                        alignment: start;
-                        Rectangle {
-                            min-width: ph.preferred-width;
-                            height: 26px;
-                            border-radius: 5px;
-                            background: Theme.ink.with-alpha(0.078);
-                            ph := HorizontalLayout {
-                                padding-left: 9px;
-                                padding-right: 11px;
-                                spacing: 7px;
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle {
-                                        width: 7px;
-                                        height: 7px;
-                                        border-radius: 4px;
-                                        background: Data.vlive.pre ? Theme.accent : Theme.teal;
-                                    }
-                                }
-                                Text { text: Data.vlive.phase; font-size: 12.5px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
-                            }
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        alignment: start;
-                        Text { text: Data.vlive.map; font-family: Theme.num; font-weight: 700; font-size: 32px; color: Theme.text; }
-                        Text { text: Data.vlive.queue; font-family: Theme.num; font-size: 32px; color: Theme.muted; }
-                        if Data.vlive.score != "": Text { text: Data.vlive.score; font-family: Theme.num; font-weight: 700; font-size: 32px; color: Theme.accent; }
-                    }
-                    Small { text: Data.vlive.text; }
+                    spacing: 2px;
+                    T { text: "Overlay dans VALORANT"; font-size: 14.5px; font-weight: 600; }
+                    Small { text: "Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et quand tu gardes Tab. Mets le jeu en fenêtré plein écran."; font-size: 13px; }
                 }
-            }
-            if Data.vlive.picks.length > 0: Card {
-                VerticalLayout {
-                    padding: 16px;
-                    spacing: 8px;
-                    CardTitle { text: "Agents qui gagnent le plus sur cette carte"; }
-                    HorizontalLayout {
-                        spacing: 22px;
-                        for f in Data.vlive.picks: PerfRow { f: f; horizontal-stretch: 1; }
-                    }
-                }
-            }
-            for team in Data.vlive.teams: Card {
-                min-height: tc.preferred-height;
-                Rectangle {
-                    x: 0px;
-                    width: 3px;
-                    y: 12px;
-                    height: parent.height - 24px;
-                    background: team.mine ? Theme.teal : Theme.loss;
-                }
-                tc := VerticalLayout {
-                    padding: 16px;
-                    padding-bottom: 10px;
-                    spacing: 4px;
-                    HorizontalLayout {
-                        spacing: 12px;
-                        height: 30px;
-                        Text { text: team.title; font-weight: 600; font-size: 17px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 0; }
-                        for c in team.parties: VerticalLayout { alignment: center; Em { text: c.text; fg: Theme.legible(c.color); } }
-                        Rectangle { horizontal-stretch: 1; }
-                        if team.avg != "": HorizontalLayout {
-                            spacing: 6px;
-                            horizontal-stretch: 0;
-                            VerticalLayout {
-                                alignment: center;
-                                Pic { url: team.avg-icon; width: 24px; height: 24px; fit: ImageFit.contain; }
-                            }
-                            Small { text: "Rang moyen"; font-size: 13px; }
-                            Num { text: team.avg; font-size: 14px; color: team.avg-color; }
-                        }
-                    }
-                    for p[i] in team.rows: Reveal {
-                        index: i;
-                        min-height: 68px;
-                        VLiveRowView { p: p; }
-                    }
-                }
+                VerticalLayout { alignment: center; Switch { on: Data.vlive.overlay; key: "vlive-ov"; } }
             }
         }
     }
+    if Data.vgear.open: VGearPanel { width: 100%; height: 100%; }
 }

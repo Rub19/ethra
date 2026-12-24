@@ -20,7 +20,6 @@ go c-direct
 waitfor Relier Counter-Strike 2|10000
 snap 04-cs2-relier
 click Relier le jeu
-waitfor Aucune partie en cours|5000
 waitfor Dust2 : 6 à 3|30000
 expect Bombe posée
 expect AK-47

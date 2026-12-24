@@ -398,7 +398,7 @@ pub fn game_icon(game: &str) -> Option<Vec<u8>> {
 }
 
 fn allowed(url: &str) -> bool {
-    ["https://github.com/Rub19/ethra", "https://store.steampowered.com/news/"].iter().any(|p| url.starts_with(p)) && url.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~:/?=#".contains(&b)) && !url.contains("..")
+    ["https://github.com/Rub19/ethra", "https://store.steampowered.com/news/", "https://steamcommunity.com/dev/apikey", "https://dash.fortnite-api.com/account", "https://apexlegendsapi.com/auth"].iter().any(|p| url.starts_with(p)) && url.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~:/?=#".contains(&b)) && !url.contains("..")
 }
 
 pub fn open_url(url: &str) -> Result<(), String> {
@@ -420,6 +420,7 @@ mod tests {
         assert!(!allowed("https://github.com/Rub19/ethra&calc"));
         assert!(!allowed("https://store.steampowered.com/news/app/730|calc"));
         assert!(!allowed("https://github.com/Rub19/ethra/%PATH%") && !allowed("https://github.com/Rub19/ethra/ \"x\""));
+        assert!(allowed("https://dash.fortnite-api.com/account") && !allowed("https://steamcommunity.com/id/x"));
         assert!(!allowed("https://exemple.fr/") && !allowed("https://github.com/Rub19/ethra/../../x/y"));
     }
 

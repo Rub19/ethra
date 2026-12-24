@@ -285,7 +285,7 @@ pub fn parse_tricks(v: &Value) -> Vec<Trick> {
 }
 
 pub fn trick_table(d: &DD, champ: i64, list: &[Trick]) -> (Vec<Col>, Vec<TRow>) {
-    let cols = vec![col("#", 44.0), col("Joueur", 0.0), col("Rang", 150.0), col("Parties", 90.0), col("Winrate", 90.0), col("KDA", 70.0)];
+    let cols = vec![col("#", 44.0), col("Joueur", 0.0), col("Rang", 190.0), col("Parties", 90.0), col("Winrate", 90.0), col("KDA", 70.0)];
     let rows = list
         .iter()
         .map(|t| {
@@ -422,7 +422,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 ("Meilleur KDA", best(&|r| r.kda, false), Box::new(|r| crate::text::d2(r.kda))),
                 ("Le plus de parties", best(&|r| r.play as f64, false), Box::new(|r| fr(r.play))),
             ];
-            out.cols = vec![col("Record", 240.0), col("Champion", 0.0), col("Rôle", 120.0), col("Valeur", 160.0)];
+            out.cols = vec![col("Record", 240.0), col("Champion", 0.0), col("Rôle", 120.0), col("Valeur", 220.0)];
             out.rows = lines
                 .into_iter()
                 .filter_map(|(l, r, v)| r.map(|r| row(vec![txt(l), iconed(name(r.champ), img_champ(&d, r.champ)), txt(pos_label(&r.position)), toned(v(r), 1)], link(r.champ, &r.position))))

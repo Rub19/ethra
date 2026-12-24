@@ -1,34 +1,437 @@
-import { Theme, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, LinkBtn, Seg, Select, SearchBox, Strip, StatBox, Table, Skeleton, Empty, AskId, Page, Bar } from "theme.slint";
-import { Data, AnBar, AnBlock, AnCard, AnLine } from "data.slint";
+import { Theme, Motion, Act, Press, Pic, T, Small, Num, Chevron, Card, CardTitle, Ghost, LinkBtn, Seg, Select, SearchBox, Strip, StatBox, Table, Skeleton, Empty, AskId, Page, Bar } from "theme.slint";
+import { Data, AnBlock, AnCard, AnHabit, AnLine } from "data.slint";
 
-component Meter {
-    in property <AnBar> b;
-    VerticalLayout {
-        spacing: 5px;
-        HorizontalLayout {
-            spacing: 10px;
-            T { text: root.b.label; font-size: 14px; horizontal-stretch: 1; }
-            Num { text: root.b.text; font-size: 15px; color: Theme.tone(root.b.tone); horizontal-alignment: right; }
-        }
-        Bar { value: root.b.value; thick: 6px; fill: root.b.tone == 0 ? Theme.accent : Theme.tone(root.b.tone); }
-        if root.b.sub != "": Small { text: root.b.sub; }
+component Glyph inherits Rectangle {
+    in property <string> path;
+    in property <int> tone;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: Theme.tone(root.tone).with-alpha(0.12);
+    Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: root.path;
+        stroke: Theme.tone(root.tone);
+        stroke-width: 1.7px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
     }
 }
 
-component BlockView inherits Card {
+component Ring inherits Rectangle {
+    in property <string> arc;
+    in property <string> text;
+    in property <string> sub;
+    in property <length> size: 128px;
+    in property <length> thick: 9px;
+    in property <color> ink: Theme.accent;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 80;
+        viewbox-height: 80;
+        commands: "M40 6A34 34 0 1 1 39.99 6";
+        stroke: Theme.ink.with-alpha(0.071);
+        stroke-width: root.thick;
+        fill: transparent;
+    }
+    if root.arc != "": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 80;
+        viewbox-height: 80;
+        commands: root.arc;
+        stroke: root.ink;
+        stroke-width: root.thick;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+    VerticalLayout {
+        alignment: center;
+        Num { text: root.text; font-size: root.size * 0.3; font-weight: 700; color: root.ink; horizontal-alignment: center; }
+        if root.sub != "": Small { text: root.sub; horizontal-alignment: center; }
+    }
+}
+
+component Radar inherits Rectangle {
+    width: 310px;
+    height: 250px;
+    for c[i] in [Data.an.grid, Data.an.usual, Data.an.shape]: Path {
+        x: 55px;
+        y: 25px;
+        width: 200px;
+        height: 200px;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: c;
+        stroke: i == 0 ? Theme.ink.with-alpha(0.1) : i == 1 ? Theme.muted : Theme.accent;
+        stroke-width: i == 2 ? 2.5px : 1px;
+        stroke-line-join: round;
+        fill: i == 2 ? Theme.accent.transparentize(0.75) : transparent;
+    }
+    for a in Data.an.axes: VerticalLayout {
+        x: 55px + a.x * 1px - 45px;
+        y: 25px + a.y * 1px - 17px;
+        width: 90px;
+        height: 34px;
+        alignment: center;
+        Num { text: a.value; font-size: 15px; font-weight: 700; horizontal-alignment: center; }
+        Small { text: a.label; horizontal-alignment: center; font-size: 12px; }
+    }
+}
+
+component RateLine {
+    in property <string> label;
+    in property <float> value;
+    in property <string> text;
+    in property <color> ink;
+    HorizontalLayout {
+        spacing: 12px;
+        Small { text: root.label; width: 118px; font-size: 13px; vertical-alignment: center; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Bar { value: root.value; thick: 8px; fill: root.ink; }
+        }
+        Num { text: root.text; width: 42px; font-size: 16px; font-weight: 700; color: root.ink; horizontal-alignment: right; vertical-alignment: center; }
+    }
+}
+
+component Rates {
+    in property <AnHabit> h;
+    VerticalLayout {
+        spacing: 7px;
+        alignment: center;
+        RateLine { label: "Quand ça arrive"; value: root.h.seen; text: root.h.seen-text; ink: Theme.tone(root.h.tone); }
+        RateLine { label: "Le reste du temps"; value: root.h.rest; text: root.h.rest-text; ink: Theme.muted; }
+    }
+}
+
+component FixCard inherits Card {
+    in property <AnHabit> h;
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    background: p.hover ? Theme.panel2 : Theme.panel;
+    animate background { duration: Motion.xfast; }
+    p := Press {
+        ring-radius: 16px;
+        clicked => { Act.act("go:analyses/habitudes"); }
+    }
+    VerticalLayout {
+        padding: 18px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout { alignment: start; Glyph { path: root.h.icon; tone: root.h.tone; } }
+            VerticalLayout {
+                spacing: 3px;
+                alignment: center;
+                horizontal-stretch: 1;
+                T { text: root.h.title; font-size: 16px; font-weight: 700; wrap: word-wrap; }
+                Small { text: root.h.advice; font-size: 13.5px; wrap: word-wrap; }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+        Rates { h: root.h; }
+    }
+}
+
+component HabitRow inherits Card {
+    in property <AnHabit> h;
+    background: p.hover ? Theme.panel2 : Theme.panel;
+    animate background { duration: Motion.xfast; }
+    p := Press {
+        ring-radius: 16px;
+        clicked => { Act.act(root.h.key); }
+    }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout { alignment: center; Glyph { path: root.h.icon; tone: root.h.tone; } }
+            VerticalLayout {
+                spacing: 3px;
+                alignment: center;
+                preferred-width: 1px;
+                horizontal-stretch: 1;
+                T { text: root.h.title; font-size: 16px; font-weight: 700; wrap: word-wrap; }
+                Small { text: root.h.advice; font-size: 13.5px; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                preferred-width: 1px;
+                horizontal-stretch: 1;
+                alignment: center;
+                Rates { h: root.h; }
+            }
+            VerticalLayout {
+                width: 120px;
+                alignment: center;
+                Num { text: root.h.gain; font-size: 26px; font-weight: 700; color: Theme.tone(root.h.tone); horizontal-alignment: right; }
+                Small { text: "victoires sur 20"; horizontal-alignment: right; }
+            }
+            VerticalLayout { alignment: center; Chevron { size: 14px; color: Theme.muted; up: root.h.open; } }
+        }
+        if root.h.open: HorizontalLayout {
+            padding-left: 56px;
+            spacing: 6px;
+            alignment: start;
+            for g in root.h.games: Rectangle {
+                width: 34px;
+                height: 40px;
+                Pic { y: 0px; url: g.icon; width: 34px; height: 34px; radius: 9px; back: Theme.panel2; }
+                Rectangle { y: 37px; width: 34px; height: 3px; border-radius: 1.5px; background: g.win ? Theme.teal : Theme.loss; }
+                Press { ring-radius: 9px; clicked => { Act.act("go:" + g.route); } }
+            }
+            Small { text: root.h.trust; vertical-alignment: center; }
+        }
+    }
+}
+
+component Columns inherits Card {
     in property <AnBlock> b;
     preferred-width: 1px;
     horizontal-stretch: 1;
     VerticalLayout {
         padding: 18px;
-        spacing: 13px;
-        alignment: start;
+        spacing: 14px;
         VerticalLayout {
             spacing: 2px;
+            alignment: start;
             CardTitle { text: root.b.title; }
-            if root.b.note != "": Small { text: root.b.note; wrap: word-wrap; }
+            if root.b.note != "": Small { text: root.b.note; }
         }
-        for x in root.b.bars: Meter { b: x; }
+        HorizontalLayout {
+            spacing: 10px;
+            height: root.b.bars.length > 0 && root.b.bars[0].icon != "" ? 178px : 148px;
+            for x in root.b.bars: VerticalLayout {
+                preferred-width: 1px;
+                horizontal-stretch: 1;
+                spacing: 5px;
+                alignment: end;
+                Num { text: x.text; font-size: 16px; font-weight: 700; color: Theme.tone(x.tone); horizontal-alignment: center; }
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 44px;
+                        height: max(4px, 82px * x.value);
+                        border-radius: min(8px, self.height / 2);
+                        background: x.tone == 4 ? Theme.ink.with-alpha(0.12) : Theme.tone(x.tone);
+                    }
+                }
+                if x.icon != "": HorizontalLayout { alignment: center; Pic { url: x.icon; width: 26px; height: 26px; radius: 8px; back: Theme.panel2; } }
+                T { text: x.label; font-size: 12.5px; horizontal-alignment: center; overflow: elide; }
+                Small { text: x.sub; font-size: 12px; horizontal-alignment: center; overflow: elide; }
+            }
+        }
+    }
+}
+
+component ColumnGrid {
+    in property <[AnBlock]> blocks;
+    property <int> per: root.blocks.length == 4 ? 2 : max(1, min(3, root.blocks.length));
+    VerticalLayout {
+        spacing: 12px;
+        for r in ceil(root.blocks.length / root.per): HorizontalLayout {
+            spacing: 12px;
+            for i in root.per: VerticalLayout {
+                width: (root.width - (root.per - 1) * 12px) / root.per;
+                if r * root.per + i < root.blocks.length: Columns { b: root.blocks[r * root.per + i]; }
+            }
+        }
+    }
+}
+
+component PickCard inherits Card {
+    in property <AnCard> k;
+    property <color> ink: root.k.tone == 1 ? #63d3b0 : #ff8a7d;
+    preferred-width: 1px;
+    horizontal-stretch: 1;
+    height: 168px;
+    clip: true;
+    Pic { width: 100%; height: 100%; url: root.k.icon; crop-top: true; }
+    Rectangle { background: @linear-gradient(180deg, #0a080800 0%, #0a0808e6 72%); }
+    Press {
+        ring-radius: 16px;
+        clicked => { Act.act("go:" + root.k.route); }
+    }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        alignment: end;
+        HorizontalLayout {
+            Text { text: root.k.title; font-size: 19px; font-weight: 700; color: #ffffff; horizontal-stretch: 1; overflow: elide; }
+            Text { text: root.k.proof; font-family: Theme.num; font-size: 24px; font-weight: 700; color: root.ink; }
+        }
+        Text { text: root.k.text; font-size: 13px; color: #ffffffcc; }
+        Bar { value: root.k.bar; fill: root.ink; track: #ffffff33; }
+    }
+}
+
+component RecordCard inherits Card {
+    in property <AnCard> k;
+    height: 84px;
+    background: p.hover ? Theme.panel2 : Theme.panel;
+    p := Press {
+        ring-radius: 16px;
+        clicked => { Act.act("go:" + root.k.route); }
+    }
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 14px;
+        VerticalLayout { alignment: center; Pic { url: root.k.icon; width: 46px; height: 46px; radius: 12px; back: Theme.panel2; } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Num { text: root.k.proof; font-size: 23px; font-weight: 700; }
+            Small { text: root.k.title; overflow: elide; }
+        }
+        Small { text: root.k.text; vertical-alignment: center; font-size: 12px; }
+    }
+}
+
+component TrophyCard inherits Card {
+    in property <AnCard> k;
+    height: 92px;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        VerticalLayout { alignment: center; Ring { size: 60px; thick: 5px; arc: root.k.icon; text: root.k.proof; ink: Theme.tone(root.k.tone); } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            preferred-width: 1px;
+            horizontal-stretch: 1;
+            T { text: root.k.title; font-size: 13.5px; font-weight: 600; wrap: word-wrap; }
+            Small { text: root.k.text; font-size: 12px; overflow: elide; }
+        }
+    }
+}
+
+component Tiles {
+    in property <[AnCard]> cards;
+    in property <int> per: 4;
+    in property <bool> trophy;
+    VerticalLayout {
+        spacing: 12px;
+        for r in ceil(root.cards.length / root.per): HorizontalLayout {
+            spacing: 12px;
+            for i in root.per: VerticalLayout {
+                width: (root.width - (root.per - 1) * 12px) / root.per;
+                if !root.trophy && r * root.per + i < root.cards.length: RecordCard { k: root.cards[r * root.per + i]; }
+                if root.trophy && r * root.per + i < root.cards.length: TrophyCard { k: root.cards[r * root.per + i]; }
+            }
+        }
+    }
+}
+
+component AskRow inherits Card {
+    in property <AnCard> k;
+    height: 46px;
+    border-radius: 12px;
+    border-color: root.k.tone == 3 ? Theme.accent : Theme.line-soft;
+    background: p.hover ? Theme.panel2 : Theme.panel;
+    p := Press {
+        ring-radius: 12px;
+        clicked => { Act.act(root.k.key); }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        T { text: root.k.title; font-size: 14px; vertical-alignment: center; overflow: elide; color: root.k.tone == 3 ? Theme.accent : Theme.text; }
+    }
+}
+
+component AskGrid {
+    in property <int> per: 3;
+    VerticalLayout {
+        spacing: 10px;
+        for r in ceil(Data.an.asks.length / root.per): HorizontalLayout {
+            spacing: 10px;
+            for i in root.per: VerticalLayout {
+                width: (root.width - (root.per - 1) * 10px) / root.per;
+                if r * root.per + i < Data.an.asks.length: AskRow { k: Data.an.asks[r * root.per + i]; }
+            }
+        }
+    }
+}
+
+component Head inherits Text {
+    color: Theme.text;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+component Hero inherits Card {
+    HorizontalLayout {
+        padding: 24px;
+        spacing: 30px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            Ring { arc: Data.an.arc; text: Data.an.note; sub: Data.an.letter == "" ? "" : "Note " + Data.an.letter; ink: Data.an.note-tone == 0 ? Theme.accent : Theme.tone(Data.an.note-tone); }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 18px;
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: Data.an.style; font-family: Theme.num; font-size: 34px; font-weight: 700; color: Theme.text; }
+                Text { text: Data.an.style-text; font-size: 15px; color: Theme.muted; wrap: word-wrap; }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 28px;
+                for s in Data.an.tiles: StatBox { s: s; size: 24px; }
+            }
+            Strip { items: Data.an.strip; item-width: 18px; }
+        }
+        if Data.an.axes.length > 0: VerticalLayout {
+            alignment: center;
+            Radar { }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 16px;
+                Text { text: "Toi"; font-size: 12px; font-weight: 700; color: Theme.accent; }
+                Small { text: "Tes adversaires"; font-size: 12px; }
+            }
+        }
+    }
+}
+
+component LastCard inherits Card {
+    background: p.hover ? Theme.panel2 : Theme.panel;
+    p := Press {
+        ring-radius: 16px;
+        clicked => { Act.act("go:" + Data.an.last.route); }
+    }
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 16px;
+        VerticalLayout { alignment: center; Pic { url: Data.an.last.icon; width: 60px; height: 60px; radius: 14px; back: Theme.panel2; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            min-width: 170px;
+            Text { text: Data.an.last.title; font-size: 16px; font-weight: 700; color: Theme.tone(Data.an.last.tone); }
+            Small { text: Data.an.last.sub; }
+            if Data.an.last.note != "": T { text: "Note " + Data.an.last.note; font-size: 13px; font-weight: 600; }
+        }
+        for d in Data.an.last.duels: VerticalLayout {
+            alignment: center;
+            preferred-width: 1px;
+            horizontal-stretch: 1;
+            Small { text: d.label; horizontal-alignment: center; overflow: elide; }
+            Num { text: d.mine; font-size: 24px; font-weight: 700; color: Theme.tone(d.tone); horizontal-alignment: center; }
+            Small { text: d.usual; font-size: 12px; horizontal-alignment: center; overflow: elide; }
+        }
     }
 }
 
@@ -103,8 +506,17 @@ component LineCard inherits Card {
             Text { text: root.l.delta; font-size: 13px; font-weight: 600; color: root.ink; vertical-alignment: center; horizontal-stretch: 1; }
         }
         Small { text: root.l.sub; }
-        plot := Rectangle {
+        Rectangle {
             vertical-stretch: 1;
+            if root.l.path != "": Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 300;
+                viewbox-height: 60;
+                commands: root.l.path + " L 300 60 L 0 60 Z";
+                stroke-width: 0px;
+                fill: root.ink.with-alpha(0.13);
+            }
             Path {
                 width: parent.width;
                 height: parent.height;
@@ -119,6 +531,18 @@ component LineCard inherits Card {
     }
 }
 
+component TablesView {
+    VerticalLayout {
+        spacing: 22px;
+        for t in Data.an.tables: VerticalLayout {
+            spacing: 10px;
+            Head { text: t.title; }
+            if t.note != "": Small { text: t.note; wrap: word-wrap; }
+            Table { cols: t.cols; rows: t.rows; row-height: 48px; }
+        }
+    }
+}
+
 export component AnalysesView inherits Rectangle {
     property <bool> narrow: Theme.win-w < 1180px;
     if Data.an.error != "": AskId {
@@ -129,82 +553,175 @@ export component AnalysesView inherits Rectangle {
     if Data.an.error == "": Page {
         width: 100%;
         height: 100%;
+        max-w: 1280px;
+        top-key: Data.an.tab;
         VerticalLayout {
-            spacing: 16px;
+            spacing: 22px;
             HorizontalLayout {
                 spacing: 10px;
                 Text { text: Data.an.name; font-family: Theme.num; font-size: 26px; font-weight: 700; color: Theme.text; }
                 Text { text: Data.an.tag; font-size: 16px; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
                 if Data.an.busy != "": Small { text: Data.an.busy; vertical-alignment: center; }
+                Seg { options: Data.an.filters; fsize: 13px; pad: root.narrow ? 8px : 12px; }
             }
             HorizontalLayout {
                 alignment: start;
-                Seg { options: Data.an.tabs; pad: root.narrow ? 8px : 12px; fsize: root.narrow ? 13px : 14px; }
+                Seg { options: Data.an.tabs; pad: 18px; fsize: 15px; }
             }
             if Data.an.loading: Skeleton { rows: 6; }
-            if !Data.an.loading: VerticalLayout {
-                spacing: 16px;
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 10px;
-                    Seg { options: Data.an.filters; fsize: 13px; }
-                    if Data.an.pick.length > 0: Select { options: Data.an.pick; label: Data.an.pick-label; }
-                    if Data.an.share: Ghost { label: "Copier l'image"; clicked => { Act.act("bande-copy"); } }
-                    if Data.an.share: Ghost { label: "Enregistrer l'image"; clicked => { Act.act("bande-save"); } }
-                    if Data.an.copy != "": Ghost { label: "Copier mon ADN"; clicked => { Act.act("an-copy"); } }
+            if !Data.an.loading && Data.an.title != "": VerticalLayout {
+                spacing: 4px;
+                Head { text: Data.an.title; }
+                Small { text: Data.an.text; font-size: 14px; wrap: word-wrap; }
+            }
+            if !Data.an.loading && Data.an.tab == "resume" && Data.an.last.title != "": VerticalLayout {
+                spacing: 22px;
+                Hero { }
+                if Data.an.fixes.length > 0: VerticalLayout {
+                    spacing: 12px;
+                    HorizontalLayout {
+                        Head { text: "Ce qui te fait perdre"; horizontal-stretch: 1; }
+                        LinkBtn { label: "Tout voir"; clicked => { Act.act("go:analyses/habitudes"); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        for h in Data.an.fixes: FixCard { h: h; }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 12px;
+                    Head { text: "Ta dernière partie"; }
+                    LastCard { }
+                }
+            }
+            if !Data.an.loading && Data.an.tab == "habitudes": VerticalLayout {
+                spacing: 22px;
+                if Data.an.fixes.length > 0: VerticalLayout {
+                    spacing: 12px;
+                    Head { text: "Ce qui te fait perdre"; }
+                    for h in Data.an.fixes: HabitRow { h: h; }
+                }
+                if Data.an.wins.length > 0: VerticalLayout {
+                    spacing: 12px;
+                    Head { text: "Ce qui te fait gagner"; }
+                    for h in Data.an.wins: HabitRow { h: h; }
+                }
+                if Data.an.blocks.length > 0: VerticalLayout {
+                    spacing: 12px;
+                    Head { text: "Tes victoires"; }
+                    ColumnGrid { blocks: Data.an.blocks; }
+                }
+                if Data.an.ask-box: VerticalLayout {
+                    spacing: 12px;
+                    Head { text: Data.an.asks-title; }
+                    SearchBox { placeholder: "Cherche : mort, champion, heure…"; key: "ask:"; }
+                    if Data.an.cards.length > 0: CardGrid { cards: Data.an.cards; per: min(3, Data.an.cards.length); }
+                    AskGrid { per: root.narrow ? 2 : 3; }
+                }
+            }
+            if !Data.an.loading && Data.an.tab == "progression" && Data.an.lines.length > 0: VerticalLayout {
+                spacing: 22px;
+                Card {
+                    HorizontalLayout {
+                        padding: 20px;
+                        spacing: 40px;
+                        alignment: start;
+                        for s in Data.an.tiles: StatBox { s: s; size: 24px; }
+                    }
+                }
+                if Data.an.asks.length > 0: VerticalLayout {
+                    spacing: 12px;
+                    Head { text: Data.an.asks-title; }
+                    AskGrid { per: root.narrow ? 2 : 3; }
+                }
+                if Data.an.cards.length > 0: CardGrid { cards: Data.an.cards; per: 3; }
+                VerticalLayout {
+                    spacing: 12px;
+                    Head { text: Data.an.text; }
+                    curves := VerticalLayout {
+                        spacing: 12px;
+                        for r in ceil(Data.an.lines.length / 3): HorizontalLayout {
+                            spacing: 12px;
+                            for i in 3: VerticalLayout {
+                                width: (curves.width - 24px) / 3;
+                                if r * 3 + i < Data.an.lines.length: LineCard { l: Data.an.lines[r * 3 + i]; }
+                            }
+                        }
+                    }
+                }
+                if Data.an.blocks.length > 0: ColumnGrid { blocks: Data.an.blocks; }
+                VerticalLayout {
+                    spacing: 12px;
+                    Head { text: "Tes records"; }
+                    Tiles { cards: Data.an.records; per: root.narrow ? 3 : 4; }
+                }
+                VerticalLayout {
+                    spacing: 12px;
+                    Head { text: "Tes succès"; }
+                    Tiles { cards: Data.an.more; per: root.narrow ? 3 : 4; trophy: true; }
+                }
+                TablesView { }
+            }
+            if !Data.an.loading && Data.an.tab == "champions" && Data.an.tables.length > 0: VerticalLayout {
+                spacing: 22px;
+                if Data.an.picks.length > 0: VerticalLayout {
+                    spacing: 12px;
+                    Head { text: "Tes meilleurs champions"; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        for k in Data.an.picks: PickCard { k: k; }
+                        if Data.an.picks.length == 1: Rectangle { preferred-width: 1px; horizontal-stretch: 1; }
+                    }
                 }
                 Card {
-                    VerticalLayout {
+                    HorizontalLayout {
                         padding: 20px;
-                        spacing: 14px;
-                        VerticalLayout {
-                            spacing: 4px;
-                            Text { text: Data.an.title; font-family: Theme.num; font-size: 22px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
-                            Text { text: Data.an.text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
-                        }
-                        if Data.an.strip.length > 1: Strip { items: Data.an.strip; item-width: 18px; }
-                        if Data.an.tiles.length > 0: HorizontalLayout {
-                            alignment: start;
-                            spacing: 36px;
-                            for s in Data.an.tiles: StatBox { s: s; size: 22px; }
-                        }
+                        spacing: 40px;
+                        alignment: start;
+                        for s in Data.an.tiles: StatBox { s: s; size: 24px; }
                     }
                 }
-                if Data.an.ask-box: SearchBox { placeholder: "Cherche une question : mort, champion, heure…"; key: "ask:"; }
-                if Data.an.cards.length > 0 && Data.an.tab == "suivi": CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : 3; }
-                if Data.an.lines.length > 0: curves := VerticalLayout {
+                VerticalLayout {
                     spacing: 12px;
-                    for r in ceil(Data.an.lines.length / 3): HorizontalLayout {
-                        spacing: 12px;
-                        for i in 3: VerticalLayout {
-                            width: (curves.width - 24px) / 3;
-                            if r * 3 + i < Data.an.lines.length: LineCard { l: Data.an.lines[r * 3 + i]; }
-                        }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: start;
+                        Head { text: "Qui prendre contre"; vertical-alignment: center; }
+                        Select { options: Data.an.pick; label: Data.an.pick-label; }
+                    }
+                    if Data.an.cards.length > 0: CardGrid { cards: Data.an.cards; per: 3; }
+                }
+                if Data.an.blocks.length > 0: ColumnGrid { blocks: Data.an.blocks; }
+                TablesView { }
+            }
+            if !Data.an.loading && Data.an.tab == "amis": VerticalLayout {
+                spacing: 22px;
+                if Data.an.title == "" && Data.an.text != "": Small { text: Data.an.text; font-size: 14px; wrap: word-wrap; }
+                if Data.an.tiles.length > 0: Card {
+                    HorizontalLayout {
+                        padding: 20px;
+                        spacing: 40px;
+                        alignment: start;
+                        for s in Data.an.tiles: StatBox { s: s; size: 24px; }
                     }
                 }
-                if Data.an.cards.length > 0 && Data.an.tab != "suivi": CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : 3; }
-                if Data.an.blocks.length > 0: HorizontalLayout {
+                if Data.an.blocks.length > 0: ColumnGrid { blocks: Data.an.blocks; }
+                if Data.an.cards.length > 0: VerticalLayout {
                     spacing: 12px;
-                    for b in Data.an.blocks: BlockView { b: b; }
+                    Head { text: "Ce qui marche entre vous"; }
+                    CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : min(4, Data.an.cards.length); }
                 }
                 if Data.an.more-title != "": VerticalLayout {
-                    spacing: 10px;
-                    VerticalLayout {
-                        spacing: 2px;
-                        CardTitle { text: Data.an.more-title; }
-                        if Data.an.more-text != "": Small { text: Data.an.more-text; wrap: word-wrap; }
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Head { text: Data.an.more-title; horizontal-stretch: 1; }
+                        if Data.an.share: Ghost { label: "Copier l'image"; clicked => { Act.act("bande-copy"); } }
+                        if Data.an.share: Ghost { label: "Enregistrer l'image"; clicked => { Act.act("bande-save"); } }
                     }
                     CardGrid { cards: Data.an.more; per: root.narrow ? 2 : 3; }
                 }
-                for t in Data.an.tables: VerticalLayout {
-                    spacing: 10px;
-                    VerticalLayout {
-                        spacing: 2px;
-                        CardTitle { text: t.title; }
-                        if t.note != "": Small { text: t.note; wrap: word-wrap; }
-                    }
-                    Table { cols: t.cols; rows: t.rows; row-height: 48px; }
-                }
+                TablesView { }
             }
         }
     }

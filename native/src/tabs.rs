@@ -174,7 +174,13 @@ fn label(a: &App, route: &str) -> (String, String, String) {
         "v-equipement" => ("Équipement".into(), String::new(), crate::LAYERS.into()),
         "v-maitrise" => ("Maîtrise".into(), String::new(), PROFIL.into()),
         "v-groupe" => ("Groupe".into(), String::new(), crate::GROUP.into()),
+        "v-missions" => ("Missions".into(), String::new(), crate::STAR.into()),
+        "v-passe" => ("Passe de combat".into(), String::new(), crate::CROWN.into()),
+        "v-objectifs" => ("Objectifs".into(), String::new(), crate::AIM.into()),
         "d-heros-fiche" => ("Héros".into(), String::new(), crate::CHAMPS.into()),
+        "r-heros-fiche" => ("Héros".into(), String::new(), crate::CHAMPS.into()),
+        "a-legendes-fiche" => ("Légende".into(), String::new(), crate::CHAMPS.into()),
+        "a-armes-fiche" => ("Arme".into(), String::new(), crate::AIM.into()),
         "nouveautes" => ("Nouveautés".into(), String::new(), crate::STAR.into()),
         "match" | "v-match" => ("Partie".into(), String::new(), crate::LIVE.into()),
         "reglages" => {

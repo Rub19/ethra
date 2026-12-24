@@ -61,6 +61,7 @@ pub struct Skin {
     pub weapon: String,
     pub tier: String,
     pub levels: Vec<String>,
+    pub chromas: Vec<(String, String, String)>,
     pub video: bool,
 }
 
@@ -83,6 +84,7 @@ pub struct VD {
     pub places: HashMap<String, MapInfo>,
     pub arms: Vec<Arm>,
     pub skins: Vec<Skin>,
+    pub plain: HashMap<String, String>,
 }
 
 fn s(x: &Value) -> String {
@@ -168,10 +170,23 @@ pub fn parse_vd(a: &Value, m: &Value, t: &Value, w: &Value) -> VD {
             reload: st["reloadTimeSeconds"].as_f64().unwrap_or(0.0),
             ranges: st["damageRanges"].as_array().into_iter().flatten().map(|r| (r["rangeStartMeters"].as_f64().unwrap_or(0.0) as i64, r["rangeEndMeters"].as_f64().unwrap_or(0.0) as i64, hit(r, "headDamage"), hit(r, "bodyDamage"), hit(r, "legDamage"))).collect(),
         });
-        for k in x["skins"].as_array().into_iter().flatten().filter(|k| k["contentTierUuid"].is_string()) {
+        for k in x["skins"].as_array().into_iter().flatten() {
+            if !k["contentTierUuid"].is_string() {
+                d.plain.insert(s(&k["uuid"]).to_lowercase(), s(&k["displayName"]));
+                continue;
+            }
+            let chromas = k["chromas"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| {
+                    let name = c["displayName"].as_str().unwrap_or_default().split('\n').next_back().unwrap_or_default().trim_matches(['(', ')']).to_string();
+                    (s(&c["uuid"]).to_lowercase(), name, c["fullRender"].as_str().or(c["displayIcon"].as_str()).unwrap_or_default().to_string())
+                })
+                .collect();
             let levels: Vec<String> = k["levels"].as_array().into_iter().flatten().map(|l| s(&l["uuid"]).to_lowercase()).collect();
             let pic = k["chromas"][0]["fullRender"].as_str().or(k["displayIcon"].as_str()).or(k["levels"][0]["displayIcon"].as_str()).unwrap_or_default().to_string();
-            d.skins.push(Skin { id: s(&k["uuid"]).to_lowercase(), name: s(&k["displayName"]), pic, weapon: id.clone(), tier: s(&k["contentTierUuid"]).to_lowercase(), levels, video: crate::video::has(k) });
+            d.skins.push(Skin { id: s(&k["uuid"]).to_lowercase(), name: s(&k["displayName"]), pic, weapon: id.clone(), tier: s(&k["contentTierUuid"]).to_lowercase(), levels, chromas, video: crate::video::has(k) });
         }
     }
     d
@@ -548,7 +563,12 @@ pub fn rr_total(tier: i64, rr: i64) -> i64 {
 
 static UPDATES: OnceLock<Mutex<HashMap<String, Vec<(String, VRR)>>>> = OnceLock::new();
 
+static RECENT: OnceLock<Mutex<HashMap<String, Vec<String>>>> = OnceLock::new();
+
 pub fn forget() {
+    if let Some(c) = RECENT.get() {
+        c.lock().unwrap().clear();
+    }
     if let Some(c) = RANKS.get() {
         c.lock().unwrap().clear();
     }
@@ -574,6 +594,22 @@ pub async fn v_rr_updates(puuid: &str) -> Vec<(String, VRR)> {
         .collect();
     cache.lock().unwrap().insert(puuid.to_string(), out.clone());
     out
+}
+
+pub async fn v_recent(puuid: &str, ranked: bool) -> Vec<String> {
+    if ranked {
+        let list: Vec<String> = v_rr_updates(puuid).await.into_iter().map(|x| x.0).collect();
+        if !list.is_empty() {
+            return list;
+        }
+    }
+    let cache = RECENT.get_or_init(Default::default);
+    if let Some(r) = cache.lock().unwrap().get(puuid) {
+        return r.clone();
+    }
+    let Ok(list) = v_history(puuid, 10, "", 0).await else { return vec![] };
+    cache.lock().unwrap().insert(puuid.to_string(), list.clone());
+    list
 }
 
 pub async fn v_match(id: &str) -> Result<Arc<VMatch>, String> {
@@ -770,10 +806,9 @@ pub fn decode(b64: &str) -> Option<Value> {
     serde_json::from_slice(&raw).ok()
 }
 
-pub async fn v_parties(puuids: &[String], self_id: &str) -> HashMap<String, String> {
+pub async fn v_parties(pres: &Value, puuids: &[String], self_id: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();
     let in_match: HashSet<&str> = puuids.iter().map(String::as_str).collect();
-    let pres = valo("local", "GET", "/chat/v4/presences", None).await.unwrap_or(Value::Null);
     for p in pres["presences"].as_array().into_iter().flatten() {
         let (puuid, private) = (s(&p["puuid"]), s(&p["private"]));
         if p["product"] != "valorant" || !in_match.contains(puuid.as_str()) || private.is_empty() {
@@ -802,6 +837,156 @@ pub async fn v_parties(puuids: &[String], self_id: &str) -> HashMap<String, Stri
     out
 }
 
+fn unsure(known: &HashMap<String, String>, me: &str, a: &str, b: &str) -> bool {
+    let (mine, x, y) = (known.get(me), known.get(a), known.get(b));
+    !(x.is_some() && y.is_some()) && (mine.is_none() || (x != mine && y != mine))
+}
+
+pub fn shared_matches(lists: &[(String, String, Vec<String>)], known: &HashMap<String, String>, me: &str) -> Vec<String> {
+    let mut pairs: Vec<Vec<&String>> = vec![];
+    for (i, a) in lists.iter().enumerate() {
+        for b in lists[i + 1..].iter().filter(|b| b.1 == a.1 && unsure(known, me, &a.0, &b.0)) {
+            pairs.push(a.2.iter().filter(|x| b.2.contains(x)).collect());
+        }
+    }
+    pairs.sort_by_key(|p| std::cmp::Reverse(p.len()));
+    let mut out: Vec<String> = vec![];
+    for n in 0..2 {
+        for id in pairs.iter().filter_map(|p| p.get(n)) {
+            if !out.contains(id) {
+                out.push(id.to_string());
+            }
+        }
+    }
+    out
+}
+
+pub fn probable_groups(list: &[(String, String)], seen: &[Arc<VMatch>], known: &HashMap<String, String>, me: &str) -> HashMap<String, String> {
+    let mut group = known.clone();
+    for (i, (a, team)) in list.iter().enumerate() {
+        for (b, _) in list[i + 1..].iter().filter(|b| b.1 == *team && unsure(known, me, &a, &b.0)) {
+            let (mut party, mut side) = (0, 0);
+            for m in seen {
+                let of = |who: &str| m.players.iter().find(|p| p.subject == who);
+                let (Some(x), Some(y)) = (of(a), of(b)) else { continue };
+                match x.party_id.is_empty() || y.party_id.is_empty() {
+                    true => side += (x.team_id == y.team_id) as i64,
+                    false => party += (x.party_id == y.party_id) as i64,
+                }
+            }
+            if party == 0 && side < 2 {
+                continue;
+            }
+            let sure = |g: &String| known.values().any(|x| x == g);
+            let x = group.get(a).cloned().unwrap_or_else(|| format!("probable:{a}"));
+            let y = group.get(b).cloned().unwrap_or_else(|| x.clone());
+            if x != y && sure(&x) && sure(&y) {
+                continue;
+            }
+            let (keep, drop) = if sure(&y) { (y, x) } else { (x, y) };
+            for g in group.values_mut().filter(|g| **g == drop) {
+                *g = keep.clone();
+            }
+            group.insert(a.clone(), keep.clone());
+            group.insert(b.clone(), keep);
+        }
+    }
+    group.retain(|k, _| !known.contains_key(k));
+    group
+}
+
+fn encoded(x: &str) -> String {
+    x.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+pub async fn v_invite(me: &str, name: &str, tag: &str) -> Result<(), String> {
+    let party = s(&valo("glz", "GET", &format!("/parties/v1/players/{me}"), None).await?["CurrentPartyID"]);
+    if party.is_empty() {
+        return Err("Aucun groupe ouvert dans VALORANT.".into());
+    }
+    valo("glz", "POST", &format!("/parties/v1/parties/{party}/invites/name/{}/tag/{}", encoded(name), encoded(tag)), None).await.map(|_| ())
+}
+
+pub async fn v_befriend(name: &str, tag: &str) -> Result<(), String> {
+    valo("local", "POST", "/chat/v4/friendrequests", Some(json!({"game_name": name, "game_tag": tag}))).await.map(|_| ())
+}
+
+pub fn start_side(queue: &str, team: &str) -> Option<bool> {
+    half_of(queue)?;
+    match team {
+        "Red" => Some(true),
+        "Blue" => Some(false),
+        _ => None,
+    }
+}
+
+pub fn note_score(seen: &mut (i64, i64), log: &mut Vec<i32>, now: (i64, i64)) -> bool {
+    if now == *seen || now.0 < 0 || now.1 < 0 {
+        return false;
+    }
+    if now.0 < seen.0 || now.1 < seen.1 {
+        log.clear();
+        *seen = (0, 0);
+    }
+    let (won, lost) = (now.0 - seen.0, now.1 - seen.1);
+    let mark = match (won, lost) {
+        (_, 0) => 1,
+        (0, _) => -1,
+        _ => 0,
+    };
+    log.extend(std::iter::repeat_n(mark, (won + lost).min(200) as usize));
+    *seen = now;
+    true
+}
+
+pub fn live_halves(log: &[i32], half: usize, attack: Option<bool>) -> Vec<(String, String, Vec<i32>)> {
+    let tally = |m: &[i32]| match m.is_empty() || m.contains(&0) {
+        true => String::new(),
+        false => format!("{} – {}", m.iter().filter(|x| **x > 0).count(), m.iter().filter(|x| **x < 0).count()),
+    };
+    let mut out = vec![];
+    for (i, name) in ["1re mi-temps", "2e mi-temps"].iter().enumerate() {
+        let mut marks: Vec<i32> = log.iter().skip(i * half).take(half).copied().collect();
+        let score = tally(&marks);
+        marks.resize(half, 2);
+        let label = attack.map(|a| format!("{name}, en {}", if a != (i == 1) { "attaque" } else { "défense" })).unwrap_or_else(|| name.to_string());
+        out.push((label, score, marks));
+    }
+    if log.len() > half * 2 {
+        let marks = log[half * 2..].to_vec();
+        out.push(("Prolongations".into(), tally(&marks), marks));
+    }
+    out
+}
+
+pub type Things = HashMap<String, (String, String)>;
+
+pub fn parse_things(cards: &Value, titles: &Value, sprays: &Value, flex: &Value, buddies: &Value) -> Things {
+    let mut out = Things::new();
+    for (list, pic) in [(cards, "largeArt"), (titles, ""), (sprays, "fullTransparentIcon"), (flex, "displayIcon")] {
+        for x in list.as_array().into_iter().flatten() {
+            let name = x["titleText"].as_str().or(x["displayName"].as_str()).unwrap_or_default().to_string();
+            out.insert(s(&x["uuid"]).to_lowercase(), (name, x[pic].as_str().or(x["displayIcon"].as_str()).unwrap_or_default().to_string()));
+        }
+    }
+    for x in buddies.as_array().into_iter().flatten() {
+        for l in x["levels"].as_array().into_iter().flatten() {
+            out.insert(s(&l["uuid"]).to_lowercase(), (s(&x["displayName"]), s(&x["displayIcon"])));
+        }
+    }
+    out
+}
+
+pub async fn v_things() -> Result<Arc<Things>, String> {
+    static CELL: OnceCell<Arc<Things>> = OnceCell::const_new();
+    CELL.get_or_try_init(|| async {
+        let get = |p: &'static str| async move { json_url(&format!("https://valorant-api.com/v1/{p}?language=fr-FR")).await.map(|j| j["data"].clone()) };
+        let (c, t, g, f, b) = tokio::join!(get("playercards"), get("playertitles"), get("sprays"), get("flex"), get("buddies"));
+        Ok::<_, String>(Arc::new(parse_things(&c?, &t?, &g?, &f?, &b?)))
+    })
+    .await
+    .cloned()
+}
 
 pub fn match_parties(players: &[VPlayer], me: &str) -> crate::history::Marks {
     party_marks(&players.iter().map(|p| (p.subject.as_str(), p.party_id.as_str(), p.team_id.as_str())).collect::<Vec<_>>(), me)
@@ -841,10 +1026,6 @@ pub fn round_score(presences: &Value, puuid: &str) -> Option<(i64, i64)> {
     let g = &j["partyPresenceData"];
     let of = |k: &str| g[k].as_i64().or(j[k].as_i64());
     Some((of("partyOwnerMatchScoreAllyTeam")?, of("partyOwnerMatchScoreEnemyTeam")?))
-}
-
-pub async fn v_presence(puuid: &str) -> Result<(bool, String), String> {
-    Ok(phase_of(&valo("local", "GET", "/chat/v4/presences", None).await?, puuid))
 }
 
 pub fn mk_label(mk: &[i64; 6]) -> Vec<String> {
@@ -919,6 +1100,48 @@ mod tests {
         assert_eq!(found["d"].0, "Trio");
         assert_ne!(found["a"].1, found["d"].1);
         assert!(!found.contains_key("c") && !found.contains_key("g"));
+    }
+
+    #[test]
+    fn old_matches_reveal_probable_groups() {
+        let list = |x: &[&str]| x.iter().map(|i| i.to_string()).collect::<Vec<_>>();
+        let lists = vec![("me".to_string(), "Blue".to_string(), list(&["1", "2"])), ("ami".into(), "Blue".into(), list(&["1", "2"])), ("c".into(), "Blue".into(), list(&["3", "4", "5"])), ("d".into(), "Blue".into(), list(&["3", "4"])), ("e".into(), "Red".into(), list(&["3", "6"])), ("f".into(), "Red".into(), list(&["6"]))];
+        let known = HashMap::from([("me".to_string(), "g".to_string()), ("ami".to_string(), "g".to_string())]);
+        assert_eq!(shared_matches(&lists, &known, "me"), list(&["3", "6", "4"]));
+        let p = |id: &str, party: &str, team: &str| VPlayer { subject: id.into(), party_id: party.into(), team_id: team.into(), ..Default::default() };
+        let seen = vec![Arc::new(VMatch { players: vec![p("me", "x", "Blue"), p("c", "x", "Blue"), p("d", "x", "Blue")], ..Default::default() }), Arc::new(VMatch { players: vec![p("e", "y", "Red"), p("f", "z", "Red")], ..Default::default() })];
+        let teams: Vec<(String, String)> = lists.iter().map(|x| (x.0.clone(), x.1.clone())).collect();
+        let found = probable_groups(&teams, &seen, &known, "me");
+        assert_eq!(found.len(), 2);
+        assert_eq!(found["c"], found["d"]);
+        assert_ne!(found["c"], "g");
+    }
+
+    #[test]
+    fn score_changes_become_rounds() {
+        let (mut seen, mut log) = ((0, 0), vec![]);
+        assert!(note_score(&mut seen, &mut log, (1, 0)) && note_score(&mut seen, &mut log, (1, 1)) && !note_score(&mut seen, &mut log, (1, 1)));
+        assert_eq!(log, vec![1, -1]);
+        note_score(&mut seen, &mut log, (2, 2));
+        assert_eq!(log, vec![1, -1, 0, 0]);
+        note_score(&mut seen, &mut log, (0, 1));
+        assert_eq!((seen, log), ((0, 1), vec![-1]));
+    }
+
+    #[test]
+    fn live_halves_swap_sides() {
+        let h = live_halves(&[1, 1, -1, 1, -1], 4, start_side("swiftplay", "Blue"));
+        assert_eq!((h[0].0.as_str(), h[0].1.as_str(), h[1].0.as_str(), h[1].1.as_str()), ("1re mi-temps, en défense", "3 – 1", "2e mi-temps, en attaque", "0 – 1"));
+        assert_eq!(h[1].2, vec![-1, 2, 2, 2]);
+        assert_eq!(live_halves(&[0; 9], 4, None)[2], ("Prolongations".to_string(), String::new(), vec![0]));
+        assert_eq!((start_side("competitive", "Red"), start_side("deathmatch", "Red"), start_side("hurm", "Blue")), (Some(true), None, None));
+    }
+
+    #[test]
+    fn cards_and_charms_have_names() {
+        let t = parse_things(&json!([{"uuid": "A", "displayName": "Carte", "largeArt": "g"}]), &json!([{"uuid": "B", "displayName": "x", "titleText": "Titre"}]), &json!([]), &json!([]), &json!([{"displayName": "Ours", "displayIcon": "o", "levels": [{"uuid": "C"}]}]));
+        assert_eq!((t["a"].1.as_str(), t["b"].0.as_str(), t["c"].0.as_str()), ("g", "Titre", "Ours"));
+        assert_eq!(encoded("Été #1"), "%C3%89t%C3%A9%20%231");
     }
 
     fn sample() -> VMatch {

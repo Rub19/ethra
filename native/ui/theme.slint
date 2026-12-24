@@ -336,6 +336,10 @@ export component LinkBtn {
     min-height: lb.preferred-height;
     horizontal-stretch: 0;
     p := Press {
+        x: -8px;
+        y: -5px;
+        width: parent.width + 16px;
+        height: parent.height + 10px;
         clicked => { root.clicked(); }
     }
     lb := T {
@@ -1309,7 +1313,9 @@ export component AskId inherits Rectangle {
 
 export component Page inherits Rectangle {
     in property <length> max-w: 1560px;
+    in property <string> top-key;
     property <length> w: root.width - 14px;
+    changed top-key => { sv.content-y = 0px; }
     sv := ScrollView {
         width: root.width;
         height: root.height;

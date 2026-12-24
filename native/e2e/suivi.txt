@@ -17,13 +17,13 @@ scrollto J'ai le temps|700,600
 snap 03-objectif
 key Escape
 click Analyses
-waitfor Lecture du profil|20000
+waitfor Ta dernière partie|20000
 go analyses/suivi
 wait 900
 expect Ton objectif
 snap 04-suivi
-scrollto Semaine par semaine|700,600
-snap 05-semaines
+scrollto Mois par mois|700,600
+snap 05-mois
 go analyses/bande
 wait 900
 expect amis dans la bande
@@ -34,7 +34,7 @@ act bande-save
 waitfor Image enregistrée|10000
 go analyses/coach
 wait 900
-scrollto Questions au coach|700,600
+scrollto Pose une question|700,600
 snap 08-coach
 go matchups/103/middle/22
 waitfor Contre Ashe|45000

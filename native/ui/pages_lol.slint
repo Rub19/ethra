@@ -118,7 +118,7 @@ export component MatchLine inherits Rectangle {
                 padding-right: 14px;
                 spacing: 14px;
                 VerticalLayout {
-                    width: root.stats ? 118px : 100px;
+                    width: 124px;
                     alignment: center;
                     Num {
                         text: root.m.title;
@@ -443,6 +443,15 @@ export component ProfilePage inherits Rectangle {
                             for s in Data.profile.quick: StatBox { s: s; }
                         }
                     }
+                    Rectangle { horizontal-stretch: 1; }
+                    if Data.profile.pin-label != "": VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Ghost {
+                            label: Data.profile.pin-label;
+                            clicked => { Act.act("pin-toggle"); }
+                        }
+                    }
                 }
             }
             HorizontalLayout {
@@ -475,28 +484,21 @@ export component ProfilePage inherits Rectangle {
                 }
                 Rectangle { horizontal-stretch: 1; }
                 if Data.profile.show-filters: HorizontalLayout {
-                    spacing: 8px;
+                    spacing: 6px;
                     padding-top: 8px;
                     padding-bottom: 8px;
-                    if Data.profile.pin-label != "": VerticalLayout {
-                        alignment: center;
-                        LinkBtn {
-                            label: Data.profile.pin-label;
-                            clicked => { Act.act("pin-toggle"); }
-                        }
-                    }
                     Select {
-                        width: Data.profile.pin-label != "" ? 120px : 145px;
+                        width: 141px;
                         label: Data.profile.queue-label;
                         options: Data.profile.queue-opts;
                     }
                     Select {
-                        width: Data.profile.pin-label != "" ? 155px : 172px;
+                        width: 172px;
                         label: Data.profile.champ-label;
                         options: Data.profile.champ-opts;
                     }
                     Select {
-                        width: Data.profile.pin-label != "" ? 115px : 130px;
+                        width: 140px;
                         label: Data.profile.period-label;
                         options: Data.profile.periods;
                     }
@@ -619,13 +621,13 @@ export component ProfilePage inherits Rectangle {
                             CardTitle { text: Data.profile.versus-title; }
                             HorizontalLayout {
                                 Small { text: ""; horizontal-stretch: 1; }
-                                Small { text: "Toi"; width: 90px; horizontal-alignment: right; }
-                                Small { text: "Lui"; width: 90px; horizontal-alignment: right; }
+                                Small { text: "Toi"; width: 64px; horizontal-alignment: right; }
+                                Small { text: "Lui"; width: 64px; horizontal-alignment: right; }
                             }
                             for v in Data.profile.versus: HorizontalLayout {
                                 Small { text: v.label; horizontal-stretch: 1; }
-                                T { text: v.mine; width: 90px; horizontal-alignment: right; font-size: 14px; }
-                                T { text: v.theirs; width: 90px; horizontal-alignment: right; font-size: 14px; }
+                                T { text: v.mine; width: 64px; horizontal-alignment: right; font-size: 14px; }
+                                T { text: v.theirs; width: 64px; horizontal-alignment: right; font-size: 14px; }
                             }
                         }
                     }
@@ -1344,8 +1346,8 @@ export component HomeView inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         spacing: 2px;
-                        Text { text: "Kairo Wrapped"; color: #1a0d06; font-size: 12.5px; font-weight: 700; }
-                        Text { text: "Ton Wrapped " + Data.wrap-year + " est prêt"; color: #fff; font-size: 22px; font-weight: 800; }
+                        Text { text: "Kairo Wrapped"; color: Theme.skin > 1 ? Theme.on-accent : #1a0d06; font-size: 12.5px; font-weight: 700; }
+                        Text { text: "Ton Wrapped " + Data.wrap-year + " est prêt"; color: Theme.skin > 1 ? Theme.on-accent : #fff; font-size: 22px; font-weight: 800; }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     VerticalLayout {
@@ -2192,13 +2194,13 @@ export component ChampionsView inherits Rectangle {
                 spacing: 10px;
                 alignment: start;
                 SearchBox {
-                    width: 240px;
+                    width: 216px;
                     placeholder: "Rechercher un champion";
                     key: "champ-q:";
                     value <=> Data.champ-q;
                 }
                 Seg { options: Data.champions.lanes; }
-                Select { options: Data.champions.classes; label: Data.champions.class-label; }
+                Select { options: Data.champions.classes; label: Data.champions.class-label; min-width: 174px; }
                 if Data.champions.played.length > 0: Seg { options: Data.champions.played; }
             }
             if Data.champions.show-table: Table {
@@ -2478,6 +2480,7 @@ export component SkinGrid inherits Rectangle {
 
 export component AbilityCard inherits Rectangle {
     in property <Ability> a;
+    in property <bool> mono;
     min-height: al.preferred-height;
     Card {
         al := HorizontalLayout {
@@ -2491,7 +2494,7 @@ export component AbilityCard inherits Rectangle {
                     height: 48px;
                     radius: 10px;
                     back: Theme.panel2;
-                    tint: Theme.game == "valo" ? Theme.text : transparent;
+                    tint: root.mono ? Theme.text : transparent;
                 }
                 if root.a.icon == "": Rectangle {
                     width: 36px;

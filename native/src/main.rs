@@ -40,6 +40,7 @@ mod opgg_parse;
 mod overlay;
 mod page_builds;
 mod jeux_plus;
+mod jeux_stats;
 mod cs2;
 mod page_jeux;
 mod page_matchups;
@@ -148,11 +149,11 @@ pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] 
     match game {
         "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS), ("t-objets", "Objets", CROWN), ("t-augments", "Augments", STAR)],
         "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-boutique", "Mon compte", SHOP), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM), ("", "", ""), ("v-overlays", "Overlays", LAYERS)],
-        "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("d-direct", "Partie en direct", LIVE), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
-        "fortnite" => &[("f-accueil", "Accueil", HOME), ("f-boutique", "Boutique", STAR), ("f-nouveautes", "Nouveautés", DECKS), ("f-carte", "Carte", MAP)],
-        "cs2" => &[("c-accueil", "Accueil", HOME), ("c-direct", "Partie en direct", LIVE), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
-        "apex" => &[("a-accueil", "Accueil", HOME), ("", "", ""), ("a-legendes", "Légendes", CHAMPS), ("a-armes", "Armes", AIM)],
-        "rivals" => &[("r-accueil", "Accueil", HOME), ("", "", ""), ("r-heros", "Héros", CHAMPS)],
+        "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("d-stats", "Mes stats", CHART),("d-direct", "Partie en direct", LIVE), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
+        "fortnite" => &[("f-accueil", "Accueil", HOME), ("f-stats", "Mes stats", CHART),("f-boutique", "Boutique", STAR), ("f-nouveautes", "Nouveautés", DECKS), ("f-carte", "Carte", MAP)],
+        "cs2" => &[("c-accueil", "Accueil", HOME), ("c-stats", "Mes stats", CHART),("c-direct", "Partie en direct", LIVE), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
+        "apex" => &[("a-accueil", "Accueil", HOME), ("a-stats", "Mes stats", CHART),("", "", ""), ("a-legendes", "Légendes", CHAMPS), ("a-armes", "Armes", AIM)],
+        "rivals" => &[("r-accueil", "Accueil", HOME), ("r-stats", "Mes stats", CHART),("", "", ""), ("r-heros", "Héros", CHAMPS)],
         _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("analyses", "Analyses", CHART), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
     }
 }
@@ -200,6 +201,7 @@ pub struct App {
     pub picker: page_misc::PickerState,
     pub update: update::UpdateState,
     pub jeux: page_jeux::JeuxState,
+    pub gs: jeux_stats::StatsState,
     pub valo: page_valo::ValoState,
     pub compte: valo_compte::CompteState,
     pub script: Vec<String>,
@@ -298,7 +300,7 @@ impl App {
             slint::Timer::single_shot(Duration::from_millis(0), move || {
                 with_app(|a| {
                     a.data().set_view(ss(&v));
-                    a.data().set_jeu_view(page_jeux::game_of(&v).is_some());
+                    a.data().set_jeu_view(page_jeux::game_of(&v).is_some() && !v.ends_with("-stats"));
                 });
             });
         }
@@ -331,6 +333,7 @@ impl App {
             "reglages" => page_misc::open_settings(self, arg(1)),
             "t-profil" => page_misc::open_tft_profile(self),
             "t-decks" => page_misc::open_tft_decks(self),
+            v if v.ends_with("-stats") => jeux_stats::open(self, page_jeux::game_of(v).unwrap_or_default()),
             v if page_jeux::game_of(v).is_some() => page_jeux::open(self, v, arg(1)),
             "v-profil" => page_valo::open_profile(self, arg(1)),
             "v-match" => page_valo::open_match(self, arg(1).unwrap_or_default(), arg(2).unwrap_or_default()),
@@ -342,7 +345,7 @@ impl App {
             "v-carte" => valo_meta::open_map(self, arg(1).unwrap_or_default()),
             "v-armes" => valo_meta::open_arms(self),
             "v-collection" => valo_meta::open_coll(self),
-            "v-boutique" | "v-equipement" | "v-groupe" | "v-maitrise" => valo_compte::open(self),
+            "v-boutique" | "v-equipement" | "v-groupe" | "v-missions" | "v-passe" | "v-objectifs" | "v-maitrise" => valo_compte::open(self),
             _ => {}
         }
     }
@@ -363,10 +366,10 @@ impl App {
             "v-agents".to_string()
         } else if page == "v-maitrise" {
             "v-profil".to_string()
-        } else if page == "v-equipement" || page == "v-groupe" {
+        } else if ["v-equipement", "v-groupe", "v-missions", "v-passe", "v-objectifs"].contains(&page.as_str()) {
             "v-boutique".to_string()
-        } else if page == "d-heros-fiche" {
-            "d-heros".to_string()
+        } else if let Some(p) = page.strip_suffix("-fiche") {
+            p.to_string()
         } else if page == "v-carte" {
             "v-cartes".to_string()
         } else if foreign {
@@ -654,7 +657,7 @@ fn dispatch(a: &mut App, key: &str) {
                 page_matchups::refresh(a);
                 return;
             }
-            let _ = tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || page_jeux::action(a, key);
+            let _ = tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
@@ -807,6 +810,7 @@ fn main() {
         picker: Default::default(),
         update: Default::default(),
         jeux: Default::default(),
+        gs: Default::default(),
         valo: Default::default(),
         compte: Default::default(),
         script,
@@ -840,6 +844,7 @@ fn main() {
     ov_extra::watch_keys();
     if !offscreen() {
         hotkey::start();
+        std::thread::spawn(cs2::listen);
     }
     update::start();
     discord::start();

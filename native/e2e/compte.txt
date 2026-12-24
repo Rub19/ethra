@@ -15,13 +15,16 @@ wait 1200
 snap 02-profil-bas
 click Mon compte
 waitfor Offres du jour|20000
-expect Marché nocturne
+expect Pack, encore
 wait 3000
 snap 03-boutique
 click Voir la vidéo
 expect Ouverture de la vidéo
 wait 2500
 absent Vidéo indisponible
+scrollto Marché nocturne|900,600
+wait 800
+snap 03b-boutique-bas
 scrollto Liste de souhaits|900,600
 type Ajouter un skin|faucheur
 wait 1200
@@ -43,8 +46,26 @@ wait 1500
 snap 06-arme
 scrollto Groupe|700,600
 click Groupe
-waitfor Prêt à jouer|20000
+waitfor En attente de 1 joueur|20000
 expect KAIRO1
-expect AmiPrêt
 wait 1500
 snap 07-groupe
+scrollto AmiPrêt|900,600
+snap 07b-groupe-bas
+scrollto Missions|900,600
+click Missions
+waitfor Missions du jour|20000
+expect Points de contrôle du jour
+expect Missions de la semaine
+wait 800
+snap 08-missions
+click Passe
+waitfor Niveau 21|20000
+expect Récompenses gratuites
+wait 2000
+snap 09-passe
+click Objectifs
+waitfor Ton rang visé|20000
+expect Distinctions de l'acte
+wait 1500
+snap 10-objectifs

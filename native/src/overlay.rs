@@ -8,8 +8,8 @@ use crate::{ms, spawn, ss, OvAugs, OvBuy, OvG, OvMark, OvObj, OvPart, OvPos, OvR
 use serde_json::Value;
 use slint::winit_030::{winit, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
-use std::cell::RefCell;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,6 +26,7 @@ const CD: &str = "https://raw.communitydragon.org/latest/";
 
 thread_local! {
     static WIN: RefCell<Option<OverlayWindow>> = const { RefCell::new(None) };
+    static GRAB: Cell<Option<(f32, f32, OvPos)>> = const { Cell::new(None) };
 }
 
 #[derive(Clone, Default)]
@@ -575,6 +576,7 @@ fn ensure_window() {
         crate::OVERLAY_NEXT.store(true, Ordering::SeqCst);
         let Ok(win) = OverlayWindow::new() else { return };
         win.global::<crate::Api>().on_img(|u, _| crate::images::img(&u));
+        win.global::<OvG>().set_hidden(HIDDEN.load(Ordering::SeqCst));
         let _ = win.show();
         crate::OVERLAY_NEXT.store(false, Ordering::SeqCst);
         let weak = win.as_weak();
@@ -682,27 +684,99 @@ fn with_win(f: impl FnOnce(&OverlayWindow, &OvG)) {
     });
 }
 
-pub static SELECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-pub static ON_CLOSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static SELECT: AtomicBool = AtomicBool::new(false);
+pub static VALO: AtomicBool = AtomicBool::new(false);
+pub static VALO_PICK: AtomicBool = AtomicBool::new(false);
+pub static ON_CLOSE: AtomicBool = AtomicBool::new(false);
+pub static ON_GRIP: AtomicBool = AtomicBool::new(false);
+pub static CATCH: AtomicBool = AtomicBool::new(false);
+pub static HIDDEN: AtomicBool = AtomicBool::new(false);
 
 fn set_mode(o: &OvG, mode: &str) {
     SELECT.store(mode == "select", Ordering::SeqCst);
+    VALO.store(mode == "valo", Ordering::SeqCst);
     o.set_mode(ss(mode));
 }
 
-pub fn set_mouse(x: i32, y: i32) {
+pub fn drag_to(from: f32, by: f32, free: f32) -> f32 {
+    if free < 1.0 {
+        return from;
+    }
+    (from + by / free).clamp(0.0, 1.0)
+}
+
+pub fn grab(on: bool) {
+    with_win(|_, o| {
+        if on {
+            GRAB.set(Some((o.get_mx(), o.get_my(), o.get_pos_valo())));
+        } else if let Some((_, _, old)) = GRAB.take() {
+            let p = o.get_pos_valo();
+            if (p.x, p.y) != (old.x, old.y) {
+                crate::ov_extra::set_pos("valo", p.x, p.y);
+                apply_pos(o);
+            }
+        }
+        o.set_grab(on);
+    });
+    if !on {
+        crate::with_app(|a| {
+            if a.page() == "v-overlays" {
+                crate::page_misc::render_overlays(a);
+            }
+        });
+    }
+}
+
+pub fn set_mouse(x: i32, y: i32, pointer: bool) {
     WIN.with(|w| {
         if let Some(win) = w.borrow().as_ref() {
             let (at, k) = (win.window().position(), win.window().scale_factor());
             let o = win.global::<OvG>();
             o.set_mx((x - at.x) as f32 / k);
             o.set_my((y - at.y) as f32 / k);
-            let over = win.get_close_over();
-            if ON_CLOSE.swap(over, Ordering::SeqCst) != over {
-                catch_clicks(over);
+            o.set_pointer(pointer);
+            let held = GRAB.with(|g| {
+                let now = g.take();
+                g.set(now.clone());
+                now
+            });
+            if let Some((mx, my, p)) = &held {
+                let x = drag_to(p.x, o.get_mx() - mx, win.get_free_w());
+                let y = drag_to(p.y, o.get_my() - my, win.get_free_h());
+                o.set_pos_valo(OvPos { x, y, ..p.clone() });
+            }
+            let close = win.get_close_over();
+            let grip = held.is_some() || win.get_grip_over();
+            ON_CLOSE.store(close, Ordering::SeqCst);
+            ON_GRIP.store(grip, Ordering::SeqCst);
+            if CATCH.swap(close || grip, Ordering::SeqCst) != (close || grip) {
+                catch_clicks(close || grip);
             }
         }
     });
+}
+
+#[cfg(feature = "e2e")]
+pub fn drag_check(dx: i32, dy: i32) -> Result<String, String> {
+    let mut place = None;
+    let mut before = (0.0, 0.0);
+    with_win(|win, o| {
+        let (at, k, p) = (win.window().position(), win.window().scale_factor(), o.get_pos_valo());
+        o.set_front(true);
+        before = (p.x, p.y);
+        place = Some((at.x + ((win.get_free_w() * p.x + 60.0) * k) as i32, at.y + ((win.get_free_h() * p.y + 14.0) * k) as i32));
+    });
+    let (x, y) = place.ok_or("panneau absent")?;
+    set_mouse(x, y, true);
+    if !ON_GRIP.load(Ordering::SeqCst) {
+        return Err("la poignée ne répond pas".into());
+    }
+    grab(true);
+    set_mouse(x + dx, y + dy, true);
+    grab(false);
+    let after = crate::ov_extra::pos("valo");
+    set_mouse(0, 0, false);
+    if after == before { Err("le panneau n'a pas bougé".into()) } else { Ok(format!("{before:?} vers {after:?}")) }
 }
 
 pub fn set_tab(down: bool) {
@@ -714,6 +788,7 @@ pub fn set_front(on: bool) {
 }
 
 pub fn set_keys(hidden: bool, hold: bool, scout: bool) {
+    HIDDEN.store(hidden, Ordering::SeqCst);
     with_win(|_, o| {
         o.set_hidden(hidden);
         o.set_hold(hold);
@@ -762,8 +837,13 @@ pub fn show_valo(v: Option<crate::VLiveData>, open: bool) {
     };
     ensure_window();
     with_win(|_, o| {
+        let at = o.get_pos_valo();
         apply_pos(o);
+        if o.get_grab() {
+            o.set_pos_valo(at);
+        }
         set_mode(o, "valo");
+        VALO_PICK.store(open, Ordering::SeqCst);
         o.set_valo(v);
         o.set_valo_open(open);
     });
@@ -807,6 +887,7 @@ pub fn apply_pos(o: &OvG) {
         "jaune" => slint::Color::from_rgb_u8(0xff, 0xd8, 0x4d),
         _ => slint::Color::from_rgb_u8(0xff, 0x8a, 0x3d),
     });
+    o.set_pos_valo(p("valo"));
     o.set_pos_runes(p("runes"));
     o.set_pos_draft(p("draft"));
     o.set_pos_top(p("top"));
@@ -939,8 +1020,10 @@ pub fn close_window() {
     WIN.with(|w| {
         if let Some(win) = w.borrow_mut().take() {
             crate::ov_extra::OPEN.store(false, Ordering::SeqCst);
-            SELECT.store(false, Ordering::SeqCst);
-            ON_CLOSE.store(false, Ordering::SeqCst);
+            for x in [&SELECT, &VALO, &VALO_PICK, &ON_CLOSE, &ON_GRIP, &CATCH] {
+                x.store(false, Ordering::SeqCst);
+            }
+            GRAB.set(None);
             let _ = win.hide();
         }
     });
@@ -1190,6 +1273,11 @@ mod tests {
         w.step(vec![]);
         w.step(vec![]);
         assert!(w.shown.is_empty());
+    }
+
+    #[test]
+    fn dragging_stays_on_screen() {
+        assert_eq!((drag_to(0.5, 100.0, 1000.0), drag_to(0.9, 500.0, 1000.0), drag_to(0.1, -500.0, 1000.0), drag_to(0.4, 50.0, 0.0)), (0.6, 1.0, 0.0, 0.4));
     }
 
     #[test]

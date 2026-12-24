@@ -28,7 +28,7 @@ pub struct Lobby {
     pub rev: u64,
 }
 
-pub const BOXES: [(&str, f32, f32); 7] = [("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.575), ("jungle", 0.045, 0.33), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
+pub const BOXES: [(&str, f32, f32); 8] = [("valo", 0.988, 0.84), ("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.575), ("jungle", 0.045, 0.33), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
 
 pub const LOAD_STATS: [(&str, &str); 8] = [("wr", "Winrate classé"), ("form", "20 dernières"), ("champ", "Sur ce champion"), ("mastery", "Maîtrise"), ("kda", "KDA"), ("csm", "CS/min"), ("dpm", "Dégâts/min"), ("vis", "Vision/min")];
 pub const LOAD_MAX: usize = 4;
@@ -658,6 +658,29 @@ fn client_front() -> bool {
     crate::net::process_name(pid).is_some_and(|n| n.eq_ignore_ascii_case("LeagueClientUx.exe"))
 }
 
+fn pointer_shown() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorInfo, CURSORINFO, CURSOR_SHOWING};
+    unsafe {
+        let mut c = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..std::mem::zeroed() };
+        GetCursorInfo(&mut c) != 0 && c.flags & CURSOR_SHOWING != 0
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Hide {
+    key: bool,
+    card: bool,
+}
+
+impl Hide {
+    fn on(self) -> bool {
+        self.key || self.card
+    }
+    fn toggle(&mut self) {
+        *self = Hide { key: !self.on(), card: false };
+    }
+}
+
 pub fn watch_keys() {
     std::thread::spawn(|| {
         use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_SPACE, VK_TAB};
@@ -665,24 +688,35 @@ pub fn watch_keys() {
         let held = |k: i32| unsafe { GetAsyncKeyState(k) } as u16 & 0x8000 != 0;
         let mut keys: [Option<(Vec<i32>, i32)>; 3] = Default::default();
         let mut was = [false; 3];
-        let (mut hidden, mut scout) = (false, false);
+        let (mut hidden, mut scout) = (Hide::default(), false);
+        let (mut pressed, mut drag) = (false, false);
         let (mut choosing, mut cursor) = (false, (0, 0));
         loop {
             let open = OPEN.load(Ordering::SeqCst);
             let select = open && crate::overlay::SELECT.load(Ordering::SeqCst);
-            let shut = select && !hidden && ((front == Some(true) && held(VK_SPACE as i32)) || (crate::overlay::ON_CLOSE.load(Ordering::SeqCst) && held(VK_LBUTTON as i32)));
-            if shut || (choosing && !select && hidden) {
-                hidden = shut;
-                let (h, s) = (hidden, scout);
+            let shut = select && !hidden.on() && ((front == Some(true) && held(VK_SPACE as i32)) || (crate::overlay::ON_CLOSE.load(Ordering::SeqCst) && held(VK_LBUTTON as i32)));
+            if shut || (choosing && !select && hidden.card) {
+                hidden.card = shut;
+                let (h, s) = (hidden.on(), scout);
                 let _ = slint::invoke_from_event_loop(move || crate::overlay::set_keys(h, false, s));
             }
             choosing = select;
-            if select {
+            let press = open && held(VK_LBUTTON as i32);
+            let grab = press && (drag || (!pressed && crate::overlay::ON_GRIP.load(Ordering::SeqCst)));
+            pressed = press;
+            if grab != drag {
+                drag = grab;
+                let _ = slint::invoke_from_event_loop(move || crate::overlay::grab(grab));
+            }
+            let caught = open && crate::overlay::CATCH.load(Ordering::SeqCst);
+            let valo = open && crate::overlay::VALO.load(Ordering::SeqCst) && (last || crate::overlay::VALO_PICK.load(Ordering::SeqCst));
+            if select || valo || caught {
                 let mut p = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
                 unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) };
-                if (p.x, p.y) != cursor || shut {
+                if (p.x, p.y) != cursor || caught {
                     cursor = (p.x, p.y);
-                    let _ = slint::invoke_from_event_loop(move || crate::overlay::set_mouse(p.x, p.y));
+                    let shown = pointer_shown();
+                    let _ = slint::invoke_from_event_loop(move || crate::overlay::set_mouse(p.x, p.y, shown));
                 }
             }
             if n % 25 == 0 {
@@ -690,12 +724,14 @@ pub fn watch_keys() {
                 keys = [if s.ov_hide_key.is_empty() { None } else { parse_key(&s.ov_hide_key) }, parse_key(&s.ov_scout_key).filter(|_| s.ov_scout), parse_key(&s.ov_show_key)];
             }
             let now: [bool; 3] = std::array::from_fn(|i| open && front == Some(true) && keys[i].as_ref().is_some_and(|(m, k)| m.iter().all(|x| held(*x)) && held(*k)));
-            if now != was || (!open && (hidden || scout)) {
-                hidden = open && (hidden ^ (now[0] && !was[0]));
+            if now != was || (!open && scout) {
+                if now[0] && !was[0] {
+                    hidden.toggle();
+                }
                 scout = open && (scout ^ (now[1] && !was[1]));
                 was = now;
                 SCOUT.store(scout, Ordering::SeqCst);
-                let (h, s) = (hidden, scout);
+                let (h, s) = (hidden.on(), scout);
                 let _ = slint::invoke_from_event_loop(move || crate::overlay::set_keys(h, now[2], s));
             }
             let down = held(VK_TAB as i32);
@@ -713,7 +749,7 @@ pub fn watch_keys() {
                     let _ = slint::invoke_from_event_loop(move || crate::overlay::set_front(now));
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(if open { 40 } else { 500 }));
+            std::thread::sleep(std::time::Duration::from_millis(if drag { 10 } else if open { 40 } else { 500 }));
         }
     });
 }
@@ -733,6 +769,19 @@ mod tests {
         move_up(&mut l, "a");
         assert_eq!(l, ["a", "c", "b"]);
         assert_eq!(skill_order(&[1, 3, 2, 1, 1, 4, 1, 3, 1, 3, 4, 3, 2, 2]), ["Q", "E", "W"]);
+    }
+
+    #[test]
+    fn only_the_key_brings_a_hidden_overlay_back() {
+        let mut h = Hide::default();
+        h.toggle();
+        h.card = false;
+        assert!(h.on());
+        h.toggle();
+        assert!(!h.on());
+        h.card = true;
+        h.toggle();
+        assert!(!h.on());
     }
 
     #[test]

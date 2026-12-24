@@ -213,23 +213,23 @@ pub fn patterns(f: &[Fact]) -> Vec<Pattern> {
         f.get(i + back)
     };
     let tests: Vec<Test> = vec![
-        ("tilt", "Après deux défaites de suite", "Mental", "Fais une vraie pause après deux défaites : reprends au plus tôt une heure après.", Box::new(|i, _| Some(near(i, 2, 90).is_some_and(|x| !x.win) && near(i, 1, 90).is_some_and(|x| !x.win)))),
-        ("vite", "Partie relancée moins de 10 minutes après une défaite", "Mental", "Attends dix minutes avant de relancer, le temps de revoir ta dernière mort.", Box::new(|i, _| Some(near(i, 1, 10).is_some_and(|x| !x.win)))),
-        ("session", "Quatrième partie de la session, ou plus", "Mental", "Arrête-toi à trois parties d'affilée.", Box::new(|i, _| Some(near(i, 3, 60).is_some()))),
-        ("nuit", "Partie lancée après 23 h", "Rythme", "Garde les classées pour plus tôt dans la journée.", Box::new(|_, x| Some(hour(x.at) >= 23 || hour(x.at) < 5))),
-        ("morts", "Plus de 6 morts", "Survie", "Fixe-toi une limite : 6 morts, pas une de plus. Recule quand deux adversaires manquent sur la carte.", Box::new(|_, x| Some(x.stat("deaths") > 6.0))),
-        ("tot", "Une mort avant 6 minutes", "Survie", "Joue les deux premières vagues sans prendre d'échange risqué.", Box::new(|_, x| x.deaths.as_ref().map(|d| d.iter().any(|t| *t < 6.0)))),
-        ("farm", "Moins de 6 CS par minute", "Farm", "Récupère les vagues entre deux objectifs avant de rejoindre un combat.", Box::new(|_, x| (x.role != "utility").then(|| x.cs_min() < 6.0))),
-        ("vision", "Moins de 0,7 de vision par minute", "Vision", "Achète une balise de contrôle à chaque retour et utilise ta relique dès qu'elle est prête.", Box::new(|_, x| x.vision_min().map(|v| v < 0.7))),
-        ("pink", "Aucune balise de contrôle achetée", "Vision", "Garde 75 pièces d'or pour une balise de contrôle à chaque retour.", Box::new(|_, x| x.me.stats.contains_key("visionWardsBoughtInGame").then(|| x.stat("visionWardsBoughtInGame") == 0.0))),
-        ("retard", "En retard d'au moins 300 or à 10 minutes", "Voie", "Quand tu prends du retard, laisse la vague venir vers ta tour au lieu de forcer.", Box::new(|_, x| x.at10.map(|l| l.gold <= -300.0))),
-        ("avance", "En avance d'au moins 300 or à 10 minutes", "Voie", "Tu sais convertir une avance : prends les plaques puis aide une autre voie.", Box::new(|_, x| x.at10.map(|l| l.gold >= 300.0))),
-        ("kp", "Moins de 45 % de participation aux kills", "Équipe", "Regarde la carte à chaque vague poussée et rejoins le prochain objectif en avance.", Box::new(|_, x| x.kp.map(|k| k < 0.45))),
-        ("longue", "Partie de plus de 32 minutes", "Rythme", "En fin de partie, reste groupé et ne meurs pas avant un objectif majeur.", Box::new(|_, x| Some(x.min() > 32.0))),
-        ("rare", "Champion joué moins de 5 fois", "Champions", "Essaie les nouveaux champions en partie normale avant de les prendre en classée.", Box::new(|_, x| Some(played[&x.champ] < 5))),
-        ("role", "Hors de ton poste principal", "Champions", "Choisis un second poste proche du premier, avec deux champions maîtrisés.", Box::new(|_, x| (!x.role.is_empty() && !role.is_empty()).then(|| x.role != role))),
-        ("sang", "Tu prends le premier sang", "Voie", "Tes débuts agressifs marchent : prépare le niveau 2 ou 3 avec ton jungler.", Box::new(|_, x| x.me.stats.contains_key("firstBloodKill").then(|| x.stat("firstBloodKill") > 0.0))),
-        ("duo", "Avec un joueur croisé au moins 3 fois dans ton équipe", "Équipe", "Regarde l'onglet Duo pour voir avec qui tu gagnes le plus.", Box::new(|_, x| x.full.is_some().then_some(x.friend))),
+        ("tilt", "Jouer après deux défaites", "Mental", "Fais une pause d'une heure.", Box::new(|i, _| Some(near(i, 2, 90).is_some_and(|x| !x.win) && near(i, 1, 90).is_some_and(|x| !x.win)))),
+        ("vite", "Relancer tout de suite après une défaite", "Mental", "Attends dix minutes avant de relancer.", Box::new(|i, _| Some(near(i, 1, 10).is_some_and(|x| !x.win)))),
+        ("session", "Enchaîner plus de trois parties", "Mental", "Arrête-toi à trois parties d'affilée.", Box::new(|i, _| Some(near(i, 3, 60).is_some()))),
+        ("nuit", "Jouer après 23 h", "Rythme", "Joue tes classées plus tôt.", Box::new(|_, x| Some(hour(x.at) >= 23 || hour(x.at) < 5))),
+        ("morts", "Plus de 6 morts", "Survie", "Recule quand deux adversaires manquent sur la carte.", Box::new(|_, x| Some(x.stat("deaths") > 6.0))),
+        ("tot", "Mourir avant 6 minutes", "Survie", "Joue les deux premières vagues sans risque.", Box::new(|_, x| x.deaths.as_ref().map(|d| d.iter().any(|t| *t < 6.0)))),
+        ("farm", "Moins de 6 CS par minute", "Farm", "Prends une vague entre deux objectifs.", Box::new(|_, x| (x.role != "utility").then(|| x.cs_min() < 6.0))),
+        ("vision", "Peu de vision", "Vision", "Pose ta relique dès qu'elle est prête.", Box::new(|_, x| x.vision_min().map(|v| v < 0.7))),
+        ("pink", "Aucune balise de contrôle", "Vision", "Achète-en une à chaque retour, 75 or.", Box::new(|_, x| x.me.stats.contains_key("visionWardsBoughtInGame").then(|| x.stat("visionWardsBoughtInGame") == 0.0))),
+        ("retard", "Être en retard à 10 minutes", "Voie", "Laisse la vague venir vers ta tour.", Box::new(|_, x| x.at10.map(|l| l.gold <= -300.0))),
+        ("avance", "Être en avance à 10 minutes", "Voie", "Prends les plaques, puis aide une autre voie.", Box::new(|_, x| x.at10.map(|l| l.gold >= 300.0))),
+        ("kp", "Rester loin des combats", "Équipe", "Rejoins le prochain objectif en avance.", Box::new(|_, x| x.kp.map(|k| k < 0.45))),
+        ("longue", "Les parties de plus de 32 minutes", "Rythme", "Reste groupé en fin de partie.", Box::new(|_, x| Some(x.min() > 32.0))),
+        ("rare", "Un champion que tu joues peu", "Champions", "Essaie-le d'abord en partie normale.", Box::new(|_, x| Some(played[&x.champ] < 5))),
+        ("role", "Jouer hors de ton poste", "Champions", "Garde un seul second poste.", Box::new(|_, x| (!x.role.is_empty() && !role.is_empty()).then(|| x.role != role))),
+        ("sang", "Prendre le premier sang", "Voie", "Prépare le niveau 2 ou 3 avec ton jungler.", Box::new(|_, x| x.me.stats.contains_key("firstBloodKill").then(|| x.stat("firstBloodKill") > 0.0))),
+        ("duo", "Jouer avec un ami", "Équipe", "La page Amis montre avec qui tu gagnes.", Box::new(|_, x| x.full.is_some().then_some(x.friend))),
     ];
     let mut out = vec![];
     for (key, title, family, advice, test) in tests {
@@ -288,24 +288,22 @@ pub fn dna(f: &[Fact]) -> [Option<f64>; 6] {
 pub struct Profile {
     pub name: &'static str,
     pub line: &'static str,
-    pub trap: &'static str,
-    pub plan: &'static str,
     shape: [f64; 6],
 }
 
 pub const PROFILES: [Profile; 12] = [
-    Profile { name: "Le Duelliste", line: "Tu cherches le un contre un et tu le gagnes.", trap: "Un duel gagné loin de l'équipe peut coûter un dragon.", plan: "Après chaque duel gagné, prends une tour ou un objectif dans la minute.", shape: [3.0, 1.0, -1.0, 1.0, 0.0, -1.0] },
-    Profile { name: "Le Casse-cou", line: "Beaucoup de dégâts, beaucoup de risques.", trap: "Tes morts redonnent l'avance que tu as gagnée.", plan: "Garde un sort pour repartir avant chaque combat.", shape: [3.0, 0.0, -1.0, -3.0, 0.0, 1.0] },
-    Profile { name: "Le Fermier", line: "Tu gagnes la partie par l'or, vague après vague.", trap: "Tu peux arriver trop tard aux combats qui comptent.", plan: "Rejoins l'équipe dès que ton deuxième objet est fini.", shape: [-1.0, 3.0, 0.0, 1.0, 0.0, -1.0] },
-    Profile { name: "Le Rouleau", line: "Tu écrases ta voie en or et en dégâts.", trap: "Une avance non convertie disparaît après 25 minutes.", plan: "Transforme chaque avance en plaques puis en première tour.", shape: [2.0, 2.0, 0.0, 0.0, 2.0, -1.0] },
-    Profile { name: "L'Éclaireur", line: "Tu vois tout avant les autres.", trap: "Poser une balise seul dans le noir coûte souvent une mort.", plan: "Pose la vision avec un coéquipier, 45 secondes avant l'objectif.", shape: [-1.0, 0.0, 3.0, 0.0, 0.0, 1.0] },
-    Profile { name: "Le Survivant", line: "Tu meurs peu et tu restes utile longtemps.", trap: "Trop de prudence laisse l'adversaire jouer seul.", plan: "Prends un risque calculé par partie quand tu as l'avantage du nombre.", shape: [0.0, 0.0, 0.0, 3.0, 0.0, 0.0] },
-    Profile { name: "Le Démolisseur", line: "Les tours et les monstres tombent avec toi.", trap: "Pousser sans vision donne des morts gratuites.", plan: "Pousse une voie quand un objectif arrive de l'autre côté.", shape: [0.0, 1.0, 0.0, 0.0, 3.0, -1.0] },
-    Profile { name: "Le Lien", line: "Tu es partout où ton équipe se bat.", trap: "À force d'aider, tu peux manquer de niveaux.", plan: "Reprends une vague complète entre deux déplacements.", shape: [0.0, -1.0, 0.0, 0.0, 0.0, 3.0] },
-    Profile { name: "Le Gardien", line: "Vision, présence et peu d'erreurs : ton équipe joue mieux avec toi.", trap: "Tu dépends beaucoup de tes coéquipiers.", plan: "Choisis le joueur le plus en forme et joue autour de lui.", shape: [-1.0, -1.0, 2.0, 1.0, 0.0, 2.0] },
-    Profile { name: "Le Stratège", line: "Tu gagnes par la carte plus que par les kills.", trap: "Sans dégâts, il faut que l'équipe suive.", plan: "Annonce le prochain objectif une minute avant.", shape: [-1.0, 0.0, 2.0, 1.0, 2.0, 0.0] },
-    Profile { name: "Le Chasseur", line: "Tu bouges, tu participes et tu fais mal.", trap: "Les déplacements ratés coûtent des vagues.", plan: "Pousse ta vague avant de partir en chasse.", shape: [2.0, -1.0, 0.0, 0.0, 0.0, 2.0] },
-    Profile { name: "Le Patient", line: "Tu grandis sans te presser et tu ne meurs pas.", trap: "La partie peut être jouée avant ton pic de puissance.", plan: "Vise un premier objectif avec l'équipe avant 20 minutes.", shape: [-1.0, 2.0, 0.0, 2.0, 0.0, 0.0] },
+    Profile { name: "Le Duelliste", line: "Tu cherches le un contre un et tu le gagnes.", shape: [3.0, 1.0, -1.0, 1.0, 0.0, -1.0] },
+    Profile { name: "Le Casse-cou", line: "Beaucoup de dégâts, beaucoup de risques.", shape: [3.0, 0.0, -1.0, -3.0, 0.0, 1.0] },
+    Profile { name: "Le Fermier", line: "Tu gagnes la partie par l'or, vague après vague.", shape: [-1.0, 3.0, 0.0, 1.0, 0.0, -1.0] },
+    Profile { name: "Le Rouleau", line: "Tu écrases ta voie en or et en dégâts.", shape: [2.0, 2.0, 0.0, 0.0, 2.0, -1.0] },
+    Profile { name: "L'Éclaireur", line: "Tu vois tout avant les autres.", shape: [-1.0, 0.0, 3.0, 0.0, 0.0, 1.0] },
+    Profile { name: "Le Survivant", line: "Tu meurs peu et tu restes utile longtemps.", shape: [0.0, 0.0, 0.0, 3.0, 0.0, 0.0] },
+    Profile { name: "Le Démolisseur", line: "Les tours et les monstres tombent avec toi.", shape: [0.0, 1.0, 0.0, 0.0, 3.0, -1.0] },
+    Profile { name: "Le Lien", line: "Tu es partout où ton équipe se bat.", shape: [0.0, -1.0, 0.0, 0.0, 0.0, 3.0] },
+    Profile { name: "Le Gardien", line: "Vision, présence et peu d'erreurs : ton équipe joue mieux avec toi.", shape: [-1.0, -1.0, 2.0, 1.0, 0.0, 2.0] },
+    Profile { name: "Le Stratège", line: "Tu gagnes par la carte plus que par les kills.", shape: [-1.0, 0.0, 2.0, 1.0, 2.0, 0.0] },
+    Profile { name: "Le Chasseur", line: "Tu bouges, tu participes et tu fais mal.", shape: [2.0, -1.0, 0.0, 0.0, 0.0, 2.0] },
+    Profile { name: "Le Patient", line: "Tu grandis sans te presser et tu ne meurs pas.", shape: [-1.0, 2.0, 0.0, 2.0, 0.0, 0.0] },
 ];
 
 pub fn profile(d: &[Option<f64>; 6]) -> (&'static Profile, bool) {
@@ -326,7 +324,6 @@ pub struct Pool {
     pub month_wins: usize,
     pub kda: f64,
     pub cs: f64,
-    pub cs10: Option<f64>,
     pub note: Option<f64>,
     pub last: i64,
 }
@@ -354,7 +351,6 @@ pub fn pool(f: &[Fact], now: i64) -> Vec<Pool> {
                 month_wins: month.iter().filter(|x| x.win).count(),
                 kda: (l.iter().map(|x| x.stat("kills") + x.stat("assists")).sum::<f64>()) / l.iter().map(|x| x.stat("deaths")).sum::<f64>().max(1.0),
                 cs: avg(l.iter().map(|x| x.cs_min()).collect()).unwrap_or(0.0),
-                cs10: avg(l.iter().filter_map(|x| x.at10.map(|a| a.my_cs)).collect()),
                 note: avg(l.iter().filter_map(|x| x.note.map(|n| n as f64)).collect()),
                 last: l.iter().map(|x| x.at).max().unwrap_or(0),
             }
@@ -385,8 +381,6 @@ pub fn verdict(p: &Pool, total: usize) -> (&'static str, i32) {
 
 pub struct Goal {
     pub name: &'static str,
-    pub family: &'static str,
-    pub unit: &'static str,
     pub value: f64,
     pub steps: [f64; 4],
 }
@@ -407,22 +401,22 @@ pub fn goals(f: &[Fact]) -> Vec<Goal> {
         run = if x.win { run + 1 } else { 0 };
         best = best.max(run);
     }
-    let g = |name, family, unit, value, steps| Goal { name, family, unit, value, steps };
+    let g = |name, value, steps| Goal { name, value, steps };
     vec![
-        g("Parties à KDA de 3 ou plus", "Combat", "parties", count(&|x| kda(&x.me.stats) >= 3.0), [5.0, 15.0, 40.0, 80.0]),
-        g("Meilleur nombre de kills", "Combat", "kills", max(&|x| x.stat("kills")), [10.0, 15.0, 20.0, 25.0]),
-        g("Triplés ou mieux", "Combat", "parties", count(&|x| x.stat("largestMultiKill") >= 3.0), [1.0, 5.0, 12.0, 25.0]),
-        g("Pentakills", "Combat", "parties", count(&|x| x.stat("largestMultiKill") >= 5.0), [1.0, 2.0, 4.0, 8.0]),
-        g("Parties à 7 CS par minute", "Farm", "parties", count(&|x| x.cs_min() >= 7.0), [3.0, 10.0, 30.0, 60.0]),
-        g("Meilleur farm", "Farm", "CS par minute", max(&|x| x.cs_min()), [6.0, 7.5, 9.0, 10.0]),
-        g("Parties à 1 de vision par minute", "Vision", "parties", count(&|x| x.vision_min().is_some_and(|v| v >= 1.0)), [3.0, 10.0, 30.0, 60.0]),
-        g("Parties à 3 morts ou moins", "Survie", "parties", count(&|x| x.stat("deaths") <= 3.0), [5.0, 15.0, 40.0, 80.0]),
-        g("Parties sans mourir", "Survie", "parties", count(&|x| x.stat("deaths") == 0.0), [1.0, 3.0, 8.0, 15.0]),
-        g("Parties à 60 % de participation", "Équipe", "parties", count(&|x| x.kp.is_some_and(|k| k >= 0.6)), [5.0, 15.0, 40.0, 80.0]),
-        g("Parties notées S", "Progression", "parties", count(&|x| x.note.is_some_and(|k| k >= 80)), [1.0, 5.0, 15.0, 40.0]),
-        g("Victoires d'affilée", "Progression", "victoires", best as f64, [3.0, 5.0, 8.0, 12.0]),
-        g("Champions différents", "Progression", "champions", champs.len() as f64, [5.0, 15.0, 30.0, 60.0]),
-        g("Parties sur un même champion", "Progression", "parties", champs.values().max().copied().unwrap_or(0) as f64, [10.0, 25.0, 50.0, 100.0]),
+        g("Parties à KDA de 3 ou plus", count(&|x| kda(&x.me.stats) >= 3.0), [5.0, 15.0, 40.0, 80.0]),
+        g("Meilleur nombre de kills", max(&|x| x.stat("kills")), [10.0, 15.0, 20.0, 25.0]),
+        g("Triplés ou mieux", count(&|x| x.stat("largestMultiKill") >= 3.0), [1.0, 5.0, 12.0, 25.0]),
+        g("Pentakills", count(&|x| x.stat("largestMultiKill") >= 5.0), [1.0, 2.0, 4.0, 8.0]),
+        g("Parties à 7 CS par minute", count(&|x| x.cs_min() >= 7.0), [3.0, 10.0, 30.0, 60.0]),
+        g("Meilleur farm", max(&|x| x.cs_min()), [6.0, 7.5, 9.0, 10.0]),
+        g("Parties à 1 de vision par minute", count(&|x| x.vision_min().is_some_and(|v| v >= 1.0)), [3.0, 10.0, 30.0, 60.0]),
+        g("Parties à 3 morts ou moins", count(&|x| x.stat("deaths") <= 3.0), [5.0, 15.0, 40.0, 80.0]),
+        g("Parties sans mourir", count(&|x| x.stat("deaths") == 0.0), [1.0, 3.0, 8.0, 15.0]),
+        g("Parties à 60 % de participation", count(&|x| x.kp.is_some_and(|k| k >= 0.6)), [5.0, 15.0, 40.0, 80.0]),
+        g("Parties notées S", count(&|x| x.note.is_some_and(|k| k >= 80)), [1.0, 5.0, 15.0, 40.0]),
+        g("Victoires d'affilée", best as f64, [3.0, 5.0, 8.0, 12.0]),
+        g("Champions différents", champs.len() as f64, [5.0, 15.0, 30.0, 60.0]),
+        g("Parties sur un même champion", champs.values().max().copied().unwrap_or(0) as f64, [10.0, 25.0, 50.0, 100.0]),
     ]
 }
 
