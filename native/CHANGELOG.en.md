@@ -18,6 +18,9 @@ Ctrl 1 to 8 switches games on AZERTY keyboards too, without holding Shift.
 ### Lighter
 Pages open faster. Kairo frees up memory when it's minimized or while you're in a game.
 
+### Ready for the 2027 League season
+Your 2026 rank stays on your profile after the reset, with the LP you need to get it back. The LP graph starts over with the new season instead of showing a crash.
+
 ## 0.7.1, December 24, 2026
 
 ### VALORANT overlay redone

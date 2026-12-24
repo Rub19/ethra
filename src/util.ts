@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import pkg from "../package.json";
 
-export const REPO = "https://github.com/Rub19/ethra";
+export const REPO = "https://github.com/Rub19/kairo";
 
 export const pressable = (run: () => void) => ({
   role: "button",
@@ -61,7 +61,7 @@ const newer = (a: string, b: string) => {
 export type Update = { version: string; url: string } | null;
 let check: Promise<Update> | undefined;
 export const checkUpdate = () =>
-  (check ??= fetch("https://api.github.com/repos/Rub19/ethra/releases/latest")
+  (check ??= fetch("https://api.github.com/repos/Rub19/kairo/releases/latest")
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => (j?.tag_name && newer(j.tag_name, pkg.version) ? { version: j.tag_name.replace(/^v/, ""), url: j.html_url } : null))
     .catch(() => null));

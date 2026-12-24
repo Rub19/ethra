@@ -294,7 +294,7 @@ pub async fn game_details(id: i64) -> Result<Arc<Game>, String> {
     Ok(g)
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Queue {
     pub queue_type: String,

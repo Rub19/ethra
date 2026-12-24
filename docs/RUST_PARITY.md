@@ -20,7 +20,7 @@ Bugs du 8 novembre :
 - [v] `opgg` : appel JSON-RPC `mcp-api.op.gg/mcp`
 - [x] `valo` : lockfile, `ShooterGame.log`, version, entitlements, hôtes `local`, `pd`, `glz`, `shared`, `session`
 - [x] `game_icon` : icônes `.ico` de `ProgramData/Riot Games/Metadata`
-- [x] `open_url` : uniquement `https://github.com/Rub19/ethra`
+- [x] `open_url` : uniquement `https://github.com/Rub19/kairo`
 - [x] protocole `ethone://` : avatars de `ethone.dev/avatars/library`
 - [x] fenêtre principale 1360×860, min 1000×640, sans bordure, avec ombre
 - [v] fenêtre overlay transparente, toujours devant, hors barre des tâches, sans focus, plein écran, clics traversants

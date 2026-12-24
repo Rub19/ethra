@@ -59,7 +59,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI4RjNGOEI2QTNERUU0QjgKUldTNDVONmp0dmp6dUtlMVlXWENNWG9ta0pCZ09FZWFkWUF1YUEyYTR1WW5VTWVhbHQyM08zYTkK",
       "endpoints": [
-        "https://github.com/Rub19/ethra/releases/latest/download/latest.json"
+        "https://github.com/Rub19/kairo/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

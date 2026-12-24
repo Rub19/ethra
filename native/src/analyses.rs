@@ -535,10 +535,11 @@ fn progression(c: &Ctx, own: bool, out: &mut AnData) {
     for l in lines.iter_mut().filter(|l| l.title.starts_with(tr!("Or à", "Gold at"))) {
         l.delta = ss("");
     }
-    if c.st.lp.len() > 1 {
-        let v: Vec<f64> = c.st.lp.iter().map(|p| p.v as f64).collect();
+    let lp = crate::saison::current(&c.st.lp);
+    if lp.len() > 1 {
+        let v: Vec<f64> = lp.iter().map(|p| p.v as f64).collect();
         let g = v[v.len() - 1] - v[0];
-        lines.insert(0, AnLine { title: ss(tr!("LP en Solo/Duo", "Solo/Duo LP")), value: ss(format!("{} LP", signed(g as i64))), sub: ss(tf!("depuis le {}", "since {}", date_short(c.st.lp[0].t))), path: ss(spark(&v, 300.0, 60.0)), tone: good(g >= 0.0), delta: ss("") });
+        lines.insert(0, AnLine { title: ss(tr!("LP en Solo/Duo", "Solo/Duo LP")), value: ss(format!("{} LP", signed(g as i64))), sub: ss(tf!("depuis le {}", "since {}", date_short(lp[0].t))), path: ss(spark(&v, 300.0, 60.0)), tone: good(g >= 0.0), delta: ss("") });
     }
     out.lines = ms(lines);
     let mut days: Vec<AnBar> = (0..14)

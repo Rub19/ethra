@@ -163,7 +163,7 @@ export default function Settings(_: { only?: string }) {
             {upd && <button className="primary" onClick={() => openUrl(upd.url)}>Télécharger la version {upd.version}</button>}
             <div className="aboutrow">
               <span>Code source</span>
-              <button className="linkbtn" onClick={() => openUrl(REPO)}>github.com/Rub19/ethra</button>
+              <button className="linkbtn" onClick={() => openUrl(REPO)}>github.com/Rub19/kairo</button>
             </div>
             <small className="muted">Kairo n'est pas approuvé par Riot Games.</small>
           </section>

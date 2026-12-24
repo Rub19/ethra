@@ -18,6 +18,9 @@ Ctrl 1 à 8 change de jeu aussi sur un clavier AZERTY, sans appuyer sur Maj.
 ### Plus léger
 Les pages s'ouvrent plus vite. Kairo libère de la mémoire quand il est réduit ou pendant ta partie.
 
+### Prêt pour la saison 2027 de League
+Ton rang 2026 reste sur ton profil après la remise à zéro, avec les LP qu'il te manque pour le retrouver. La courbe de LP repart avec la nouvelle saison, au lieu de montrer une chute.
+
 ## 0.7.1, 24 décembre 2026
 
 ### Overlay VALORANT refait

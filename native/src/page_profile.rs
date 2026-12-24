@@ -153,6 +153,9 @@ fn lp_between(pts: &[LpPt], g: &Game, all: &[Game]) -> Option<i64> {
     let end = |x: &Game| x.game_creation + x.game_duration * 1000;
     let p0 = pts.iter().rev().find(|p| p.t <= g.game_creation)?;
     let p1 = pts.iter().find(|p| p.t >= end(g))?;
+    if crate::saison::crosses(pts, p0.t, p1.t) {
+        return None;
+    }
     let other = all.iter().any(|x| x.game_id != g.game_id && x.queue_id == 420 && end(x) > p0.t && x.game_creation < p1.t);
     (!other).then_some(p1.v - p0.v)
 }
@@ -162,6 +165,7 @@ pub fn record_lp() {
         let Ok(me) = crate::lol::me().await else { return };
         let Ok(ranks) = ranked(&me.puuid).await else { return };
         on_ui(move |_| {
+            crate::saison::keep(&me.puuid, &ranks);
             lp_history(&me.puuid, ranks.get("RANKED_SOLO_5x5"));
         });
     });
@@ -458,6 +462,9 @@ pub fn open_profile(a: &mut App, puuid: Option<String>) {
             match r {
                 Ok((s, ranks, games, dd, queues)) => {
                     let live = a.phase.is_some();
+                    if live {
+                        crate::saison::keep(&s.puuid, &ranks);
+                    }
                     let st = &mut a.profile;
                     st.lp = lp_history(&s.puuid, ranks.get("RANKED_SOLO_5x5").filter(|_| live));
                     st.sum = s;
@@ -758,8 +765,9 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     let midnight = midnight_ms();
     let today: Vec<&Game> = games.iter().filter(|g| g.game_creation >= midnight && !is_remake(g)).collect();
     let tw = today.iter().filter(|g| win(g.me())).count();
-    let before = st.lp.iter().filter(|p| p.t < midnight).next_back();
-    let delta = before.and_then(|b| st.lp.last().map(|l| l.v - b.v));
+    let lp_now = crate::saison::current(&st.lp);
+    let before = lp_now.iter().filter(|p| p.t < midnight).next_back();
+    let delta = before.and_then(|b| lp_now.last().map(|l| l.v - b.v));
     let tkda = if today.is_empty() { 0.0 } else { today.iter().map(|g| kda(&g.me().stats)).sum::<f64>() / today.len() as f64 };
     let twr = if today.is_empty() { 0.0 } else { tw as f64 / today.len() as f64 };
     let mut session = vec![stat(tf!("{tw}V {}D", "{tw}W {}L", today.len() - tw), tf!("{}% de victoires", "{}% win rate", (twr * 100.0).round()), 0), stat(d2(tkda), tr!("KDA moyen", "Average KDA"), 0)];
@@ -813,6 +821,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
                 sub: ss(q.filter(|q| q.wins + q.losses > 0).map(|q| tf!("{}V {}D, {}%", "{}W {}L, {}%", q.wins, q.losses, (q.wins as f64 / (q.wins + q.losses) as f64 * 100.0).round())).unwrap_or_default()),
             }
         })
+        .chain(crate::saison::rows(&st.sum.puuid, &st.ranks, &st.lp, own))
         .collect();
     let perfs = pool
         .iter()
@@ -945,8 +954,8 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
             &|id| cname(id),
         )),
         ranks: ms(ranks),
-        has_lp: st.lp.len() > 1,
-        lp: lp_data(&st.lp, "LP"),
+        has_lp: lp_now.len() > 1,
+        lp: lp_data(lp_now, "LP"),
         recent_title: ss(crate::text::last_games(plen)),
         wr: if plen > 0 { wins as f32 / plen as f32 } else { 0.0 },
         wr_text: ss(tf!("{wins}V - {}D", "{wins}W - {}L", plen - wins)),

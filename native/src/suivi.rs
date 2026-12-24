@@ -399,9 +399,15 @@ pub fn season(f: &[Fact], lp: &[LpPt]) -> Vec<Month> {
     months
         .into_iter()
         .map(|(d, l)| {
-            let inside: Vec<i64> = lp.iter().filter(|p| period(p.t, true) == Some(d)).map(|p| p.v).collect();
             let start = start_ms(d);
-            let from = lp.iter().filter(|p| p.t < start).next_back().map(|p| p.v).or_else(|| (inside.len() > 1).then(|| inside[0]));
+            let gains: Vec<i64> = crate::saison::parts(lp)
+                .into_iter()
+                .filter_map(|lp| {
+                    let inside: Vec<i64> = lp.iter().filter(|p| period(p.t, true) == Some(d)).map(|p| p.v).collect();
+                    let from = lp.iter().filter(|p| p.t < start).next_back().map(|p| p.v).or_else(|| (inside.len() > 1).then(|| inside[0]))?;
+                    inside.last().map(|v| v - from)
+                })
+                .collect();
             let sum = |k: &str| l.iter().map(|x| x.stat(k)).sum::<f64>();
             Month {
                 start,
@@ -412,7 +418,7 @@ pub fn season(f: &[Fact], lp: &[LpPt]) -> Vec<Month> {
                 vision: avg(l.iter().filter_map(|x| x.vision_min())),
                 note: avg(l.iter().filter_map(|x| x.note.map(|n| n as f64))),
                 noted: l.iter().filter(|x| x.note.is_some()).count(),
-                lp: inside.last().zip(from).map(|(a, b)| a - b),
+                lp: (!gains.is_empty()).then(|| gains.iter().sum()),
             }
         })
         .collect()

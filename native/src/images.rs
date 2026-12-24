@@ -455,8 +455,11 @@ mod tests {
             im.write_to(&mut out, image::ImageFormat::Png).unwrap();
             out.into_inner()
         };
-        let b = styled(&png(image::RgbaImage::new(1920, 620)), Look::Wide { ratio: 0, x: 0, y: 0 }).unwrap();
-        assert_eq!((b.width(), b.height()), (1920, 620));
+        for (window, size) in [(1280, (1280, 413)), (1920, (1920, 620))] {
+            WIDE.store(window, Ordering::Relaxed);
+            let b = styled(&png(image::RgbaImage::new(1920, 620)), Look::Wide { ratio: 0, x: 0, y: 0 }).unwrap();
+            assert_eq!((b.width(), b.height()), size);
+        }
         let b = styled(&png(image::RgbaImage::from_pixel(400, 200, image::Rgba([200, 100, 0, 255]))), Look::Small(100)).unwrap();
         assert_eq!((b.width(), b.height(), b.as_slice()[0].r), (200, 100, 200));
         let mut logo = image::RgbaImage::new(40, 40);

@@ -398,7 +398,7 @@ pub fn game_icon(game: &str) -> Option<Vec<u8>> {
 }
 
 fn allowed(url: &str) -> bool {
-    ["https://github.com/Rub19/ethra", "https://store.steampowered.com/news/", "https://steamcommunity.com/dev/apikey", "https://dash.fortnite-api.com/account", "https://apexlegendsapi.com/auth"].iter().any(|p| url.starts_with(p)) && url.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~:/?=#".contains(&b)) && !url.contains("..")
+    ["https://github.com/Rub19/kairo", "https://store.steampowered.com/news/", "https://steamcommunity.com/dev/apikey", "https://dash.fortnite-api.com/account", "https://apexlegendsapi.com/auth"].iter().any(|p| url.starts_with(p)) && url.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~:/?=#".contains(&b)) && !url.contains("..")
 }
 
 pub fn open_url(url: &str) -> Result<(), String> {
@@ -415,13 +415,13 @@ mod tests {
 
     #[test]
     fn only_known_and_plain_links_open() {
-        assert!(allowed("https://github.com/Rub19/ethra/releases/latest"));
+        assert!(allowed("https://github.com/Rub19/kairo/releases/latest"));
         assert!(allowed("https://store.steampowered.com/news/app/730/view/123456"));
-        assert!(!allowed("https://github.com/Rub19/ethra&calc"));
+        assert!(!allowed("https://github.com/Rub19/kairo&calc"));
         assert!(!allowed("https://store.steampowered.com/news/app/730|calc"));
-        assert!(!allowed("https://github.com/Rub19/ethra/%PATH%") && !allowed("https://github.com/Rub19/ethra/ \"x\""));
+        assert!(!allowed("https://github.com/Rub19/kairo/%PATH%") && !allowed("https://github.com/Rub19/kairo/ \"x\""));
         assert!(allowed("https://dash.fortnite-api.com/account") && !allowed("https://steamcommunity.com/id/x"));
-        assert!(!allowed("https://exemple.fr/") && !allowed("https://github.com/Rub19/ethra/../../x/y"));
+        assert!(!allowed("https://exemple.fr/") && !allowed("https://github.com/Rub19/kairo/../../x/y"));
     }
 
     #[test]

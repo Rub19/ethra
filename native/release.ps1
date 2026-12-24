@@ -37,7 +37,7 @@ $latest = [ordered]@{
     platforms = [ordered]@{
         "windows-x86_64" = [ordered]@{
             signature = (Get-Content "$out.sig" -Raw).Trim()
-            url = "https://github.com/Rub19/ethra/releases/download/v$version/$name"
+            url = "https://github.com/Rub19/kairo/releases/download/v$version/$name"
         }
     }
 }

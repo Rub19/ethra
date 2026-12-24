@@ -40,7 +40,7 @@ writeFileSync(
       platforms: {
         "windows-x86_64": {
           signature: readFileSync(`${out}.sig`, "utf8").trim(),
-          url: `https://github.com/Rub19/ethra/releases/download/v${version}/${name}`,
+          url: `https://github.com/Rub19/kairo/releases/download/v${version}/${name}`,
         },
       },
     },

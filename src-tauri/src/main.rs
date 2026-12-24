@@ -187,7 +187,7 @@ fn game_icon(game: String) -> Result<tauri::ipc::Response, String> {
 
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
-    if !url.starts_with("https://github.com/Rub19/ethra") {
+    if !url.starts_with("https://github.com/Rub19/kairo") {
         return Err("lien refusé".into());
     }
     std::process::Command::new("cmd")

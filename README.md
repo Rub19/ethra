@@ -4,9 +4,9 @@ Tracker de jeux gratuit et open source, inspiré de Blitz / tracker.gg. App desk
 
 ## Télécharger
 
-**[⬇ Kairo 0.3.4 pour Windows (installeur)](https://github.com/Rub19/ethra/releases/latest/download/Kairo_0.3.4_x64-setup.exe)**
+**[⬇ Kairo pour Windows (installeur)](https://github.com/Rub19/kairo/releases/latest/download/Kairo-Setup.exe)**
 
-Toutes les versions : [Releases](https://github.com/Rub19/ethra/releases). L'installeur n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».
+Toutes les versions : [Releases](https://github.com/Rub19/kairo/releases). L'installeur n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».
 
 ## Fonctionnalités
 

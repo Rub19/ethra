@@ -48,7 +48,7 @@
 - [ ] Choix du rang dans la tier list.
 - [ ] Accepter une partie depuis le téléphone.
 - [ ] Langues, thèmes, sons, serveur MCP.
-- [x] Publier la 0.7.0 : https://github.com/Rub19/ethra/releases/tag/v0.7.0
+- [x] Publier la 0.7.0 : https://github.com/Rub19/kairo/releases/tag/v0.7.0
 - [x] Mettre le site en ligne : https://kairo.ethone.dev
 
 - [x] Overlays : mêmes réglages de base que Blitz, les autres gardés mais coupés (ordre d'achat, compétence, cartes des joueurs, liste des augments), fonds à 50 %, réglages existants mis à jour une seule fois.
@@ -98,7 +98,7 @@
 
 - [x] Tous les scénarios (18) et les tests internes (194) au vert.
 - [ ] Essai en vraie partie VALORANT : déplacer l'overlay, Alt+H, Tab, clic droit sur un joueur.
-- [x] Changer le numéro de version, écrire les nouveautés, construire l'installeur, publier : https://github.com/Rub19/ethra/releases/tag/v0.7.1 (24 décembre).
+- [x] Changer le numéro de version, écrire les nouveautés, construire l'installeur, publier : https://github.com/Rub19/kairo/releases/tag/v0.7.1 (24 décembre).
 - [ ] Mise à jour automatique de la 0.7.0 vers la 0.7.1.
 
 ### Plus tard
@@ -118,7 +118,7 @@
 
 Proposées, pas encore choisies par Rub19. Dans l'ordre d'intérêt.
 
-- [ ] **Saison LoL 2027, à faire avant le 6 janvier.** Tout le monde repart en Fer IV avec de gros gains de LP. Garder ton rang final 2026 sur le profil, couper la courbe de LP à la remise à zéro au lieu de montrer une chute, et suivre ta remontée. Vérifier que les nouvelles runes et les nouveaux objets s'affichent. Dates à confirmer avec Riot. Source : strafe.com, invenglobal.com.
+- [~] **Saison LoL 2027, à publier avant le 6 janvier.** Codé dans `saison.rs`. Fin de la saison 2026 confirmée par Riot : 6 janvier 2027, 23 h 59. Tout le monde repart en Fer IV avec de gros gains de LP. Garder ton rang final 2026 sur le profil, couper la courbe de LP à la remise à zéro au lieu de montrer une chute, et suivre ta remontée. Vérifier que les nouvelles runes et les nouveaux objets s'affichent. Dates à confirmer avec Riot. Source : strafe.com, invenglobal.com.
 - [ ] **Rôles ennemis en sélection.** Riot les montrerait pendant les 15 dernières secondes à partir du patch 27.1 : les conseils de sélection s'en serviraient s'ils sont donnés par le client. Source : strafe.com.
 - [ ] **Sensibilité et viseur VALORANT.** Convertir sa sensibilité entre VALORANT, CS2 et Apex (un calcul, aucune source à trouver), garder ses codes de viseur. OP.GG et ValoHub le font. Source : op.gg, App Store.
 - [ ] **Lineups VALORANT.** Par agent et par carte. Tracker.gg et Strats.gg les ont en jeu. Il faut une source qu'on a le droit d'utiliser.

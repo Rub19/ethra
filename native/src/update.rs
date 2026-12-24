@@ -5,8 +5,8 @@ use serde_json::Value;
 use std::time::Duration;
 
 const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI4RjNGOEI2QTNERUU0QjgKUldTNDVONmp0dmp6dUtlMVlXWENNWG9ta0pCZ09FZWFkWUF1YUEyYTR1WW5VTWVhbHQyM08zYTkK";
-const ENDPOINT: &str = "https://github.com/Rub19/ethra/releases/latest/download/latest.json";
-pub const REPO: &str = "https://github.com/Rub19/ethra";
+const ENDPOINT: &str = "https://github.com/Rub19/kairo/releases/latest/download/latest.json";
+pub const REPO: &str = "https://github.com/Rub19/kairo";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Default)]
@@ -79,7 +79,7 @@ async fn check() {
     let fallback = if signed.is_some() {
         None
     } else {
-        match net().web.get("https://api.github.com/repos/Rub19/ethra/releases/latest").send().await {
+        match net().web.get("https://api.github.com/repos/Rub19/kairo/releases/latest").send().await {
             Ok(r) if r.status().is_success() => r.json::<Value>().await.ok().and_then(|j| Some((j["tag_name"].as_str()?.trim_start_matches('v').to_string(), j["html_url"].as_str()?.to_string()))),
             _ => None,
         }
