@@ -43,7 +43,7 @@ fn items(skin: &Value) -> Value {
         .enumerate()
         .map(|(i, x)| {
             let name = x["displayName"].as_str().unwrap_or_default().split('\n').nth(1).unwrap_or_default().trim().trim_matches(['(', ')']).to_string();
-            json!({"name": if i == 0 { "D'origine".to_string() } else { name }, "pic": x["swatch"], "render": x["fullRender"], "video": x["streamedVideo"]})
+            json!({"name": if i == 0 { tr!("D'origine", "Default").to_string() } else { name }, "pic": x["swatch"], "render": x["fullRender"], "video": x["streamedVideo"]})
         })
         .collect::<Vec<_>>();
     json!({"name": skin["displayName"], "levels": levels, "colors": colors})

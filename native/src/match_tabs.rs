@@ -217,7 +217,7 @@ pub fn no_timeline() -> String {
 fn verdict(good: Option<bool>) -> Cell {
     match good {
         Some(true) => toned(tr!("Bon", "Good"), 1),
-        Some(false) => toned(tr!("À revoir", "Review"), 2),
+        Some(false) => toned(tr!("À revoir", "Needs work"), 2),
         None => toned(tr!("Correct", "Fair"), 4),
     }
 }
@@ -286,7 +286,7 @@ pub fn deaths(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
         out.note.insert_str(0, tr!("Clique sur une mort pour revoir le moment. ", "Click a death to watch the moment again. "));
         if crate::replay::wants_api() {
             out.filters = vec![opt("replay-api-on", tr!("Activer le saut direct", "Turn on direct jump"), false)];
-            out.note.push_str(" Saut direct : Kairo change une ligne de game.cfg, le fichier de réglages du jeu, pour que le replay aille seul au bon moment. Une copie du fichier est gardée à côté.");
+            out.note.push_str(tr!(" Saut direct : Kairo change une ligne de game.cfg, le fichier de réglages du jeu, pour que le replay aille seul au bon moment. Une copie du fichier est gardée à côté.", " Direct jump: Kairo changes one line in game.cfg, the game's settings file, so the replay jumps to the right moment on its own. A copy of the file is kept next to it."));
         }
     }
     if total > 0 && avoid * 2 >= total {
@@ -302,7 +302,7 @@ pub fn deaths(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
 }
 
 pub fn lane(g: &Game, p: &Participant, opp: Option<&Participant>, frames: &[Value]) -> Out {
-    let mut out = Out { cols: vec![col(tr!("Repère", "Tag"), 0.0), col(tr!("Toi", "You"), 120.0), col(tr!("Adversaire direct", "Lane opponent"), 150.0), col(tr!("Écart", "Gap"), 120.0)], ..Default::default() };
+    let mut out = Out { cols: vec![col(tr!("Repère", "Stat"), 0.0), col(tr!("Toi", "You"), 120.0), col(tr!("Adversaire direct", "Lane opponent"), 150.0), col(tr!("Écart", "Gap"), 120.0)], ..Default::default() };
     let Some(o) = opp.filter(|_| frames.len() > 5 && g.map_id == 11) else {
         out.note = if frames.len() > 5 { tr!("Pas d'adversaire direct trouvé dans cette partie.", "No lane opponent found in this game.").into() } else { no_timeline() };
         return out;

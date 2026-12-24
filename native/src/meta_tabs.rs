@@ -75,27 +75,42 @@ pub struct Fresh {
     pub route: String,
 }
 
-pub fn news(kind: &'static str, now: &Value, old: &Value) -> Vec<Fresh> {
-    let list = |v: &Value| -> Vec<Value> { v.as_array().cloned().unwrap_or_else(|| v.as_object().into_iter().flat_map(|m| m.values().cloned()).collect()) };
-    let was: std::collections::HashSet<i64> = list(old).iter().filter_map(|x| x["id"].as_i64()).collect();
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Thing {
+    id: Option<i64>,
+    is_base: Option<bool>,
+    name: Option<String>,
+    #[serde(rename = "nameTRA")]
+    name_tra: Option<String>,
+    rarity: Option<String>,
+    price_total: Option<i64>,
+    tile_path: Option<String>,
+    square_portrait_path: Option<String>,
+    augment_small_icon_path: Option<String>,
+    icon_path: Option<String>,
+}
+
+fn news(kind: &'static str, now: &[Thing], old: &[Thing]) -> Vec<Fresh> {
+    let was: std::collections::HashSet<i64> = old.iter().filter_map(|x| x.id).collect();
     if was.is_empty() {
         return vec![];
     }
-    let s = |x: &Value, k: &str| x[k].as_str().unwrap_or_default().trim().to_string();
+    let first = |l: &[&Option<String>]| l.iter().filter_map(|p| p.as_deref()).map(str::trim).find(|p| !p.is_empty()).unwrap_or_default().to_string();
     let mut seen = std::collections::HashSet::new();
-    let mut out: Vec<Fresh> = list(now)
+    let mut out: Vec<Fresh> = now
         .iter()
-        .filter(|x| x["id"].as_i64().is_some_and(|id| id > 0 && !was.contains(&id)) && x["isBase"] != true)
+        .filter(|x| x.id.is_some_and(|id| id > 0 && !was.contains(&id)) && x.is_base != Some(true))
         .map(|x| {
-            let id = x["id"].as_i64().unwrap_or(0);
+            let id = x.id.unwrap_or(0);
             let champ = match kind {
                 "Skin" => id / 1000,
                 "Champion" => id,
                 _ => 0,
             };
-            let icon = ["tilePath", "squarePortraitPath", "augmentSmallIconPath", "iconPath"].iter().map(|k| s(x, k)).find(|p| !p.is_empty()).unwrap_or_default();
-            let sub = if kind == "Augment" { crate::ov_extra::RARITIES.iter().find(|r| x["rarity"] == r.0).map(|r| r.1.to_string()).unwrap_or_default() } else if kind == tr!("Objet", "Item") { x["priceTotal"].as_i64().filter(|p| *p > 0).map(|p| tf!("{} or", "{} gold", fr(p))).unwrap_or_default() } else { String::new() };
-            Fresh { kind, name: ["name", "nameTRA"].iter().map(|k| s(x, k)).find(|p| !p.is_empty()).unwrap_or_default(), icon: crate::collection::cd(&icon), sub, route: if champ > 0 { format!("champion/{champ}") } else { String::new() } }
+            let icon = first(&[&x.tile_path, &x.square_portrait_path, &x.augment_small_icon_path, &x.icon_path]);
+            let sub = if kind == "Augment" { crate::ov_extra::RARITIES.iter().find(|r| x.rarity.as_deref() == Some(r.0)).map(|r| r.1.to_string()).unwrap_or_default() } else if kind == tr!("Objet", "Item") { x.price_total.filter(|p| *p > 0).map(|p| tf!("{} or", "{} gold", fr(p))).unwrap_or_default() } else { String::new() };
+            Fresh { kind, name: first(&[&x.name, &x.name_tra]), icon: crate::collection::cd(&icon), sub, route: if champ > 0 { format!("champion/{champ}") } else { String::new() } }
         })
         .filter(|f| !f.name.is_empty() && !f.name.contains('@') && seen.insert(f.name.clone()))
         .collect();
@@ -116,7 +131,7 @@ async fn load_fresh(d: &Arc<DD>) -> Vec<Fresh> {
         let url = |p: &str| format!("https://raw.communitydragon.org/{p}/plugins/rcp-be-lol-game-data/global/{}/v1/{file}.json", crate::lang::cdragon());
         let (a, b) = (url("latest"), url(&old));
         set.spawn(async move {
-            let (now, was) = tokio::join!(crate::net::json_url(&a), crate::net::json_url(&b));
+            let (now, was) = tokio::join!(crate::collection::light::<Thing>(&a, false), crate::collection::light::<Thing>(&b, false));
             (i, now.and_then(|n| was.map(|w| news(kind, &n, &w))).unwrap_or_default())
         });
     }
@@ -476,14 +491,15 @@ mod tests {
 
     #[test]
     fn new_things() {
-        use serde_json::json;
+        use serde_json::{json, Value};
         assert_eq!(super::before(&json!(["16.24.1", "16.23.1"]), "16.24.1").as_deref(), Some("16.23"));
         assert_eq!(super::before(&json!(["17.1.1", "16.24.1"]), "17.1.1").as_deref(), Some("16.24"));
-        let now = json!({"1000": {"id": 1000, "isBase": true, "name": "Annie"}, "1001": {"id": 1001, "name": "Vieux"}, "1002": {"id": 1002, "name": "Neuf", "tilePath": "/lol-game-data/assets/A.jpg"}});
-        let n = super::news("Skin", &now, &json!({"1001": {"id": 1001}}));
+        let list = |v: Value| crate::collection::rows::<super::Thing>(v.to_string().as_bytes()).unwrap();
+        let now = list(json!({"1000": {"id": 1000, "isBase": true, "name": "Annie"}, "1001": {"id": 1001, "name": "Vieux"}, "1002": {"id": 1002, "name": "Neuf", "tilePath": "/lol-game-data/assets/A.jpg"}}));
+        let n = super::news("Skin", &now, &list(json!({"1001": {"id": 1001}})));
         assert_eq!((n.len(), n[0].name.as_str(), n[0].route.as_str()), (1, "Neuf", "champion/1"));
         assert!(n[0].icon.ends_with("default/a.jpg"));
-        assert!(super::news("Skin", &now, &json!({})).is_empty());
+        assert!(super::news("Skin", &now, &[]).is_empty());
     }
 
     #[test]

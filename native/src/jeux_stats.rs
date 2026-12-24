@@ -509,14 +509,14 @@ fn fortnite(out: &mut GsData, v: &Value, recent: bool) {
         return;
     }
     out.sub = ss(tf!("{}, {} heures de jeu", "{}, {} hours played", count(n, tr!("partie", "game")), fr((num(&o["minutesPlayed"]) / 60.0) as i64)));
-    out.big = stat(fr(num(&o["wins"]) as i64), if num(&o["wins"]) >= 2.0 { tr!("Tops 1", "Top 1s") } else { "Top 1" }, 0);
+    out.big = stat(fr(num(&o["wins"]) as i64), if num(&o["wins"]) >= 2.0 { tr!("Tops 1", "Wins") } else { tr!("Top 1", "Win") }, 0);
     out.stats = ms(vec![stat(pct1(num(&o["winRate"]) / 100.0), tr!("de victoires", "win rate"), 0), stat(d2(num(&o["kd"])), "K/D", good(num(&o["kd"]) >= 1.0)), stat(fr(num(&o["kills"]) as i64), "Kills", 0), stat(d1(num(&o["killsPerMatch"])), tr!("Kills par partie", "Kills per game"), 0), stat(fr(num(&o["playersOutlived"]) as i64), tr!("Joueurs battus", "Players beaten"), 0)]);
     let mut modes: Vec<(f64, GsMode)> = [("solo", "Solo", "top10", "Top 10"), ("duo", "Duo", "top5", "Top 5"), ("squad", tr!("Section", "Squad"), "top3", "Top 3")]
         .iter()
         .filter_map(|(k, title, top, label)| {
             let m = &all[*k];
             let (n, wr) = (num(&m["matches"]), num(&m["winRate"]) / 100.0);
-            (n > 0.0).then(|| (n, GsMode { title: ss(title), sub: ss(count(n, tr!("partie", "game"))), value: ss(fr(num(&m["wins"]) as i64)), label: ss(tf!("tops 1, soit {}", "top 1s, or {}", pct1(wr))), tone: 0, bar: (num(&m[*top]) / n) as f32, stats: ms(vec![stat(fr(num(&m[*top]) as i64), label, 0), stat(d2(num(&m["kd"])), "K/D", 0), stat(fr(num(&m["kills"]) as i64), "Kills", 0)]) }))
+            (n > 0.0).then(|| (n, GsMode { title: ss(title), sub: ss(count(n, tr!("partie", "game"))), value: ss(fr(num(&m["wins"]) as i64)), label: ss(tf!("tops 1, soit {}", "wins, or {}", pct1(wr))), tone: 0, bar: (num(&m[*top]) / n) as f32, stats: ms(vec![stat(fr(num(&m[*top]) as i64), label, 0), stat(d2(num(&m["kd"])), "K/D", 0), stat(fr(num(&m["kills"]) as i64), "Kills", 0)]) }))
         })
         .collect();
     modes.sort_by(|x, y| y.0.total_cmp(&x.0));

@@ -415,7 +415,7 @@ fn render_agent(a: &mut App) {
         .iter()
         .map(|(p, k, x, place)| {
             row(
-                vec![iconed(&p.name, &p.icon), tier_cell(x.tier), toned(pct1(x.wr), good(x.wr >= 0.5)), txt(format!("{place}{}", if *place == 1 { "er" } else { "e" })), txt(pct1(x.pick)), txt(d2(x.kd)), txt((x.acs.round() as i64).to_string()), txt(fr(x.games))],
+                vec![iconed(&p.name, &p.icon), tier_cell(x.tier), toned(pct1(x.wr), good(x.wr >= 0.5)), txt(crate::lang::nth(*place)), txt(pct1(x.pick)), txt(d2(x.kd)), txt((x.acs.round() as i64).to_string()), txt(fr(x.games))],
                 format!("v-carte/{k}"),
             )
         })
@@ -565,7 +565,7 @@ fn render_arms(a: &mut App) {
             row(vec![c, txt(if x.cost == 0 { tr!("Gratuit", "Free").into() } else { fr(x.cost) }), dmg(x, f.2, l.2), dmg(x, f.3, l.3), txt(format!("{} /s", num(x.rate))), txt(x.mag.to_string()), txt(format!("{} s", num(x.reload))), txt(if mine(x) > 0 { mine(x).to_string() } else { "–".into() })], "")
         })
         .collect();
-    let cols = vec![col(tr!("Arme", "Weapon"), 0.0), th("cost", tr!("Prix", "Price"), 80.0), th("head", tr!("Tête", "Head"), 120.0), th("body", tr!("Corps", "Body"), 120.0), th("rate", tr!("Cadence", "Fire rate"), 90.0), th("mag", tr!("Chargeur", "Magazine"), 100.0), th("reload", tr!("Recharge", "Cooldown"), 100.0), th("mine", tr!("Tes frags", "Your kills"), 100.0)];
+    let cols = vec![col(tr!("Arme", "Weapon"), 0.0), th("cost", tr!("Prix", "Price"), 80.0), th("head", tr!("Tête", "Head"), 120.0), th("body", tr!("Corps", "Body"), 120.0), th("rate", tr!("Cadence", "Fire rate"), 90.0), th("mag", tr!("Chargeur", "Magazine"), 100.0), th("reload", tr!("Recharge", "Reload"), 100.0), th("mine", tr!("Tes frags", "Your kills"), 100.0)];
     a.data().set_varms(VArms { loading: false, error: ss(""), tabs: ms(tabs), cols: ms(cols), rows: ms(rows) });
 }
 

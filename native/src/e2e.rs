@@ -71,6 +71,25 @@ fn any_contains<T: ComponentHandle>(ui: &T, text: &str) -> bool {
         .any(|element| on_screen(ui, element))
 }
 
+fn is_french(text: &str) -> bool {
+    const WORDS: [&str; 42] = [
+        "les", "des", "une", "du", "aux", "ton", "ta", "tes", "ses", "leur", "leurs", "avec", "sans", "dans", "pour", "sur", "par", "partie", "victoire", "victoires", "morts", "mort", "toi", "tu", "est", "sont", "pas", "aucun", "aucune", "tous", "toutes", "objets",
+        "joueur", "joueurs", "sorts", "depuis", "encore", "niveau", "carte", "cartes", "armes", "semaine",
+    ];
+    text != "Français" && (text.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| WORDS.contains(&w)) || text.contains(['é', 'è', 'ê', 'à', 'ç', 'ù', 'î', 'ô', 'û', 'œ']))
+}
+
+fn french_left<T: ComponentHandle>(ui: &T) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for element in ui.root_element().query_descendants().match_predicate(|element| element.accessible_label().is_some_and(|label| is_french(&label))).find_all() {
+        let label = element.accessible_label().map(|label| label.to_string()).unwrap_or_default();
+        if !out.contains(&label) {
+            out.push(label);
+        }
+    }
+    out
+}
+
 fn key_text(name: &str) -> Option<SharedString> {
     let key = match name {
         "Escape" | "Échap" => Key::Escape,
@@ -240,6 +259,10 @@ async fn step<T: ComponentHandle>(ui: &T, verb: &str, arg: &str, snap: &Snap<T>)
             }
         }
         "expect" => any_contains(ui, arg).then(String::new).ok_or_else(|| "absent de l'écran".to_string()),
+        "anglais" => {
+            let left = french_left(ui);
+            if left.is_empty() { Ok(String::new()) } else { Err(left.join(" / ")) }
+        }
         "absent" => (!any_contains(ui, arg)).then(String::new).ok_or_else(|| "encore à l'écran".to_string()),
         "value" => {
             let element = find_input(ui, left).ok_or("champ introuvable")?;
@@ -316,4 +339,13 @@ pub fn start<T: ComponentHandle + 'static>(ui: &T, prefix: &str, snap: Snap<T>) 
         write(format!("RÉSULTAT {passed} réussis, {failed} en échec"));
         std::process::exit(if failed == 0 { 0 } else { 1 });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn repere_le_francais() {
+        assert!(super::is_french("Tes parties") && super::is_french("Général"));
+        assert!(!super::is_french("Your games, 12 wins") && !super::is_french("Ranked Solo/Duo"));
+    }
 }

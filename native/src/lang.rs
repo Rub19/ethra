@@ -47,6 +47,17 @@ pub fn s(n: usize) -> &'static str {
     if n > 1 || (n == 0 && en()) { "s" } else { "" }
 }
 
+pub fn nth(n: usize) -> String {
+    let end = match (n % 100, n % 10) {
+        (11..=13, _) => "th",
+        (_, 1) => "st",
+        (_, 2) => "nd",
+        (_, 3) => "rd",
+        _ => "th",
+    };
+    format!("{n}{}", pick(if n == 1 { "er" } else { "e" }, end))
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Tr(pub &'static str, pub &'static str);
 

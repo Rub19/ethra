@@ -597,7 +597,7 @@ component OvDraftCard inherits OvBoxed {
             Pic { url: p.icon; width: 36px; height: 36px; radius: 8px; }
             OvText { text: p.text; font-size: 14px; font-weight: 600; horizontal-stretch: 1; min-width: 0px; }
             if p.state < 0: VerticalLayout { alignment: center; OvLetter { text: p.state == -1 ? "S" : p.state == -2 ? "A" : p.state == -3 ? "B" : p.state == -4 ? "C" : "D"; tone: min(3, -p.state); width: 26px; height: 26px; } }
-            if p.state >= 0: Num { text: p.state + " %"; font-size: 16px; font-weight: 700; color: p.state >= 51 ? Ov.up : Ov.text; vertical-alignment: center; }
+            if p.state >= 0: Num { text: p.state + @tr(" %"); font-size: 16px; font-weight: 700; color: p.state >= 51 ? Ov.up : Ov.text; vertical-alignment: center; }
         }
     }
 }
@@ -1216,7 +1216,7 @@ component OvSlider inherits Rectangle {
         Rectangle { height: 4px; border-radius: 2px; background: Theme.panel2; Rectangle { x: 0; width: parent.width * root.now; border-radius: 2px; background: Theme.accent; } }
         Rectangle { x: (parent.width - 14px) * root.now; width: 14px; height: 14px; border-radius: 7px; background: #ffffff; }
     }
-    Num { x: parent.width - self.width; text: root.val + " %"; font-size: 14.5px; font-weight: 600; }
+    Num { x: parent.width - self.width; text: root.val + @tr(" %"); font-size: 14.5px; font-weight: 600; }
 }
 
 component OvKey inherits Rectangle {
@@ -1342,6 +1342,12 @@ component OvAlone inherits Rectangle {
 }
 
 export component OverlaysView inherits Rectangle {
+    property <int> step;
+    Timer {
+        interval: 16ms;
+        running: root.step < 2;
+        triggered => { root.step += 1; }
+    }
     Page {
         width: 100%;
         height: 100%;
@@ -1387,30 +1393,34 @@ export component OverlaysView inherits Rectangle {
                     border-radius: 14px;
                     clip: true;
                     background: #0b0a0f;
-                    Rectangle {
-                        x: 0;
-                        y: 0;
-                        width: 1920px;
-                        height: 1080px;
-                        transform-origin: { x: 0px, y: 0px };
-                        transform-scale: stage.s;
-                        Hud { }
-                        view := OvScene { width: 1920px; height: 1080px; }
-                    }
-                    if OvG.mode == "game" && !OvG.tab: Rectangle {
-                        OvLocked { key: "map"; visible: OvG.relics.length == 0; x: stage.width * 0.8104; y: stage.height * 0.663; width: stage.width * 0.1807; height: stage.height * 0.321; }
-                        OvLocked { key: "relics"; visible: OvG.relics.length > 0; x: stage.width * 0.8104; y: stage.height * 0.663; width: stage.width * 0.1807; height: stage.height * 0.321; }
-                        OvLocked { key: "skill"; visible: OvG.skill > 0; x: stage.width * 0.4; y: stage.height * 0.855; width: stage.width * 0.13; height: stage.height * 0.115; }
-                        if OvG.objs.length > 0: OvHandle { key: "top"; pos: OvG.pos-top; w: view.top-w; h: view.top-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                        if OvG.perf.length > 0: OvHandle { key: "perf"; pos: OvG.pos-perf; w: 206px; h: view.perf-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                        if OvG.buy-show: OvHandle { key: "buy"; pos: OvG.pos-buy; w: 270px; h: view.buy-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                        if OvG.jungle.length > 0: OvHandle { key: "jungle"; pos: OvG.pos-jungle; w: 210px; h: 42px + 26px * OvG.jungle.length; s: stage.s; pw: stage.width; ph: stage.height; }
-                        if OvG.augs.length > 0: OvHandle { key: "aram"; pos: OvG.pos-aram; w: 270px; h: view.aug-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                    }
-                    if OvG.mode == "valo": OvHandle { key: "valo"; pos: OvG.pos-valo; w: view.valo-w; h: view.valo-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                    if OvG.mode == "select": Rectangle {
-                        if OvG.runes.champ != "": OvHandle { key: "runes"; pos: OvG.pos-runes; w: 290px; h: view.runes-h; s: stage.s; pw: stage.width; ph: stage.height; }
-                        if OvG.draft.length > 0: OvHandle { key: "draft"; pos: OvG.pos-draft; w: 250px; h: view.draft-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                    if root.step >= 1: Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: 1920px;
+                            height: 1080px;
+                            transform-origin: { x: 0px, y: 0px };
+                            transform-scale: stage.s;
+                            Hud { }
+                            view := OvScene { width: 1920px; height: 1080px; }
+                        }
+                        if OvG.mode == "game" && !OvG.tab: Rectangle {
+                            OvLocked { key: "map"; visible: OvG.relics.length == 0; x: stage.width * 0.8104; y: stage.height * 0.663; width: stage.width * 0.1807; height: stage.height * 0.321; }
+                            OvLocked { key: "relics"; visible: OvG.relics.length > 0; x: stage.width * 0.8104; y: stage.height * 0.663; width: stage.width * 0.1807; height: stage.height * 0.321; }
+                            OvLocked { key: "skill"; visible: OvG.skill > 0; x: stage.width * 0.4; y: stage.height * 0.855; width: stage.width * 0.13; height: stage.height * 0.115; }
+                            if OvG.objs.length > 0: OvHandle { key: "top"; pos: OvG.pos-top; w: view.top-w; h: view.top-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                            if OvG.perf.length > 0: OvHandle { key: "perf"; pos: OvG.pos-perf; w: 206px; h: view.perf-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                            if OvG.buy-show: OvHandle { key: "buy"; pos: OvG.pos-buy; w: 270px; h: view.buy-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                            if OvG.jungle.length > 0: OvHandle { key: "jungle"; pos: OvG.pos-jungle; w: 210px; h: 42px + 26px * OvG.jungle.length; s: stage.s; pw: stage.width; ph: stage.height; }
+                            if OvG.augs.length > 0: OvHandle { key: "aram"; pos: OvG.pos-aram; w: 270px; h: view.aug-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                        }
+                        if OvG.mode == "valo": OvHandle { key: "valo"; pos: OvG.pos-valo; w: view.valo-w; h: view.valo-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                        if OvG.mode == "select": Rectangle {
+                            if OvG.runes.champ != "": OvHandle { key: "runes"; pos: OvG.pos-runes; w: 290px; h: view.runes-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                            if OvG.draft.length > 0: OvHandle { key: "draft"; pos: OvG.pos-draft; w: 250px; h: view.draft-h; s: stage.s; pw: stage.width; ph: stage.height; }
+                        }
                     }
                 }
                 if Data.overlays.sel != "all": HorizontalLayout {
@@ -1420,7 +1430,7 @@ export component OverlaysView inherits Rectangle {
                     if Data.overlays.undo: Ghost { label: @tr("Annuler"); clicked => { Act.act("ov-undo"); } }
                     if !Data.overlays.locked && Data.overlays.moved: Ghost { label: @tr("Réinitialiser la position"); clicked => { Act.act("ovpos-reset:" + Data.overlays.sel); } }
                 }
-                if Data.overlays.sel == "all": Card {
+                if root.step >= 1 && Data.overlays.sel == "all": Card {
                     VerticalLayout {
                         padding: 20px;
                         padding-top: 6px;
@@ -1428,7 +1438,7 @@ export component OverlaysView inherits Rectangle {
                         for r[i] in Data.overlays.rows: OvLine { r: r; first: i == 0; }
                     }
                 }
-                if Data.overlays.sel != "all": HorizontalLayout {
+                if root.step >= 2 && Data.overlays.sel != "all": HorizontalLayout {
                     spacing: 18px;
                     VerticalLayout { width: Theme.win-w > 1250px ? 380px : 320px; alignment: start; OvAlone { } }
                     VerticalLayout { horizontal-stretch: 1; alignment: start; for r[i] in Data.overlays.rows: OvLine { r: r; first: i == 0; } }

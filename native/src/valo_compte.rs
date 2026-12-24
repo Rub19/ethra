@@ -823,7 +823,7 @@ fn dress(c: &CompteState, cat: &Cat, out: &mut VcData) {
                 let level = low(&w["SkinLevelID"]);
                 let chroma = low(&w["ChromaID"]);
                 out.levels = ms(if s.levels.len() < 2 { vec![] } else { s.levels.iter().enumerate().map(|(i, l)| Opt { sub: ss(if has(c, SKIN, &l.id) { "" } else { "non" }), ..opt(format!("vc-level:{}", l.id), tf!("Niveau {}", "Level {}", i + 1), l.id == level) }).collect() });
-                out.chromas = ms(if s.chromas.len() < 2 { vec![] } else { s.chromas.iter().enumerate().map(|(i, x)| VcItem { act: ss(format!("vc-chroma:{}", x.id)), pic: ss(&x.pic), name: ss(if i == 0 { "D'origine" } else { x.name.as_str() }), sub: ss(if i == 0 || has(c, CHROMA, &x.id) { "" } else { tr!("Pas à toi", "Not yours") }), on: x.id == chroma, color: tint(s.color), ..Default::default() }).collect() });
+                out.chromas = ms(if s.chromas.len() < 2 { vec![] } else { s.chromas.iter().enumerate().map(|(i, x)| VcItem { act: ss(format!("vc-chroma:{}", x.id)), pic: ss(&x.pic), name: ss(if i == 0 { tr!("D'origine", "Default") } else { x.name.as_str() }), sub: ss(if i == 0 || has(c, CHROMA, &x.id) { "" } else { tr!("Pas à toi", "Not yours") }), on: x.id == chroma, color: tint(s.color), ..Default::default() }).collect() });
             }
         }
     } else if c.pick == "card" {
@@ -1046,7 +1046,7 @@ fn pass(c: &CompteState, cat: &Cat, out: &mut VcData) {
         out.pass = VcLine {
             name: ss(t(&p["displayName"]).replace(" // ", ", ")),
             value: ss(at.to_string()),
-            tag: ss(tf!("sur {}", "on {}", steps.len())),
+            tag: ss(tf!("sur {}", "of {}", steps.len())),
             sub: ss(step_text(&steps, at, got)),
             part: if at as usize >= steps.len() { 1.0 } else { share(got, next) },
             ..Default::default()

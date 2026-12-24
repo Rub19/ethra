@@ -68,7 +68,7 @@ pub fn highlights(m: &VMatch, who: &str) -> Vec<Moment> {
         }
         let alone = if won { alone_against(&kills, who, &ours, &theirs) } else { 0 };
         if alone > 0 {
-            labels.push(tf!("Seul contre {alone}, gagné", "1v{alone} clutch won"));
+            labels.push(tf!("Seul contre {alone}, gagné", "1v{alone} clutch"));
             weight += 15 + alone as i64 * 10;
         }
         if mine.iter().any(|k| k.finishing_damage.as_ref().is_some_and(|f| f.damage_type == "Melee")) {

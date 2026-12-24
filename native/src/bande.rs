@@ -126,7 +126,7 @@ const TITLES: [Title; 10] = [
     (Tr("Le trait d'union", "The Playmaker"), Tr("assists", "assists"), |p| n(&p.stats, "assists")),
     (Tr("La touche finale", "The Finisher"), Tr("kills", "kills"), |p| n(&p.stats, "kills")),
     (Tr("La moisson", "The Harvester"), Tr("sbires et monstres", "minions and monsters"), |p| cs(&p.stats)),
-    (Tr("Le second souffle", "Second Wind"), Tr("points de vie soignés", "health healed"), |p| n(&p.stats, "totalHeal")),
+    (Tr("Le second souffle", "Second Wind"), Tr("points de vie soignés", "HP healed"), |p| n(&p.stats, "totalHeal")),
     (Tr("Le verrou", "The Lockdown"), Tr("secondes de contrôle", "seconds of crowd control"), |p| n(&p.stats, "timeCCingOthers")),
 ];
 

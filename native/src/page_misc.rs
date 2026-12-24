@@ -281,7 +281,7 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
     let two = |label: &str, key: &str, off: &str, on: &str, v: bool| seg(label, vec![opt(format!("ovset:{key}:0"), off, !v), opt(format!("ovset:{key}:1"), on, v)]);
     let sw = |label: &str, help: &str, key: &str, on: bool| crate::OvRow { kind: 1, label: ss(label), help: ss(help), key: ss(format!("ov:{key}")), on, ..Default::default() };
     let slide = |label: &str, key: &str, v: i64, low: f32, high: f32| crate::OvRow { kind: 2, label: ss(label), key: ss(key), value: v as f32, low, high, ..Default::default() };
-    let hot = |label: &str, help: &str, key: &str, text: &str| crate::OvRow { kind: 3, label: ss(label), help: ss(help), key: ss(format!("ovkey:{key}")), text: ss(text), ..Default::default() };
+    let hot = |label: &str, help: &str, key: &str, text: &str| crate::OvRow { kind: 3, label: ss(label), help: ss(help), key: ss(format!("ovkey:{key}")), text: ss(text.replace("Maj", tr!("Maj", "Shift"))), ..Default::default() };
     let picks = |all: &[(&str, Tr)], on: &[String], key: &str| {
         let of = |k: &str| all.iter().find(|x| x.0 == k).map(|x| x.1).unwrap_or_default();
         let row = |k: &str, l: &str, on: bool| crate::OvRow { kind: 4, label: ss(l), key: ss(format!("{key}:{k}")), on, ..Default::default() };

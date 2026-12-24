@@ -1,6 +1,7 @@
 use crate::lang::Tr;
 use crate::net::{disk_json, get, json_url};
 use crate::{ms, on_ui, opt, spawn, ss, App, CollCard, CollChroma, CollCount, CollData, CollGroup};
+use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::Value;
 use slint::Color;
 use std::collections::{BTreeMap, HashMap};
@@ -116,25 +117,96 @@ fn rarity(k: &str) -> (&'static str, Color) {
     (r.1.get(), Color::from_argb_encoded(0xff000000 | r.2))
 }
 
-fn parse_skins(v: &Value) -> Vec<Item> {
-    let mut out: Vec<Item> = v
-        .as_object()
+#[derive(Deserialize)]
+struct Line {
+    id: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Chroma {
+    id: Option<i64>,
+    name: Option<String>,
+    chroma_path: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Skin {
+    id: Option<i64>,
+    is_base: Option<bool>,
+    name: Option<String>,
+    rarity: Option<String>,
+    skin_lines: Option<Vec<Line>>,
+    load_screen_path: Option<String>,
+    splash_path: Option<String>,
+    description: Option<String>,
+    chromas: Option<Vec<Chroma>>,
+}
+
+const FRESH: u64 = 6 * 3600;
+const STALE: u64 = 14 * 86400;
+
+pub fn rows<T: DeserializeOwned>(b: &[u8]) -> Result<Vec<T>, String> {
+    serde_json::from_slice::<Vec<T>>(b).or_else(|_| serde_json::from_slice::<BTreeMap<String, T>>(b).map(|m| m.into_values().collect())).map_err(|e| e.to_string())
+}
+
+async fn fetch_rows<T: DeserializeOwned + Send + 'static>(url: String) -> Result<Vec<T>, String> {
+    let res = crate::net::net().http.get(&url).send().await.map_err(|e| e.to_string())?;
+    let status = res.status();
+    if !status.is_success() {
+        return Err(status.to_string());
+    }
+    let b = res.bytes().await.map_err(|e| e.to_string())?;
+    let work = tokio::task::spawn_blocking(move || {
+        let list = rows::<T>(&b)?;
+        let path = crate::images::disk(&format!("json:{url}"));
+        let _ = path.parent().map(std::fs::create_dir_all);
+        let tmp = path.with_extension(format!("tmp{:?}", std::thread::current().id()));
+        if std::fs::write(&tmp, &b).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+        Ok::<Vec<T>, String>(list)
+    });
+    work.await.map_err(|e| e.to_string())?
+}
+
+pub async fn light<T: DeserializeOwned + Send + 'static>(url: &str, renew: bool) -> Result<Vec<T>, String> {
+    let url = url.to_string();
+    let path = crate::images::disk(&format!("json:{url}"));
+    let read = move || {
+        let age = std::fs::metadata(&path).ok()?.modified().ok()?.elapsed().unwrap_or_default().as_secs();
+        Some((age, rows::<T>(&std::fs::read(&path).ok()?).ok()?))
+    };
+    match tokio::task::spawn_blocking(read).await.ok().flatten() {
+        Some((age, list)) if !renew && age < STALE => {
+            if age >= FRESH {
+                tokio::spawn(fetch_rows::<T>(url));
+            }
+            Ok(list)
+        }
+        old => fetch_rows(url).await.or_else(|e| old.map(|x| x.1).ok_or(e)),
+    }
+}
+
+fn parse_skins(list: Vec<Skin>) -> Vec<Item> {
+    let path = |p: Option<String>| cd(&p.unwrap_or_default());
+    let mut out: Vec<Item> = list
         .into_iter()
-        .flat_map(|m| m.values())
-        .filter(|s| !s["isBase"].as_bool().unwrap_or(true))
-        .filter(|s| !(s["skinLines"].is_null() && s["name"].as_str().unwrap_or("").to_lowercase().contains("classic")))
+        .filter(|s| !s.is_base.unwrap_or(true))
+        .filter(|s| !(s.skin_lines.is_none() && s.name.as_deref().unwrap_or("").to_lowercase().contains("classic")))
         .map(|s| {
-            let id = s["id"].as_i64().unwrap_or(0);
+            let id = s.id.unwrap_or(0);
             Item {
                 id,
                 champ: id / 1000,
-                name: s["name"].as_str().unwrap_or("").trim().to_string(),
-                rarity: s["rarity"].as_str().unwrap_or("kNoRarity").to_string(),
-                lines: s["skinLines"].as_array().into_iter().flatten().filter_map(|l| l["id"].as_i64()).collect(),
-                pic: cd(s["loadScreenPath"].as_str().unwrap_or("")),
-                wide: cd(s["splashPath"].as_str().unwrap_or("")),
-                sub: s["description"].as_str().unwrap_or("").to_string(),
-                chromas: s["chromas"].as_array().into_iter().flatten().filter_map(|c| Some((c["id"].as_i64()?, c["name"].as_str().unwrap_or("").trim().to_string(), cd(c["chromaPath"].as_str().unwrap_or(""))))).collect(),
+                name: s.name.unwrap_or_default().trim().to_string(),
+                rarity: s.rarity.unwrap_or_else(|| "kNoRarity".into()),
+                lines: s.skin_lines.into_iter().flatten().filter_map(|l| l.id).collect(),
+                pic: path(s.load_screen_path),
+                wide: path(s.splash_path),
+                sub: s.description.unwrap_or_default(),
+                chromas: s.chromas.into_iter().flatten().filter_map(|c| Some((c.id?, c.name.unwrap_or_default().trim().to_string(), path(c.chroma_path)))).collect(),
             }
         })
         .collect();
@@ -197,9 +269,9 @@ pub async fn catalog() -> Result<std::sync::Arc<Catalog>, String> {
             }
         }
     };
-    let (s, w, l) = tokio::join!(get(&us), get(&uw), get(&ul));
+    let (s, w, l) = tokio::join!(light::<Skin>(&us, renew), get(&uw), get(&ul));
     let lines = l.unwrap_or(Value::Null).as_array().into_iter().flatten().filter_map(|x| Some((x["id"].as_i64()?, x["name"].as_str()?.to_string()))).filter(|x| !x.1.is_empty()).collect();
-    let c = std::sync::Arc::new(Catalog { skins: parse_skins(&s?), wards: parse_wards(&w.unwrap_or(Value::Null)), lines, champs: d.champs.iter().map(|(id, c)| (*id, c.name.clone())).collect() });
+    let c = std::sync::Arc::new(Catalog { skins: parse_skins(s?), wards: parse_wards(&w.unwrap_or(Value::Null)), lines, champs: d.champs.iter().map(|(id, c)| (*id, c.name.clone())).collect() });
     *kept = Some((d.v.clone(), c.clone()));
     Ok(c)
 }
@@ -433,7 +505,7 @@ pub fn view(st: &mut St) -> CollData {
         }),
         d_release: ss(st.shop.get(&d_item.id).map(|x| day(x.1, true)).unwrap_or_default()),
         d_chromas: ms(d_item.chromas.iter().map(|(id, name, pic)| CollChroma { name: ss(name), pic: ss(pic), owned: st.owned.contains_key(id) }).collect()),
-        d_pos: ss(open.map(|(p, _)| tf!("{} sur {}", "{} over {}", p + 1, shown.len())).unwrap_or_default()),
+        d_pos: ss(open.map(|(p, _)| tf!("{} sur {}", "{} of {}", p + 1, shown.len())).unwrap_or_default()),
     };
     st.shown = shown;
     data
@@ -490,10 +562,22 @@ mod tests {
     use serde_json::json;
     use slint::Model;
 
+    fn skins(v: Value) -> Vec<Item> {
+        parse_skins(rows(v.to_string().as_bytes()).unwrap())
+    }
+
+    #[test]
+    fn light_reading_takes_maps_lists_and_nulls() {
+        let s = skins(json!({"1001": {"id": 1001, "isBase": false, "name": " A ", "description": null, "skinLines": null, "inconnu": {"x": [1]}}}));
+        assert_eq!((s[0].name.as_str(), s[0].rarity.as_str(), s[0].sub.as_str(), s[0].lines.len()), ("A", "kNoRarity", "", 0));
+        assert_eq!(rows::<Line>(br#"[{"id": 3, "name": "x"}]"#).unwrap()[0].id, Some(3));
+        assert!(rows::<Line>(b"null").is_err());
+    }
+
     #[test]
     fn skins_owned_and_grouped() {
         let cat = Catalog {
-            skins: parse_skins(&json!({
+            skins: skins(json!({
                 "1000": {"id": 1000, "isBase": true, "name": "Annie"},
                 "1001": {"id": 1001, "isBase": false, "name": "Annie gothique", "rarity": "kEpic", "skinLines": [{"id": 3}]},
                 "1002": {"id": 1002, "isBase": false, "name": "Annie Classic", "rarity": "kNoRarity", "skinLines": null},
@@ -529,7 +613,7 @@ mod tests {
         assert_eq!(s[&1001], (1350, 20200429));
         assert_eq!(s[&1002], (0, 20191120));
         assert_eq!(s[&1003], (0, 0));
-        let sk = parse_skins(&json!({"1001": {"id": 1001, "isBase": false, "name": "A", "chromas": [{"id": 1005, "name": "Rubis", "chromaPath": "/lol-game-data/assets/v1/Chromas/1005.png"}]}}));
+        let sk = skins(json!({"1001": {"id": 1001, "isBase": false, "name": "A", "chromas": [{"id": 1005, "name": "Rubis", "chromaPath": "/lol-game-data/assets/v1/Chromas/1005.png"}]}}));
         assert_eq!(sk[0].chromas[0].1, "Rubis");
         assert!(sk[0].chromas[0].2.ends_with("v1/chromas/1005.png"));
     }

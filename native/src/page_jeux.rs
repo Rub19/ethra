@@ -432,7 +432,7 @@ fn skins(v: &Value, cat: &str, q: &str) -> Vec<JeuxCard> {
         .filter(|s| (cat.is_empty() || s["category"]["name"] == cat) && fold(text(&s["name"])).contains(&q))
         .map(|s| {
             let name = text(&s["name"]);
-            let (weapon, skin) = name.split_once(" | ").unwrap_or((name, "D'origine"));
+            let (weapon, skin) = name.split_once(" | ").unwrap_or((name, tr!("D'origine", "Vanilla")));
             let color = u32::from_str_radix(text(&s["rarity"]["color"]).trim_start_matches('#'), 16).unwrap_or(0x8f97a8);
             JeuxCard { image: ss(text(&s["image"])), title: ss(skin), sub: ss(weapon), value: ss(match (s["min_float"].as_f64(), s["max_float"].as_f64()) {
                 (Some(a), Some(b)) => tf!("Usure {} à {}", "Wear {} to {}", d2(a), d2(b)),
@@ -567,7 +567,7 @@ fn dl_spells(hero: &Value, items: &Value) -> Value {
         .collect()
 }
 
-const GUNS: [(&str, Tr); 7] = [("Assault rifle", Tr("Assaut", "Assault")), ("Sub machine gun", Tr("Mitraillettes", "SMGs")), ("Light machine gun", Tr("Lourdes", "Heavy")), ("Marksman weapon", Tr("Précision", "Accuracy")), ("Sniper", Tr("Sniper", "Sniper")), ("Shotgun", Tr("Pompe", "Shotguns")), ("Pistol", Tr("Poing", "Pistols"))];
+const GUNS: [(&str, Tr); 7] = [("Assault rifle", Tr("Assaut", "Assault")), ("Sub machine gun", Tr("Mitraillettes", "SMGs")), ("Light machine gun", Tr("Lourdes", "Heavy")), ("Marksman weapon", Tr("Précision", "Marksman")), ("Sniper", Tr("Sniper", "Sniper")), ("Shotgun", Tr("Pompe", "Shotguns")), ("Pistol", Tr("Poing", "Pistols"))];
 
 const AMMO: [(&str, Tr, u32); 7] = [("heavyLight", Tr("Légères ou lourdes", "Light or heavy"), 0xe0a63c), ("Light", Tr("Légères", "Light"), 0xe0a63c), ("Heavy", Tr("Lourdes", "Heavy"), 0x3fb79a), ("Energy", Tr("Énergie", "Energy"), 0xa5c93c), ("Shotgun", Tr("Cartouches", "Shells"), 0xe05a3c), ("Sniper", Tr("Sniper", "Sniper"), 0x7f8cf0), ("Arrow", Tr("Flèches", "Arrows"), 0xc98a5a)];
 const GUN_SOURCE: Tr = Tr("Chiffres du wiki Apex Legends de Fandom (CC BY-SA), images de apexlegends.wiki.gg (CC BY-NC-SA). Un équilibrage récent peut manquer.", "Numbers from the Apex Legends wiki on Fandom (CC BY-SA), images from apexlegends.wiki.gg (CC BY-NC-SA). A recent balance change may be missing.");

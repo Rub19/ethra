@@ -111,6 +111,7 @@ fn auto(a: &mut App) {
 }
 
 const CHANGES: &str = include_str!("../CHANGELOG.md");
+const CHANGES_EN: &str = include_str!("../CHANGELOG.en.md");
 
 pub fn parse_news(text: &str) -> Vec<(String, String, Vec<(i32, String, String)>)> {
     let mut out: Vec<(String, String, Vec<(i32, String, String)>)> = vec![];
@@ -134,7 +135,7 @@ pub fn parse_news(text: &str) -> Vec<(String, String, Vec<(i32, String, String)>
 }
 
 pub fn open_news(a: &mut App) {
-    let pages = parse_news(CHANGES)
+    let pages = parse_news(crate::lang::pick(CHANGES, CHANGES_EN))
         .into_iter()
         .map(|(v, d, blocks)| crate::NewsPage { installed: v == VERSION, version: ss(v), date: ss(d), blocks: crate::ms(blocks.into_iter().map(|b| crate::NewsBlock { kind: b.0, title: ss(b.1), text: ss(b.2) }).collect()) })
         .collect();
@@ -297,10 +298,16 @@ mod tests {
     #[test]
     fn changelog_and_auto_update() {
         let n = parse_news(CHANGES);
-        assert_eq!(n[0].0, VERSION);
+        assert!(n.iter().any(|p| p.0 == VERSION));
         assert!(n.iter().all(|p| !p.1.is_empty() && !p.2.is_empty()));
         assert!(quiet(None, None) && quiet(Some("Lobby"), Some("MENUS")));
         assert!(!quiet(Some("InProgress"), None) && !quiet(Some("ChampSelect"), None) && !quiet(None, Some("INGAME")));
+    }
+
+    #[test]
+    fn changelogs_match() {
+        let shape = |t| parse_news(t).into_iter().map(|(v, _, b)| (v, b.len())).collect::<Vec<_>>();
+        assert_eq!(shape(CHANGES), shape(CHANGES_EN));
     }
 
     #[test]

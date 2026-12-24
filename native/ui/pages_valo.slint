@@ -215,8 +215,8 @@ export component VLine inherits Rectangle {
                         }
                         for s in root.width < 720px ? [{ v: root.r.acs, l: "ACS" }, { v: root.r.hs, l: "HS%" }] : [{ v: root.r.kpr, l: "KPR" }, { v: root.r.adr, l: "ADR" }, { v: root.r.acs, l: "ACS" }, { v: root.r.hs, l: "HS%" }]: VerticalLayout {
                             alignment: center;
-                            Num { text: s.v; font-size: 19px; }
-                            Small { text: s.l; font-size: 13px; }
+                            Num { text: s.v; font-size: 19px; min-width: self.preferred-width; }
+                            Small { text: s.l; font-size: 13px; min-width: self.preferred-width; }
                         }
                     }
                     if root.tight: Small { text: root.r.queue + ", " + root.r.when; font-size: 13px; }

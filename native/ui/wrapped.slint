@@ -176,7 +176,7 @@ export component WrapCard inherits Rectangle {
         Pop { i: 0; HorizontalLayout { spacing: 10px; alignment: start; Head { text: w.champ-count; color: Theme.accent; } Head { text: w.champ-word; } } }
         Pop { i: 1; Head { text: w.champ-lead; } }
         Small { text: @tr("Parties par champion, ton top 8."); font-size: 14px; }
-        Pop { i: 2; HorizontalLayout { alignment: start; spacing: 6px; Big { text: w.top3-share + " %"; font-size: 56px; color: Theme.accent; } Small { text: w.champ-share-text; vertical-alignment: center; font-size: 12px; } } }
+        Pop { i: 2; HorizontalLayout { alignment: start; spacing: 6px; Big { text: w.top3-share + @tr(" %"); font-size: 56px; color: Theme.accent; } Small { text: w.champ-share-text; vertical-alignment: center; font-size: 12px; } } }
         bars := Rectangle {
             vertical-stretch: 1;
             property <length> bw: (self.width - 7 * 8px) / 8;

@@ -761,7 +761,7 @@ msgid "Le plus facile"
 msgstr "Easiest"
 
 msgid "Le reste du temps"
-msgstr "The rest of the time"
+msgstr "Otherwise"
 
 msgid "Le score manche par manche et les mêmes infos pour les adversaires. Les joueurs masqués le restent."
 msgstr "The round-by-round score and the same info for the enemies. Hidden players stay hidden."
@@ -1022,7 +1022,7 @@ msgid "Pas d'image"
 msgstr "No image"
 
 msgid "Pas de manche à 3 éliminations ni gagnée seul cette fois."
-msgstr "No round with 3 kills or a solo win this time."
+msgstr "No 3-kill rounds or clutches this time."
 
 msgid "Pas encore assez de parties sur cette carte."
 msgstr "Not enough games on this map yet."
@@ -1061,7 +1061,7 @@ msgid "Points de contrôle du jour"
 msgstr "Daily checkpoints"
 
 msgid "Points forts"
-msgstr "Strong points"
+msgstr "Strengths"
 
 msgid "Polices Barlow et Barlow Semi Condensed sous licence SIL OFL."
 msgstr "Barlow and Barlow Semi Condensed fonts under the SIL OFL license."
@@ -1130,7 +1130,7 @@ msgid "Quand ça arrive"
 msgstr "When it happens"
 
 msgid "Quel est ton pseudo ?"
-msgstr "What is your name?"
+msgstr "What's your Riot ID?"
 
 msgid "Qui prendre contre"
 msgstr "Who to pick against"
@@ -1160,7 +1160,7 @@ msgid "Rareté"
 msgstr "Rarity"
 
 msgid "Raté, c'était"
-msgstr "Missed, it was"
+msgstr "Nope, it was"
 
 msgid "Recherche d'Ethone Clip…"
 msgstr "Looking for Ethone Clip…"
@@ -1223,7 +1223,7 @@ msgid "Riot ID valide."
 msgstr "Valid Riot ID."
 
 msgid "Roue d'expression"
-msgstr "Expressions wheel"
+msgstr "Expression wheel"
 
 msgid "Roue, "
 msgstr "Wheel, "
@@ -1493,7 +1493,7 @@ msgid "Ton heure :"
 msgstr "Your hour:"
 
 msgid "Ton point fort :"
-msgstr "Your strong point:"
+msgstr "Your strength:"
 
 msgid "Ton pseudo en jeu"
 msgstr "Your in-game name"
@@ -1686,3 +1686,12 @@ msgstr "Language"
 
 msgid "Change tout Kairo, sans redémarrer."
 msgstr "Changes all of Kairo, no restart needed."
+
+msgid " %"
+msgstr "%"
+
+msgid " »"
+msgstr "”"
+
+msgid " : "
+msgstr ": "

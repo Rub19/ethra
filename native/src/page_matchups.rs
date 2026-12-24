@@ -328,7 +328,7 @@ fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Val
         cols: ms(vec![col(tr!("Adversaire", "Opponent"), 0.0), col(tr!("Victoire", "Victory"), 100.0), col(tr!("Parties", "Games"), 100.0), col(tr!("Sélection", "Pick rate"), 100.0)]),
         rows: ms(rows),
         has_opp: opp_foe.is_some(),
-        opp: opp_foe.as_ref().map(|f| MuChamp { sub: ss(tf!("{} parties", "{} games", crate::text::fr(games.max(f.play)))), ..chip(f) }).unwrap_or_default(),
+        opp: opp_foe.as_ref().map(|f| MuChamp { sub: ss({ let n = games.max(f.play); let s = crate::lang::s(n as usize); tf!("{} partie{s}", "{} game{s}", crate::text::fr(n)) }), ..chip(f) }).unwrap_or_default(),
         advantage: ss(even(s("lane_advantage_champion"))),
         solo: ss(even(s("lane_solo_kill_advantage_champion"))),
         style: ss(match s("recommended_play_style").as_str() {

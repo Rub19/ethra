@@ -304,7 +304,7 @@ fn ask_names(a: &mut App, list: Vec<String>) {
                 match a.page().as_str() {
                     "v-profil" | "v-accueil" => {
                         rebuild_rows(a);
-                        render_profile(a, false);
+                        render_soon();
                     }
                     "v-match" => render_match(a),
                     "v-partie" => render_live(a),
@@ -419,6 +419,23 @@ fn load_ids(a: &mut App) {
     });
 }
 
+fn render_soon() {
+    thread_local! {
+        static ASKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    if ASKED.replace(true) {
+        return;
+    }
+    slint::Timer::single_shot(Duration::from_millis(250), || {
+        ASKED.set(false);
+        crate::with_app(|a| {
+            if matches!(a.page().as_str(), "v-profil" | "v-accueil") {
+                render_profile(a, false);
+            }
+        });
+    });
+}
+
 fn track(a: &App, list: Vec<String>) {
     let gen = a.gen;
     for id in list {
@@ -440,7 +457,7 @@ fn track(a: &App, list: Vec<String>) {
                     }
                 }
                 update_row(a, &id);
-                render_profile(a, false);
+                render_soon();
             });
         });
     }
@@ -587,7 +604,7 @@ fn v_row(a: &App, id: &str, d: &VD) -> VRowV {
         promo_up: rr.is_some_and(|r| r.tier_after > r.tier_before),
         map: ss(map.map(|x| x.2.clone()).unwrap_or_default()),
         map_name: ss(map.map(|x| x.0.clone()).unwrap_or_else(|| tr!("Carte", "Map").into())),
-        score: ss(if score.is_empty() { format!("{place}{}", if place == 1 { "er" } else { "e" }) } else { score }),
+        score: ss(if score.is_empty() { crate::lang::nth(place) } else { score }),
         kda_k: ss(pst.kills.to_string()),
         kda_d: ss(pst.deaths.to_string()),
         kda_a: ss(pst.assists.to_string()),
@@ -1896,7 +1913,7 @@ pub fn render_live(a: &mut App) {
     let guessed: HashSet<&str> = game.players.iter().filter(|p| !st.parties.contains_key(&p.puuid)).filter_map(|p| st.guess.get(&p.puuid)).map(|x| x.as_str()).collect();
     let mut party = party_marks(&game.players.iter().map(|p| (p.puuid.as_str(), group(&p.puuid), p.team.as_str())).collect::<Vec<_>>(), &self_);
     for (_, mark) in party.iter_mut().filter(|x| guessed.contains(group(x.0))) {
-        mark.0.push_str(" probable");
+        mark.0.push_str(tr!(" probable", " (likely)"));
     }
     let near = |id: &str| id == self_ || st.parties.get(id).is_some_and(|x| st.parties.get(&self_) == Some(x));
     let pre = phase == "PREGAME";

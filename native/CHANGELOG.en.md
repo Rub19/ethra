@@ -1,0 +1,237 @@
+## 0.7.2, December 24, 2026
+
+### Kairo in English
+Click the little flag in the top bar to switch between French and English.
+
+### Your tabs come back
+Kairo reopens with your tabs, and its window where you left it. Closed a tab by mistake? Ctrl Shift T brings it back.
+
+### Right where you left off
+When you return to a page, you land at the same spot.
+
+### Keyboard and zoom
+Page Up, Page Down, Home and End scroll the page. Ctrl + wheel makes the interface bigger or smaller, Ctrl 0 resets it to normal size.
+
+### AZERTY shortcuts
+Ctrl 1 to 8 switches games on AZERTY keyboards too, without holding Shift.
+
+### Lighter
+Pages open faster. Kairo frees up memory when it's minimized or while you're in a game.
+
+## 0.7.1, December 24, 2026
+
+### VALORANT overlay redone
+It sits in the middle right, away from the agents and the minimap. Grab its top bar to move it: Kairo remembers the spot. In game, it only opens while you hold Tab. Alt+H hides it for good.
+
+### VALORANT live game
+Starting side, score, rounds, detected duos and each player's weapons. Right-click a player to see their full loadout, invite them or add them as a friend. Hidden players stay hidden.
+
+### My VALORANT account
+Shop, loadout, party, missions, battle pass and objectives have a new look.
+
+### Your stats in other games
+CS2, Deadlock, Fortnite, Apex and Marvel Rivals: type your username, that's it. No key needed.
+
+### Apex, Deadlock and Marvel Rivals
+A Weapons page for Apex, and a page for every hero or legend, with their abilities. The Marvel Rivals ones are in English.
+
+### CS2 live
+Your weapons show up as images, with the bullets you have left.
+
+### League analysis
+Five simple pages: Summary, To fix, Progress, Champions and Friends.
+
+### Cleaner screens
+Easier-to-read TFT comps, fewer cut-off names, sharper backgrounds.
+
+## 0.7.0, December 23, 2026
+
+### Accept games automatically
+On by default: Kairo accepts for you in League, and you have 2 seconds to decline. The button is on the Home page.
+
+### First launch redone
+In full size: choose your game, your account, what Kairo does for you and your overlays.
+
+### Badges in match history
+Lane tyrant, Duelist, First blood, Richest, Objective king, Blind, Feeder and more, under the items of each game. The row also shows the champion's name, their role and your opponent.
+
+### Analysis menu
+Every tab opens straight from the left sidebar.
+
+### VALORANT skin videos
+Shop, loadout and collection: the play button opens the showcase video. You can pick the level and the variant.
+
+### VALORANT games
+Each row shows your agent, with the map you played in the background.
+
+### Christmas theme
+Snow and string lights are on every page.
+
+### VALORANT overlay
+An Overlays page in the VALORANT menu, with a preview: players' rank, win rate and form, during agent select, at the start of the game and with Tab.
+
+### History and trends
+All 5 names on each team in full, aligned columns in every mode, and a Trends card with numbers and bars. Home filters every queue you play, ARAM included.
+
+### ARAM champ select
+Your team and the bench in large, with a rating for each champion. Click to ask for a trade or take a champion from the bench. Below: playstyles, the build, your team's damage and a card for each player.
+
+### Lighter overlays
+By default, Kairo only keeps what's useful: a reminder right before an objective, three stats, jungle path, minimap, loading screen and gold gap with Tab (green arrow for us, red for them). The others stay in the Overlays page, turned off. Backgrounds are more see-through.
+
+### ARAM overlays
+In ARAM, only the ARAM overlays show up. Their background is invisible, you can bring it back in the settings. An augment card rarely played on your champion shows its overall rating instead of "No data".
+
+### Close the champ select overlay
+Press Space or click the cross.
+
+### Kairo follows your game
+When you open a game, Kairo switches to its page on its own, with a welcome screen for each game. You can turn this off in Settings, General.
+
+### Four new themes
+Midnight, Amethyst, Forest and Sakura, in Settings, Appearance.
+
+### Switching accounts
+If you switch Riot or Steam accounts, Kairo notices and reloads your profile and collection.
+
+### VALORANT loadout
+Laid out like in the game: weapons by category, your player card and the expression wheel on the right.
+
+### What's new for you
+On the Home page: with every patch, or when you come back after a break, what changed on your champions, with the numbers before and after.
+
+### One goal at a time
+Pick one, for example 6 deaths at most. Kairo checks it every game and tells you if you win more when you meet it.
+
+### Do I have time?
+Enter the time you have to leave: Kairo tells you which modes will finish in time, based on how long your games last.
+
+### Matchup notebook
+In Matchups: your record, how it felt and your note against a champion. They come back on the loading screen when you face that champion again.
+
+### Rewatch your death
+In a game's Deaths tab, click a row to open the official replay. Kairo can jump to 15 seconds before on its own, if you turn it on.
+
+### Tracking, The squad and Coach
+Three new tabs in Analysis. Tracking: your progress by month and by week. The squad: what works with your friends, and an end-of-night image. Coach: twelve questions, with answers taken from your games, no AI.
+
+### Specialist builds
+On a champion's page: what the people who play them the most use in ranked.
+
+### Support item
+The current step during the game, and the minute of each step afterwards.
+
+### Longer history
+Kairo now keeps 1000 games per account instead of 150.
+
+### Home, Profile and Live game
+Three real pages, without launching the game. Enter your name and tag once: Kairo fetches your rank and your games, for League and VALORANT.
+
+### Collection kept on this PC
+Your skins stay visible even with the client closed. They update every time you launch the game.
+
+### Your VALORANT account
+Shop, missions, battle pass, loadout and agent mastery, without launching the game. You sign in on Riot's website: Kairo never sees your password.
+
+### Mastery for every agent
+Click an agent in your VALORANT profile: their portraits for the act, and every mastery reward with its price.
+
+### Deadlock and Counter-Strike 2 live
+Deadlock: the games to watch right now, and yours if it's there. Counter-Strike 2: your score, your money and your weapons during the game, once you've linked it in one click.
+
+### Highlights and fights
+In a VALORANT game: your stats for each half, and your best rounds (aces, rounds won alone against several players), one click away. In a League game: every teamfight, with the result, your part in it and what was taken right after.
+
+### Who plays together
+In League and VALORANT games, each group has its own color and label (Duo, Trio…). Green for yours, blue or purple for others on your team, orange or red for the enemy team. In League, Kairo works it out from recent games played together.
+
+### Find a VALORANT player
+Type Name#TAG in the search to open their profile, even if you've never met them.
+
+### Faster pages
+Each page shows what Kairo already knows right away, then updates in the background. The slowest pages get ready at startup.
+
+### Accept games automatically
+A switch in Live game. Kairo accepts for you when a League game is found, and gives you 2 seconds to decline.
+
+### Analysis
+A page that reads your games: a debrief of the last one, habits that make you win or lose, an action plan, charts, playstyle, duo and counters. Free, no AI: every sentence comes from a number.
+
+### A score out of 100 for each game
+The history is sorted by day, with a grade from S to D and badges. A game's details get three new tabs: Laning phase, Deaths and Macro.
+
+### The build follows your game
+The next purchase changes with the enemy team: physical or magic damage, tanks, healing, an opponent who is ahead. Kairo tells you why. The full list, with a reason for each item, is in Live game. If the enemy team calls for it and your build has none, Kairo adds an anti-heal, armor or magic resist item that suits your champion.
+
+### More reliable in game
+Kairo asks for your build again if the first try fails, and uses your own games in the meantime. Overlays open on the game's screen, and the champ select ones work even if you're on another page. If a rune page doesn't go through, spells and items are still imported. Automatic import is off at first: you turn it on in the settings.
+
+### More accurate numbers
+VALORANT: your rank updates after every game, and surrendered rounds and draws no longer skew your stats. League: remakes no longer count, and supports are no longer mistaken for bot laners when the client is closed.
+
+### New patch without restarting
+Champions, items and skins update even if Kairo stays open.
+
+### Discord shows the right game
+Your agent and the score in VALORANT, your champion and your KDA in League.
+
+### ARAM: a grade for each champion
+During champ select, Kairo grades the available champions from S to D.
+
+### Skins and patch news
+Every skin for each champion, sorted by owned or not. In Meta, the What's new tab shows what the latest patch added.
+
+### Augment tiers on the cards
+In ARAM: Mayhem, a small frame at the bottom of each card shows your champion and the letter S, A or B.
+
+### ARAM health packs
+The time until each health pack comes back shows on the minimap.
+
+### Overlays redone
+One page per block, with a large preview of the game: move it, resize it, choose when it shows. Also new: grubs, Herald, dragons taken, gold for each role, inhibitor timers, your opponent's card with Alt+X, runes and draft tips next to the client.
+
+### Discord
+Your Discord profile can show your queue, your champ select, your game and your champion. Turn it on in the settings.
+
+### Five new games
+Deadlock: your profile, a page for each hero, items and the leaderboard. Marvel Rivals: official numbers for every hero, rank by rank. Apex Legends: legends and weapons. Fortnite: today's shop, what's new and the map. Counter-Strike 2: every skin and every case.
+
+### A home page for each game
+A big banner, the number of players right now, the best heroes and the latest news.
+
+### TFT: items and augments
+Every item with its recipe and effect, and every augment in the set, with a search.
+
+#### New
+- Profile: the Performance strip, with your score and your charts.
+- With Tab: the item gap for each role.
+- Settings: Flash on D or F, objective alert delay, window brought to the front after lock-in.
+- Champions: a lane filter, next to the classes.
+- Automatic updates at launch, never during a game.
+- This What's new page, opened after every update.
+
+#### Improved
+- Pages keep their data: they show up right away, then refresh in the background.
+- Meta, Duos: the eight lists load together instead of one after another.
+
+## 0.6.0, December 22, 2026
+
+### Full VALORANT support
+Profile, agents, maps, weapons and collection, with team comps and the leaderboard.
+
+### Overlays redone
+Ten large cards on the loading screen, with names from the start and the stats you choose. In game: objectives, performance, next purchase and ability to level up.
+
+#### Improved
+- Real images for choosing your game.
+- Smooth scrolling and page changes.
+
+## 0.5.0, December 21, 2026
+
+### League of Legends redesign
+New home page, champion page in tabs, Matchups, Meta, Wrapped and live game with recommended picks.
+
+#### New
+- Light theme and adjustable interface size.
+- Installer in Kairo's colors.
+- TFT comps for set 19.

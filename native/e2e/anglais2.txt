@@ -1,0 +1,125 @@
+# VALORANT, TFT et autres jeux en anglais (MENUS)
+wait 3000
+act game:lol
+waitfor Testeur|20000
+click Passer en anglais
+waitfor Home|10000
+wait 2500
+act game:tft
+wait 1500
+go t-profil
+wait 2500
+anglais
+snap t-profile
+go t-decks
+wait 2500
+anglais
+snap t-decks
+act game:valo
+wait 1500
+go v-accueil
+wait 2500
+anglais
+snap v-accueil
+go v-profil
+wait 2500
+anglais
+snap v-profil
+go v-agents
+wait 2500
+anglais
+snap v-agents
+go v-cartes
+wait 2500
+anglais
+snap v-cartes
+go v-armes
+wait 2500
+anglais
+snap v-armes
+go v-collection
+wait 2500
+anglais
+snap v-collection
+go v-groupe
+wait 2500
+anglais
+snap v-groupe
+go v-equipement
+wait 2500
+anglais
+snap v-equipement
+go v-boutique
+wait 2500
+anglais
+snap v-boutique
+go v-missions
+wait 2500
+anglais
+snap v-missions
+go v-passe
+wait 2500
+anglais
+snap v-passe
+go v-objectifs
+wait 2500
+anglais
+snap v-objectifs
+go v-overlays
+wait 2500
+anglais
+snap v-overlays
+go v-partie
+wait 2500
+anglais
+snap v-partie
+act game:cs2
+wait 1500
+go d-accueil
+wait 2500
+anglais
+snap d-accueil
+go d-stats
+wait 2500
+anglais
+snap d-stats
+go r-accueil
+wait 2500
+anglais
+snap r-accueil
+go r-stats
+wait 2500
+anglais
+snap r-stats
+go a-accueil
+wait 2500
+anglais
+snap a-accueil
+go a-armes
+wait 2500
+anglais
+snap a-armes
+go a-stats
+wait 2500
+anglais
+snap a-stats
+go f-accueil
+wait 2500
+anglais
+snap f-accueil
+go f-stats
+wait 2500
+anglais
+snap f-stats
+go c-accueil
+wait 2500
+anglais
+snap c-accueil
+go c-stats
+wait 2500
+anglais
+snap c-stats
+click Switch to French
+wait 2500
+go accueil
+waitfor Accueil|8000

@@ -1,0 +1,107 @@
+# Kairo en anglais : aucun texte français ne doit rester (MENUS)
+wait 3000
+act game:lol
+waitfor Testeur|20000
+click Passer en anglais
+waitfor Home|10000
+wait 2500
+go accueil
+wait 2500
+anglais
+snap home
+go profil
+wait 2500
+anglais
+snap profile
+go analyses
+wait 2500
+anglais
+snap an-summary
+go analyses/habitudes
+wait 2500
+anglais
+snap an-fix
+go analyses/progression
+wait 2500
+anglais
+snap an-progress
+go analyses/champions
+wait 2500
+anglais
+snap an-champions
+go analyses/amis
+wait 2500
+anglais
+snap an-friends
+go partie
+wait 2500
+anglais
+snap live
+go collection
+wait 2500
+anglais
+snap collection
+go tierlist
+wait 2500
+anglais
+snap tierlist
+go champions
+wait 2500
+anglais
+snap champions
+go champion/103
+wait 2500
+anglais
+snap champion
+go matchups/103/middle/22
+wait 2500
+anglais
+snap matchups
+go favoris
+wait 2500
+anglais
+snap favorites
+go clips
+wait 2500
+anglais
+snap clips
+go overlays
+wait 2500
+anglais
+snap overlays
+go nouveautes
+wait 2500
+anglais
+snap news
+go reglages/general
+wait 2500
+anglais
+snap set-general
+go reglages/apparence
+wait 2500
+anglais
+snap set-apparence
+go reglages/compte
+wait 2500
+anglais
+snap set-compte
+go reglages/enregistrement
+wait 2500
+anglais
+snap set-enregistrement
+go reglages/video
+wait 2500
+anglais
+snap set-video
+go reglages/ia
+wait 2500
+anglais
+snap set-ia
+go reglages/discord
+wait 2500
+anglais
+snap set-discord
+go reglages/donnees
+wait 2500
+anglais
+snap set-donnees

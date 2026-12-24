@@ -109,7 +109,7 @@ const RIVAL_STATS: [(&str, Tr); 15] = [
 
 fn rival_value(v: &str) -> String {
     let mut out = v.trim().to_string();
-    for (a, b) in [(" damage per round", ""), (" rounds per second", " tirs/s"), (" strikes per second", " coups/s"), (" hits per second", " coups/s"), (" per round", ""), (" per hit", ""), ("m spherical radius", " m"), ("Infinite", tr!("Infini", "Infinite"))] {
+    for (a, b) in [(" damage per round", ""), (" rounds per second", tr!(" tirs/s", " shots/s")), (" strikes per second", tr!(" coups/s", " hits/s")), (" hits per second", tr!(" coups/s", " hits/s")), (" per round", ""), (" per hit", ""), ("m spherical radius", " m"), ("Infinite", tr!("Infini", "Infinite"))] {
         out = out.replace(a, b);
     }
     out

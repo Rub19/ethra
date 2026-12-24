@@ -231,7 +231,7 @@ pub fn badges(g: &Game, puuid: &str) -> Vec<String> {
         out.push(tr!("Briseur de tours", "Tower breaker"));
     }
     if most("goldEarned", 0.0) {
-        out.push(tr!("Crésus", "Croesus"));
+        out.push(tr!("Crésus", "Richest"));
     }
     if most("totalDamageDealtToChampions", 0.0) {
         out.push(tr!("Top dégâts", "Top damage"));
@@ -266,7 +266,7 @@ fn badge_icon(b: &str) -> &'static str {
         "Roi des objectifs" | "Objective king" => "M8 14A6 6 0 1 0 8 2a6 6 0 1 0 0 12M8 10.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5",
         "Tyran de lane" | "Lane tyrant" => "M2 11.5l4-4 3 3 5-6M10.5 4.5H14V8",
         "LVP" => "M2 4.5l4 4 3-3 5 6M10.5 11.5H14V8",
-        "Crésus" | "Croesus" => "M6 9.5a3.8 3.8 0 1 0 0-7.6a3.8 3.8 0 1 0 0 7.6M11.4 6.8a3.8 3.8 0 1 1-4.8 5",
+        "Crésus" | "Richest" => "M6 9.5a3.8 3.8 0 1 0 0-7.6a3.8 3.8 0 1 0 0 7.6M11.4 6.8a3.8 3.8 0 1 1-4.8 5",
         "Top dégâts" | "Top damage" => "M8.5 1.5L3.5 9H8l-.5 5.5L12.5 7H8z",
         "Farmeur" | "Farmer" => "M8 14V5M8 8C5.5 8 4 6.500 4 4c2.500 0 4 1.500 4 4M8 11c2.500 0 4-1.500 4-4-2.500 0-4 1.500-4 4",
         _ => "M8 2a5 5 0 0 0-5 5c0 2 1 3 2 3.800V13h6v-2.200c1-.8 2-1.800 2-3.800a5 5 0 0 0-5-5M6 7.500v.5M10 7.500v.5M8 11v2",
@@ -1204,7 +1204,7 @@ pub fn grade(s: i64) -> &'static str {
     } else if s >= 60 {
         tr!("Bon", "Good")
     } else if s >= 40 {
-        tr!("Moyen", "Medium")
+        tr!("Moyen", "Average")
     } else {
         tr!("À travailler", "Needs work")
     }

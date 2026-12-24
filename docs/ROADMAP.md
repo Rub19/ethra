@@ -113,3 +113,15 @@
 - [ ] Version suivante (0.7.2) : numéro, nouveautés, installeur, publication seulement avec l'accord de Rub19.
 - [ ] Chat avec une IA : coûte de l'argent à chaque message, à décider par Rub19.
 - [ ] Recherche de duo : demande un serveur et une modération.
+
+### Idées trouvées en ligne (24 décembre 2026)
+
+Proposées, pas encore choisies par Rub19. Dans l'ordre d'intérêt.
+
+- [ ] **Saison LoL 2027, à faire avant le 6 janvier.** Tout le monde repart en Fer IV avec de gros gains de LP. Garder ton rang final 2026 sur le profil, couper la courbe de LP à la remise à zéro au lieu de montrer une chute, et suivre ta remontée. Vérifier que les nouvelles runes et les nouveaux objets s'affichent. Dates à confirmer avec Riot. Source : strafe.com, invenglobal.com.
+- [ ] **Rôles ennemis en sélection.** Riot les montrerait pendant les 15 dernières secondes à partir du patch 27.1 : les conseils de sélection s'en serviraient s'ils sont donnés par le client. Source : strafe.com.
+- [ ] **Sensibilité et viseur VALORANT.** Convertir sa sensibilité entre VALORANT, CS2 et Apex (un calcul, aucune source à trouver), garder ses codes de viseur. OP.GG et ValoHub le font. Source : op.gg, App Store.
+- [ ] **Lineups VALORANT.** Par agent et par carte. Tracker.gg et Strats.gg les ont en jeu. Il faut une source qu'on a le droit d'utiliser.
+- [ ] **Visée après la partie.** Tête, corps, jambes par arme et évolution, à partir des parties déjà lues. OP.GG a une revue de visée.
+- [ ] **CS2 : fiche des joueurs en partie.** Blitz et Tracker.gg l'ont. À vérifier : les données officielles du jeu ne donnent pas les autres joueurs pendant qu'on joue.
+- [ ] **Dire clairement que Kairo ne lit pas la mémoire du jeu.** Depuis le 6 octobre 2026, Riot bloque cet accès aux applications inconnues, et les applications approuvées ont jusqu'en avril 2027. Une phrase sur le site rassurerait. Source : support.riotgames.com.

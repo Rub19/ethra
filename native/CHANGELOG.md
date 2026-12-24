@@ -1,3 +1,23 @@
+## 0.7.2, 24 décembre 2026
+
+### Kairo en anglais
+Clique sur le petit drapeau dans la barre du haut pour passer du français à l'anglais.
+
+### Tes onglets reviennent
+Kairo se rouvre avec tes onglets, et sa fenêtre là où tu l'avais laissée. Un onglet fermé par erreur ? Ctrl Maj T le rouvre.
+
+### Là où tu en étais
+Quand tu reviens sur une page, tu retombes au même endroit.
+
+### Clavier et zoom
+Page haut, Page bas, Début et Fin font défiler la page. Ctrl + molette agrandit ou réduit l'interface, Ctrl 0 remet la taille normale.
+
+### Raccourcis AZERTY
+Ctrl 1 à 8 change de jeu aussi sur un clavier AZERTY, sans appuyer sur Maj.
+
+### Plus léger
+Les pages s'ouvrent plus vite. Kairo libère de la mémoire quand il est réduit ou pendant ta partie.
+
 ## 0.7.1, 24 décembre 2026
 
 ### Overlay VALORANT refait

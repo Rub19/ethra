@@ -4,7 +4,7 @@ use crate::text::now_ms;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::OnceCell;
 
@@ -612,21 +612,36 @@ pub async fn v_recent(puuid: &str, ranked: bool) -> Vec<String> {
     list
 }
 
+const MATCHES: usize = 60;
+
+type Matches = VecDeque<(String, Arc<VMatch>)>;
+
+fn known(c: &Matches, id: &str) -> Option<Arc<VMatch>> {
+    c.iter().find(|x| x.0 == id).map(|x| x.1.clone())
+}
+
+fn keep(c: &mut Matches, id: &str, m: Arc<VMatch>) {
+    c.retain(|x| x.0 != id);
+    c.push_back((id.to_string(), m));
+    while c.len() > MATCHES {
+        c.pop_front();
+    }
+}
+
 pub async fn v_match(id: &str) -> Result<Arc<VMatch>, String> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Arc<VMatch>>>> = OnceLock::new();
+    static CACHE: Mutex<Matches> = Mutex::new(VecDeque::new());
     static CHAIN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let cache = CACHE.get_or_init(Default::default);
-    if let Some(m) = cache.lock().unwrap().get(id) {
-        return Ok(m.clone());
+    if let Some(m) = known(&CACHE.lock().unwrap(), id) {
+        return Ok(m);
     }
     if let Some(m) = crate::net::known_json(&format!("valo:pd:/match-details/v1/matches/{id}:")).and_then(|v| serde_json::from_value::<VMatch>(v).ok()).filter(|m| m.lite.is_none()) {
         let m = Arc::new(m);
-        cache.lock().unwrap().insert(id.to_string(), m.clone());
+        keep(&mut CACHE.lock().unwrap(), id, m.clone());
         return Ok(m);
     }
     let _turn = CHAIN.lock().await;
-    if let Some(m) = cache.lock().unwrap().get(id) {
-        return Ok(m.clone());
+    if let Some(m) = known(&CACHE.lock().unwrap(), id) {
+        return Ok(m);
     }
     let mut tries = 3;
     loop {
@@ -634,7 +649,7 @@ pub async fn v_match(id: &str) -> Result<Arc<VMatch>, String> {
             Ok(v) => {
                 let m = Arc::new(serde_json::from_value::<VMatch>(v).map_err(|e| e.to_string())?);
                 if m.lite.is_none() {
-                    cache.lock().unwrap().insert(id.to_string(), m.clone());
+                    keep(&mut CACHE.lock().unwrap(), id, m.clone());
                 }
                 return Ok(m);
             }
@@ -1090,6 +1105,17 @@ pub fn hex_color(h: &str) -> slint::Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn oldest_matches_leave_first() {
+        let mut c = Matches::new();
+        for i in 0..MATCHES + 2 {
+            keep(&mut c, &i.to_string(), Default::default());
+        }
+        keep(&mut c, "5", Default::default());
+        assert_eq!(c.len(), MATCHES);
+        assert!(known(&c, "0").is_none() && known(&c, "1").is_none() && known(&c, "2").is_some() && known(&c, "5").is_some());
+    }
 
     #[test]
     fn match_party_ids_become_labels_per_team() {
