@@ -163,7 +163,7 @@ pub fn parse_vd(a: &Value, m: &Value, t: &Value, w: &Value) -> VD {
             id: id.clone(),
             name: s(&x["displayName"]),
             pic: s(&x["displayIcon"]),
-            kind: x["shopData"]["categoryText"].as_str().unwrap_or("Mêlée").to_string(),
+            kind: x["shopData"]["categoryText"].as_str().unwrap_or(tr!("Mêlée", "Melee")).to_string(),
             cost: x["shopData"]["cost"].as_i64().unwrap_or(0),
             rate: st["fireRate"].as_f64().unwrap_or(0.0),
             mag: st["magazineSize"].as_i64().unwrap_or(0),
@@ -198,21 +198,21 @@ fn slot_key(slot: &str) -> &'static str {
         "Ability1" => "A",
         "Ability2" => "E",
         "Ultimate" => "X",
-        _ => "Passif",
+        _ => tr!("Passif", "Passive"),
     }
 }
 
 pub async fn v_owned(puuid: &str) -> Result<HashSet<String>, String> {
     let r = valo("pd", "GET", &format!("/store/v1/entitlements/{puuid}/e7c63390-eda7-46e0-bb7a-a6abdacd2433"), None).await?;
-    let list = r["Entitlements"].as_array().or(r["EntitlementsByTypes"][0]["Entitlements"].as_array()).ok_or("collection illisible")?;
+    let list = r["Entitlements"].as_array().or(r["EntitlementsByTypes"][0]["Entitlements"].as_array()).ok_or(tr!("collection illisible", "collection unreadable"))?;
     Ok(list.iter().map(|x| s(&x["ItemID"]).to_lowercase()).collect())
 }
 
 pub async fn vdata() -> Result<Arc<VD>, String> {
-    static CELL: OnceCell<Arc<VD>> = OnceCell::const_new();
-    CELL.get_or_try_init(|| async {
-        let get = |p: &'static str| async move { json_url(&format!("https://valorant-api.com/v1/{p}")).await.map(|j| j["data"].clone()) };
-        let (a, m, t, w, acts) = tokio::join!(get("agents?isPlayableCharacter=true&language=fr-FR"), get("maps?language=fr-FR"), get("competitivetiers?language=fr-FR"), get("weapons?language=fr-FR"), get("seasons?language=fr-FR"));
+    static CELL: [OnceCell<Arc<VD>>; 2] = [const { OnceCell::const_new() }; 2];
+    CELL[crate::lang::en() as usize].get_or_try_init(|| async {
+        let get = |p: &'static str| async move { json_url(&format!("https://valorant-api.com/v1/{p}language={}", crate::lang::valorant())).await.map(|j| j["data"].clone()) };
+        let (a, m, t, w, acts) = tokio::join!(get("agents?isPlayableCharacter=true&"), get("maps?"), get("competitivetiers?"), get("weapons?"), get("seasons?"));
         let mut d = parse_vd(&a?, &m?, &t?, &w.unwrap_or(Value::Null));
         d.acts = parse_acts(&acts.unwrap_or(Value::Null));
         Ok::<_, String>(Arc::new(d))
@@ -222,24 +222,24 @@ pub async fn vdata() -> Result<Arc<VD>, String> {
 }
 
 pub fn parse_acts(x: &Value) -> Vec<(String, String, String)> {
-    let mut out: Vec<_> = x.as_array().into_iter().flatten().filter_map(|a| Some((s(&a["uuid"]), a["title"].as_str()?.replace('\u{a0}', " ").replace(" // ACTE ", " acte ").replace(" // ACT ", " acte "), s(&a["startTime"])))).collect();
+    let mut out: Vec<_> = x.as_array().into_iter().flatten().filter_map(|a| Some((s(&a["uuid"]), a["title"].as_str()?.replace('\u{a0}', " ").replace(" // ACTE ", " acte ").replace(" // ACT ", tr!(" acte ", " act ")), s(&a["startTime"])))).collect();
     out.sort_by(|a, b| b.2.cmp(&a.2));
     out
 }
 
 pub fn queue_label(q: &str) -> String {
     match q {
-        "competitive" => "Compétition",
-        "unrated" => "Non classé",
-        "swiftplay" => "Vélocité",
+        "competitive" => tr!("Compétition", "Competitive"),
+        "unrated" => tr!("Non classé", "Unrated"),
+        "swiftplay" => tr!("Vélocité", "Swiftplay"),
         "spikerush" => "Spike Rush",
-        "deathmatch" => "Combat à mort",
-        "hurm" => "Combat à mort en équipe",
-        "ggteam" => "Escalade",
-        "onefa" => "Réplication",
+        "deathmatch" => tr!("Combat à mort", "Deathmatch"),
+        "hurm" => tr!("Combat à mort en équipe", "Team Deathmatch"),
+        "ggteam" => tr!("Escalade", "Escalation"),
+        "onefa" => tr!("Réplication", "Replication"),
         "premier" => "Premier",
-        "newmap" => "Nouvelle carte",
-        "" => "Personnalisée",
+        "newmap" => tr!("Nouvelle carte", "New map"),
+        "" => tr!("Personnalisée", "Custom"),
         x => return x.to_string(),
     }
     .to_string()
@@ -902,7 +902,7 @@ fn encoded(x: &str) -> String {
 pub async fn v_invite(me: &str, name: &str, tag: &str) -> Result<(), String> {
     let party = s(&valo("glz", "GET", &format!("/parties/v1/players/{me}"), None).await?["CurrentPartyID"]);
     if party.is_empty() {
-        return Err("Aucun groupe ouvert dans VALORANT.".into());
+        return Err(tr!("Aucun groupe ouvert dans VALORANT.", "No party open in VALORANT.").into());
     }
     valo("glz", "POST", &format!("/parties/v1/parties/{party}/invites/name/{}/tag/{}", encoded(name), encoded(tag)), None).await.map(|_| ())
 }
@@ -945,16 +945,16 @@ pub fn live_halves(log: &[i32], half: usize, attack: Option<bool>) -> Vec<(Strin
         false => format!("{} – {}", m.iter().filter(|x| **x > 0).count(), m.iter().filter(|x| **x < 0).count()),
     };
     let mut out = vec![];
-    for (i, name) in ["1re mi-temps", "2e mi-temps"].iter().enumerate() {
+    for (i, name) in [tr!("1re mi-temps", "1st half"), tr!("2e mi-temps", "2nd half")].iter().enumerate() {
         let mut marks: Vec<i32> = log.iter().skip(i * half).take(half).copied().collect();
         let score = tally(&marks);
         marks.resize(half, 2);
-        let label = attack.map(|a| format!("{name}, en {}", if a != (i == 1) { "attaque" } else { "défense" })).unwrap_or_else(|| name.to_string());
+        let label = attack.map(|a| tf!("{name}, en {}", "{name}, on {}", if a != (i == 1) { tr!("attaque", "attack") } else { tr!("défense", "defense") })).unwrap_or_else(|| name.to_string());
         out.push((label, score, marks));
     }
     if log.len() > half * 2 {
         let marks = log[half * 2..].to_vec();
-        out.push(("Prolongations".into(), tally(&marks), marks));
+        out.push((tr!("Prolongations", "Overtime").into(), tally(&marks), marks));
     }
     out
 }
@@ -978,9 +978,9 @@ pub fn parse_things(cards: &Value, titles: &Value, sprays: &Value, flex: &Value,
 }
 
 pub async fn v_things() -> Result<Arc<Things>, String> {
-    static CELL: OnceCell<Arc<Things>> = OnceCell::const_new();
-    CELL.get_or_try_init(|| async {
-        let get = |p: &'static str| async move { json_url(&format!("https://valorant-api.com/v1/{p}?language=fr-FR")).await.map(|j| j["data"].clone()) };
+    static CELL: [OnceCell<Arc<Things>>; 2] = [const { OnceCell::const_new() }; 2];
+    CELL[crate::lang::en() as usize].get_or_try_init(|| async {
+        let get = |p: &'static str| async move { json_url(&format!("https://valorant-api.com/v1/{p}?language={}", crate::lang::valorant())).await.map(|j| j["data"].clone()) };
         let (c, t, g, f, b) = tokio::join!(get("playercards"), get("playertitles"), get("sprays"), get("flex"), get("buddies"));
         Ok::<_, String>(Arc::new(parse_things(&c?, &t?, &g?, &f?, &b?)))
     })
@@ -1068,11 +1068,11 @@ pub fn v_economy(m: &VMatch, team: &str) -> Vec<(i64, &'static str)> {
                 None => r.player_stats.iter().filter(|p| members.contains(p.subject.as_str())).map(|p| p.economy.as_ref().map(|e| e.loadout_value).unwrap_or(0)).sum(),
             };
             let kind = if r.round_num == 0 || Some(r.round_num as usize) == half {
-                "Pistolet"
+                tr!("Pistolet", "Pistol")
             } else if v < 5000 {
-                "Éco"
+                tr!("Éco", "Eco")
             } else if v < 10000 {
-                "Semi-éco"
+                tr!("Semi-éco", "Semi-eco")
             } else if v < 20000 {
                 "Semi"
             } else {

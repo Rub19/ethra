@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+mod lang;
 mod analyses;
 mod bande;
 mod neuf;
@@ -62,6 +64,7 @@ mod valo_meta;
 
 slint::include_modules!();
 
+use crate::lang::Tr;
 use lol::{Summoner, DD};
 use slint::winit_030::{winit, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -145,28 +148,28 @@ pub const GROUP: &str = "M6 7.5a2.4 2.4 0 1 0 0-4.8a2.4 2.4 0 1 0 0 4.8M1.8 13.2
 pub const CHART: &str = "M2.5 13.5h11M4 11V8M8 11V3.5M12 11V6";
 pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
 
-pub fn nav(game: &str) -> &'static [(&'static str, &'static str, &'static str)] {
+pub fn nav(game: &str) -> &'static [(&'static str, Tr, &'static str)] {
     match game {
-        "tft" => &[("t-profil", "Profil", PROFIL), ("", "", ""), ("t-decks", "Decks méta", DECKS), ("t-objets", "Objets", CROWN), ("t-augments", "Augments", STAR)],
-        "valo" => &[("v-accueil", "Accueil", HOME), ("v-profil", "Profil", PROFIL), ("v-partie", "Partie en direct", LIVE), ("", "", ""), ("v-boutique", "Mon compte", SHOP), ("v-collection", "Collection", CROWN), ("", "", ""), ("v-agents", "Méta", META), ("v-cartes", "Cartes", MAP), ("v-armes", "Armes", AIM), ("", "", ""), ("v-overlays", "Overlays", LAYERS)],
-        "deadlock" => &[("d-accueil", "Accueil", HOME), ("d-profil", "Profil", PROFIL), ("d-stats", "Mes stats", CHART),("d-direct", "Partie en direct", LIVE), ("", "", ""), ("d-heros", "Héros", CHAMPS), ("d-objets", "Objets", DECKS), ("d-classement", "Classement", CROWN)],
-        "fortnite" => &[("f-accueil", "Accueil", HOME), ("f-stats", "Mes stats", CHART),("f-boutique", "Boutique", STAR), ("f-nouveautes", "Nouveautés", DECKS), ("f-carte", "Carte", MAP)],
-        "cs2" => &[("c-accueil", "Accueil", HOME), ("c-stats", "Mes stats", CHART),("c-direct", "Partie en direct", LIVE), ("", "", ""), ("c-skins", "Skins", AIM), ("c-caisses", "Caisses", DECKS)],
-        "apex" => &[("a-accueil", "Accueil", HOME), ("a-stats", "Mes stats", CHART),("", "", ""), ("a-legendes", "Légendes", CHAMPS), ("a-armes", "Armes", AIM)],
-        "rivals" => &[("r-accueil", "Accueil", HOME), ("r-stats", "Mes stats", CHART),("", "", ""), ("r-heros", "Héros", CHAMPS)],
-        _ => &[("accueil", "Accueil", HOME), ("profil", "Profil", PROFIL), ("analyses", "Analyses", CHART), ("partie", "Partie en direct", LIVE), ("collection", "Collection", CROWN), ("", "", ""), ("tierlist", "Méta", META), ("champions", "Champions", CHAMPS), ("matchups", "Matchups", VERSUS), ("favoris", "Favoris", STAR), ("clips", "Clips", CLIP), ("", "", ""), ("overlays", "Overlays", LAYERS)],
+        "tft" => &[("t-profil", Tr("Profil", "Profile"), PROFIL), ("", Tr("", ""), ""), ("t-decks", Tr("Decks méta", "Meta comps"), DECKS), ("t-objets", Tr("Objets", "Items"), CROWN), ("t-augments", Tr("Augments", "Augments"), STAR)],
+        "valo" => &[("v-accueil", Tr("Accueil", "Home"), HOME), ("v-profil", Tr("Profil", "Profile"), PROFIL), ("v-partie", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("v-boutique", Tr("Mon compte", "My account"), SHOP), ("v-collection", Tr("Collection", "Collection"), CROWN), ("", Tr("", ""), ""), ("v-agents", Tr("Méta", "Meta"), META), ("v-cartes", Tr("Cartes", "Maps"), MAP), ("v-armes", Tr("Armes", "Weapons"), AIM), ("", Tr("", ""), ""), ("v-overlays", Tr("Overlays", "Overlays"), LAYERS)],
+        "deadlock" => &[("d-accueil", Tr("Accueil", "Home"), HOME), ("d-profil", Tr("Profil", "Profile"), PROFIL), ("d-stats", Tr("Mes stats", "My stats"), CHART),("d-direct", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("d-heros", Tr("Héros", "Heroes"), CHAMPS), ("d-objets", Tr("Objets", "Items"), DECKS), ("d-classement", Tr("Classement", "Leaderboard"), CROWN)],
+        "fortnite" => &[("f-accueil", Tr("Accueil", "Home"), HOME), ("f-stats", Tr("Mes stats", "My stats"), CHART),("f-boutique", Tr("Boutique", "Shop"), STAR), ("f-nouveautes", Tr("Nouveautés", "What's new"), DECKS), ("f-carte", Tr("Carte", "Map"), MAP)],
+        "cs2" => &[("c-accueil", Tr("Accueil", "Home"), HOME), ("c-stats", Tr("Mes stats", "My stats"), CHART),("c-direct", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("c-skins", Tr("Skins", "Skins"), AIM), ("c-caisses", Tr("Caisses", "Cases"), DECKS)],
+        "apex" => &[("a-accueil", Tr("Accueil", "Home"), HOME), ("a-stats", Tr("Mes stats", "My stats"), CHART),("", Tr("", ""), ""), ("a-legendes", Tr("Légendes", "Legends"), CHAMPS), ("a-armes", Tr("Armes", "Weapons"), AIM)],
+        "rivals" => &[("r-accueil", Tr("Accueil", "Home"), HOME), ("r-stats", Tr("Mes stats", "My stats"), CHART),("", Tr("", ""), ""), ("r-heros", Tr("Héros", "Heroes"), CHAMPS)],
+        _ => &[("accueil", Tr("Accueil", "Home"), HOME), ("profil", Tr("Profil", "Profile"), PROFIL), ("analyses", Tr("Analyses", "Analysis"), CHART), ("partie", Tr("Partie en direct", "Live game"), LIVE), ("collection", Tr("Collection", "Collection"), CROWN), ("", Tr("", ""), ""), ("tierlist", Tr("Méta", "Meta"), META), ("champions", Tr("Champions", "Champions"), CHAMPS), ("matchups", Tr("Matchups", "Matchups"), VERSUS), ("favoris", Tr("Favoris", "Favorites"), STAR), ("clips", Tr("Clips", "Clips"), CLIP), ("", Tr("", ""), ""), ("overlays", Tr("Overlays", "Overlays"), LAYERS)],
     }
 }
 
-pub const SETTINGS_NAV: &[(&str, &str, &str)] = &[
-    ("general", "Général", GEAR),
-    ("apparence", "Apparence", "M8 2.5a5.5 5.5 0 1 0 0 11zM8 2.5a5.5 5.5 0 0 1 0 11"),
-    ("compte", "Compte", PROFIL),
-    ("enregistrement", "Enregistrement", "M8 13.5a5.5 5.5 0 1 0 0-11a5.5 5.5 0 1 0 0 11M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4"),
-    ("video", "Vidéo et audio", CLIP),
-    ("ia", "Apps d'IA", "M8 2c.6 3 2 4.4 5 5c-3 .6-4.4 2-5 5c-.6-3-2-4.4-5-5c3-.6 4.4-2 5-5z"),
-    ("discord", "Discord", "M3 3h10v7.5H7.5L4.5 13v-2.5H3z"),
-    ("donnees", "Données", "M3 4c0-1 2.2-1.6 5-1.6s5 .6 5 1.6-2.2 1.6-5 1.6S3 5 3 4zM3 4v8c0 1 2.2 1.6 5 1.6s5-.6 5-1.6V4M3 8c0 1 2.2 1.6 5 1.6s5-.6 5-1.6"),
+pub const SETTINGS_NAV: &[(&str, Tr, &str)] = &[
+    ("general", Tr("Général", "General"), GEAR),
+    ("apparence", Tr("Apparence", "Appearance"), "M8 2.5a5.5 5.5 0 1 0 0 11zM8 2.5a5.5 5.5 0 0 1 0 11"),
+    ("compte", Tr("Compte", "Account"), PROFIL),
+    ("enregistrement", Tr("Enregistrement", "Recording"), "M8 13.5a5.5 5.5 0 1 0 0-11a5.5 5.5 0 1 0 0 11M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4"),
+    ("video", Tr("Vidéo et audio", "Video and audio"), CLIP),
+    ("ia", Tr("Apps d'IA", "AI apps"), "M8 2c.6 3 2 4.4 5 5c-3 .6-4.4 2-5 5c-.6-3-2-4.4-5-5c3-.6 4.4-2 5-5z"),
+    ("discord", Tr("Discord", "Discord"), "M3 3h10v7.5H7.5L4.5 13v-2.5H3z"),
+    ("donnees", Tr("Données", "Data"), "M3 4c0-1 2.2-1.6 5-1.6s5 .6 5 1.6-2.2 1.6-5 1.6S3 5 3 4zM3 4v8c0 1 2.2 1.6 5 1.6s5-.6 5-1.6V4M3 8c0 1 2.2 1.6 5 1.6s5-.6 5-1.6"),
 ];
 
 pub struct App {
@@ -435,19 +438,19 @@ impl App {
         d.set_searchable(!tft && !autre);
         d.set_xmas(welcome::xmas_on());
         d.set_wrap_year(ss(wrapped::wrap_year().map(|y| y.to_string()).unwrap_or_default()));
-        d.set_search_hint(ss("Rechercher"));
+        d.set_search_hint(ss(tr!("Rechercher", "Search")));
         let connected = if valo { self.vopen } else { self.phase.is_some() };
         d.set_client_on(connected);
         d.set_client_text(ss(if valo {
             if self.vopen {
-                "VALORANT ouvert"
+                tr!("VALORANT ouvert", "VALORANT open")
             } else {
-                "VALORANT fermé"
+                tr!("VALORANT fermé", "VALORANT closed")
             }
         } else if self.phase.is_none() {
-            "Client fermé"
+            tr!("Client fermé", "Client closed")
         } else {
-            "Connexion…"
+            tr!("Connexion…", "Connecting…")
         }));
         let acc = !valo && !autre && self.self_.is_some() && self.d.is_some();
         d.set_has_account(acc);
@@ -464,17 +467,17 @@ impl App {
         if banner {
             let title = if valo {
                 if self.vph.as_deref() == Some("PREGAME") {
-                    "Sélection des agents"
+                    tr!("Sélection des agents", "Agent select")
                 } else {
-                    "Partie en cours"
+                    tr!("Partie en cours", "Game in progress")
                 }
             } else if self.phase.as_deref() == Some("ChampSelect") {
-                "Sélection des champions"
+                tr!("Sélection des champions", "Champion select")
             } else {
-                "Partie en cours"
+                tr!("Partie en cours", "Game in progress")
             };
             d.set_banner_title(ss(title));
-            d.set_banner_text(ss(if valo { "Voir les rangs des joueurs" } else { "Voir les équipes, rangs et builds" }));
+            d.set_banner_text(ss(if valo { tr!("Voir les rangs des joueurs", "See the players' ranks") } else { tr!("Voir les équipes, rangs et builds", "See teams, ranks and builds") }));
         }
     }
 }
@@ -483,7 +486,7 @@ fn page_is(route: &str, page: &str) -> bool {
     route.split('/').next() == Some(page)
 }
 
-pub const THEMES: [(&str, &str); 6] = [("dark", "Sombre"), ("light", "Clair"), ("minuit", "Minuit"), ("amethyste", "Améthyste"), ("foret", "Forêt"), ("sakura", "Sakura")];
+pub const THEMES: [(&str, Tr); 6] = [("dark", Tr("Sombre", "Dark")), ("light", Tr("Clair", "Light")), ("minuit", Tr("Minuit", "Midnight")), ("amethyste", Tr("Améthyste", "Amethyst")), ("foret", Tr("Forêt", "Forest")), ("sakura", Tr("Sakura", "Sakura"))];
 
 pub fn skin(theme: &str) -> i32 {
     THEMES.iter().position(|t| t.0 == theme).unwrap_or(0) as i32
@@ -497,6 +500,7 @@ pub fn apply_look(ui: &AppWindow) {
     let zoom = s.ui_scale.clamp(80, 150) as f32 / 100.0;
     let win = ui.window();
     win.with_winit_window(|w: &winit::window::Window| {
+        images::widen(w.inner_size().width);
         let scale_factor = w.scale_factor() as f32 * zoom;
         if (win.scale_factor() - scale_factor).abs() > 0.001 {
             win.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
@@ -554,6 +558,44 @@ fn act(key: &str) {
         with_app(|a| dispatch(a, &key));
     };
     run();
+}
+
+fn switch_lang(a: &mut App, to: &str) {
+    if to == lang::code() {
+        return;
+    }
+    let mut s = store::settings();
+    s.lang = to.into();
+    store::save_settings(&s);
+    lang::select(to);
+    meta_tabs::forget();
+    champ_tabs::forget();
+    collection::forget();
+    ov_extra::forget();
+    a.news = None;
+    a.news_asked = false;
+    a.tft.data = None;
+    a.valo.things = None;
+    a.data().set_en(lang::en());
+    a.data().set_toast_show(false);
+    tray::rename();
+    page_misc::render_games(a);
+    onboard::render(a);
+    overlay::bump();
+    a.reload();
+    let (now, valo) = (lang::en(), a.valo.d.is_some());
+    spawn(async move {
+        let dd = lol::ddragon().await.ok();
+        let vd = if valo { valo_api::vdata().await.ok() } else { None };
+        on_ui(move |a| {
+            if lang::en() != now {
+                return;
+            }
+            a.d = dd.or(a.d.take());
+            a.valo.d = vd.or(a.valo.d.take());
+            a.reload();
+        });
+    });
 }
 
 pub fn dispatch_pub(a: &mut App, key: &str) {
@@ -628,19 +670,21 @@ fn dispatch(a: &mut App, key: &str) {
         "link:info" => a.go("nouveautes"),
         "link:discord" | "link:x" | "link:bug" => {
             let (name, url) = match key {
-                "link:discord" => ("le Discord", LINK_DISCORD),
-                "link:x" => ("le compte X", LINK_X),
-                _ => ("le formulaire de bug", LINK_BUG),
+                "link:discord" => (tr!("le Discord", "the Discord"), LINK_DISCORD),
+                "link:x" => (tr!("le compte X", "the X account"), LINK_X),
+                _ => (tr!("le formulaire de bug", "the bug report form"), LINK_BUG),
             };
             if std::env::var("KAIRO_READONLY").is_ok() {
-                a.toast(format!("Mode lecture seule : {name} ne s'ouvre pas"));
+                a.toast(tf!("Mode lecture seule : {name} ne s'ouvre pas", "Read-only mode: {name} won't open"));
             } else if url.is_empty() {
-                a.toast(format!("Le lien vers {name} arrive bientôt"));
+                a.toast(tf!("Le lien vers {name} arrive bientôt", "The link to {name} is coming soon"));
             } else if let Err(e) = net::open_url(url) {
-                a.toast(format!("Impossible d'ouvrir {name} : {e}"));
+                a.toast(tf!("Impossible d'ouvrir {name} : {e}", "Can't open {name}: {e}"));
             }
         }
         "retry" => a.reload(),
+        "lang" => switch_lang(a, if lang::en() { "fr" } else { "en" }),
+        "setlang:fr" | "setlang:en" => switch_lang(a, &key[8..]),
         _ => {
             if let Some(dir) = key.strip_prefix("resize:") {
                 use winit::window::ResizeDirection as R;
@@ -673,6 +717,7 @@ const LOADING: u32 = 125;
 
 thread_local! {
     static TOUCHED: std::cell::Cell<std::time::Instant> = std::cell::Cell::new(std::time::Instant::now());
+    static AWAY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static REV: slint::Timer = slint::Timer::default();
     static WANTED: std::cell::Cell<u32> = const { std::cell::Cell::new(LOADING) };
 }
@@ -686,6 +731,12 @@ fn breathe(a: &App) {
     let focused = w.with_winit_window(|x: &winit::window::Window| x.has_focus()).unwrap_or(false);
     let playing = matches!(a.phase.as_deref(), Some("GameStart" | "InProgress" | "Reconnect")) || a.vph.as_deref() == Some("INGAME") || jeu_lance::PLAYING.load(Ordering::SeqCst);
     a.ui.global::<Motion>().set_awake(lively(focused, w.is_visible() && !w.is_minimized(), playing, TOUCHED.get().elapsed()));
+    let away = !focused && (playing || w.is_minimized());
+    if away && !AWAY.replace(away) {
+        tray::rest();
+    } else {
+        AWAY.set(away);
+    }
 }
 
 pub fn load_img(url: &str) -> slint::Image {
@@ -738,7 +789,7 @@ fn poll_lcu() {
                         let new = a.self_.as_ref().map(|x| &x.puuid) != Some(&s.puuid);
                         let changed = new && a.self_.is_some();
                         if changed {
-                            a.toast(format!("Compte League : {}#{}", s.game_name, s.tag_line));
+                            a.toast(tf!("Compte League : {}#{}", "League account: {}#{}", s.game_name, s.tag_line));
                         }
                         a.self_ = Some(s);
                         if changed || (new && ["profil", "accueil", "analyses", "t-profil", "collection"].contains(&a.page().as_str())) {
@@ -831,6 +882,7 @@ fn install_img(ui: &AppWindow) {
 }
 
 fn main() {
+    lang::set(&store::settings().lang);
     if riot_web::child() || video::child() {
         return;
     }
@@ -849,6 +901,8 @@ fn main() {
     let ui = AppWindow::new().unwrap();
     install_img(&ui);
     let saved = store::settings();
+    lang::select(&saved.lang);
+    ui.global::<Data>().set_en(lang::en());
     if saved.ov_rev < store::Settings::default().ov_rev {
         store::save_settings(&store::lean(saved));
     }
@@ -1001,6 +1055,7 @@ fn main() {
                     with_app(|a| {
                         let m = a.ui.window().is_maximized();
                         a.data().set_maximized(m);
+                        images::widen(a.ui.window().size().width);
                         breathe(a);
                     });
                 }

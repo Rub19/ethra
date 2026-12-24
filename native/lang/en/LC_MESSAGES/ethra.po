@@ -1,0 +1,1688 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid " VP au lieu de "
+msgstr " VP instead of "
+
+msgid " depuis le lancement"
+msgstr " since startup"
+
+msgid " dégâts"
+msgstr " damage"
+
+msgid " est prêt"
+msgstr " is ready"
+
+msgid " estimé"
+msgstr " estimated"
+
+msgid " indisponible"
+msgstr " unavailable"
+
+msgid ", chef du groupe"
+msgstr ", party leader"
+
+msgid ", choisi"
+msgstr ", selected"
+
+msgid ", maîtrise "
+msgstr ", mastery "
+
+msgid ", niveau "
+msgstr ", level "
+
+msgid ", pas prêt"
+msgstr ", not ready"
+
+msgid ", possédé"
+msgstr ", owned"
+
+msgid ", prêt"
+msgstr ", ready"
+
+msgid ", équipé"
+msgstr ", equipped"
+
+msgid ". À toi de deviner le premier."
+msgstr ". Your turn to guess the first one."
+
+msgid "100 : personne n'a fait mieux dans la partie. 0 : tout le monde a fait mieux."
+msgstr "100: nobody did better in the game. 0: everyone did better."
+
+msgid "Accepter la partie automatiquement"
+msgstr "Accept games automatically"
+
+msgid "Accepter les parties"
+msgstr "Accept games"
+
+msgid "Accessoires"
+msgstr "Accessories"
+
+msgid "Accueil"
+msgstr "Home"
+
+msgid "Accueil VALORANT indisponible"
+msgstr "VALORANT home unavailable"
+
+msgid "Accueil indisponible"
+msgstr "Home unavailable"
+
+msgid "Achat complet"
+msgstr "Full buy"
+
+msgid "Achat partiel"
+msgstr "Half buy"
+
+msgid "Acheté"
+msgstr "Purchased"
+
+msgid "Actions pour "
+msgstr "Actions for "
+
+msgid "Activer"
+msgstr "Turn on"
+
+msgid "Actualiser"
+msgstr "Refresh"
+
+msgid "Adversaires"
+msgstr "Enemies"
+
+msgid "Afficher"
+msgstr "Show"
+
+msgid "Afficher les boutiques passées"
+msgstr "Show past shops"
+
+msgid "Afficher tout le passe"
+msgstr "Show the whole pass"
+
+msgid "Agent indisponible"
+msgstr "Agent unavailable"
+
+msgid "Agents forts ici"
+msgstr "Strong agents here"
+
+msgid "Agents qui gagnent ici"
+msgstr "Agents that win here"
+
+msgid "Agrandit ou réduit tout Kairo, en plus de la mise à l'échelle de Windows."
+msgstr "Makes all of Kairo bigger or smaller, on top of Windows scaling."
+
+msgid "Ajoute un champion, un build ou une partie avec l'étoile en haut à droite."
+msgstr "Add a champion, a build or a game with the star at the top right."
+
+msgid "Ajouter aux souhaits : "
+msgstr "Add to wishlist: "
+
+msgid "Ajouter un skin"
+msgstr "Add a skin"
+
+msgid "Alt+F10 lance une vidéo de l'écran, en jeu ou non, un second appui l'arrête."
+msgstr "Alt+F10 starts a screen recording, in game or not, press again to stop."
+
+msgid "Amis"
+msgstr "Friends"
+
+msgid "Analyses indisponibles"
+msgstr "Analysis unavailable"
+
+msgid "Annuler"
+msgstr "Cancel"
+
+msgid "Annuler le changement"
+msgstr "Undo the change"
+
+msgid "Apparence"
+msgstr "Appearance"
+
+msgid "Apps d'IA"
+msgstr "AI apps"
+
+msgid "Appuie sur les touches…"
+msgstr "Press the keys…"
+
+msgid "Après le match"
+msgstr "After the match"
+
+msgid "Armes"
+msgstr "Weapons"
+
+msgid "Armes indisponibles"
+msgstr "Weapons unavailable"
+
+msgid "Arrêter"
+msgstr "Stop"
+
+msgid "Au-dessus du numéro, les éliminations de ton équipe. En dessous, celles des adversaires. En bas, ton score de combat ; le trait est la moyenne de la partie. "
+msgstr "Above the number, your team's kills. Below, the enemies'. At the bottom, your combat score; the line is the game average. "
+
+msgid "Aucun Riot ID enregistré."
+msgstr "No saved Riot ID."
+
+msgid "Aucun ami en ligne dans VALORANT. Tu peux inviter avec un pseudo ou un code."
+msgstr "No friends online in VALORANT. You can invite with a name or a code."
+
+msgid "Aucun build disponible pour ce champion."
+msgstr "No build available for this champion."
+
+msgid "Aucun favori"
+msgstr "No favorites"
+
+msgid "Aucun groupe"
+msgstr "No party"
+
+msgid "Aucun passe de combat trouvé pour cet acte."
+msgstr "No battle pass found for this act."
+
+msgid "Aucun résultat."
+msgstr "No results."
+
+msgid "Aucun résultat. Essaie un autre mot ou une autre catégorie."
+msgstr "No results. Try another word or another category."
+
+msgid "Aucun skin ne correspond."
+msgstr "No matching skins."
+
+msgid "Aucun élément ne correspond à ces filtres."
+msgstr "No item matches these filters."
+
+msgid "Aucune mission de la semaine en cours."
+msgstr "No weekly missions in progress."
+
+msgid "Aucune mission du jour en cours."
+msgstr "No daily missions in progress."
+
+msgid "Aucune mission en cours."
+msgstr "No missions in progress."
+
+msgid "Aucune offre du jour pour le moment."
+msgstr "No daily offers right now."
+
+msgid "Aucune partie"
+msgstr "No games"
+
+msgid "Aucune partie TFT"
+msgstr "No TFT games"
+
+msgid "Aucune position connue pour cette partie."
+msgstr "No known position for this game."
+
+msgid "Aucune élimination dans cette manche."
+msgstr "No kills in this round."
+
+msgid "Aucune élimination sur ces parties."
+msgstr "No kills in these games."
+
+msgid "Augments de l'ARAM du chaos"
+msgstr "ARAM: Mayhem augments"
+
+msgid "Augments pour "
+msgstr "Augments for "
+
+msgid "Aujourd'hui"
+msgstr "Today"
+
+msgid "Avant et après"
+msgstr "Before and after"
+
+msgid "Avantage en lane"
+msgstr "Lane advantage"
+
+msgid "Avec le passe premium"
+msgstr "With the premium pass"
+
+msgid "Bien vu."
+msgstr "Nice one."
+
+msgid "Bienvenue sur Kairo"
+msgstr "Welcome to Kairo"
+
+msgid "Boutique"
+msgstr "Shop"
+
+msgid "Boutiques passées"
+msgstr "Past shops"
+
+msgid "Build pour ce duel"
+msgstr "Build for this matchup"
+
+msgid "C'est bon."
+msgstr "All good."
+
+msgid "C'est qui ?"
+msgstr "Who is it?"
+
+msgid "Carnet de duel"
+msgstr "Matchup notebook"
+
+msgid "Carte de joueur"
+msgstr "Player card"
+
+msgid "Carte du jeu"
+msgstr "Game map"
+
+msgid "Carte indisponible"
+msgstr "Map unavailable"
+
+msgid "Cartes"
+msgstr "Maps"
+
+msgid "Cartes indisponibles"
+msgstr "Maps unavailable"
+
+msgid "Catalogue complet"
+msgstr "Full catalog"
+
+msgid "Ce duel, pour toi"
+msgstr "This matchup, for you"
+
+msgid "Ce pick"
+msgstr "This pick"
+
+msgid "Ce que Discord montre de tes parties."
+msgstr "What Discord shows about your games."
+
+msgid "Ce que Kairo garde sur ce PC, et comment l'effacer."
+msgstr "What Kairo keeps on this PC, and how to delete it."
+
+msgid "Ce que tes parties racontent"
+msgstr "What your games tell"
+
+msgid "Ce qui marche entre vous"
+msgstr "What works between you"
+
+msgid "Ce qui se règle dans Ethone Clip"
+msgstr "What you can set in Ethone Clip"
+
+msgid "Ce qui te fait gagner"
+msgstr "What makes you win"
+
+msgid "Ce qui te fait perdre"
+msgstr "What makes you lose"
+
+msgid "Celui que tu as donné au premier lancement. Il reste sur ce PC. Tes parties viennent toujours du compte ouvert dans le client League."
+msgstr "The one you gave at first launch. It stays on this PC. Your games always come from the account open in the League client."
+
+msgid "Champions principaux"
+msgstr "Top champions"
+
+msgid "Changer d'avatar"
+msgstr "Change avatar"
+
+msgid "Changer d'objectif"
+msgstr "Change goal"
+
+msgid "Changer de carte de joueur, "
+msgstr "Change player card, "
+
+msgid "Changer de jeu."
+msgstr "Switch game."
+
+msgid "Changer de titre"
+msgstr "Change title"
+
+msgid "Chaque moment garde le temps que tu veux autour de l'action."
+msgstr "Each moment keeps as much time as you want around the action."
+
+msgid "Chargement"
+msgstr "Loading"
+
+msgid "Chargement des noms, des sprays et des porte-bonheur"
+msgstr "Loading names, sprays and gun buddies"
+
+msgid "Cherche : mort, champion, heure…"
+msgstr "Search: death, champion, time…"
+
+msgid "Cherche un skin puis clique sur l'étoile."
+msgstr "Search for a skin then click the star."
+
+msgid "Chercher"
+msgstr "Search"
+
+msgid "Chercher un ami"
+msgstr "Search for a friend"
+
+msgid "Chercher un joueur ou un champion."
+msgstr "Search for a player or a champion."
+
+msgid "Chercher un skin"
+msgstr "Search for a skin"
+
+msgid "Choisir un avatar"
+msgstr "Choose an avatar"
+
+msgid "Choisir un objectif"
+msgstr "Choose a goal"
+
+msgid "Choisis ce que Kairo fait à ta place dans le client League. Tout se change plus tard dans les Paramètres."
+msgstr "Choose what Kairo does for you in the League client. You can change everything later in Settings."
+
+msgid "Classé Solo/Duo"
+msgstr "Ranked Solo/Duo"
+
+msgid "Client League of Legends"
+msgstr "League of Legends client"
+
+msgid "Clip court, clip long, et enregistrer l'écran avec Alt+F10."
+msgstr "Short clip, long clip, and screen recording with Alt+F10."
+
+msgid "Clique pour tout équiper d'un coup"
+msgstr "Click to equip everything at once"
+
+msgid "Clique pour voir ses récompenses"
+msgstr "Click to see their rewards"
+
+msgid "Clique sur l'étoile en haut d'une page de champion, d'un matchup ou d'une partie pour la retrouver ici. Les champions en favori dans la méta et les joueurs épinglés y sont aussi."
+msgstr "Click the star at the top of a champion, matchup or game page to find it here. Favorite champions from the meta and pinned players are here too."
+
+msgid "Clique sur une manche pour voir ses éliminations."
+msgstr "Click a round to see its kills."
+
+msgid "Code d'un ami"
+msgstr "A friend's code"
+
+msgid "Code de ton groupe"
+msgstr "Your party code"
+
+msgid "Code source"
+msgstr "Source code"
+
+msgid "Colle ta clé ici"
+msgstr "Paste your key here"
+
+msgid "Collection indisponible"
+msgstr "Collection unavailable"
+
+msgid "Combien de fois, et ton record"
+msgstr "How many times, and your best"
+
+msgid "Combien de secondes garder autour de chaque moment."
+msgstr "How many seconds to keep around each moment."
+
+msgid "Commencer"
+msgstr "Start"
+
+msgid "Comparé aux 9 autres joueurs de la partie"
+msgstr "Compared with the 9 other players in the game"
+
+msgid "Comparé à "
+msgstr "Compared to "
+
+msgid "Compositions les plus jouées"
+msgstr "Most played comps"
+
+msgid "Compte"
+msgstr "Account"
+
+msgid "Compte League connecté"
+msgstr "Connected League account"
+
+msgid "Compte connecté"
+msgstr "Account connected"
+
+msgid "Compétition"
+msgstr "Competitive"
+
+msgid "Conseil"
+msgstr "Advice"
+
+msgid "Conseils"
+msgstr "Tips"
+
+msgid "Continuer"
+msgstr "Continue"
+
+msgid "Contre "
+msgstr "Against "
+
+msgid "Copier"
+msgstr "Copy"
+
+msgid "Copier l'image"
+msgstr "Copy image"
+
+msgid "Copier le code"
+msgstr "Copy the code"
+
+msgid "Couleurs"
+msgstr "Colors"
+
+msgid "Courbe de la partie"
+msgstr "Game graph"
+
+msgid "Crée un code pour laisser entrer tes amis."
+msgstr "Create a code to let your friends in."
+
+msgid "Créer un code"
+msgstr "Create a code"
+
+msgid "Ctrl 1 à 8"
+msgstr "Ctrl 1 to 8"
+
+msgid "Ctrl Maj O"
+msgstr "Ctrl Shift O"
+
+msgid "Decks méta"
+msgstr "Meta comps"
+
+msgid "Dernier clip"
+msgstr "Last clip"
+
+msgid "Dernier clip, "
+msgstr "Last clip, "
+
+msgid "Dernière note : "
+msgstr "Last note: "
+
+msgid "Dernières parties"
+msgstr "Recent games"
+
+msgid "Des blocs posés par-dessus le jeu. Mets le jeu en fenêtré plein écran pour les voir."
+msgstr "Blocks placed on top of the game. Set the game to borderless windowed to see them."
+
+msgid "Difficile"
+msgstr "Hard"
+
+msgid "Difficiles"
+msgstr "Hard"
+
+msgid "Distinctions de l'acte"
+msgstr "Act accolades"
+
+msgid "Donne tes stats à une IA pour qu'elle t'aide à progresser."
+msgstr "Give your stats to an AI to help you improve."
+
+msgid "Données"
+msgstr "Data"
+
+msgid "Données OP.GG, ce patch."
+msgstr "OP.GG data, this patch."
+
+msgid "Données TFT indisponibles"
+msgstr "TFT data unavailable"
+
+msgid "Découvrir Ethone Clip"
+msgstr "Discover Ethone Clip"
+
+msgid "Dégâts de près, puis de loin. En dessous : le nombre de balles pour abattre un joueur à 150 points de vie, de près. Pour les fusils à pompe, toute la cartouche est comptée."
+msgstr "Damage up close, then at range. Below: bullets needed to take down a player with 150 health, up close. For shotguns, the whole shell counts."
+
+msgid "Départ"
+msgstr "Start"
+
+msgid "Elles s'achètent dans VALORANT, avec des Kingdom Credits"
+msgstr "Bought in VALORANT, with Kingdom Credits"
+
+msgid "En attente d'une partie"
+msgstr "Waiting for a game"
+
+msgid "En jeu"
+msgstr "In game"
+
+msgid "En partie"
+msgstr "In game"
+
+msgid "En vert, là où tes adversaires sont tombés. En rouge, là où tu es mort."
+msgstr "In green, where your enemies fell. In red, where you died."
+
+msgid "Enregistrement"
+msgstr "Recording"
+
+msgid "Enregistrement…"
+msgstr "Saving…"
+
+msgid "Enregistrer"
+msgstr "Save"
+
+msgid "Enregistrer cette tenue"
+msgstr "Save this outfit"
+
+msgid "Enregistrer l'image"
+msgstr "Save image"
+
+msgid "Enregistrer l'écran"
+msgstr "Record the screen"
+
+msgid "Enregistrer tes parties tout seul, et pour quels modes : Faille, ARAM, Arena et les autres."
+msgstr "Record your games on its own, and for which modes: Rift, ARAM, Arena and others."
+
+msgid "Enregistré."
+msgstr "Saved."
+
+msgid "Enregistrées à chaque visite"
+msgstr "Saved on every visit"
+
+msgid "Entrer dans Kairo"
+msgstr "Enter Kairo"
+
+msgid "Face à la meilleure arme du jeu"
+msgstr "Against the best weapon in the game"
+
+msgid "Favorable"
+msgstr "Favorable"
+
+msgid "Favorables"
+msgstr "Favorable"
+
+msgid "Favoris"
+msgstr "Favorites"
+
+msgid "Fermer"
+msgstr "Close"
+
+msgid "Fermer le groupe"
+msgstr "Close the party"
+
+msgid "Fiche et builds de l'agent"
+msgstr "Agent page and builds"
+
+msgid "Fin de l'acte : "
+msgstr "End of act: "
+
+msgid "Forme récente"
+msgstr "Recent form"
+
+msgid "Fort contre, faible contre"
+msgstr "Strong against, weak against"
+
+msgid "Glisse pour déplacer"
+msgstr "Drag to move"
+
+msgid "Groupe"
+msgstr "Party"
+
+msgid "Général"
+msgstr "General"
+
+msgid "Heures"
+msgstr "Hours"
+
+msgid "Historique LP (Solo)"
+msgstr "LP history (Solo)"
+
+msgid "Historique TFT indisponible"
+msgstr "TFT history unavailable"
+
+msgid "Historique des parties"
+msgstr "Match history"
+
+msgid "Icône LoL"
+msgstr "LoL icon"
+
+msgid "Il faut le pseudo, un #, puis le tag."
+msgstr "You need the name, a #, then the tag."
+
+msgid "Image"
+msgstr "Video"
+
+msgid "Importer dans le client"
+msgstr "Import into the client"
+
+msgid "Impossible de charger cette partie pour l'instant."
+msgstr "Can't load this game right now."
+
+msgid "Installée"
+msgstr "Installed"
+
+msgid "Inviter"
+msgstr "Invite"
+
+msgid "Inviter "
+msgstr "Invite "
+
+msgid "Inviter Pseudo#TAG"
+msgstr "Invite Name#TAG"
+
+msgid "Inviter ou rejoindre"
+msgstr "Invite or join"
+
+msgid "J'ai le temps ?"
+msgstr "Do I have time?"
+
+msgid "Je ne suis pas prêt"
+msgstr "I'm not ready"
+
+msgid "Je suis prêt"
+msgstr "I'm ready"
+
+msgid "Jeu, micro et autres sons du PC, chacun sur sa piste avec son volume."
+msgstr "Game, mic and other PC sounds, each on its own track with its volume."
+
+msgid "Joue un agent pour commencer à gagner des points."
+msgstr "Play an agent to start earning points."
+
+msgid "Jouées en compétition en ce moment"
+msgstr "Currently in competitive"
+
+msgid "Jungle path"
+msgstr "Jungle path"
+
+msgid "Kairo accepte pour toi dès qu'une partie est trouvée. Tu as 2 secondes pour refuser."
+msgstr "Kairo accepts for you as soon as a game is found. You have 2 seconds to decline."
+
+msgid "Kairo accepte pour toi. Tu as 2 secondes pour refuser."
+msgstr "Kairo accepts for you. You have 2 seconds to decline."
+
+msgid "Kairo est gratuit. Il lit tes clients Riot sur ce PC, la méta sur OP.GG et les images sur Data Dragon, CommunityDragon et valorant-api.com."
+msgstr "Kairo is free. It reads your Riot clients on this PC, the meta on OP.GG and images from Data Dragon, CommunityDragon and valorant-api.com."
+
+msgid "Kairo n'enregistre pas lui-même tes parties : c'est Ethone Clip, l'app d'enregistrement d'Ethone Studio, qui s'en charge. Les réglages sont dans Ethone Clip."
+msgstr "Kairo doesn't record your games itself: Ethone Clip, the Ethone Studio recording app, does. The settings are in Ethone Clip."
+
+msgid "Kairo n'enregistre rien lui-même. Ethone Clip garde tes temps forts ou ta partie entière, avec tous les réglages : modes, moments, qualité, son, raccourcis."
+msgstr "Kairo doesn't record anything itself. Ethone Clip keeps your highlights or your whole game, with every setting: modes, moments, quality, sound, shortcuts."
+
+msgid "Kairo n'est pas approuvé par Riot Games et ne reflète pas ses opinions. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc. Deadlock et Counter-Strike sont des marques de Valve, Fortnite une marque d'Epic Games, Apex Legends une marque d'Electronic Arts, Marvel Rivals un jeu de NetEase Games et MARVEL."
+msgstr "Kairo isn't endorsed by Riot Games and doesn't reflect its views. League of Legends, VALORANT and Teamfight Tactics are trademarks of Riot Games, Inc. Deadlock and Counter-Strike are trademarks of Valve, Fortnite a trademark of Epic Games, Apex Legends a trademark of Electronic Arts, Marvel Rivals a game by NetEase Games and MARVEL."
+
+msgid "Kairo parle seulement au Discord ouvert sur ce PC. Rien ne part ailleurs, et tout disparaît quand tu coupes l'option."
+msgstr "Kairo only talks to the Discord open on this PC. Nothing goes anywhere else, and everything disappears when you turn the option off."
+
+msgid "Kairo prend le relais dès la sélection des champions, sans rien à faire de ton côté."
+msgstr "Kairo takes over from champion select, with nothing to do on your side."
+
+msgid "Kairo s'en occupe"
+msgstr "Kairo takes care of it"
+
+msgid "Kairo suit la partie depuis le client Riot, de la sélection des agents à la fin du match."
+msgstr "Kairo follows the game from the Riot client, from agent select to the end of the match."
+
+msgid "Kairo te prévient quand un skin arrive dans ta boutique"
+msgstr "Kairo lets you know when a skin arrives in your shop"
+
+msgid "Kairo, gratuit et open source"
+msgstr "Kairo, free and open source"
+
+msgid "Kills, morts, assists, objectifs, vols et tourelles. Tu peux aussi garder la partie entière."
+msgstr "Kills, deaths, assists, objectives, steals and turrets. You can also keep the whole game."
+
+msgid "Kills, multi-kills, objectifs : Clip garde les moments choisis, la partie complète, ou les deux."
+msgstr "Kills, multikills, objectives: Clip keeps the moments you choose, the full game, or both."
+
+msgid "L'autre"
+msgstr "The other"
+
+msgid "La bande"
+msgstr "The squad"
+
+msgid "La longueur donne les parties jouées, le remplissage ton taux de victoire."
+msgstr "The length shows games played, the fill your win rate."
+
+msgid "La première fois prend une minute ou deux. Tu peux fermer, ça continue."
+msgstr "The first time takes a minute or two. You can close this, it keeps going."
+
+msgid "La qualité vidéo et le son des enregistrements, avec Ethone Clip."
+msgstr "Video quality and sound of the recordings, with Ethone Clip."
+
+msgid "Laisse vide pour la garder"
+msgstr "Leave empty to keep it"
+
+msgid "Lance VALORANT pour voir ton groupe, inviter tes amis et lancer une partie."
+msgstr "Start VALORANT to see your party, invite your friends and start a game."
+
+msgid "Lance une file dans VALORANT"
+msgstr "Queue up in VALORANT"
+
+msgid "Lance une file dans le client League"
+msgstr "Queue up in the League client"
+
+msgid "Lance une partie, Kairo s'ouvre au bon endroit. Trois raccourcis à retenir :"
+msgstr "Start a game, Kairo opens in the right place. Three shortcuts to remember:"
+
+msgid "Lancer la partie"
+msgstr "Start the game"
+
+msgid "Le banc, clique pour prendre"
+msgstr "The bench, click to take"
+
+msgid "Le client League est fermé. Kairo trouve ton compte tout seul dès que le client est ouvert : il n'y a pas de mot de passe à donner."
+msgstr "The League client is closed. Kairo finds your account on its own as soon as the client is open: no password needed."
+
+msgid "Le client League est ouvert : Kairo a trouvé ton compte tout seul."
+msgstr "The League client is open: Kairo found your account on its own."
+
+msgid "Le compte League que Kairo lit, et le Riot ID gardé sur ce PC."
+msgstr "The League account Kairo reads, and the Riot ID kept on this PC."
+
+msgid "Le dossier des clips et la place qu'ils peuvent prendre."
+msgstr "The clips folder and how much space they can use."
+
+msgid "Le plus de victoires en "
+msgstr "Most wins in "
+
+msgid "Le plus dur"
+msgstr "Hardest"
+
+msgid "Le plus facile"
+msgstr "Easiest"
+
+msgid "Le reste du temps"
+msgstr "The rest of the time"
+
+msgid "Le score manche par manche et les mêmes infos pour les adversaires. Les joueurs masqués le restent."
+msgstr "The round-by-round score and the same info for the enemies. Hidden players stay hidden."
+
+msgid "Le thème, la taille de l'interface et les animations."
+msgstr "Theme, interface size and animations."
+
+msgid "Lecture des stats…"
+msgstr "Reading stats…"
+
+msgid "Les agents affichés sont ceux qui gagnent le plus sur la carte. Clique pour voir le plan, les compositions et tes résultats."
+msgstr "The agents shown are the ones who win most on the map. Click to see the layout, the comps and your results."
+
+msgid "Les autres armes de la même catégorie"
+msgstr "Other weapons in the same category"
+
+msgid "Les builds OP.GG viennent des parties de ce niveau, aussi pour l'import automatique."
+msgstr "OP.GG builds come from games at this rank, including for auto import."
+
+msgid "Les chapitres et leurs récompenses"
+msgstr "Chapters and their rewards"
+
+msgid "Les clips de tes parties, avec Ethone Clip."
+msgstr "Clips of your games, with Ethone Clip."
+
+msgid "Les infos en jeu"
+msgstr "In-game info"
+
+msgid "Les niveaux d'acte repartent à zéro au prochain acte, "
+msgstr "Act levels start over at the next act, "
+
+msgid "Les objets recommandés par Riot sont déjà dans la boutique en jeu."
+msgstr "The items recommended by Riot are already in the in-game shop."
+
+msgid "Les réglages, le lecteur, le dossier et le partage sont dans Ethone Clip."
+msgstr "Settings, player, folder and sharing are in Ethone Clip."
+
+msgid "Liste de souhaits"
+msgstr "Wishlist"
+
+msgid "Lui"
+msgstr "Them"
+
+msgid "Ma note sur ce duel…"
+msgstr "My note on this matchup…"
+
+msgid "Ma note sur cette partie, gardée sur ce PC…"
+msgstr "My note on this game, kept on this PC…"
+
+msgid "Ma photo"
+msgstr "My photo"
+
+msgid "Manche par manche"
+msgstr "Round by round"
+
+msgid "Manches"
+msgstr "Rounds"
+
+msgid "Marché nocturne"
+msgstr "Night Market"
+
+msgid "Masquer"
+msgstr "Hide"
+
+msgid "Masquer le contenu"
+msgstr "Hide contents"
+
+msgid "Masquer le contenu du pack "
+msgstr "Hide the contents of the bundle "
+
+msgid "Masquer les boutiques passées"
+msgstr "Hide past shops"
+
+msgid "Masquer tout le passe"
+msgstr "Hide the whole pass"
+
+msgid "Matchups difficiles"
+msgstr "Hard matchups"
+
+msgid "Matchups faciles"
+msgstr "Easy matchups"
+
+msgid "Matchups indisponibles"
+msgstr "Matchups unavailable"
+
+msgid "Maîtrise"
+msgstr "Mastery"
+
+msgid "Maîtrise "
+msgstr "Mastery "
+
+msgid "Maîtrise d'agent"
+msgstr "Agent mastery"
+
+msgid "Maîtrise des champions"
+msgstr "Champion mastery"
+
+msgid "Maîtrise indisponible"
+msgstr "Mastery unavailable"
+
+msgid "Meilleure"
+msgstr "Best"
+
+msgid "Meilleures parties"
+msgstr "Best games"
+
+msgid "Meilleurs agents sur cette carte"
+msgstr "Best agents on this map"
+
+msgid "Mes tenues"
+msgstr "My outfits"
+
+msgid "Mini fenêtre"
+msgstr "Mini window"
+
+msgid "Minutes de jeu. La ligne verticale marque 14 min, la fin de la phase de lane."
+msgstr "Game minutes. The vertical line marks 14 min, the end of the laning phase."
+
+msgid "Missions de la semaine"
+msgstr "Weekly missions"
+
+msgid "Missions du jour"
+msgstr "Daily missions"
+
+msgid "Modes de LoL"
+msgstr "LoL modes"
+
+msgid "Modifier"
+msgstr "Edit"
+
+msgid "Moments gardés"
+msgstr "Moments kept"
+
+msgid "Mon compte"
+msgstr "My account"
+
+msgid "Mon profil"
+msgstr "My profile"
+
+msgid "Montrer ou cacher les overlays, même en jeu."
+msgstr "Show or hide the overlays, even in game."
+
+msgid "Montée"
+msgstr "Skill order"
+
+msgid "Méta"
+msgstr "Meta"
+
+msgid "Neige, guirlande et poro en décembre."
+msgstr "Snow, lights and a poro in December."
+
+msgid "Niveau "
+msgstr "Level "
+
+msgid "Non classé"
+msgstr "Unranked"
+
+msgid "Note "
+msgstr "Grade "
+
+msgid "Nouveautés"
+msgstr "What's new"
+
+msgid "OP.GG n'a pas de statistiques de compétition récentes sur cette carte."
+msgstr "OP.GG has no recent competitive stats on this map."
+
+msgid "OP.GG ne répond pas"
+msgstr "OP.GG isn't responding"
+
+msgid "Objectif de l'acte"
+msgstr "Act goal"
+
+msgid "Objectif pour la suite"
+msgstr "Goal for next time"
+
+msgid "Objectifs, ennemis morts, prochain objet, ordre des compétences et jungle path par-dessus le jeu."
+msgstr "Objectives, dead enemies, next item, skill order and jungle path on top of the game."
+
+msgid "Objets"
+msgstr "Items"
+
+msgid "Obtenu"
+msgstr "Earned"
+
+msgid "Offres du jour"
+msgstr "Daily offers"
+
+msgid "Onglet "
+msgstr "Tab "
+
+msgid "Onglet épinglé "
+msgstr "Pinned tab "
+
+msgid "Ordre des compétences"
+msgstr "Skill order"
+
+msgid "Oublier"
+msgstr "Forget"
+
+msgid "Oublier ma clé"
+msgstr "Forget my key"
+
+msgid "Ouvert à tes amis"
+msgstr "Open to your friends"
+
+msgid "Ouvre VALORANT, ou connecte-toi sur le site de Riot dans la fenêtre qui s'ouvre. Kairo ne voit jamais ton mot de passe et n'achète rien. Riot ne propose pas officiellement cet accès : il peut s'arrêter un jour."
+msgstr "Open VALORANT, or sign in on Riot's site in the window that opens. Kairo never sees your password and never buys anything. Riot doesn't officially offer this access: it may stop one day."
+
+msgid "Ouvrir"
+msgstr "Open"
+
+msgid "Ouvrir Ethone Clip"
+msgstr "Open Ethone Clip"
+
+msgid "Ouvrir le groupe"
+msgstr "Open the party"
+
+msgid "Ouvrir mes clips"
+msgstr "Open my clips"
+
+msgid "Overlay dans VALORANT"
+msgstr "Overlay in VALORANT"
+
+msgid "Où tu touches"
+msgstr "Where you hit"
+
+msgid "Pack, "
+msgstr "Bundle, "
+
+msgid "Page en préparation"
+msgstr "Page loading"
+
+msgid "Page « "
+msgstr "Page “"
+
+msgid "Par mode de jeu"
+msgstr "By game mode"
+
+msgid "Paramètres"
+msgstr "Settings"
+
+msgid "Parcours de récompenses"
+msgstr "Reward track"
+
+msgid "Partie indisponible"
+msgstr "Game unavailable"
+
+msgid "Parties"
+msgstr "Games"
+
+msgid "Parties par champion, ton top 8."
+msgstr "Games per champion, your top 8."
+
+msgid "Parties récentes"
+msgstr "Recent games"
+
+msgid "Pas d'image"
+msgstr "No image"
+
+msgid "Pas de manche à 3 éliminations ni gagnée seul cette fois."
+msgstr "No round with 3 kills or a solo win this time."
+
+msgid "Pas encore assez de parties sur cette carte."
+msgstr "Not enough games on this map yet."
+
+msgid "Pas encore joués cet acte"
+msgstr "Not played yet this act"
+
+msgid "Pas prêt"
+msgstr "Not ready"
+
+msgid "Passe"
+msgstr "Battle pass"
+
+msgid "Passe de combat, "
+msgstr "Battle pass, "
+
+msgid "Passer"
+msgstr "Skip"
+
+msgid "Personnages et logos © leurs ayants droit respectifs"
+msgstr "Characters and logos © their respective owners"
+
+msgid "Place libre, inviter un ami"
+msgstr "Free slot, invite a friend"
+
+msgid "Placé tout seul au bon endroit"
+msgstr "Placed automatically in the right spot"
+
+msgid "Plus de solo kills"
+msgstr "More solo kills"
+
+msgid "Plus tard"
+msgstr "Later"
+
+msgid "Points de contrôle du jour"
+msgstr "Daily checkpoints"
+
+msgid "Points forts"
+msgstr "Strong points"
+
+msgid "Polices Barlow et Barlow Semi Condensed sous licence SIL OFL."
+msgstr "Barlow and Barlow Semi Condensed fonts under the SIL OFL license."
+
+msgid "Portraits de l'acte"
+msgstr "Act portraits"
+
+msgid "Position par défaut. Fais glisser le bloc pour le déplacer."
+msgstr "Default position. Drag the block to move it."
+
+msgid "Position personnalisée"
+msgstr "Custom position"
+
+msgid "Posés par-dessus le jeu, sans gêner les clics. Mets League en mode Sans bordure (Options, Vidéo)."
+msgstr "Placed on top of the game, without blocking clicks. Set League to Borderless (Settings, Video)."
+
+msgid "Posés par-dessus le jeu, sans gêner les clics. Mets VALORANT en Fenêtré plein écran (Vidéo, Mode d'affichage)."
+msgstr "Placed on top of the game, without blocking clicks. Set VALORANT to Windowed Fullscreen (Video, Display Mode)."
+
+msgid "Pourquoi ce pick"
+msgstr "Why this pick"
+
+msgid "Premier lancement"
+msgstr "First launch"
+
+msgid "Prix"
+msgstr "Price"
+
+msgid "Prochaine récompense, "
+msgstr "Next reward, "
+
+msgid "Prochaines récompenses du passe"
+msgstr "Next pass rewards"
+
+msgid "Profil TFT"
+msgstr "TFT profile"
+
+msgid "Profil VALORANT indisponible"
+msgstr "VALORANT profile unavailable"
+
+msgid "Profil de "
+msgstr "Profile of "
+
+msgid "Profil indisponible"
+msgstr "Profile unavailable"
+
+msgid "Progression indisponible"
+msgstr "Progress unavailable"
+
+msgid "Précédent"
+msgstr "Back"
+
+msgid "Prêt"
+msgstr "Ready"
+
+msgid "Pseudo#TAG, par exemple Nom#EUW"
+msgstr "Name#TAG, for example Name#EUW"
+
+msgid "Pseudo#TAG, par exemple Rub19#EUW"
+msgstr "Name#TAG, for example Rub19#EUW"
+
+msgid "QG"
+msgstr "HQ"
+
+msgid "Quand ça arrive"
+msgstr "When it happens"
+
+msgid "Quel est ton pseudo ?"
+msgstr "What is your name?"
+
+msgid "Qui prendre contre"
+msgstr "Who to pick against"
+
+msgid "RR gagnés, détail des manches et tableau des scores dans ton profil."
+msgstr "RR gained, round details and scoreboard in your profile."
+
+msgid "Raccourcis"
+msgstr "Shortcuts"
+
+msgid "Rang des builds"
+msgstr "Build rank"
+
+msgid "Rang moyen"
+msgstr "Average rank"
+
+msgid "Rang moyen "
+msgstr "Average rank "
+
+msgid "Rang moyen : "
+msgstr "Average rank: "
+
+msgid "Rang, winrate récent et champions favoris des 10 joueurs."
+msgstr "Rank, recent win rate and favorite champions of all 10 players."
+
+msgid "Rareté"
+msgstr "Rarity"
+
+msgid "Raté, c'était"
+msgstr "Missed, it was"
+
+msgid "Recherche d'Ethone Clip…"
+msgstr "Looking for Ethone Clip…"
+
+msgid "Rechercher"
+msgstr "Search"
+
+msgid "Rechercher des skins"
+msgstr "Search for skins"
+
+msgid "Rechercher un champion"
+msgstr "Search for a champion"
+
+msgid "Rechercher une balise"
+msgstr "Search for a ward"
+
+msgid "Rechercher une série ou un personnage"
+msgstr "Search for a series or a character"
+
+msgid "Regarder"
+msgstr "Watch"
+
+msgid "Rejoindre"
+msgstr "Join"
+
+msgid "Relie ton compte Riot"
+msgstr "Link your Riot account"
+
+msgid "Retirer"
+msgstr "Remove"
+
+msgid "Retirer des souhaits : "
+msgstr "Remove from wishlist: "
+
+msgid "Revoir"
+msgstr "Watch again"
+
+msgid "Rien de nettement sous la moyenne de la partie."
+msgstr "Nothing clearly below the game average."
+
+msgid "Rien en dessous de ton niveau habituel."
+msgstr "Nothing below your usual level."
+
+msgid "Rien ici"
+msgstr "Nothing here"
+
+msgid "Rien qui ressorte vraiment cette fois."
+msgstr "Nothing really stands out this time."
+
+msgid "Rien à afficher"
+msgstr "Nothing to show"
+
+msgid "Rien à afficher ici."
+msgstr "Nothing to show here."
+
+msgid "Riot ID enregistré"
+msgstr "Saved Riot ID"
+
+msgid "Riot ID valide."
+msgstr "Valid Riot ID."
+
+msgid "Roue d'expression"
+msgstr "Expressions wheel"
+
+msgid "Roue, "
+msgstr "Wheel, "
+
+msgid "Runes et sorts"
+msgstr "Runes and spells"
+
+msgid "Runes, sorts et item set importés quand tu verrouilles ton champion."
+msgstr "Runes, spells and item set imported when you lock in your champion."
+
+msgid "Récents"
+msgstr "Recent"
+
+msgid "Récompenses gratuites"
+msgstr "Free rewards"
+
+msgid "Récompenses à venir"
+msgstr "Upcoming rewards"
+
+msgid "Réessayer"
+msgstr "Retry"
+
+msgid "Régler les overlays"
+msgstr "Set up overlays"
+
+msgid "Réinitialiser la position"
+msgstr "Reset position"
+
+msgid "Répartition des matchups"
+msgstr "Matchup breakdown"
+
+msgid "Résolution, images par seconde, qualité, H.264 ou HEVC, curseur affiché ou non."
+msgstr "Resolution, frame rate, quality, H.264 or HEVC, cursor shown or not."
+
+msgid "Résolution, images par seconde, qualité, codec H.264 ou HEVC, et le curseur affiché ou non."
+msgstr "Resolution, frame rate, quality, H.264 or HEVC codec, and cursor shown or not."
+
+msgid "Sans clé, ton pseudo passe par le site Kairo. Ta clé, elle, reste sur ce PC et va seulement au site qui te l'a donnée."
+msgstr "Without a key, your name goes through the Kairo site. Your key stays on this PC and is only sent to the site that gave it to you."
+
+msgid "Sans statistiques récentes"
+msgstr "No recent stats"
+
+msgid "Score Kairo"
+msgstr "Kairo score"
+
+msgid "Se connecter avec Riot"
+msgstr "Sign in with Riot"
+
+msgid "Se déconnecter"
+msgstr "Sign out"
+
+msgid "Secondes avant et après"
+msgstr "Seconds before and after"
+
+msgid "Ses champions"
+msgstr "Their champions"
+
+msgid "Ses résultats par carte"
+msgstr "Their results by map"
+
+msgid "Session du jour"
+msgstr "Today's session"
+
+msgid "Signaler un bug"
+msgstr "Report a bug"
+
+msgid "Six ambiances. Les overlays en jeu restent sombres."
+msgstr "Six moods. In-game overlays stay dark."
+
+msgid "Skins au hasard"
+msgstr "Random skins"
+
+msgid "Son"
+msgstr "Sound"
+
+msgid "Son du jeu, son du PC et micro, avec des pistes séparées pour le montage."
+msgstr "Game sound, PC sound and mic, with separate tracks for editing."
+
+msgid "Sortie"
+msgstr "Release"
+
+msgid "Sorts"
+msgstr "Spells"
+
+msgid "Sorts d'invocateur"
+msgstr "Summoner spells"
+
+msgid "Sorts et capacités"
+msgstr "Spells and abilities"
+
+msgid "Source des builds"
+msgstr "Build source"
+
+msgid "Spike désamorcé"
+msgstr "Spike defused"
+
+msgid "Spike explosé"
+msgstr "Spike detonated"
+
+msgid "Sprays et gestes"
+msgstr "Sprays and emotes"
+
+msgid "Statistiques de base"
+msgstr "Base stats"
+
+msgid "Statistiques mondiales du patch en cours, fournies par OP.GG. Clique sur un champion pour son build."
+msgstr "Worldwide stats for the current patch, provided by OP.GG. Click a champion for their build."
+
+msgid "Stats indisponibles"
+msgstr "Stats unavailable"
+
+msgid "Stats non disponibles"
+msgstr "Stats unavailable"
+
+msgid "Stockage"
+msgstr "Storage"
+
+msgid "Style de jeu"
+msgstr "Playstyle"
+
+msgid "Styles joués avec ton champion"
+msgstr "Styles played with your champion"
+
+msgid "Suivant"
+msgstr "Next"
+
+msgid "Suivi"
+msgstr "Tracking"
+
+msgid "Supprimer"
+msgstr "Delete"
+
+msgid "Supprimer "
+msgstr "Delete "
+
+msgid "Supprimer le code"
+msgstr "Delete the code"
+
+msgid "Sur ce PC"
+msgstr "On this PC"
+
+msgid "Sur invitation"
+msgstr "Invite only"
+
+msgid "Survole la courbe pour voir le détail"
+msgstr "Hover over the curve for details"
+
+msgid "Survole ou choisis un champion pour voir son build ici."
+msgstr "Hover or pick a champion to see their build here."
+
+msgid "Sélection des agents"
+msgstr "Agent select"
+
+msgid "Sélection des champions"
+msgstr "Champion select"
+
+msgid "Ta clé (enregistrée : "
+msgstr "Your key (saved: "
+
+msgid "Ta clé (facultatif)"
+msgstr "Your key (optional)"
+
+msgid "Ta dernière partie"
+msgstr "Your last game"
+
+msgid "Ta place parmi les joueurs de la partie"
+msgstr "Where you rank among the players in the game"
+
+msgid "Tableau des scores du jeu"
+msgstr "In-game scoreboard"
+
+msgid "Taille de l'interface"
+msgstr "Interface size"
+
+msgid "Temps forts ou partie entière"
+msgstr "Highlights or whole game"
+
+msgid "Temps écoulé"
+msgstr "Time expired"
+
+msgid "Tendances"
+msgstr "Trends"
+
+msgid "Tes adversaires"
+msgstr "Your opponents"
+
+msgid "Tes agents"
+msgstr "Your agents"
+
+msgid "Tes amis s'affichent quand le client Riot est ouvert."
+msgstr "Your friends show up when the Riot client is open."
+
+msgid "Tes analyses"
+msgstr "Your analysis"
+
+msgid "Tes cartes"
+msgstr "Your maps"
+
+msgid "Tes clips passent par Ethone Clip"
+msgstr "Your clips go through Ethone Clip"
+
+msgid "Tes meilleures manches"
+msgstr "Your best rounds"
+
+msgid "Tes meilleurs champions"
+msgstr "Your best champions"
+
+msgid "Tes parties"
+msgstr "Your games"
+
+msgid "Tes parties récentes s'afficheront ici."
+msgstr "Your recent games will show up here."
+
+msgid "Tes records"
+msgstr "Your records"
+
+msgid "Tes succès"
+msgstr "Your achievements"
+
+msgid "Tes traits les plus joués"
+msgstr "Your most played traits"
+
+msgid "Tes unités les plus jouées"
+msgstr "Your most played units"
+
+msgid "Tes victoires"
+msgstr "Your wins"
+
+msgid "Thème"
+msgstr "Theme"
+
+msgid "Thème "
+msgstr "Theme "
+
+msgid "Thème de saison"
+msgstr "Seasonal theme"
+
+msgid "Tier list des agents"
+msgstr "Agent tier list"
+
+msgid "Toi"
+msgstr "You"
+
+msgid "Ton Wrapped "
+msgstr "Your Wrapped "
+
+msgid "Ton agent le plus avancé"
+msgstr "Your most advanced agent"
+
+msgid "Ton année sur League."
+msgstr "Your year in League."
+
+msgid "Ton build pour cette partie"
+msgstr "Your build for this game"
+
+msgid "Ton choix"
+msgstr "Your pick"
+
+msgid "Ton compte Riot"
+msgstr "Your Riot account"
+
+msgid "Ton côté de départ, le rang, le winrate de l'acte, la forme et les groupes de ton équipe."
+msgstr "Your starting side, the rank, act win rate, form and parties of your team."
+
+msgid "Ton heure :"
+msgstr "Your hour:"
+
+msgid "Ton point fort :"
+msgstr "Your strong point:"
+
+msgid "Ton pseudo en jeu"
+msgstr "Your in-game name"
+
+msgid "Ton pseudo passe par le site Kairo."
+msgstr "Your name goes through the Kairo site."
+
+msgid "Ton rang visé"
+msgstr "Your target rank"
+
+msgid "Ton top"
+msgstr "Your top"
+
+msgid "Ton équipe"
+msgstr "Your team"
+
+msgid "Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et quand tu gardes Tab. Mets le jeu en fenêtré plein écran."
+msgstr "Your team during agent select, then all 10 players at the start of the game and while you hold Tab. Set the game to windowed fullscreen."
+
+msgid "Ton équipe, clique pour échanger"
+msgstr "Your team, click to trade"
+
+msgid "Toujours avec"
+msgstr "Always with"
+
+msgid "Tout afficher"
+msgstr "Show all"
+
+msgid "Tout est prêt"
+msgstr "All set"
+
+msgid "Tout le passe"
+msgstr "The whole pass"
+
+msgid "Tout réinitialiser"
+msgstr "Reset all"
+
+msgid "Tout voir"
+msgstr "See all"
+
+msgid "Tu as joué"
+msgstr "You played"
+
+msgid "Tu choisis où les clips partent seuls : Faille, ARAM, Arena, autres modes."
+msgstr "You choose where clips start on their own: Rift, ARAM, Arena, other modes."
+
+msgid "Tu n'as pas de partie récente sur cette carte."
+msgstr "You have no recent games on this map."
+
+msgid "Tu peux aussi le faire plus tard."
+msgstr "You can also do it later."
+
+msgid "Un de tes souhaits est là"
+msgstr "One of your wishes is here"
+
+msgid "Un instant…"
+msgstr "One moment…"
+
+msgid "Un seul objectif"
+msgstr "One goal at a time"
+
+msgid "Une IA comme Claude ou ChatGPT peut lire tes stats et te dire quoi travailler. Kairo prépare un texte clair avec ton rang, tes champions et tes 20 dernières parties : tu le colles dans la conversation. Rien n'est envoyé par Kairo."
+msgstr "An AI like Claude or ChatGPT can read your stats and tell you what to work on. Kairo prepares a clear text with your rank, your champions and your last 20 games: you paste it into the chat. Nothing is sent by Kairo."
+
+msgid "Une amélioration aux niveaux d'acte 1, 4, 7 et 10"
+msgstr "An upgrade at act levels 1, 4, 7 and 10"
+
+msgid "Utiliser"
+msgstr "Use"
+
+msgid "Utiliser ma propre clé"
+msgstr "Use my own key"
+
+msgid "Verrouillé"
+msgstr "Locked"
+
+msgid "Victoires"
+msgstr "Wins"
+
+msgid "Vidéo"
+msgstr "Video"
+
+msgid "Vidéo et audio"
+msgstr "Video and audio"
+
+msgid "Voir ce qui a changé"
+msgstr "See what changed"
+
+msgid "Voir la tier list"
+msgstr "See the tier list"
+
+msgid "Voir la vidéo de "
+msgstr "Watch the video of "
+
+msgid "Voir le contenu"
+msgstr "Show contents"
+
+msgid "Voir le contenu du pack "
+msgstr "Show the contents of the bundle "
+
+msgid "Voir mes clips"
+msgstr "See my clips"
+
+msgid "Voir mes stats"
+msgstr "See my stats"
+
+msgid "Voir mon profil"
+msgstr "See my profile"
+
+msgid "Voir plus de parties"
+msgstr "Show more games"
+
+msgid "corps"
+msgstr "body"
+
+msgid "de victoires ensemble"
+msgstr "win rate together"
+
+msgid "jambes"
+msgstr "legs"
+
+msgid "partie"
+msgstr "game"
+
+msgid "parties en "
+msgstr "games in "
+
+msgid "t'a porté"
+msgstr "carried you"
+
+msgid "ton"
+msgstr "your"
+
+msgid "tête"
+msgstr "head"
+
+msgid "victoires sur 20"
+msgstr "wins out of 20"
+
+msgid "« Auto » prend la méta OP.GG, sinon tes parties, sinon la recommandation Riot."
+msgstr "“Auto” uses the OP.GG meta, then your games, then Riot's recommendation."
+
+msgid "À ACHETER"
+msgstr "TO BUY"
+
+msgid "À la fin de chaque chapitre"
+msgstr "At the end of each chapter"
+
+msgid "À propos"
+msgstr "About"
+
+msgid "À quoi joues-tu le plus ? Kairo s'ouvrira sur ce jeu. Les autres restent à un clic."
+msgstr "What do you play most? Kairo will open on this game. The others stay one click away."
+
+msgid "À travailler"
+msgstr "To work on"
+
+msgid "Écart : tes 5 dernières parties comparées aux précédentes."
+msgstr "Gap: your last 5 games compared with the ones before."
+
+msgid "Écart : tes 5 dernières parties comparées aux précédentes. KAST : part des manches où tu as été utile à l'équipe."
+msgstr "Gap: your last 5 games compared with the ones before. KAST: share of rounds where you were useful to the team."
+
+msgid "Éco ou pistolet"
+msgstr "Eco or pistol"
+
+msgid "Écris ton pseudo et ton tag. Kairo affiche ton profil League et VALORANT même quand les jeux sont fermés. Aucun mot de passe n'est demandé."
+msgstr "Type your name and tag. Kairo shows your League and VALORANT profile even when the games are closed. No password is asked."
+
+msgid "Élimination"
+msgstr "Elimination"
+
+msgid "Équilibrés"
+msgstr "Even"
+
+msgid "Équipe adverse"
+msgstr "Enemy team"
+
+msgid "Équipement"
+msgstr "Loadout"
+
+msgid "Équiper"
+msgstr "Equip"
+
+msgid "Équiper "
+msgstr "Equip "
+
+msgid "Langue"
+msgstr "Language"
+
+msgid "Change tout Kairo, sans redémarrer."
+msgstr "Changes all of Kairo, no restart needed."

@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::net::{json_url, valo};
 use crate::store::{self, data_dir};
 use crate::text::{fold, fr, friendly_error, now_ms};
@@ -26,28 +27,28 @@ const TIMED: [&str; 3] = ["v-boutique", "v-missions", "v-passe"];
 const QUEUES: [&str; 10] = ["competitive", "unrated", "swiftplay", "spikerush", "deathmatch", "hurm", "ggteam", "onefa", "premier", "newmap"];
 const STEPS: [(i64, i64); 6] = [(0, 2000), (2000, 10500), (-1, -1), (-1, -1), (-1, 42300), (42300, 56100)];
 const GOAL: &str = "rw-vgoal";
-const HONORS: [(&str, &str); 12] = [
-    ("745b27f0-4bc2-13a4-4ee7-77be323155c2", "MVP"),
-    ("1c926cba-48cb-8aeb-c68d-a1ba2d012784", "Meilleur tueur"),
-    ("4815a8a2-4649-9bfe-afd2-38ae9cc22898", "Magistral"),
-    ("1b13755f-4d5a-2c9e-6a39-bea7e6c53e7f", "Éliminations"),
-    ("6dc31cfd-41da-895f-9246-a8b63558cdb8", "Dégâts"),
-    ("2c8b6129-4384-230d-c7e5-cda12019533c", "Tirs à la tête"),
-    ("bfe96c47-44d0-e473-585d-749146d2d05e", "Premiers sangs"),
-    ("244cf4ab-4c27-cc59-3323-c985858d6ddb", "Aces"),
-    ("0497d585-42ad-61a7-42bc-189571f40e2c", "Clutchs"),
-    ("3bc0563a-4fe9-a15c-0078-23a3408d64b5", "Échanges"),
-    ("e43f9acb-448c-4aa1-1591-6db72c0b8dae", "Assistances"),
-    ("352a3ac8-4b2c-db6a-1f36-c0a67b428e65", "Poses de spike"),
+const HONORS: [(&str, Tr); 12] = [
+    ("745b27f0-4bc2-13a4-4ee7-77be323155c2", Tr("MVP", "MVP")),
+    ("1c926cba-48cb-8aeb-c68d-a1ba2d012784", Tr("Meilleur tueur", "Top fragger")),
+    ("4815a8a2-4649-9bfe-afd2-38ae9cc22898", Tr("Magistral", "Masterful")),
+    ("1b13755f-4d5a-2c9e-6a39-bea7e6c53e7f", Tr("Éliminations", "Kills")),
+    ("6dc31cfd-41da-895f-9246-a8b63558cdb8", Tr("Dégâts", "Damage")),
+    ("2c8b6129-4384-230d-c7e5-cda12019533c", Tr("Tirs à la tête", "Headshots")),
+    ("bfe96c47-44d0-e473-585d-749146d2d05e", Tr("Premiers sangs", "First bloods")),
+    ("244cf4ab-4c27-cc59-3323-c985858d6ddb", Tr("Aces", "Aces")),
+    ("0497d585-42ad-61a7-42bc-189571f40e2c", Tr("Clutchs", "Clutches")),
+    ("3bc0563a-4fe9-a15c-0078-23a3408d64b5", Tr("Échanges", "Trades")),
+    ("e43f9acb-448c-4aa1-1591-6db72c0b8dae", Tr("Assistances", "Assists")),
+    ("352a3ac8-4b2c-db6a-1f36-c0a67b428e65", Tr("Poses de spike", "Spike plants")),
 ];
 const PORTRAITS: [(i64, i64); 4] = [(1, 2000), (4, 30300), (7, 71900), (10, 132400)];
-const REWARDS: [(i64, &[(&str, i64)]); 6] = [
-    (5, &[("Graffiti", 4000), ("Titre de joueur", 2500), ("Carte de joueur", 4500), ("Statistique : K/D", 2500), ("Citation", 5000)]),
-    (10, &[("Statistique : MVP", 2500), ("Cadre II", 2500), ("Statistique : tirs à la tête", 2500), ("Arrière-plan de rôle", 6000), ("Carte de joueur", 4500)]),
-    (15, &[("Skin d'arme de poing", 8000), ("Citation", 5000), ("Graffiti", 4000), ("Statistique : premiers sangs", 2500)]),
-    (20, &[("Porte-bonheur", 5500), ("Statistique : winrate", 2500), ("Titre de joueur", 2500), ("Arrière-plan VALORANT", 6000), ("Cadre III", 5000)]),
-    (25, &[("Graffiti", 4000), ("Statistique : clutchs", 2500), ("Arrière-plan d'histoire", 6000), ("Pose d'agent", 7500)]),
-    (30, &[("Titre de joueur", 2500), ("Citation", 5000), ("Statistique : aces", 2500), ("Carte de maîtrise animée", 7500), ("Cadre IV", 7500)]),
+const REWARDS: [(i64, &[(Tr, i64)]); 6] = [
+    (5, &[(Tr("Graffiti", "Graffiti"), 4000), (Tr("Titre de joueur", "Player title"), 2500), (Tr("Carte de joueur", "Player card"), 4500), (Tr("Statistique : K/D", "Stat: K/D"), 2500), (Tr("Citation", "Quote"), 5000)]),
+    (10, &[(Tr("Statistique : MVP", "Stat: MVP"), 2500), (Tr("Cadre II", "Frame II"), 2500), (Tr("Statistique : tirs à la tête", "Stat: headshots"), 2500), (Tr("Arrière-plan de rôle", "Role background"), 6000), (Tr("Carte de joueur", "Player card"), 4500)]),
+    (15, &[(Tr("Skin d'arme de poing", "Sidearm skin"), 8000), (Tr("Citation", "Quote"), 5000), (Tr("Graffiti", "Graffiti"), 4000), (Tr("Statistique : premiers sangs", "Stat: first bloods"), 2500)]),
+    (20, &[(Tr("Porte-bonheur", "Gun buddy"), 5500), (Tr("Statistique : winrate", "Stat: win rate"), 2500), (Tr("Titre de joueur", "Player title"), 2500), (Tr("Arrière-plan VALORANT", "VALORANT background"), 6000), (Tr("Cadre III", "Frame III"), 5000)]),
+    (25, &[(Tr("Graffiti", "Graffiti"), 4000), (Tr("Statistique : clutchs", "Stat: clutches"), 2500), (Tr("Arrière-plan d'histoire", "Lore background"), 6000), (Tr("Pose d'agent", "Agent pose"), 7500)]),
+    (30, &[(Tr("Titre de joueur", "Player title"), 2500), (Tr("Citation", "Quote"), 5000), (Tr("Statistique : aces", "Stat: aces"), 2500), (Tr("Carte de maîtrise animée", "Animated mastery card"), 7500), (Tr("Cadre IV", "Frame IV"), 7500)]),
 ];
 const LAST_STEP: (i64, i64) = (56100, 71900);
 
@@ -181,9 +182,9 @@ fn tint(c: u32) -> slint::Color {
 pub fn left(sec: i64) -> String {
     let s = sec.max(0);
     match (s / 86400, s % 86400 / 3600, s % 3600 / 60) {
-        (0, 0, m) => format!("encore {} min", m.max(1)),
-        (0, h, m) => format!("encore {h} h {m:02}"),
-        (d, h, _) => format!("encore {d} j {h} h"),
+        (0, 0, m) => tf!("encore {} min", "{} min left", m.max(1)),
+        (0, h, m) => tf!("encore {h} h {m:02}", "{h}h {m:02}m left"),
+        (d, h, _) => tf!("encore {d} j {h} h", "{d}d {h}h left"),
     }
 }
 
@@ -223,7 +224,7 @@ fn parse_cat(j: &HashMap<&str, Value>) -> Cat {
             c.skins.push(s);
         }
     }
-    for (key, kind, pic) in [("playercards", "Carte", "wideArt"), ("sprays", "Graffiti", "fullTransparentIcon"), ("flex", "Flex", "displayIcon"), ("playertitles", "Titre", "")] {
+    for (key, kind, pic) in [("playercards", tr!("Carte", "Player card"), "wideArt"), ("sprays", "Graffiti", "fullTransparentIcon"), ("flex", "Flex", "displayIcon"), ("playertitles", tr!("Titre", "Title"), "")] {
         for x in list(of(key)) {
             let name = x["titleText"].as_str().or(x["displayName"].as_str()).unwrap_or_default().to_string();
             c.things.insert(low(&x["uuid"]), Thing { kind, name, pic: x[pic].as_str().or(x["displayIcon"].as_str()).unwrap_or_default().into() });
@@ -232,7 +233,7 @@ fn parse_cat(j: &HashMap<&str, Value>) -> Cat {
     for x in list(of("buddies")) {
         for l in list(&x["levels"]) {
             c.buddies.insert(low(&l["uuid"]), low(&x["uuid"]));
-            c.things.insert(low(&l["uuid"]), Thing { kind: "Porte-bonheur", name: t(&x["displayName"]), pic: t(&x["displayIcon"]) });
+            c.things.insert(low(&l["uuid"]), Thing { kind: tr!("Porte-bonheur", "Gun buddy"), name: t(&x["displayName"]), pic: t(&x["displayIcon"]) });
         }
     }
     for x in list(of("bundles")) {
@@ -251,11 +252,11 @@ fn parse_cat(j: &HashMap<&str, Value>) -> Cat {
 }
 
 async fn catalog() -> Result<Arc<Cat>, String> {
-    static CELL: tokio::sync::OnceCell<Arc<Cat>> = tokio::sync::OnceCell::const_new();
-    CELL.get_or_try_init(|| async {
+    static CELL: [tokio::sync::OnceCell<Arc<Cat>>; 2] = [const { tokio::sync::OnceCell::const_new() }; 2];
+    CELL[crate::lang::en() as usize].get_or_try_init(|| async {
         let get = |k: &'static str| async move {
             let more = if k == "agents" { "&isPlayableCharacter=true" } else { "" };
-            let r = json_url(&format!("https://valorant-api.com/v1/{k}?language=fr-FR{more}")).await;
+            let r = json_url(&format!("https://valorant-api.com/v1/{k}?language={}{more}", crate::lang::valorant())).await;
             (k, r.map(|j| j["data"].clone()).unwrap_or(Value::Null))
         };
         let (a, b, c, d, e) = tokio::join!(get("weapons"), get("playercards"), get("sprays"), get("flex"), get("playertitles"));
@@ -263,7 +264,7 @@ async fn catalog() -> Result<Arc<Cat>, String> {
         let (s, v) = tokio::join!(get("seasons"), get("events"));
         let j = HashMap::from([a, b, c, d, e, f, g, h, i, k, s, v]);
         if j["weapons"].is_null() {
-            return Err("catalogue VALORANT indisponible".to_string());
+            return Err(tr!("catalogue VALORANT indisponible", "VALORANT catalog unavailable").to_string());
         }
         Ok(Arc::new(tokio::task::spawn_blocking(move || parse_cat(&j)).await.map_err(|e| e.to_string())?))
     })
@@ -295,7 +296,7 @@ pub fn open(a: &mut App) {
     c.shown = STEP;
     a.data().set_vc_q(ss(""));
     a.data().set_vc(VcData { loading: true, ..Default::default() });
-    a.data().set_vc_pages(ms([("v-boutique", "Boutique"), ("v-equipement", "Équipement"), ("v-groupe", "Groupe"), ("v-missions", "Missions"), ("v-passe", "Passe"), ("v-objectifs", "Objectifs")].iter().map(|(k, l)| opt(format!("go:{k}"), l, page == *k)).collect()));
+    a.data().set_vc_pages(ms([("v-boutique", tr!("Boutique", "Shop")), ("v-equipement", tr!("Équipement", "Loadout")), ("v-groupe", tr!("Groupe", "Party")), ("v-missions", "Missions"), ("v-passe", tr!("Passe", "Battle pass")), ("v-objectifs", tr!("Objectifs", "Objectives"))].iter().map(|(k, l)| opt(format!("go:{k}"), l, page == *k)).collect()));
     load(a, page);
     crate::page_valo::vdata_ready(a, render);
 }
@@ -344,10 +345,10 @@ fn load(a: &App, page: String) {
             c.at = now_ms();
             take(c, got, names);
             if page == "v-boutique" && c.front.is_null() {
-                c.err = "La boutique ne répond pas. Riot est peut-être en maintenance.".into();
+                c.err = tr!("La boutique ne répond pas. Riot est peut-être en maintenance.", "The shop isn't responding. Riot may be under maintenance.").into();
             }
             if TIMED[1..].contains(&page.as_str()) && c.contracts.is_null() {
-                c.err = "Riot ne répond pas. Réessaie dans un moment.".into();
+                c.err = tr!("Riot ne répond pas. Réessaie dans un moment.", "Riot isn't responding. Try again in a moment.").into();
             }
             if page == "v-boutique" {
                 remember(c);
@@ -472,7 +473,7 @@ async fn friends() -> Value {
 fn parse_friends(l: &Value, seen: &Value) -> Vec<Friend> {
     let mut out: Vec<Friend> = list(l)
         .map(|f| {
-            let mut x = Friend { name: t(&f["game_name"]), tag: t(&f["game_tag"]), state: "Pas dans VALORANT".into(), ..Default::default() };
+            let mut x = Friend { name: t(&f["game_name"]), tag: t(&f["game_tag"]), state: tr!("Pas dans VALORANT", "Not in VALORANT").into(), ..Default::default() };
             let Some(p) = list(seen).find(|p| p["puuid"] == f["puuid"] && p["product"] == "valorant") else { return x };
             let j = crate::valo_api::decode(p["private"].as_str().unwrap_or_default()).unwrap_or(Value::Null);
             let (m, g, w) = (&j["matchPresenceData"], &j["partyPresenceData"], &j["playerPresenceData"]);
@@ -486,9 +487,9 @@ fn parse_friends(l: &Value, seen: &Value) -> Vec<Friend> {
             let queue = queue_label(m["queueId"].as_str().unwrap_or_default());
             x.state = match phase {
                 "INGAME" => format!("{queue}, {} – {}", int(&g["partyOwnerMatchScoreAllyTeam"]), int(&g["partyOwnerMatchScoreEnemyTeam"])),
-                "PREGAME" => format!("{queue}, sélection des agents"),
-                _ if g["partyState"] == "MATCHMAKING" => "Cherche une partie".into(),
-                _ => "Dans les menus".into(),
+                "PREGAME" => tf!("{queue}, sélection des agents", "{queue}, agent select"),
+                _ if g["partyState"] == "MATCHMAKING" => tr!("Cherche une partie", "Looking for a game").into(),
+                _ => tr!("Dans les menus", "In the menus").into(),
             };
             x
         })
@@ -589,7 +590,7 @@ fn track(c: &CompteState, with: Value) {
 fn since(all: &Value, me: &str, key: &str) -> String {
     let l: Vec<(i64, i64)> = list(all).filter(|x| x["me"] == me && x[key].is_number()).map(|x| (int(&x["day"]), int(&x[key]))).collect();
     match (l.iter().rev().take(30).next_back(), l.last()) {
-        (Some(a), Some(b)) if a.0 < b.0 && a.1 != b.1 => format!("{} depuis le {}", crate::text::signed(b.1 - a.1), crate::text::date_short(a.0 * 86_400_000)),
+        (Some(a), Some(b)) if a.0 < b.0 && a.1 != b.1 => tf!("{} depuis le {}", "{} since {}", crate::text::signed(b.1 - a.1), crate::text::date_short(a.0 * 86_400_000)),
         _ => String::new(),
     }
 }
@@ -597,10 +598,10 @@ fn since(all: &Value, me: &str, key: &str) -> String {
 pub fn pace(need: i64, earned: &[i64]) -> String {
     let mean = earned.iter().sum::<i64>() as f64 / earned.len().max(1) as f64;
     match () {
-        _ if need <= 0 => "Objectif atteint, bravo.".into(),
-        _ if earned.is_empty() => format!("Il te manque {need} RR. Joue une partie classée pour voir ton rythme."),
-        _ if mean <= 0.0 => format!("Il te manque {need} RR. Sur tes {} dernières parties classées, tu perds des RR.", earned.len()),
-        _ => format!("Il te manque {need} RR. À ton rythme ({} RR par partie), compte environ {} parties.", crate::text::d1(mean), (need as f64 / mean).ceil()),
+        _ if need <= 0 => tr!("Objectif atteint, bravo.", "Goal reached, well done.").into(),
+        _ if earned.is_empty() => tf!("Il te manque {need} RR. Joue une partie classée pour voir ton rythme.", "You need {need} more RR. Play a ranked game to see your pace."),
+        _ if mean <= 0.0 => tf!("Il te manque {need} RR. Sur tes {} dernières parties classées, tu perds des RR.", "You need {need} more RR. Over your last {} ranked games, you are losing RR.", earned.len()),
+        _ => tf!("Il te manque {need} RR. À ton rythme ({} RR par partie), compte environ {} parties.", "You need {need} more RR. At your pace ({} RR per game), expect about {} games.", crate::text::d1(mean), (need as f64 / mean).ceil()),
     }
 }
 
@@ -626,7 +627,7 @@ fn skin_item(c: &CompteState, cat: &Cat, id: &str, price: i64, act: String) -> O
         video: ss(video),
         pic: ss(&s.pic),
         name: ss(&s.name),
-        sub: ss(if own { "Déjà à toi" } else { s.tier }),
+        sub: ss(if own { tr!("Déjà à toi", "Already yours") } else { s.tier }),
         price: ss(if price > 0 { fr(price) } else { String::new() }),
         color: tint(s.color),
         star: ss(format!("vc-wish:{}", s.id)),
@@ -640,7 +641,7 @@ fn thing_item(c: &CompteState, cat: &Cat, kind: &str, id: &str, price: i64) -> O
         return skin_item(c, cat, id, price, String::new());
     }
     let x = cat.things.get(id)?;
-    let wide = x.kind == "Carte";
+    let wide = matches!(x.kind, "Carte" | "Player card");
     Some(VcItem { pic: ss(&x.pic), name: ss(&x.name), sub: ss(x.kind), price: ss(if price > 0 { fr(price) } else { String::new() }), color: tint(PLAIN), wide, ..Default::default() })
 }
 
@@ -657,7 +658,7 @@ fn shop(c: &CompteState, cat: &Cat, out: &mut VcData) {
     out.wallet = ms(vec![coin(VP, "VP"), coin(RP, "Radianite"), coin(KC, "Kingdom Credits")]);
     let mut packs = vec![];
     for b in list(&f["FeaturedBundle"]["Bundles"]) {
-        let (name, pic) = cat.bundles.get(&low(&b["DataAssetID"])).cloned().unwrap_or(("Pack".into(), String::new()));
+        let (name, pic) = cat.bundles.get(&low(&b["DataAssetID"])).cloned().unwrap_or((tr!("Pack", "Bundle").into(), String::new()));
         let sum = |k: &str| list(&b["Items"]).map(|i| int(&i[k])).sum::<i64>();
         let now = b["TotalDiscountedCost"][VP].as_i64().unwrap_or_else(|| sum("DiscountedPrice"));
         let full = b["TotalBaseCost"][VP].as_i64().unwrap_or_else(|| sum("BasePrice"));
@@ -692,7 +693,7 @@ fn shop(c: &CompteState, cat: &Cat, out: &mut VcData) {
         .filter_map(|o| {
             let mut i = skin_item(c, cat, &low(&o["Offer"]["Rewards"][0]["ItemID"]), cost(&o["DiscountCosts"]), String::new())?;
             i.old = ss(fr(cost(&o["Offer"]["Cost"])));
-            i.off = ss(format!("-{} %", int(&o["DiscountPercent"])));
+            i.off = ss(tf!("-{} %", "-{}%", int(&o["DiscountPercent"])));
             Some(i)
         })
         .collect();
@@ -704,7 +705,7 @@ fn shop(c: &CompteState, cat: &Cat, out: &mut VcData) {
     let today: HashSet<usize> = offers.iter().filter_map(|x| cat.at.get(x).copied()).collect();
     out.note = ss(match wish.iter().filter_map(|w| cat.at.get(w)).filter(|n| today.contains(n)).map(|n| cat.skins[*n].name.clone()).collect::<Vec<_>>() {
         l if l.is_empty() => String::new(),
-        l => format!("Dans ta boutique aujourd'hui : {}.", l.join(", ")),
+        l => tf!("Dans ta boutique aujourd'hui : {}.", "In your shop today: {}.", l.join(", ")),
     });
     let days = read(days_file());
     out.wish = ms(wish
@@ -713,9 +714,9 @@ fn shop(c: &CompteState, cat: &Cat, out: &mut VcData) {
             let mut i = skin_item(c, cat, w, 0, String::new())?;
             let n = cat.at.get(w);
             let seen: Vec<i64> = list(&days).filter(|d| d["me"] == c.me.as_str() && list(&d["skins"]).any(|s| s.as_str().is_some_and(|s| cat.at.get(s) == n))).map(|d| int(&d["day"])).collect();
-            if let (Some(last), true) = (seen.iter().max(), i.sub != "Déjà à toi") {
+            if let (Some(last), true) = (seen.iter().max(), i.sub != tr!("Déjà à toi", "Already yours")) {
                 let ago = (now_ms() / 3_600_000 - last).div_euclid(24) + 1;
-                i.sub = ss(format!("{}, {} fois", if ago <= 0 { "Aujourd'hui".into() } else { format!("Vu il y a {ago} j") }, seen.len()));
+                i.sub = ss(tf!("{}, {} fois", "{}, {} times", if ago <= 0 { tr!("Aujourd'hui", "Today").into() } else { tf!("Vu il y a {ago} j", "Seen {ago}d ago") }, seen.len()));
             }
             Some(i)
         })
@@ -749,7 +750,7 @@ fn best_level<'a>(c: &CompteState, s: &'a Skin) -> &'a Part {
 type Rack = (&'static str, Vec<usize>);
 
 fn racks(guns: &[Gun]) -> Vec<Vec<Rack>> {
-    const COLS: [&[(&str, &str)]; 4] = [&[("Sidearm", "Armes de poing")], &[("SMG", "Mitraillettes"), ("Shotgun", "Fusils à pompe"), ("Melee", "Mêlée")], &[("Rifle", "Fusils")], &[("Sniper", "Fusils de précision"), ("Heavy", "Mitrailleuses")]];
+    const COLS: [&[(&str, Tr)]; 4] = [&[("Sidearm", Tr("Armes de poing", "Sidearms"))], &[("SMG", Tr("Mitraillettes", "SMGs")), ("Shotgun", Tr("Fusils à pompe", "Shotguns")), ("Melee", Tr("Mêlée", "Melee"))], &[("Rifle", Tr("Fusils", "Rifles"))], &[("Sniper", Tr("Fusils de précision", "Sniper rifles")), ("Heavy", Tr("Mitrailleuses", "Machine guns"))]];
     let known = |k: &str| COLS.iter().any(|c| c.iter().any(|x| x.0 == k));
     let mut out: Vec<Vec<Rack>> = COLS
         .iter()
@@ -758,12 +759,12 @@ fn racks(guns: &[Gun]) -> Vec<Vec<Rack>> {
                 .map(|(kind, title)| {
                     let mut l: Vec<usize> = (0..guns.len()).filter(|i| guns[*i].kind == *kind).collect();
                     l.sort_by(|a, b| (guns[*a].cost, &guns[*a].name).cmp(&(guns[*b].cost, &guns[*b].name)));
-                    (*title, l)
+                    (title.get(), l)
                 })
                 .collect()
         })
         .collect();
-    out[3].push(("Autres", (0..guns.len()).filter(|i| !known(&guns[*i].kind)).collect()));
+    out[3].push((tr!("Autres", "Others"), (0..guns.len()).filter(|i| !known(&guns[*i].kind)).collect()));
     out.iter_mut().for_each(|c| c.retain(|r| !r.1.is_empty()));
     out
 }
@@ -772,21 +773,21 @@ fn dress(c: &CompteState, cat: &Cat, out: &mut VcData) {
     let who = &c.loadout["Identity"];
     let card = cat.things.get(&low(&who["PlayerCardID"]));
     out.card = ss(card.map(|_| format!("https://media.valorant-api.com/playercards/{}/largeart.png", low(&who["PlayerCardID"]))).unwrap_or_default());
-    out.card_name = ss(card.map(|x| x.name.as_str()).unwrap_or("Carte de joueur"));
-    out.title = ss(cat.things.get(&low(&who["PlayerTitleID"])).map(|x| x.name.clone()).filter(|x| !x.is_empty()).unwrap_or_else(|| "Sans titre".into()));
+    out.card_name = ss(card.map(|x| x.name.as_str()).unwrap_or(tr!("Carte de joueur", "Player card")));
+    out.title = ss(cat.things.get(&low(&who["PlayerTitleID"])).map(|x| x.name.clone()).filter(|x| !x.is_empty()).unwrap_or_else(|| tr!("Sans titre", "No title").into()));
     let gun = |g: &Gun| {
             let w = worn(c, &g.id);
             let s = &cat.skins[*cat.at.get(&low(&w["SkinID"])).or_else(|| cat.at.get(&g.base))?];
             let ch = s.chromas.iter().find(|x| x.id == low(&w["ChromaID"]));
             let pic = ch.map(|x| &x.pic).filter(|x| !x.is_empty()).unwrap_or(if s.pic.is_empty() { &g.pic } else { &s.pic });
-            Some(VcItem { video: ss(film(s)), act: ss(format!("vc-gun:{}", g.id)), pic: ss(pic), name: ss(&g.name), sub: ss(if s.id == g.base { "Apparence de base" } else { &s.name }), badge: ss(cat.things.get(&low(&w["CharmLevelID"])).map(|x| x.pic.as_str()).unwrap_or_default()), color: tint(s.color), on: c.pick == g.id, ..Default::default() })
+            Some(VcItem { video: ss(film(s)), act: ss(format!("vc-gun:{}", g.id)), pic: ss(pic), name: ss(&g.name), sub: ss(if s.id == g.base { tr!("Apparence de base", "Standard look") } else { &s.name }), badge: ss(cat.things.get(&low(&w["CharmLevelID"])).map(|x| x.pic.as_str()).unwrap_or_default()), color: tint(s.color), on: c.pick == g.id, ..Default::default() })
     };
     out.racks = ms(racks(&cat.guns).into_iter().map(|col| ms(col.into_iter().map(|(title, l)| VcRack { title: ss(title), items: ms(l.iter().filter_map(|i| gun(&cat.guns[*i])).collect()) }).collect())).collect());
     out.wheel = ms(list(&c.loadout["ActiveExpressions"])
         .enumerate()
         .map(|(i, x)| {
             let k = cat.things.get(&low(&x["AssetID"]));
-            VcItem { act: ss(format!("vc-slot:{i}")), pic: ss(k.map(|k| k.pic.as_str()).unwrap_or_default()), name: ss(k.map(|k| k.name.as_str()).unwrap_or("Vide")), on: c.pick == format!("slot{i}"), color: tint(PLAIN), ..Default::default() }
+            VcItem { act: ss(format!("vc-slot:{i}")), pic: ss(k.map(|k| k.pic.as_str()).unwrap_or_default()), name: ss(k.map(|k| k.name.as_str()).unwrap_or(tr!("Vide", "Empty"))), on: c.pick == format!("slot{i}"), color: tint(PLAIN), ..Default::default() }
         })
         .collect());
     out.undo = !c.undo.is_null();
@@ -802,7 +803,7 @@ fn dress(c: &CompteState, cat: &Cat, out: &mut VcData) {
             .flatten()
             .filter_map(|id| cat.things.get(id).map(|x| (id, x)))
             .filter(|(_, x)| !x.name.is_empty() && hit(&x.name))
-            .map(|(id, x)| VcItem { act: ss(format!("{act}:{id}")), pic: ss(&x.pic), name: ss(&x.name), sub: ss(x.kind), on: id == now, wide: x.kind == "Carte", color: tint(PLAIN), ..Default::default() })
+            .map(|(id, x)| VcItem { act: ss(format!("{act}:{id}")), pic: ss(&x.pic), name: ss(&x.name), sub: ss(x.kind), on: id == now, wide: matches!(x.kind, "Carte" | "Player card"), color: tint(PLAIN), ..Default::default() })
             .collect();
         l.sort_by(|a, b| (!a.on, a.name.as_str()).cmp(&(!b.on, b.name.as_str())));
         l
@@ -810,34 +811,34 @@ fn dress(c: &CompteState, cat: &Cat, out: &mut VcData) {
     if let Some(n) = cat.guns.iter().position(|g| g.id == c.pick) {
         let w = worn(c, &c.pick);
         out.pick_title = ss(&cat.guns[n].name);
-        out.tabs = ms(if cat.guns[n].pic.is_empty() || cat.guns[n].name == "Mêlée" { vec![] } else { vec![opt("vc-tab:", "Skins", c.skin != "buddy"), opt("vc-tab:buddy", "Porte-bonheur", c.skin == "buddy")] });
+        out.tabs = ms(if cat.guns[n].pic.is_empty() || cat.guns[n].name == tr!("Mêlée", "Melee") { vec![] } else { vec![opt("vc-tab:", "Skins", c.skin != "buddy"), opt("vc-tab:buddy", tr!("Porte-bonheur", "Gun buddy"), c.skin == "buddy")] });
         if c.skin == "buddy" {
             all = picked(BUDDY, "vc-buddy", &low(&w["CharmLevelID"]));
         } else {
             let now = low(&w["SkinID"]);
             let mut l: Vec<&Skin> = mine(c, cat, n).filter(|s| hit(&s.name)).collect();
             l.sort_by_key(|s| (s.id != now, std::cmp::Reverse(s.rank), s.name.clone()));
-            all = l.iter().map(|s| VcItem { video: ss(film(s)), act: ss(format!("vc-wear:{}", s.id)), pic: ss(&s.pic), name: ss(if s.id == cat.guns[n].base { "Apparence de base" } else { &s.name }), sub: ss(s.tier), color: tint(s.color), on: s.id == now, ..Default::default() }).collect();
+            all = l.iter().map(|s| VcItem { video: ss(film(s)), act: ss(format!("vc-wear:{}", s.id)), pic: ss(&s.pic), name: ss(if s.id == cat.guns[n].base { tr!("Apparence de base", "Standard look") } else { &s.name }), sub: ss(s.tier), color: tint(s.color), on: s.id == now, ..Default::default() }).collect();
             if let Some(s) = cat.at.get(&now).map(|i| &cat.skins[*i]) {
                 let level = low(&w["SkinLevelID"]);
                 let chroma = low(&w["ChromaID"]);
-                out.levels = ms(if s.levels.len() < 2 { vec![] } else { s.levels.iter().enumerate().map(|(i, l)| Opt { sub: ss(if has(c, SKIN, &l.id) { "" } else { "non" }), ..opt(format!("vc-level:{}", l.id), format!("Niveau {}", i + 1), l.id == level) }).collect() });
-                out.chromas = ms(if s.chromas.len() < 2 { vec![] } else { s.chromas.iter().enumerate().map(|(i, x)| VcItem { act: ss(format!("vc-chroma:{}", x.id)), pic: ss(&x.pic), name: ss(if i == 0 { "D'origine" } else { x.name.as_str() }), sub: ss(if i == 0 || has(c, CHROMA, &x.id) { "" } else { "Pas à toi" }), on: x.id == chroma, color: tint(s.color), ..Default::default() }).collect() });
+                out.levels = ms(if s.levels.len() < 2 { vec![] } else { s.levels.iter().enumerate().map(|(i, l)| Opt { sub: ss(if has(c, SKIN, &l.id) { "" } else { "non" }), ..opt(format!("vc-level:{}", l.id), tf!("Niveau {}", "Level {}", i + 1), l.id == level) }).collect() });
+                out.chromas = ms(if s.chromas.len() < 2 { vec![] } else { s.chromas.iter().enumerate().map(|(i, x)| VcItem { act: ss(format!("vc-chroma:{}", x.id)), pic: ss(&x.pic), name: ss(if i == 0 { "D'origine" } else { x.name.as_str() }), sub: ss(if i == 0 || has(c, CHROMA, &x.id) { "" } else { tr!("Pas à toi", "Not yours") }), on: x.id == chroma, color: tint(s.color), ..Default::default() }).collect() });
             }
         }
     } else if c.pick == "card" {
-        out.pick_title = ss("Carte de joueur");
+        out.pick_title = ss(tr!("Carte de joueur", "Player card"));
         all = picked(CARD, "vc-card", &low(&who["PlayerCardID"]));
     } else if c.pick == "title" {
-        out.pick_title = ss("Titre");
+        out.pick_title = ss(tr!("Titre", "Title"));
         all = picked(TITLE, "vc-title", &low(&who["PlayerTitleID"]));
     } else if let Some(i) = c.pick.strip_prefix("slot").and_then(|x| x.parse::<usize>().ok()) {
-        out.pick_title = ss(format!("Roue, emplacement {}", i + 1));
+        out.pick_title = ss(tf!("Roue, emplacement {}", "Wheel, slot {}", i + 1));
         let now = low(&c.loadout["ActiveExpressions"][i]["AssetID"]);
         all = picked(SPRAY, "vc-spray", &now);
         all.extend(picked(FLEX, "vc-flex", &now));
     }
-    out.more = ss(if all.len() > c.shown { format!("Afficher plus ({} restants)", all.len() - c.shown) } else { String::new() });
+    out.more = ss(if all.len() > c.shown { tf!("Afficher plus ({} restants)", "Show more ({} left)", all.len() - c.shown) } else { String::new() });
     all.truncate(c.shown);
     out.picks = ms(all);
 }
@@ -870,10 +871,10 @@ fn group(a: &App, c: &CompteState, out: &mut VcData) {
             VcItem {
                 act: ss(if n.is_some() { format!("go:v-profil/{id}") } else { String::new() }),
                 pic: ss(format!("https://media.valorant-api.com/playercards/{}/largeart.png", low(&m["PlayerIdentity"]["PlayerCardID"]))),
-                name: ss(n.map(|n| n.0.as_str()).unwrap_or("Joueur masqué")),
+                name: ss(n.map(|n| n.0.as_str()).unwrap_or(tr!("Joueur masqué", "Hidden player"))),
                 price: ss(n.map(|n| format!("#{}", n.1)).unwrap_or_default()),
-                sub: ss(tier.map(|t| t.name.as_str()).unwrap_or("Sans rang")),
-                off: ss(if m["IsOwner"] == true { "Chef" } else { "" }),
+                sub: ss(tier.map(|t| t.name.as_str()).unwrap_or(tr!("Sans rang", "Unranked"))),
+                off: ss(if m["IsOwner"] == true { tr!("Chef", "Leader") } else { "" }),
                 badge: ss(tier.map(|t| t.icon.as_str()).unwrap_or_default()),
                 on: m["IsReady"] == true,
                 color: tint(PLAIN),
@@ -883,7 +884,7 @@ fn group(a: &App, c: &CompteState, out: &mut VcData) {
         .collect());
     let q = fold(c.q.trim());
     let there: HashSet<String> = c.names.iter().filter(|(k, _)| list(&p["Members"]).any(|m| m["Subject"] == k.as_str())).map(|(_, n)| format!("{}#{}", n.0, n.1)).collect();
-    out.friends_on = ss(format!("{} dans VALORANT, {} en tout", c.friends.iter().filter(|f| f.online).count(), c.friends.len()));
+    out.friends_on = ss(tf!("{} dans VALORANT, {} en tout", "{} in VALORANT, {} in total", c.friends.iter().filter(|f| f.online).count(), c.friends.len()));
     let live = out.has_party;
     let person = |f: &Friend| {
         let id = format!("{}#{}", f.name, f.tag);
@@ -891,7 +892,7 @@ fn group(a: &App, c: &CompteState, out: &mut VcData) {
         VcItem {
             act: ss(if f.online && !here && live { format!("vc-ask:{id}") } else { String::new() }),
             name: ss(&id),
-            sub: ss(if here { "Dans ton groupe".to_string() } else { [f.state.clone(), maps.get(&f.map).map(|m| m.0.clone()).unwrap_or_default(), if f.party > 1 { format!("groupe de {}", f.party) } else { String::new() }].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ") }),
+            sub: ss(if here { tr!("Dans ton groupe", "In your party").to_string() } else { [f.state.clone(), maps.get(&f.map).map(|m| m.0.clone()).unwrap_or_default(), if f.party > 1 { tf!("groupe de {}", "party of {}", f.party) } else { String::new() }].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ") }),
             on: f.free,
             pic: ss(if f.card.is_empty() { String::new() } else { format!("https://media.valorant-api.com/playercards/{}/smallart.png", f.card) }),
             badge: ss(tiers.get(&f.tier).filter(|_| f.tier > 2).map(|t| t.icon.as_str()).unwrap_or_default()),
@@ -904,13 +905,13 @@ fn group(a: &App, c: &CompteState, out: &mut VcData) {
 }
 
 pub fn party_state(searching: bool, wait: usize, leader: bool, sec: i64) -> (String, String) {
-    let who = if leader { "Tu es le chef du groupe." } else { "Seul le chef du groupe choisit le mode et lance la partie." };
+    let who = if leader { tr!("Tu es le chef du groupe.", "You are the party leader.") } else { tr!("Seul le chef du groupe choisit le mode et lance la partie.", "Only the party leader picks the mode and starts the game.") };
     match (searching, wait) {
-        (true, _) if (1..36_000).contains(&sec) => ("Recherche en cours".into(), format!("Depuis {}", crate::text::mmss(sec as f64))),
-        (true, _) => ("Recherche en cours".into(), "Une partie arrive bientôt.".into()),
-        (_, 0) => ("Prêt à jouer".into(), who.into()),
-        (_, 1) => ("En attente de 1 joueur".into(), who.into()),
-        (_, n) => (format!("En attente de {n} joueurs"), who.into()),
+        (true, _) if (1..36_000).contains(&sec) => (tr!("Recherche en cours", "Searching").into(), tf!("Depuis {}", "For {}", crate::text::mmss(sec as f64))),
+        (true, _) => (tr!("Recherche en cours", "Searching").into(), tr!("Une partie arrive bientôt.", "A game is coming soon.").into()),
+        (_, 0) => (tr!("Prêt à jouer", "Ready to play").into(), who.into()),
+        (_, 1) => (tr!("En attente de 1 joueur", "Waiting for 1 player").into(), who.into()),
+        (_, n) => (tf!("En attente de {n} joueurs", "Waiting for {n} players"), who.into()),
     }
 }
 
@@ -950,7 +951,7 @@ fn quest_line(q: &Quest, now: i64) -> VcLine {
     VcLine {
         name: ss(&q.name),
         sub: ss(if q.xp > 0 { format!("{} XP", fr(q.xp)) } else { String::new() }),
-        value: ss(if q.over { "Terminée".into() } else { format!("{} / {}", fr(q.done), fr(q.goal)) }),
+        value: ss(if q.over { tr!("Terminée", "Done").into() } else { format!("{} / {}", fr(q.done), fr(q.goal)) }),
         tag: ss(if q.over || q.end <= now { String::new() } else { left((q.end - now) / 1000) }),
         part: share(q.done, q.goal),
         ..Default::default()
@@ -962,8 +963,8 @@ fn quest_sum(l: &[&Quest]) -> String {
     let xp: i64 = l.iter().filter(|q| !q.over).map(|q| q.xp.max(0)).sum();
     match (l.len(), over) {
         (0, _) => String::new(),
-        (n, o) if n == o => "Tout est terminé".into(),
-        (n, o) => format!("{o} sur {n} terminée{}, {} XP à gagner", if o > 1 { "s" } else { "" }, fr(xp)),
+        (n, o) if n == o => tr!("Tout est terminé", "All done").into(),
+        (n, o) => tf!("{o} sur {n} terminée{}, {} XP à gagner", "{o} of {n} done{:.0}, {} XP to earn", crate::lang::s(o as usize), fr(xp)),
     }
 }
 
@@ -975,7 +976,7 @@ fn todo(c: &CompteState, cat: &Cat, out: &mut VcData) {
     out.week = ms(week.iter().map(|q| quest_line(q, now)).collect());
     out.day_sum = ss(quest_sum(&day));
     let next = when(&c.contracts["MissionMetadata"]["WeeklyRefillTime"]);
-    let more = if next > now { format!("nouvelles missions {}", left((next - now) / 1000).replacen("encore", "dans", 1)) } else { String::new() };
+    let more = if next > now { tf!("nouvelles missions {}", "new missions {}", left((next - now) / 1000).replacen("encore", "dans", 1)) } else { String::new() };
     out.week_sum = ss([quest_sum(&week), more].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", "));
     let d = &c.daily["DailyRewards"];
     if d.is_object() {
@@ -983,7 +984,7 @@ fn todo(c: &CompteState, cat: &Cat, out: &mut VcData) {
             .enumerate()
             .map(|(i, m)| {
                 let n = if m["BonusApplied"] == true { 4 } else { int(&m["Progress"]).clamp(0, 4) };
-                VcLine { name: ss(format!("Point {}", i + 1)), value: ss(if n == 4 { "Validé".into() } else { format!("{n} / 4") }), part: share(n, 4), ..Default::default() }
+                VcLine { name: ss(tf!("Point {}", "Checkpoint {}", i + 1)), value: ss(if n == 4 { tr!("Validé", "Done").into() } else { format!("{n} / 4") }), part: share(n, 4), ..Default::default() }
             })
             .collect());
         out.marks_left = ss(left(int(&d["RemainingLifetimeSeconds"]) - (now - c.at) / 1000));
@@ -998,18 +999,18 @@ fn standing<'a>(c: &CompteState, p: &'a Value) -> (i64, i64, Vec<&'a Value>) {
 
 fn step_text(steps: &[&Value], at: i64, got: i64) -> String {
     match steps.get(at as usize).map(|s| int(&s["xp"])) {
-        None => "Terminé".into(),
-        Some(0) => "Joue une partie pour commencer".into(),
+        None => tr!("Terminé", "Done").into(),
+        Some(0) => tr!("Joue une partie pour commencer", "Play a game to start").into(),
         Some(next) => format!("{} / {} XP", fr(got), fr(next)),
     }
 }
 
 pub fn pass_plan(xps: &[i64], at: usize, got: i64, days: i64) -> String {
     match (xps.iter().skip(at).sum::<i64>() - got).max(0) {
-        _ if at >= xps.len() => "Tu as fini le passe, bravo.".into(),
+        _ if at >= xps.len() => tr!("Tu as fini le passe, bravo.", "You finished the pass, well done.").into(),
         0 => String::new(),
-        n if days > 0 => format!("Il reste {} XP pour tout finir, soit environ {} XP par jour.", fr(n), fr((n + days - 1) / days)),
-        n => format!("Il reste {} XP pour tout finir.", fr(n)),
+        n if days > 0 => tf!("Il reste {} XP pour tout finir, soit environ {} XP par jour.", "{} XP left to finish everything, or about {} XP per day.", fr(n), fr((n + days - 1) / days)),
+        n => tf!("Il reste {} XP pour tout finir.", "{} XP left to finish everything.", fr(n)),
     }
 }
 
@@ -1045,13 +1046,13 @@ fn pass(c: &CompteState, cat: &Cat, out: &mut VcData) {
         out.pass = VcLine {
             name: ss(t(&p["displayName"]).replace(" // ", ", ")),
             value: ss(at.to_string()),
-            tag: ss(format!("sur {}", steps.len())),
+            tag: ss(tf!("sur {}", "on {}", steps.len())),
             sub: ss(step_text(&steps, at, got)),
             part: if at as usize >= steps.len() { 1.0 } else { share(got, next) },
             ..Default::default()
         };
         out.pass_text = ss(pass_plan(&xps, at as usize, got, (x.2 - now + 86_399_999) / 86_400_000));
-        let mut soon = steps.iter().enumerate().skip(at as usize).filter_map(|(i, s)| prize(c, cat, &s["reward"], format!("Niveau {}", i + 1)));
+        let mut soon = steps.iter().enumerate().skip(at as usize).filter_map(|(i, s)| prize(c, cat, &s["reward"], tf!("Niveau {}", "Level {}", i + 1)));
         out.pass_next = soon.next().unwrap_or_default();
         out.extras = ms(soon.take(8).collect());
         let (mut free, mut chapters, mut n) = (vec![], vec![], 0i64);
@@ -1061,18 +1062,18 @@ fn pass(c: &CompteState, cat: &Cat, out: &mut VcData) {
                 .enumerate()
                 .filter_map(|(k, s)| {
                     let lv = from + k as i64 + 1;
-                    let mut x = prize(c, cat, &s["reward"], if at >= lv { format!("Niveau {lv}, atteint") } else { format!("Niveau {lv}") })?;
+                    let mut x = prize(c, cat, &s["reward"], if at >= lv { tf!("Niveau {lv}, atteint", "Level {lv}, reached") } else { tf!("Niveau {lv}", "Level {lv}") })?;
                     x.on = at >= lv;
                     Some(x)
                 })
                 .collect();
             n += list(&h["levels"]).count() as i64;
             free.extend(list(&h["freeRewards"]).filter_map(|r| {
-                let mut x = prize(c, cat, r, if at >= n { format!("Niveau {n}, atteint") } else { format!("Niveau {n}") })?;
+                let mut x = prize(c, cat, r, if at >= n { tf!("Niveau {n}, atteint", "Level {n}, reached") } else { tf!("Niveau {n}", "Level {n}") })?;
                 x.on = at >= n;
                 Some(x)
             }));
-            chapters.push(VcLine { name: ss(if h["isEpilogue"] == true { "Épilogue".into() } else { format!("Chapitre {}", i + 1) }), sub: ss(format!("Niveaux {} à {n}", from + 1)), items: ms(items), ..Default::default() });
+            chapters.push(VcLine { name: ss(if h["isEpilogue"] == true { tr!("Épilogue", "Epilogue").into() } else { tf!("Chapitre {}", "Chapter {}", i + 1) }), sub: ss(tf!("Niveaux {} à {n}", "Levels {} to {n}", from + 1)), items: ms(items), ..Default::default() });
         }
         out.pass_free = ms(free);
         out.lines = ms(chapters);
@@ -1087,7 +1088,7 @@ fn pass(c: &CompteState, cat: &Cat, out: &mut VcData) {
             }
             let (at, got, steps) = standing(c, p);
             let items = steps.iter().enumerate().filter_map(|(i, s)| {
-                let mut x = prize(c, cat, &s["reward"], format!("Niveau {}", i + 1))?;
+                let mut x = prize(c, cat, &s["reward"], tf!("Niveau {}", "Level {}", i + 1))?;
                 x.on = at > i as i64;
                 Some(x)
             });
@@ -1100,7 +1101,7 @@ fn aim(a: &App, c: &CompteState, out: &mut VcData) {
     let tiers = a.valo.d.as_ref().map(|d| d.tiers.clone()).unwrap_or_default();
     let pic = |t: i64| ss(tiers.get(&t).filter(|_| t > 2).map(|x| x.icon.as_str()).unwrap_or_default());
     let (at, rr, goal) = (int(&c.rank["tier"]), int(&c.rank["rr"]), store::load::<i64>(GOAL).unwrap_or(0));
-    out.rank_name = ss(tiers.get(&at).filter(|_| at > 2).map(|x| format!("{}, {rr} RR", x.name)).unwrap_or_else(|| "Non classé".into()));
+    out.rank_name = ss(tiers.get(&at).filter(|_| at > 2).map(|x| format!("{}, {rr} RR", x.name)).unwrap_or_else(|| tr!("Non classé", "Unranked").into()));
     out.rank_pic = pic(at);
     out.goal_pic = pic(goal);
     out.goal_part = if at > 2 && goal > 2 { share(crate::valo_api::rr_total(at, rr) - 300, goal.min(25) * 100 - 300) } else { 0.0 };
@@ -1114,21 +1115,21 @@ fn progress(a: &App, c: &CompteState, cat: &Cat, out: &mut VcData) {
     let mut heads = vec![];
     let xp = &c.xp["Progress"];
     if xp.is_object() {
-        heads.push(VcLine { name: ss("Niveau de compte"), sub: ss([format!("{} / 5\u{202f}000 XP", fr(int(&xp["XP"]))), since(&read(track_file()), &c.me, "level")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")), value: ss(fr(int(&xp["Level"]))), part: share(int(&xp["XP"]), 5000), ..Default::default() });
+        heads.push(VcLine { name: ss(tr!("Niveau de compte", "Account level")), sub: ss([tf!("{} / 5\u{202f}000 XP", "{} / 5,000 XP", fr(int(&xp["XP"]))), since(&read(track_file()), &c.me, "level")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")), value: ss(fr(int(&xp["Level"]))), part: share(int(&xp["XP"]), 5000), ..Default::default() });
     }
     if let Some(p) = act.and_then(|x| cat.passes.iter().find(|p| low(&p["content"]["relationUuid"]) == x.0)) {
         let (at, got, steps) = standing(c, p);
-        heads.push(VcLine { name: ss("Passe de combat"), sub: ss(step_text(&steps, at, got)), value: ss(format!("{at} / {}", steps.len())), part: share(at, steps.len() as i64), ..Default::default() });
-        out.extras = ms(steps.iter().enumerate().skip(at as usize).filter_map(|(i, s)| prize(c, cat, &s["reward"], format!("Niveau {}", i + 1))).take(6).collect());
+        heads.push(VcLine { name: ss(tr!("Passe de combat", "Battle pass")), sub: ss(step_text(&steps, at, got)), value: ss(format!("{at} / {}", steps.len())), part: share(at, steps.len() as i64), ..Default::default() });
+        out.extras = ms(steps.iter().enumerate().skip(at as usize).filter_map(|(i, s)| prize(c, cat, &s["reward"], tf!("Niveau {}", "Level {}", i + 1))).take(6).collect());
     }
     let day = list(&c.daily["DailyRewards"]["Milestones"]).map(|m| if m["BonusApplied"] == true { 4 } else { int(&m["Progress"]).min(4) }).sum::<i64>();
     if c.daily["DailyRewards"].is_object() {
-        heads.push(VcLine { name: ss("Récompense du jour"), sub: ss(left(int(&c.daily["DailyRewards"]["RemainingLifetimeSeconds"]) - (now - c.at) / 1000)), value: ss(format!("{} / 4", day / 4)), part: share(day, 16), ..Default::default() });
+        heads.push(VcLine { name: ss(tr!("Récompense du jour", "Daily reward")), sub: ss(left(int(&c.daily["DailyRewards"]["RemainingLifetimeSeconds"]) - (now - c.at) / 1000)), value: ss(format!("{} / 4", day / 4)), part: share(day, 16), ..Default::default() });
     }
     if let Some(o) = c.owned.get(AGENT) {
         let n = cat.agents.iter().filter(|(id, x)| x.3 || o.contains(*id)).count() as i64;
         let all = cat.agents.len() as i64;
-        heads.push(VcLine { name: ss("Agents débloqués"), sub: ss(if n == all { "Tous à toi".into() } else { format!("{} à débloquer", all - n) }), value: ss(format!("{n} / {all}")), part: share(n, all), ..Default::default() });
+        heads.push(VcLine { name: ss(tr!("Agents débloqués", "Agents unlocked")), sub: ss(if n == all { tr!("Tous à toi", "All yours").into() } else { tf!("{} à débloquer", "{} to unlock", all - n) }), value: ss(format!("{n} / {all}")), part: share(n, all), ..Default::default() });
     }
     out.heads = ms(heads);
     let got = act.map(|x| &c.honors["tempS"][x.0.as_str()]["tempA"]).unwrap_or(&Value::Null);
@@ -1137,28 +1138,28 @@ fn progress(a: &App, c: &CompteState, cat: &Cat, out: &mut VcData) {
             .iter()
             .map(|(id, name)| {
                 let (n, best) = (int(&got[*id]["tempC"]), got[*id]["tempB"].as_f64().unwrap_or(0.0));
-                let best = if *name == "Tirs à la tête" { crate::text::pct0(best) } else { fr(best.round() as i64) };
-                VcItem { name: ss(*name), price: ss(format!("×{n}")), sub: ss(if n > 0 { format!("Record {best}") } else { "Pas encore".into() }), on: n > 0, ..Default::default() }
+                let best = if name.0 == "Tirs à la tête" { crate::text::pct0(best) } else { fr(best.round() as i64) };
+                VcItem { name: ss(*name), price: ss(format!("×{n}")), sub: ss(if n > 0 { tf!("Record {best}", "Best {best}") } else { tr!("Pas encore", "Not yet").into() }), on: n > 0, ..Default::default() }
             })
             .collect());
     }
     let goal: i64 = store::load(GOAL).unwrap_or(0);
     let label = |t: i64| tiers.get(&t).map(|x| x.name.clone()).unwrap_or_default();
-    out.goal = ss(if goal > 2 { label(goal) } else { "Choisir un rang".into() });
+    out.goal = ss(if goal > 2 { label(goal) } else { tr!("Choisir un rang", "Choose a rank").into() });
     out.goals = ms((3..=27).filter(|t| !label(*t).is_empty()).map(|t| opt(format!("vc-goal:{t}"), label(t), t == goal)).collect());
     let at = int(&c.rank["tier"]);
     let earned: Vec<i64> = list(&c.rank["earned"]).map(int).collect();
     out.goal_text = ss(match (goal > 2, at > 2) {
-        (false, _) => "Choisis le rang que tu vises cet acte.".into(),
-        (_, false) => "Tu n'es pas encore classé cet acte. Termine tes parties de placement.".into(),
-        _ if goal > 24 => "À partir d'Immortel, le rang dépend aussi du classement de ta région.".into(),
+        (false, _) => tr!("Choisis le rang que tu vises cet acte.", "Choose the rank you are aiming for this act.").into(),
+        (_, false) => tr!("Tu n'es pas encore classé cet acte. Termine tes parties de placement.", "You aren't ranked yet this act. Finish your placement games.").into(),
+        _ if goal > 24 => tr!("À partir d'Immortel, le rang dépend aussi du classement de ta région.", "From Immortal, the rank also depends on your region's leaderboard.").into(),
         _ => pace(goal * 100 - crate::valo_api::rr_total(at, int(&c.rank["rr"])), &earned),
     });
     out.lines = ms(quests(&c.contracts, cat)
         .iter()
         .map(|q| {
             let l = quest_line(q, now);
-            VcLine { sub: if q.week { ss(format!("Hebdomadaire, {}", l.sub)) } else { l.sub.clone() }, ..l }
+            VcLine { sub: if q.week { ss(tf!("Hebdomadaire, {}", "Weekly, {}", l.sub)) } else { l.sub.clone() }, ..l }
         })
         .collect());
     let mut l: Vec<(i64, VcLine)> = vec![];
@@ -1175,10 +1176,10 @@ fn progress(a: &App, c: &CompteState, cat: &Cat, out: &mut VcData) {
         let next = to_next(lv, pts);
         let part = (lv as f32 + next.map(|(a, b)| a as f32 / b as f32).unwrap_or(0.0)).min(10.0);
         let sub = match next {
-            Some((a, b)) => format!("{} / {} points avant le niveau {}", fr(a), fr(b), lv + 1),
-            None => format!("{} points cet acte", fr(pts)),
+            Some((a, b)) => tf!("{} / {} points avant le niveau {}", "{} / {} points before level {}", fr(a), fr(b), lv + 1),
+            None => tf!("{} points cet acte", "{} points this act", fr(pts)),
         };
-        l.push((pts, VcLine { act: ss(format!("go:v-maitrise/{}", low(&b["BonsaiID"]))), pic: ss(pic), art: ss(format!("https://media.valorant-api.com/agents/{}/fullportrait.png", low(&b["BonsaiID"]))), name: ss(name), sub: ss(sub), value: ss(int(&f["LongLevel"]).to_string()), tag: ss(format!("Niveau d'acte {lv}")), part, color: tint(u32::from_str_radix(color, 16).unwrap_or(PLAIN)), ..Default::default() }));
+        l.push((pts, VcLine { act: ss(format!("go:v-maitrise/{}", low(&b["BonsaiID"]))), pic: ss(pic), art: ss(format!("https://media.valorant-api.com/agents/{}/fullportrait.png", low(&b["BonsaiID"]))), name: ss(name), sub: ss(sub), value: ss(int(&f["LongLevel"]).to_string()), tag: ss(tf!("Niveau d'acte {lv}", "Act level {lv}")), part, color: tint(u32::from_str_radix(color, 16).unwrap_or(PLAIN)), ..Default::default() }));
     }
     l.sort_by_key(|x| std::cmp::Reverse(x.0));
     rest.sort_by(|a: &VcItem, b| a.name.cmp(&b.name));
@@ -1190,9 +1191,9 @@ pub fn rewards(level: i64) -> Vec<VcLine> {
     REWARDS
         .iter()
         .map(|(at, l)| VcLine {
-            name: ss(format!("Maîtrise {at}")),
-            tag: ss(if level >= *at { "Débloqué".into() } else { format!("Encore {} {}", at - level, if at - level > 1 { "niveaux" } else { "niveau" }) }),
-            sub: ss(format!("{} Kingdom Credits en tout", fr(l.iter().map(|x| x.1).sum::<i64>()))),
+            name: ss(tf!("Maîtrise {at}", "Mastery {at}")),
+            tag: ss(if level >= *at { tr!("Débloqué", "Unlocked").into() } else { tf!("Encore {} {}", "{} {} to go", at - level, if at - level > 1 { tr!("niveaux", "levels") } else { tr!("niveau", "level") }) }),
+            sub: ss(tf!("{} Kingdom Credits en tout", "{} Kingdom Credits in total", fr(l.iter().map(|x| x.1).sum::<i64>()))),
             part: if level >= *at { 1.0 } else { 0.0 },
             items: ms(l.iter().map(|(n, p)| VcItem { name: ss(*n), price: ss(fr(*p)), on: level >= *at, ..Default::default() }).collect()),
             ..Default::default()
@@ -1203,14 +1204,14 @@ pub fn rewards(level: i64) -> Vec<VcLine> {
 fn agent(c: &CompteState, cat: &Cat, id: &str, out: &mut VcData) {
     let me = format!("go:v-maitrise/{id}");
     let Some((name, pic, color, _)) = cat.agents.get(id) else {
-        out.error = ss("Cet agent est introuvable.");
+        out.error = ss(tr!("Cet agent est introuvable.", "This agent can't be found."));
         return;
     };
     let known = slint::Model::iter(&out.mastery).find(|l| l.act == me.as_str());
-    let line = known.unwrap_or_else(|| VcLine { pic: ss(pic), art: ss(format!("https://media.valorant-api.com/agents/{id}/fullportrait.png")), name: ss(name), sub: ss("Pas encore joué cet acte"), value: ss("0"), tag: ss("Niveau d'acte 0"), color: tint(u32::from_str_radix(color, 16).unwrap_or(PLAIN)), ..Default::default() });
+    let line = known.unwrap_or_else(|| VcLine { pic: ss(pic), art: ss(format!("https://media.valorant-api.com/agents/{id}/fullportrait.png")), name: ss(name), sub: ss(tr!("Pas encore joué cet acte", "Not played yet this act")), value: ss("0"), tag: ss(tr!("Niveau d'acte 0", "Act level 0")), color: tint(u32::from_str_radix(color, 16).unwrap_or(PLAIN)), ..Default::default() });
     let f = list(&c.mastery["Bonsais"]).find(|b| low(&b["BonsaiID"]) == id).map(|b| b["Flourish"].clone()).unwrap_or(Value::Null);
     let at = int(&f["ShortLevel"]);
-    out.extras = ms(PORTRAITS.iter().map(|(lv, pts)| VcItem { pic: ss(pic), name: ss(format!("Niveau d'acte {lv}")), sub: ss(format!("{} points", fr(*pts))), on: at >= *lv, ..Default::default() }).collect());
+    out.extras = ms(PORTRAITS.iter().map(|(lv, pts)| VcItem { pic: ss(pic), name: ss(tf!("Niveau d'acte {lv}", "Act level {lv}")), sub: ss(format!("{} points", fr(*pts))), on: at >= *lv, ..Default::default() }).collect());
     out.lines = ms(rewards(int(&f["LongLevel"])));
     out.mastery = ms(vec![VcLine { act: ss(format!("go:v-agent/{id}")), ..line }]);
 }
@@ -1333,8 +1334,8 @@ fn in_party(a: &mut App, method: &'static str, path: String, body: Option<Value>
 fn invite(a: &mut App, id: &str) {
     let party = t(&a.compte.party["ID"]);
     match id.split_once('#').map(|(n, g)| (n.trim(), g.trim())).filter(|(n, g)| !n.is_empty() && !g.is_empty()) {
-        Some((n, g)) => in_party(a, "POST", format!("/parties/v1/parties/{party}/invites/name/{}/tag/{}", enc(n), enc(g)), None, "Invitation envoyée"),
-        None => a.toast("Écris le pseudo complet, par exemple Nom#EUW"),
+        Some((n, g)) => in_party(a, "POST", format!("/parties/v1/parties/{party}/invites/name/{}/tag/{}", enc(n), enc(g)), None, tr!("Invitation envoyée", "Invite sent")),
+        None => a.toast(tr!("Écris le pseudo complet, par exemple Nom#EUW", "Type the full name, for example Name#EUW")),
     }
 }
 
@@ -1348,24 +1349,24 @@ pub fn action(a: &mut App, key: &str) -> bool {
     let gun = a.compte.pick.clone();
     match k {
         "vc-login" => {
-            a.toast("Connecte-toi dans la fenêtre de Riot. Kairo ne voit pas ton mot de passe.");
+            a.toast(tr!("Connecte-toi dans la fenêtre de Riot. Kairo ne voit pas ton mot de passe.", "Sign in in the Riot window. Kairo doesn't see your password."));
             spawn(async {
                 let r = crate::riot_web::login().await;
                 on_ui(move |a| match r {
                     Ok(x) => {
                         crate::public::remember_valo(&x.puuid, &x.name, &x.tag);
-                        a.toast(format!("Connecté : {}#{}", x.name, x.tag));
+                        a.toast(tf!("Connecté : {}#{}", "Signed in: {}#{}", x.name, x.tag));
                         a.reload();
                     }
-                    Err(e) if e == "CONNEXION_ANNULEE" => a.toast("Connexion annulée"),
-                    Err(e) if e == "CONNEXION_EN_COURS" => a.toast("La fenêtre de connexion est déjà ouverte"),
+                    Err(e) if e == "CONNEXION_ANNULEE" => a.toast(tr!("Connexion annulée", "Sign-in canceled")),
+                    Err(e) if e == "CONNEXION_EN_COURS" => a.toast(tr!("La fenêtre de connexion est déjà ouverte", "The sign-in window is already open")),
                     Err(e) => a.toast(friendly_error(&e)),
                 });
             });
         }
         "vc-logout" => {
             let r = crate::riot_web::logout();
-            a.toast(if r.is_ok() { "Compte Riot déconnecté" } else { "Compte déconnecté, mais des fichiers restent. Réessaie." });
+            a.toast(if r.is_ok() { tr!("Compte Riot déconnecté", "Riot account signed out") } else { tr!("Compte déconnecté, mais des fichiers restent. Réessaie.", "Account signed out, but some files remain. Try again.") });
             a.reload();
         }
         "vc-refresh" => a.reload(),
@@ -1414,20 +1415,20 @@ pub fn action(a: &mut App, key: &str) -> bool {
             let Some(cat) = a.compte.cat.clone() else { return true };
             let Some(s) = cat.at.get(&v).map(|i| cat.skins[*i].clone()) else { return true };
             let level = best_level(&a.compte, &s).id.clone();
-            change(a, "Skin équipé", move |l| set_gun(l, &gun, &[("SkinID", &s.id), ("SkinLevelID", &level), ("ChromaID", &s.chromas[0].id)]));
+            change(a, tr!("Skin équipé", "Skin equipped"), move |l| set_gun(l, &gun, &[("SkinID", &s.id), ("SkinLevelID", &level), ("ChromaID", &s.chromas[0].id)]));
         }
-        "vc-level" if has(&a.compte, SKIN, &v) => change(a, "Niveau équipé", move |l| set_gun(l, &gun, &[("SkinLevelID", &v)])),
-        "vc-level" => a.toast("Tu n'as pas encore débloqué ce niveau"),
+        "vc-level" if has(&a.compte, SKIN, &v) => change(a, tr!("Niveau équipé", "Level equipped"), move |l| set_gun(l, &gun, &[("SkinLevelID", &v)])),
+        "vc-level" => a.toast(tr!("Tu n'as pas encore débloqué ce niveau", "You haven't unlocked this level yet")),
         "vc-chroma" => {
             let Some(cat) = a.compte.cat.clone() else { return true };
             let Some(s) = cat.at.get(&v).map(|i| cat.skins[*i].clone()) else { return true };
             if s.chromas[0].id != v && !has(&a.compte, CHROMA, &v) {
-                a.toast("Tu n'as pas encore débloqué cette variante");
+                a.toast(tr!("Tu n'as pas encore débloqué cette variante", "You haven't unlocked this variant yet"));
                 return true;
             }
             let top = best_level(&a.compte, &s).id.clone();
             let plain = s.chromas[0].id == v;
-            change(a, "Variante équipée", move |l| set_gun(l, &gun, &if plain { vec![("ChromaID", v.as_str())] } else { vec![("ChromaID", v.as_str()), ("SkinLevelID", top.as_str())] }));
+            change(a, tr!("Variante équipée", "Variant equipped"), move |l| set_gun(l, &gun, &if plain { vec![("ChromaID", v.as_str())] } else { vec![("ChromaID", v.as_str()), ("SkinLevelID", top.as_str())] }));
         }
         "vc-buddy" => {
             let Some(cat) = a.compte.cat.clone() else { return true };
@@ -1435,7 +1436,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             let same: Vec<&(String, String, String)> = a.compte.charms.iter().filter(|x| x.0 == v).collect();
             let Some((_, one, level)) = same.iter().find(|x| !used.contains(&x.1)).or(same.first()).map(|x| (*x).clone()) else { return true };
             let charm = cat.buddies.get(&v).cloned().unwrap_or_default();
-            change(a, "Porte-bonheur équipé", move |l| {
+            change(a, tr!("Porte-bonheur équipé", "Buddy equipped"), move |l| {
                 for g in l["Guns"].as_array_mut().into_iter().flatten().filter(|g| t(&g["CharmInstanceID"]) == one) {
                     for k in ["CharmInstanceID", "CharmID", "CharmLevelID"] {
                         g.as_object_mut().map(|o| o.remove(k));
@@ -1444,12 +1445,12 @@ pub fn action(a: &mut App, key: &str) -> bool {
                 set_gun(l, &gun, &[("CharmInstanceID", &one), ("CharmID", &charm), ("CharmLevelID", &level)]);
             });
         }
-        "vc-card" => change(a, "Bannière équipée", move |l| l["Identity"]["PlayerCardID"] = json!(v)),
-        "vc-title" => change(a, "Titre équipé", move |l| l["Identity"]["PlayerTitleID"] = json!(v)),
+        "vc-card" => change(a, tr!("Bannière équipée", "Card equipped"), move |l| l["Identity"]["PlayerCardID"] = json!(v)),
+        "vc-title" => change(a, tr!("Titre équipé", "Title equipped"), move |l| l["Identity"]["PlayerTitleID"] = json!(v)),
         "vc-spray" | "vc-flex" => {
             let Some(i) = gun.strip_prefix("slot").and_then(|x| x.parse::<usize>().ok()) else { return true };
             let kind = if k == "vc-spray" { SPRAY } else { FLEX };
-            change(a, "Roue mise à jour", move |l| {
+            change(a, tr!("Roue mise à jour", "Wheel updated"), move |l| {
                 if let Some(x) = l["ActiveExpressions"].get_mut(i) {
                     *x = json!({"TypeID": kind, "AssetID": v});
                 }
@@ -1457,7 +1458,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         }
         "vc-undo" => {
             let old = a.compte.undo.clone();
-            change(a, "Équipement précédent remis", move |l| copy_look(l, &old));
+            change(a, tr!("Équipement précédent remis", "Previous loadout restored"), move |l| copy_look(l, &old));
         }
         "vc-random" => {
             let Some(cat) = a.compte.cat.clone() else { return true };
@@ -1472,31 +1473,31 @@ pub fn action(a: &mut App, key: &str) -> bool {
                 let s = l[(seed >> 33) as usize % l.len()];
                 set.push((g.id.clone(), s.id.clone(), best_level(&a.compte, s).id.clone(), s.chromas[0].id.clone()));
             }
-            change(a, "Équipement tiré au hasard", move |l| set.iter().for_each(|(g, s, lv, c)| set_gun(l, g, &[("SkinID", s), ("SkinLevelID", lv), ("ChromaID", c)])));
+            change(a, tr!("Équipement tiré au hasard", "Loadout randomized"), move |l| set.iter().for_each(|(g, s, lv, c)| set_gun(l, g, &[("SkinID", s), ("SkinLevelID", lv), ("ChromaID", c)])));
         }
         "vc-save" => {
             let all = read(looks_file());
             let mut l: Vec<Value> = list(&all).cloned().collect();
             let n = l.iter().filter(|p| p["me"] == a.compte.me.as_str()).count() + 1;
-            l.push(json!({"id": now_ms().to_string(), "me": a.compte.me, "name": format!("Tenue {n}"), "loadout": a.compte.loadout}));
+            l.push(json!({"id": now_ms().to_string(), "me": a.compte.me, "name": tf!("Tenue {n}", "Outfit {n}"), "loadout": a.compte.loadout}));
             crate::net::write_json(&looks_file(), &json!(l));
-            a.toast(format!("Tenue {n} enregistrée"));
+            a.toast(tf!("Tenue {n} enregistrée", "Outfit {n} saved"));
             render(a);
         }
         "vc-look" => {
             let all = read(looks_file());
             let Some(from) = list(&all).find(|p| p["id"] == v.as_str()).map(|p| p["loadout"].clone()) else { return true };
-            change(a, "Tenue équipée", move |l| copy_look(l, &from));
+            change(a, tr!("Tenue équipée", "Outfit equipped"), move |l| copy_look(l, &from));
         }
         "vc-drop" => {
             let l: Vec<Value> = list(&read(looks_file())).filter(|p| p["id"] != v.as_str()).cloned().collect();
             crate::net::write_json(&looks_file(), &json!(l));
             render(a);
         }
-        "vc-queue" => in_party(a, "POST", format!("{base}/queue"), Some(json!({"queueId": v})), "Mode changé"),
+        "vc-queue" => in_party(a, "POST", format!("{base}/queue"), Some(json!({"queueId": v})), tr!("Mode changé", "Mode changed")),
         "vc-play" => {
             let on = a.compte.party["State"] == "MATCHMAKING";
-            in_party(a, "POST", format!("{base}/matchmaking/{}", if on { "leave" } else { "join" }), None, if on { "Recherche arrêtée" } else { "Recherche lancée" });
+            in_party(a, "POST", format!("{base}/matchmaking/{}", if on { "leave" } else { "join" }), None, if on { tr!("Recherche arrêtée", "Search stopped") } else { tr!("Recherche lancée", "Search started") });
         }
         "vc-ready" => {
             let me = a.compte.me.clone();
@@ -1514,7 +1515,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         "vc-copy" => {
             let code = t(&a.compte.party["InviteCode"]);
             let ok = arboard::Clipboard::new().and_then(|mut c| c.set_text(code)).is_ok();
-            a.toast(if ok { "Code copié" } else { "Impossible de copier" });
+            a.toast(if ok { tr!("Code copié", "Code copied") } else { tr!("Impossible de copier", "Can't copy") });
         }
         "vc-goal" => {
             store::save(GOAL, &v.parse::<i64>().unwrap_or(0));
@@ -1530,7 +1531,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         "vc-join-go" => {
             let code = a.compte.code.trim().to_uppercase();
             if !code.is_empty() {
-                in_party(a, "POST", format!("/parties/v1/players/joinbycode/{}", enc(&code)), None, "Groupe rejoint");
+                in_party(a, "POST", format!("/parties/v1/players/joinbycode/{}", enc(&code)), None, tr!("Groupe rejoint", "Party joined"));
             }
         }
         _ => {}

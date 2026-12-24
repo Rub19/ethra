@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::lol::DD;
 use crate::net;
 use crate::opgg_parse::parse_opgg;
@@ -17,7 +18,7 @@ pub fn opgg_pos(p: &str) -> Option<&'static str> {
 }
 
 pub const POS_LABEL: [(&str, &str); 5] = [("top", "Top"), ("jungle", "Jungle"), ("mid", "Mid"), ("adc", "ADC"), ("support", "Support")];
-pub const RANK_FILTERS: [(&str, &str); 4] = [("all", "Tous les rangs"), ("emerald_plus", "Émeraude+"), ("diamond_plus", "Diamant+"), ("master_plus", "Master+")];
+pub const RANK_FILTERS: [(&str, Tr); 4] = [("all", Tr("Tous les rangs", "All ranks")), ("emerald_plus", Tr("Émeraude+", "Emerald+")), ("diamond_plus", Tr("Diamant+", "Diamond+")), ("master_plus", Tr("Master+", "Master+"))];
 
 pub fn pos_label(k: &str) -> &'static str {
     POS_LABEL.iter().find(|(a, _)| *a == k).map(|x| x.1).unwrap_or("")

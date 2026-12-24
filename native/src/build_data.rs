@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::history::{n, win, Participant};
 use crate::lol::{history, is_completed, me, DD};
 use crate::net::{get, lcu};
@@ -172,9 +173,9 @@ pub fn page_name(d: &DD, champ: i64, b: &Build, role: &str, aram: bool) -> Strin
     };
     let name = d.champs.get(&champ).map(|c| c.name.clone()).unwrap_or_else(|| champ.to_string());
     if pos.is_empty() {
-        format!("Kairo : {name}")
+        tf!("Kairo : {name}", "Kairo: {name}")
     } else {
-        format!("Kairo : {name} {pos}")
+        tf!("Kairo : {name} {pos}", "Kairo: {name} {pos}")
     }
 }
 
@@ -200,16 +201,16 @@ pub fn item_blocks(b: &Build) -> Value {
     items.extend(b.core.iter().filter(|x| !b.order.contains(x)));
     let mut blocks = vec![];
     if !b.start.is_empty() {
-        blocks.push(block("Départ".into(), &b.start));
+        blocks.push(block(tr!("Départ", "Starter").into(), &b.start));
     }
     let title = match b.source {
-        "opgg" => format!("Build méta OP.GG ({} parties)", fr(b.games)),
-        "otp" => format!("Build des spécialistes ({} parties)", b.games),
-        _ => format!("Ton build ({} parties)", b.games),
+        "opgg" => tf!("Build méta OP.GG ({} parties)", "OP.GG meta build ({} games)", fr(b.games)),
+        "otp" => tf!("Build des spécialistes ({} parties)", "Specialist build ({} games)", b.games),
+        _ => tf!("Ton build ({} parties)", "Your build ({} games)", b.games),
     };
     blocks.push(block(title, &items));
     if let Some(x) = b.extra.as_ref().filter(|x| !x.boots.is_empty()) {
-        blocks.push(block("Bottes".into(), &x.boots));
+        blocks.push(block(tr!("Bottes", "Boots").into(), &x.boots));
     }
     Value::Array(blocks)
 }
@@ -235,7 +236,7 @@ async fn send_runes(name: &str, b: &Build) -> Result<(), String> {
     let page = json!({"name": name, "primaryStyleId": b.primary, "subStyleId": b.sub, "selectedPerkIds": b.perks, "current": true});
     let Err(e) = lcu("POST", "/lol-perks/v1/pages", Some(page)).await else { return Ok(()) };
     let full = get("/lol-perks/v1/inventory").await.is_ok_and(|v| v["canAddCustomPage"] == false);
-    Err(if full { "toutes tes pages de runes sont prises, supprimes-en une dans le client".into() } else { e })
+    Err(if full { tr!("toutes tes pages de runes sont prises, supprimes-en une dans le client", "all your rune pages are taken, delete one in the client").into() } else { e })
 }
 
 async fn send_items(name: &str, champ: i64, b: &Build) -> Result<(), String> {
@@ -251,15 +252,15 @@ async fn send_items(name: &str, champ: i64, b: &Build) -> Result<(), String> {
     lcu("PUT", &path, Some(sets)).await.map(|_| ())
 }
 
-pub const PARTIAL: &str = "le reste est importé";
+pub const PARTIAL: Tr = Tr("le reste est importé", "the rest is imported");
 
 pub fn outcome(list: Vec<(&'static str, Result<(), String>)>) -> Result<Vec<&'static str>, String> {
     let done: Vec<&str> = list.iter().filter(|x| x.1.is_ok()).map(|x| x.0).collect();
-    let bad: Vec<String> = list.iter().filter_map(|(k, r)| Some(format!("{k} : {}", r.as_ref().err()?))).collect();
+    let bad: Vec<String> = list.iter().filter_map(|(k, r)| Some(tf!("{k} : {}", "{k}: {}", r.as_ref().err()?))).collect();
     match (bad.is_empty(), done.is_empty()) {
         (true, _) => Ok(done),
         (_, true) => Err(bad.join(", ")),
-        _ => Err(format!("{} ({PARTIAL} : {})", bad.join(", "), done.join(", "))),
+        _ => Err(tf!("{} ({PARTIAL} : {})", "{} ({PARTIAL}: {})", bad.join(", "), done.join(", "))),
     }
 }
 

@@ -3,7 +3,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_CONTRO
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
 
 pub fn toggled(on: bool) -> &'static str {
-    if on { "Overlays affichés (Ctrl+Maj+O pour les cacher)" } else { "Overlays cachés (Ctrl+Maj+O pour les remettre)" }
+    if on { tr!("Overlays affichés (Ctrl+Maj+O pour les cacher)", "Overlays shown (Ctrl+Shift+O to hide them)") } else { tr!("Overlays cachés (Ctrl+Maj+O pour les remettre)", "Overlays hidden (Ctrl+Shift+O to bring them back)") }
 }
 
 fn toggle() {

@@ -15,29 +15,29 @@ pub fn has(skin: &Value) -> bool {
 
 fn label(item: &str) -> &'static str {
     match item.rsplit("::").next().unwrap_or_default() {
-        "VFX" => "Effets",
+        "VFX" => tr!("Effets", "Effects"),
         "Animation" => "Animation",
-        "Finisher" => "Coup final",
-        "KillCounter" => "Compteur",
-        "KillBanner" => "Bannière",
-        "KillEffect" => "Effet d'élimination",
-        "SoundEffects" => "Sons",
+        "Finisher" => tr!("Coup final", "Finisher"),
+        "KillCounter" => tr!("Compteur", "Kill counter"),
+        "KillBanner" => tr!("Bannière", "Banner"),
+        "KillEffect" => tr!("Effet d'élimination", "Kill effect"),
+        "SoundEffects" => tr!("Sons", "Sounds"),
         "InspectAndKill" => "Inspection",
         "Transformation" => "Transformation",
-        "SongShuffle" => "Musique",
-        "Voiceover" => "Voix",
-        "TopFrag" => "Meilleur joueur",
-        "FishAnimation" => "Poisson",
-        "AttackerDefenderSwap" => "Attaque et défense",
-        "HeartbeatAndMapSensor" => "Capteur",
-        "Randomizer" => "Aléatoire",
+        "SongShuffle" => tr!("Musique", "Music"),
+        "Voiceover" => tr!("Voix", "Voice"),
+        "TopFrag" => tr!("Meilleur joueur", "Top player"),
+        "FishAnimation" => tr!("Poisson", "Fish"),
+        "AttackerDefenderSwap" => tr!("Attaque et défense", "Attack and defense"),
+        "HeartbeatAndMapSensor" => tr!("Capteur", "Sensor"),
+        "Randomizer" => tr!("Aléatoire", "Random"),
         _ => "",
     }
 }
 
 fn items(skin: &Value) -> Value {
     let list = |k: &str| skin[k].as_array().cloned().unwrap_or_default();
-    let levels = list("levels").iter().enumerate().map(|(i, x)| json!({"name": format!("Niveau {}", i + 1), "sub": label(x["levelItem"].as_str().unwrap_or_default()), "video": x["streamedVideo"]})).collect::<Vec<_>>();
+    let levels = list("levels").iter().enumerate().map(|(i, x)| json!({"name": tf!("Niveau {}", "Level {}", i + 1), "sub": label(x["levelItem"].as_str().unwrap_or_default()), "video": x["streamedVideo"]})).collect::<Vec<_>>();
     let colors = list("chromas")
         .iter()
         .enumerate()
@@ -58,13 +58,13 @@ pub fn action(a: &mut App, key: &str) -> bool {
     if id.is_empty() || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
         return true;
     }
-    a.toast("Ouverture de la vidéo");
+    a.toast(tr!("Ouverture de la vidéo", "Opening the video"));
     let id = id.to_string();
     spawn(async move {
         let r = show(&id).await;
         on_ui(move |a| {
             if r.is_err() {
-                a.toast("Vidéo indisponible. Vérifie ta connexion.");
+                a.toast(tr!("Vidéo indisponible. Vérifie ta connexion.", "Video unavailable. Check your connection."));
             }
         });
     });
@@ -72,7 +72,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
 }
 
 async fn show(id: &str) -> Result<(), String> {
-    let v = crate::net::json_url(&format!("https://valorant-api.com/v1/weapons/skins/{id}?language=fr-FR")).await?;
+    let v = crate::net::json_url(&format!("https://valorant-api.com/v1/weapons/skins/{id}?language={}", crate::lang::valorant())).await?;
     let dir = crate::store::data_dir().join("video");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("page.html"), page(&v["data"])).map_err(|e| e.to_string())?;
@@ -94,7 +94,7 @@ pub fn child() -> bool {
     }
     let dir = PathBuf::from(args.get(2).cloned().unwrap_or_default());
     if let Ok(html) = std::fs::read_to_string(dir.join("page.html")) {
-        crate::riot_web::view("Kairo, vidéo du skin", (1040.0, 760.0), dir, html);
+        crate::riot_web::view(tr!("Kairo, vidéo du skin", "Kairo, skin video"), (1040.0, 760.0), dir, html);
     }
     true
 }

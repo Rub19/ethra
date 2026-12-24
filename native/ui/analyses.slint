@@ -108,8 +108,8 @@ component Rates {
     VerticalLayout {
         spacing: 7px;
         alignment: center;
-        RateLine { label: "Quand ça arrive"; value: root.h.seen; text: root.h.seen-text; ink: Theme.tone(root.h.tone); }
-        RateLine { label: "Le reste du temps"; value: root.h.rest; text: root.h.rest-text; ink: Theme.muted; }
+        RateLine { label: @tr("Quand ça arrive"); value: root.h.seen; text: root.h.seen-text; ink: Theme.tone(root.h.tone); }
+        RateLine { label: @tr("Le reste du temps"); value: root.h.rest; text: root.h.rest-text; ink: Theme.muted; }
     }
 }
 
@@ -174,7 +174,7 @@ component HabitRow inherits Card {
                 width: 120px;
                 alignment: center;
                 Num { text: root.h.gain; font-size: 26px; font-weight: 700; color: Theme.tone(root.h.tone); horizontal-alignment: right; }
-                Small { text: "victoires sur 20"; horizontal-alignment: right; }
+                Small { text: @tr("victoires sur 20"); horizontal-alignment: right; }
             }
             VerticalLayout { alignment: center; Chevron { size: 14px; color: Theme.muted; up: root.h.open; } }
         }
@@ -375,7 +375,7 @@ component Hero inherits Card {
         VerticalLayout {
             alignment: center;
             spacing: 8px;
-            Ring { arc: Data.an.arc; text: Data.an.note; sub: Data.an.letter == "" ? "" : "Note " + Data.an.letter; ink: Data.an.note-tone == 0 ? Theme.accent : Theme.tone(Data.an.note-tone); }
+            Ring { arc: Data.an.arc; text: Data.an.note; sub: Data.an.letter == "" ? "" : @tr("Note ") + Data.an.letter; ink: Data.an.note-tone == 0 ? Theme.accent : Theme.tone(Data.an.note-tone); }
         }
         VerticalLayout {
             alignment: center;
@@ -399,8 +399,8 @@ component Hero inherits Card {
             HorizontalLayout {
                 alignment: center;
                 spacing: 16px;
-                Text { text: "Toi"; font-size: 12px; font-weight: 700; color: Theme.accent; }
-                Small { text: "Tes adversaires"; font-size: 12px; }
+                Text { text: @tr("Toi"); font-size: 12px; font-weight: 700; color: Theme.accent; }
+                Small { text: @tr("Tes adversaires"); font-size: 12px; }
             }
         }
     }
@@ -422,7 +422,7 @@ component LastCard inherits Card {
             min-width: 170px;
             Text { text: Data.an.last.title; font-size: 16px; font-weight: 700; color: Theme.tone(Data.an.last.tone); }
             Small { text: Data.an.last.sub; }
-            if Data.an.last.note != "": T { text: "Note " + Data.an.last.note; font-size: 13px; font-weight: 600; }
+            if Data.an.last.note != "": T { text: @tr("Note ") + Data.an.last.note; font-size: 13px; font-weight: 600; }
         }
         for d in Data.an.last.duels: VerticalLayout {
             alignment: center;
@@ -546,7 +546,7 @@ component TablesView {
 export component AnalysesView inherits Rectangle {
     property <bool> narrow: Theme.win-w < 1180px;
     if Data.an.error != "": AskId {
-        title: Data.an.ask ? "Tes analyses" : "Analyses indisponibles";
+        title: Data.an.ask ? @tr("Tes analyses") : @tr("Analyses indisponibles");
         text: Data.an.error;
         ask: Data.an.ask;
     }
@@ -580,8 +580,8 @@ export component AnalysesView inherits Rectangle {
                 if Data.an.fixes.length > 0: VerticalLayout {
                     spacing: 12px;
                     HorizontalLayout {
-                        Head { text: "Ce qui te fait perdre"; horizontal-stretch: 1; }
-                        LinkBtn { label: "Tout voir"; clicked => { Act.act("go:analyses/habitudes"); } }
+                        Head { text: @tr("Ce qui te fait perdre"); horizontal-stretch: 1; }
+                        LinkBtn { label: @tr("Tout voir"); clicked => { Act.act("go:analyses/habitudes"); } }
                     }
                     HorizontalLayout {
                         spacing: 12px;
@@ -590,7 +590,7 @@ export component AnalysesView inherits Rectangle {
                 }
                 VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Ta dernière partie"; }
+                    Head { text: @tr("Ta dernière partie"); }
                     LastCard { }
                 }
             }
@@ -598,23 +598,23 @@ export component AnalysesView inherits Rectangle {
                 spacing: 22px;
                 if Data.an.fixes.length > 0: VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Ce qui te fait perdre"; }
+                    Head { text: @tr("Ce qui te fait perdre"); }
                     for h in Data.an.fixes: HabitRow { h: h; }
                 }
                 if Data.an.wins.length > 0: VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Ce qui te fait gagner"; }
+                    Head { text: @tr("Ce qui te fait gagner"); }
                     for h in Data.an.wins: HabitRow { h: h; }
                 }
                 if Data.an.blocks.length > 0: VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Tes victoires"; }
+                    Head { text: @tr("Tes victoires"); }
                     ColumnGrid { blocks: Data.an.blocks; }
                 }
                 if Data.an.ask-box: VerticalLayout {
                     spacing: 12px;
                     Head { text: Data.an.asks-title; }
-                    SearchBox { placeholder: "Cherche : mort, champion, heure…"; key: "ask:"; }
+                    SearchBox { placeholder: @tr("Cherche : mort, champion, heure…"); key: "ask:"; }
                     if Data.an.cards.length > 0: CardGrid { cards: Data.an.cards; per: min(3, Data.an.cards.length); }
                     AskGrid { per: root.narrow ? 2 : 3; }
                 }
@@ -652,12 +652,12 @@ export component AnalysesView inherits Rectangle {
                 if Data.an.blocks.length > 0: ColumnGrid { blocks: Data.an.blocks; }
                 VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Tes records"; }
+                    Head { text: @tr("Tes records"); }
                     Tiles { cards: Data.an.records; per: root.narrow ? 3 : 4; }
                 }
                 VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Tes succès"; }
+                    Head { text: @tr("Tes succès"); }
                     Tiles { cards: Data.an.more; per: root.narrow ? 3 : 4; trophy: true; }
                 }
                 TablesView { }
@@ -666,7 +666,7 @@ export component AnalysesView inherits Rectangle {
                 spacing: 22px;
                 if Data.an.picks.length > 0: VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Tes meilleurs champions"; }
+                    Head { text: @tr("Tes meilleurs champions"); }
                     HorizontalLayout {
                         spacing: 12px;
                         for k in Data.an.picks: PickCard { k: k; }
@@ -686,7 +686,7 @@ export component AnalysesView inherits Rectangle {
                     HorizontalLayout {
                         spacing: 16px;
                         alignment: start;
-                        Head { text: "Qui prendre contre"; vertical-alignment: center; }
+                        Head { text: @tr("Qui prendre contre"); vertical-alignment: center; }
                         Select { options: Data.an.pick; label: Data.an.pick-label; }
                     }
                     if Data.an.cards.length > 0: CardGrid { cards: Data.an.cards; per: 3; }
@@ -708,7 +708,7 @@ export component AnalysesView inherits Rectangle {
                 if Data.an.blocks.length > 0: ColumnGrid { blocks: Data.an.blocks; }
                 if Data.an.cards.length > 0: VerticalLayout {
                     spacing: 12px;
-                    Head { text: "Ce qui marche entre vous"; }
+                    Head { text: @tr("Ce qui marche entre vous"); }
                     CardGrid { cards: Data.an.cards; per: root.narrow ? 2 : min(4, Data.an.cards.length); }
                 }
                 if Data.an.more-title != "": VerticalLayout {
@@ -716,8 +716,8 @@ export component AnalysesView inherits Rectangle {
                     HorizontalLayout {
                         spacing: 10px;
                         Head { text: Data.an.more-title; horizontal-stretch: 1; }
-                        if Data.an.share: Ghost { label: "Copier l'image"; clicked => { Act.act("bande-copy"); } }
-                        if Data.an.share: Ghost { label: "Enregistrer l'image"; clicked => { Act.act("bande-save"); } }
+                        if Data.an.share: Ghost { label: @tr("Copier l'image"); clicked => { Act.act("bande-copy"); } }
+                        if Data.an.share: Ghost { label: @tr("Enregistrer l'image"); clicked => { Act.act("bande-save"); } }
                     }
                     CardGrid { cards: Data.an.more; per: root.narrow ? 2 : 3; }
                 }

@@ -115,7 +115,7 @@ fn fill_duel(a: &App, m: &mut MatchupsData) {
     m.duel_key = ss(key);
     m.duel = duel.card(&m.champ_name, &m.opp.name);
     if !read {
-        m.duel.text = ss("Lecture de tes parties…");
+        m.duel.text = ss(tr!("Lecture de tes parties…", "Reading your games…"));
     }
     if m.duel.todo == duel.note.as_str() {
         m.duel.todo = ss("");
@@ -190,7 +190,7 @@ pub async fn warm(d: &DD) {
     let champ = my_main().unwrap_or(DEFAULT_CHAMP);
     let Ok(pos) = main_position(d, champ).await else { return };
     let key = |id: i64| d.champs.get(&id).map(|c| crate::meta_tabs::board_key(&c.id)).unwrap_or_default();
-    let ask = |o: i64| call("lol_get_lane_matchup_guide", json!({"my_champion": key(champ), "opponent_champion": key(o), "position": pos, "lang": "fr_FR"}));
+    let ask = |o: i64| call("lol_get_lane_matchup_guide", json!({"my_champion": key(champ), "opponent_champion": key(o), "position": pos, "lang": crate::lang::riot()}));
     let Ok(first) = ask(champ).await else { return };
     if let Some(f) = parse_foes(&first["data"]["counters"]).iter().max_by_key(|f| f.play) {
         let _ = ask(f.champ).await;
@@ -212,7 +212,7 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
                 None => main_position(&d, champ).await?,
             };
             let key = |id: i64| d.champs.get(&id).map(|c| crate::meta_tabs::board_key(&c.id)).unwrap_or_default();
-            let ask = |o: i64| call("lol_get_lane_matchup_guide", json!({"my_champion": key(champ), "opponent_champion": key(o), "position": pos, "lang": "fr_FR"}));
+            let ask = |o: i64| call("lol_get_lane_matchup_guide", json!({"my_champion": key(champ), "opponent_champion": key(o), "position": pos, "lang": crate::lang::riot()}));
             let first = ask(opp.unwrap_or(champ)).await?;
             let foes = parse_foes(&first["data"]["counters"]);
             let (opp, guide) = match opp {
@@ -244,8 +244,8 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
                     let fav = opp.map(|o| crate::favs::Fav {
                         kind: "matchup".into(),
                         route: format!("matchups/{champ}/{pos}/{o}"),
-                        title: format!("{} contre {}", data.champ_name, data.opp.name),
-                        sub: format!("Matchup {}", data.pos_name),
+                        title: tf!("{} contre {}", "{} vs {}", data.champ_name, data.opp.name),
+                        sub: tf!("Matchup {}", "{} matchup", data.pos_name),
                         icon: data.champ_icon.to_string(),
                     });
                     show(a, champ, opp, data);
@@ -261,7 +261,7 @@ pub fn open(a: &mut App, champ: Option<i64>, pos: Option<String>, opp: Option<i6
 
 fn even(s: String) -> String {
     if s.eq_ignore_ascii_case("even") {
-        "Équilibré".into()
+        tr!("Équilibré", "Even").into()
     } else {
         s
     }
@@ -275,7 +275,7 @@ fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Val
         icon: ss(img_champ(d, f.champ)),
         name: ss(name(f.champ)),
         win: ss(pct0(f.rate())),
-        sub: ss(format!("{} partie{}", crate::text::fr(f.play), if f.play > 1 { "s" } else { "" })),
+        sub: ss(tf!("{} partie{}", "{} game{}", crate::text::fr(f.play), crate::lang::s(f.play as usize))),
         tone: verdict(f.rate()),
         route: ss(route(f.champ)),
         on: Some(f.champ) == opp,
@@ -325,16 +325,16 @@ fn render(d: &DD, champ: i64, pos: &str, foes: &[Foe], opp: Option<i64>, g: &Val
         hard: ss(count(2)),
         hardest: hardest.map(chip).unwrap_or_default(),
         easiest: easiest.map(chip).unwrap_or_default(),
-        cols: ms(vec![col("Adversaire", 0.0), col("Victoire", 100.0), col("Parties", 100.0), col("Sélection", 100.0)]),
+        cols: ms(vec![col(tr!("Adversaire", "Opponent"), 0.0), col(tr!("Victoire", "Victory"), 100.0), col(tr!("Parties", "Games"), 100.0), col(tr!("Sélection", "Pick rate"), 100.0)]),
         rows: ms(rows),
         has_opp: opp_foe.is_some(),
-        opp: opp_foe.as_ref().map(|f| MuChamp { sub: ss(format!("{} parties", crate::text::fr(games.max(f.play)))), ..chip(f) }).unwrap_or_default(),
+        opp: opp_foe.as_ref().map(|f| MuChamp { sub: ss(tf!("{} parties", "{} games", crate::text::fr(games.max(f.play)))), ..chip(f) }).unwrap_or_default(),
         advantage: ss(even(s("lane_advantage_champion"))),
         solo: ss(even(s("lane_solo_kill_advantage_champion"))),
         style: ss(match s("recommended_play_style").as_str() {
-            "even" => "Jeu équilibré".to_string(),
-            "aggressive" => "Jeu agressif".to_string(),
-            "passive" | "defensive" => "Jeu prudent".to_string(),
+            "even" => tr!("Jeu équilibré", "Even").to_string(),
+            "aggressive" => tr!("Jeu agressif", "Play aggressive").to_string(),
+            "passive" | "defensive" => tr!("Jeu prudent", "Play safe").to_string(),
             x => x.to_string(),
         }),
         tip: ss(s("opponent_champion_tip")),

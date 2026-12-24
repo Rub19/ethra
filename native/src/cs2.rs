@@ -219,41 +219,41 @@ pub fn show(out: &mut JeuxData, guns: &Value) {
         (out.empty, out.error, out.button, out.key) = (ss(title), ss(text), ss(button), ss(key));
     };
     if folder().is_none() {
-        return ask(out, "Counter-Strike 2 n'est pas installé", "Installe le jeu avec Steam, puis reviens ici.", "Réessayer", "retry");
+        return ask(out, tr!("Counter-Strike 2 n'est pas installé", "Counter-Strike 2 isn't installed"), tr!("Installe le jeu avec Steam, puis reviens ici.", "Install the game with Steam, then come back here."), tr!("Réessayer", "Retry"), "retry");
     }
     if linked().is_none() {
-        return ask(out, "Relier Counter-Strike 2", &format!("Kairo ajoute un petit fichier de réglage, {FILE}, dans le dossier cfg du jeu. C'est la méthode officielle de Valve : le jeu envoie lui-même ton score à Kairo. Supprime ce fichier pour arrêter."), "Relier le jeu", "cs2-link");
+        return ask(out, tr!("Relier Counter-Strike 2", "Link Counter-Strike 2"), &tf!("Kairo ajoute un petit fichier de réglage, {FILE}, dans le dossier cfg du jeu. C'est la méthode officielle de Valve : le jeu envoie lui-même ton score à Kairo. Supprime ce fichier pour arrêter.", "Kairo adds a small config file, {FILE}, to the game's cfg folder. This is Valve's official method: the game itself sends your score to Kairo. Delete this file to stop."), tr!("Relier le jeu", "Link the game"), "cs2-link");
     }
     let last = LAST.lock().ok().and_then(|l| l.clone()).filter(|l| l.0.elapsed() < Duration::from_secs(40) && l.1["map"].is_object());
     match last {
         Some((_, v, me)) => fill(out, &v, &me, guns),
-        None => ask(out, "Aucune partie en cours", "Lance une partie : ton score s'affiche ici tout seul. Si le jeu était déjà ouvert quand tu l'as relié, redémarre-le.", "Actualiser", "retry"),
+        None => ask(out, tr!("Aucune partie en cours", "No game in progress"), tr!("Lance une partie : ton score s'affiche ici tout seul. Si le jeu était déjà ouvert quand tu l'as relié, redémarre-le.", "Start a game: your score shows up here on its own. If the game was already open when you linked it, restart it."), tr!("Actualiser", "Refresh"), "retry"),
     }
 }
 
 pub fn mode(m: &str) -> &str {
     match m {
-        "competitive" => "Compétitif",
+        "competitive" => tr!("Compétitif", "Competitive"),
         "premier" => "Premier",
-        "casual" => "Occasionnel",
-        "deathmatch" => "Match à mort",
+        "casual" => tr!("Occasionnel", "Casual"),
+        "deathmatch" => tr!("Match à mort", "Deathmatch"),
         "scrimcomp2v2" => "Wingman",
-        "gungameprogressive" => "Course à l'armement",
-        _ => "Partie",
+        "gungameprogressive" => tr!("Course à l'armement", "Arms Race"),
+        _ => tr!("Partie", "Game"),
     }
 }
 
 fn phase(v: &Value) -> &'static str {
     match (v["map"]["phase"].as_str().unwrap_or_default(), v["round"]["phase"].as_str().unwrap_or_default(), v["round"]["bomb"].as_str().unwrap_or_default()) {
-        ("warmup", ..) => "Échauffement",
-        ("intermission", ..) => "Mi-temps",
-        ("gameover", ..) => "Partie terminée",
-        (_, "live", "planted") => "Bombe posée",
-        (_, _, "defused") => "Bombe désamorcée",
-        (_, _, "exploded") => "Bombe explosée",
-        (_, "freezetime", _) => "Achats",
-        (_, "over", _) => "Manche terminée",
-        _ => "Manche en cours",
+        ("warmup", ..) => tr!("Échauffement", "Warmup"),
+        ("intermission", ..) => tr!("Mi-temps", "Halftime"),
+        ("gameover", ..) => tr!("Partie terminée", "Game over"),
+        (_, "live", "planted") => tr!("Bombe posée", "Bomb planted"),
+        (_, _, "defused") => tr!("Bombe désamorcée", "Bomb defused"),
+        (_, _, "exploded") => tr!("Bombe explosée", "Bomb exploded"),
+        (_, "freezetime", _) => tr!("Achats", "Buy phase"),
+        (_, "over", _) => tr!("Manche terminée", "Round over"),
+        _ => tr!("Manche en cours", "Round in progress"),
     }
 }
 
@@ -269,15 +269,15 @@ pub fn pretty(name: &str) -> String {
         "hkp2000" => "P2000",
         "sg556" => "SG 553",
         "ssg08" => "SSG 08",
-        "hegrenade" => "Grenade explosive",
-        "flashbang" => "Grenade flash",
-        "smokegrenade" => "Fumigène",
+        "hegrenade" => tr!("Grenade explosive", "HE grenade"),
+        "flashbang" => tr!("Grenade flash", "Flashbang"),
+        "smokegrenade" => tr!("Fumigène", "Smoke"),
         "molotov" => "Molotov",
-        "incgrenade" => "Grenade incendiaire",
-        "decoy" => "Leurre",
-        "c4" => "Bombe C4",
+        "incgrenade" => tr!("Grenade incendiaire", "Incendiary"),
+        "decoy" => tr!("Leurre", "Decoy"),
+        "c4" => tr!("Bombe C4", "C4 bomb"),
         "taser" => "Zeus",
-        x if x.starts_with("knife") || x == "bayonet" => "Couteau",
+        x if x.starts_with("knife") || x == "bayonet" => tr!("Couteau", "Knife"),
         _ => "",
     };
     if !fixed.is_empty() {
@@ -306,8 +306,8 @@ fn fill(out: &mut JeuxData, v: &Value, me: &Value, guns: &Value) {
     let (ct, t) = (n(&map["team_ct"]["score"]), n(&map["team_t"]["score"]));
     let terro = me["team"] == "T";
     let (us, them) = if terro { (t, ct) } else { (ct, t) };
-    out.title = ss(format!("{name} : {us} à {them}"));
-    out.text = ss(format!("{}, manche {}. {}. Tu joues {}.", mode(map["mode"].as_str().unwrap_or_default()), n(&map["round"]) + 1, phase(v), if terro { "terroriste" } else { "antiterroriste" }));
+    out.title = ss(tf!("{name} : {us} à {them}", "{name}: {us} to {them}"));
+    out.text = ss(tf!("{}, manche {}. {}. Tu joues {}.", "{}, round {}. {}. You play {}.", mode(map["mode"].as_str().unwrap_or_default()), n(&map["round"]) + 1, phase(v), if terro { tr!("terroriste", "Terrorist") } else { tr!("antiterroriste", "Counter-Terrorist") }));
     let (k, d) = (n(&score["kills"]), n(&score["deaths"]));
     let kd = k as f64 / d.max(1) as f64;
     out.stats = ms(vec![
@@ -315,11 +315,11 @@ fn fill(out: &mut JeuxData, v: &Value, me: &Value, guns: &Value) {
         stat(crate::text::d2(kd), "K/D", crate::good(kd >= 1.0)),
         stat(n(&score["mvps"]).to_string(), "MVP", 0),
         stat(n(&score["score"]).to_string(), "Score", 0),
-        stat(n(&st["round_kills"]).to_string(), "Kills de la manche", 0),
-        stat(n(&st["health"]).to_string(), "Vie", 0),
-        stat(n(&st["armor"]).to_string(), "Armure", 0),
-        stat(format!("{} $", fr(n(&st["money"]))), "Argent", 0),
-        stat(format!("{} $", fr(n(&st["equip_value"]))), "Équipement", 0),
+        stat(n(&st["round_kills"]).to_string(), tr!("Kills de la manche", "Round kills"), 0),
+        stat(n(&st["health"]).to_string(), tr!("Vie", "Health"), 0),
+        stat(n(&st["armor"]).to_string(), tr!("Armure", "Armor"), 0),
+        stat(format!("{} $", fr(n(&st["money"]))), tr!("Argent", "Silver"), 0),
+        stat(format!("{} $", fr(n(&st["equip_value"]))), tr!("Équipement", "Loadout"), 0),
     ]);
     let mut held: Vec<&Value> = me["weapons"].as_object().into_iter().flatten().map(|(_, w)| w).collect();
     held.sort_by_key(|w| (w["state"] != "active", w["ammo_clip"].is_null()));
@@ -328,12 +328,12 @@ fn fill(out: &mut JeuxData, v: &Value, me: &Value, guns: &Value) {
         let full = guns.as_array().into_iter().flatten().find(|g| g["id"].as_str().and_then(|x| x.strip_prefix("base_weapon-")) == Some(id));
         let bars = w["ammo_clip"].as_i64().map(|c| {
             let max = w["ammo_clip_max"].as_i64().unwrap_or(c).max(1);
-            vec![JeuxBar { label: ss("Chargeur"), value: ss(format!("{c} / {}", n(&w["ammo_reserve"]))), part: (c as f32 / max as f32).clamp(0.0, 1.0) }]
+            vec![JeuxBar { label: ss(tr!("Chargeur", "Magazine")), value: ss(format!("{c} / {}", n(&w["ammo_reserve"]))), part: (c as f32 / max as f32).clamp(0.0, 1.0) }]
         });
         JeuxGun {
             image: ss(full.and_then(|g| g["image"].as_str()).unwrap_or_default()),
             name: ss(pretty(id)),
-            ammo: ss(if used { "En main" } else { "" }),
+            ammo: ss(if used { tr!("En main", "In hand") } else { "" }),
             color: if used { slint::Color::from_rgb_u8(0x5f, 0xd4, 0xa8) } else { slint::Color::from_rgb_u8(0xde, 0x9b, 0x35) },
             bars: ms(bars.unwrap_or_default()),
             ..Default::default()
@@ -356,8 +356,8 @@ pub fn link(a: &mut App) {
         None => return,
     };
     if let Err(e) = done {
-        a.toast("Impossible d'écrire dans le dossier du jeu");
-        a.jeux.fail(format!("Impossible d'écrire dans le dossier du jeu : {e}"));
+        a.toast(tr!("Impossible d'écrire dans le dossier du jeu", "Can't write to the game folder"));
+        a.jeux.fail(tf!("Impossible d'écrire dans le dossier du jeu : {e}", "Can't write to the game folder: {e}"));
         return refresh(a);
     }
     listen();

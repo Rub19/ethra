@@ -124,8 +124,8 @@ pub fn quest(items: &[i64], d: &DD) -> Option<String> {
     let at = STEPS.iter().rposition(|id| items.contains(id))?;
     let now = item_name(d, STEPS[at]);
     Some(match STEPS.get(at + 1) {
-        Some(next) => format!("{now}, puis {}", item_name(d, *next)),
-        None => format!("{now} : amélioration gratuite"),
+        Some(next) => tf!("{now}, puis {}", "{now}, then {}", item_name(d, *next)),
+        None => tf!("{now} : amélioration gratuite", "{now}: free upgrade"),
     })
 }
 
@@ -147,7 +147,7 @@ fn steps(all: &[&Value], pid: i64) -> [Option<i64>; 4] {
 }
 
 pub fn report(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
-    let mut out = Out { cols: vec![col("Étape", 0.0), col("", 60.0), col("Toi", 120.0), col("Support adverse", 150.0), col("Écart", 120.0)], ..Default::default() };
+    let mut out = Out { cols: vec![col(tr!("Étape", "Step"), 0.0), col("", 60.0), col(tr!("Toi", "You"), 120.0), col(tr!("Support adverse", "Enemy support"), 150.0), col(tr!("Écart", "Gap"), 120.0)], ..Default::default() };
     if frames.is_empty() {
         out.note = no_timeline();
         return out;
@@ -155,7 +155,7 @@ pub fn report(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
     let all = events(frames);
     let mine = steps(&all, p.participant_id);
     if mine.iter().all(Option::is_none) {
-        out.note = "Tu n'as pas joué avec l'objet de support dans cette partie.".into();
+        out.note = tr!("Tu n'as pas joué avec l'objet de support dans cette partie.", "You didn't play with the support item in this game.").into();
         return out;
     }
     let found = |s: &[Option<i64>; 4]| s.iter().flatten().count();
@@ -164,23 +164,23 @@ pub fn report(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
     for i in 0..4 {
         let (label, icon) = match STEPS.get(i) {
             Some(id) => (item_name(d, *id), img_item(d, *id)),
-            None => ("Amélioration finale".into(), String::new()),
+            None => (tr!("Amélioration finale", "Final upgrade").into(), String::new()),
         };
         let gap = match (mine[i], foe[i]) {
-            (Some(a), Some(b)) if a / 1000 == b / 1000 => toned("Égal", 4),
-            (Some(a), Some(b)) => toned(format!("{} {}", mmss((a - b).abs()), if a < b { "avant" } else { "après" }), if a < b { 1 } else { 2 }),
+            (Some(a), Some(b)) if a / 1000 == b / 1000 => toned(tr!("Égal", "Tie"), 4),
+            (Some(a), Some(b)) => toned(format!("{} {}", mmss((a - b).abs()), if a < b { tr!("avant", "earlier") } else { tr!("après", "later") }), if a < b { 1 } else { 2 }),
             _ => toned("—", 4),
         };
         out.rows.push(row(vec![txt(label), icons(vec![icon]), txt(time(mine[i])), txt(time(foe[i])), gap], ""));
     }
     if let (Some(a), Some(b)) = (mine[2], foe[2]) {
         if a + 60_000 <= b {
-            out.good.push(format!("Quête de support finie {} avant le support adverse.", mmss(b - a)));
+            out.good.push(tf!("Quête de support finie {} avant le support adverse.", "Support quest finished {} before the enemy support.", mmss(b - a)));
         } else if b + 60_000 <= a {
-            out.work.push(format!("Quête de support finie {} après le support adverse.", mmss(a - b)));
+            out.work.push(tf!("Quête de support finie {} après le support adverse.", "Support quest finished {} after the enemy support.", mmss(a - b)));
         }
     }
-    out.note = "Heure de chaque étape de l'objet de support. Un tiret : étape pas atteinte, ou absente de la chronologie.".into();
+    out.note = tr!("Heure de chaque étape de l'objet de support. Un tiret : étape pas atteinte, ou absente de la chronologie.", "Time of each step of the support item. A dash: step not reached, or missing from the timeline.").into();
     out
 }
 

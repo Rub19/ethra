@@ -83,26 +83,27 @@ struct Cached {
 }
 
 pub async fn tft_data() -> Result<Arc<TftData>, String> {
-    static CELL: Mutex<Option<Arc<TftData>>> = Mutex::const_new(None);
-    let mut slot = CELL.lock().await;
+    static CELL: [Mutex<Option<Arc<TftData>>>; 2] = [const { Mutex::const_new(None) }; 2];
+    let key = crate::lang::pick("rw-tft2", "rw-tft2-en");
+    let mut slot = CELL[crate::lang::en() as usize].lock().await;
     if let Some(d) = slot.as_ref() {
         return Ok(d.clone());
     }
-    if let Some(c) = store::load::<Cached>("rw-tft2") {
+    if let Some(c) = store::load::<Cached>(key) {
         if now_ms() - c.t < 86_400_000 {
             let d = Arc::new(c.data);
             *slot = Some(d.clone());
             return Ok(d);
         }
     }
-    let j = json_url(&format!("{CD}cdragon/tft/fr_fr.json")).await?;
-    let mut d = parse_tft(&j).ok_or("données TFT illisibles")?;
+    let j = json_url(&format!("{CD}cdragon/tft/{}.json", crate::lang::pick("fr_fr", "en_us"))).await?;
+    let mut d = parse_tft(&j).ok_or(tr!("données TFT illisibles", "TFT data unreadable"))?;
     let v = crate::lol::ddragon().await?.v.clone();
-    let url = |f: &str| format!("https://ddragon.leagueoflegends.com/cdn/{v}/data/fr_FR/{f}.json");
+    let url = |f: &str| format!("https://ddragon.leagueoflegends.com/cdn/{v}/data/{}/{f}.json", crate::lang::riot());
     let (cu, tu) = (url("tft-champion"), url("tft-trait"));
     let (c, t) = tokio::try_join!(json_url(&cu), json_url(&tu))?;
     add_dragon(&mut d, &v, &c, &t);
-    store::save("rw-tft2", &Cached { t: now_ms(), data: d.clone() });
+    store::save(key, &Cached { t: now_ms(), data: d.clone() });
     let d = Arc::new(d);
     *slot = Some(d.clone());
     Ok(d)

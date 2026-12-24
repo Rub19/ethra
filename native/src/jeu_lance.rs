@@ -61,7 +61,7 @@ pub fn start() {
                 if steam.is_some() {
                     on_ui(|a| {
                         if ["deadlock", "cs2"].contains(&a.game.as_str()) {
-                            a.toast("Nouveau compte Steam détecté");
+                            a.toast(tr!("Nouveau compte Steam détecté", "New Steam account detected"));
                             a.reload();
                         }
                     });

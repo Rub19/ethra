@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::net::{disk_json, get, json_url};
 use crate::{ms, on_ui, opt, spawn, ss, App, CollCard, CollChroma, CollCount, CollData, CollGroup};
 use serde_json::Value;
@@ -10,17 +11,16 @@ const CAP: usize = 240;
 const SKINS: &str = "/lol-inventory/v2/inventory/CHAMPION_SKIN";
 const WARDS: &str = "/lol-inventory/v2/inventory/WARD_SKIN";
 const SHOP: &str = "/lol-catalog/v1/items/CHAMPION_SKIN";
-const RARITIES: [(&str, &str, u32); 8] = [
-    ("kTranscendent", "Transcendant", 0xc9a7ff),
-    ("kExalted", "Exalté", 0xffd36e),
-    ("kUltimate", "Ultime", 0xff9c3a),
-    ("kMythic", "Mythique", 0xd36bff),
-    ("kLegendary", "Légendaire", 0xff5468),
-    ("kEpic", "Épique", 0x3fd0e0),
-    ("kRare", "Rare", 0x6aa8ff),
-    ("kNoRarity", "Standard", 0x9a918a),
+const RARITIES: [(&str, Tr, u32); 8] = [
+    ("kTranscendent", Tr("Transcendant", "Transcendent"), 0xc9a7ff),
+    ("kExalted", Tr("Exalté", "Exalted"), 0xffd36e),
+    ("kUltimate", Tr("Ultime", "Ultimate"), 0xff9c3a),
+    ("kMythic", Tr("Mythique", "Mythic"), 0xd36bff),
+    ("kLegendary", Tr("Légendaire", "Legendary"), 0xff5468),
+    ("kEpic", Tr("Épique", "Epic"), 0x3fd0e0),
+    ("kRare", Tr("Rare", "Rare"), 0x6aa8ff),
+    ("kNoRarity", Tr("Standard", "Standard"), 0x9a918a),
 ];
-const MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 #[derive(Clone, Debug, Default)]
 pub struct Item {
@@ -84,6 +84,10 @@ impl St {
 
 static ST: Mutex<Option<St>> = Mutex::new(None);
 
+pub fn forget() {
+    *ST.lock().unwrap() = None;
+}
+
 pub fn cd(path: &str) -> String {
     match path.strip_prefix("/lol-game-data/assets/") {
         Some(r) => format!("{CDG}default/{}", r.to_lowercase()),
@@ -99,17 +103,17 @@ pub fn day(d: i64, year: bool) -> String {
     if d == 0 {
         return String::new();
     }
-    let m = MONTHS.get(((d / 100 % 100) - 1).clamp(0, 11) as usize).copied().unwrap_or("");
+    let m = crate::text::SHORT.get(((d / 100 % 100) - 1).clamp(0, 11) as usize).map(|m| m.get()).unwrap_or("");
     if year {
-        format!("{} {m} {}", d % 100, d / 10000)
+        tf!("{} {m} {}", "{m} {}, {}", d % 100, d / 10000)
     } else {
-        format!("{} {m}", d % 100)
+        tf!("{} {m}", "{m} {}", d % 100)
     }
 }
 
 fn rarity(k: &str) -> (&'static str, Color) {
     let r = RARITIES.iter().find(|r| r.0 == k).unwrap_or(&RARITIES[7]);
-    (r.1, Color::from_argb_encoded(0xff000000 | r.2))
+    (r.1.get(), Color::from_argb_encoded(0xff000000 | r.2))
 }
 
 fn parse_skins(v: &Value) -> Vec<Item> {
@@ -172,13 +176,13 @@ fn owned(v: &Value) -> HashMap<i64, i64> {
 }
 
 pub async fn catalog() -> Result<std::sync::Arc<Catalog>, String> {
-    static KEPT: tokio::sync::Mutex<Option<(String, std::sync::Arc<Catalog>)>> = tokio::sync::Mutex::const_new(None);
-    let mut kept = KEPT.lock().await;
+    static KEPT: [tokio::sync::Mutex<Option<(String, std::sync::Arc<Catalog>)>>; 2] = [const { tokio::sync::Mutex::const_new(None) }; 2];
+    let mut kept = KEPT[crate::lang::en() as usize].lock().await;
     let d = crate::lol::ddragon().await?;
     if let Some((_, c)) = kept.as_ref().filter(|x| x.0 == d.v) {
         return Ok(c.clone());
     }
-    let f = |x: &str| format!("{CDG}fr_fr/v1/{x}.json");
+    let f = |x: &str| format!("{CDG}{}/v1/{x}.json", crate::lang::cdragon());
     let (us, uw, ul) = (f("skins"), f("ward-skins"), f("skinlines"));
     let renew = kept.is_some();
     let get = |u: &str| {
@@ -245,7 +249,7 @@ fn show(gen: u64, r: Result<(std::sync::Arc<Catalog>, Owned, Owned, HashMap<i64,
                 }
                 Err(e) => {
                     let closed = e.contains("LCU_CLOSED") || e.contains("404");
-                    a.data().set_coll(CollData { error: ss(if closed { "Ouvre League une première fois. Kairo garde ensuite ta collection, même client fermé.".to_string() } else { crate::text::friendly_error(&e) }), ..Default::default() });
+                    a.data().set_coll(CollData { error: ss(if closed { tr!("Ouvre League une première fois. Kairo garde ensuite ta collection, même client fermé.", "Open League once. Kairo then keeps your collection, even with the client closed.").to_string() } else { crate::text::friendly_error(&e) }), ..Default::default() });
                 }
             }
         });
@@ -265,7 +269,7 @@ pub fn skin_cards(list: &[Item], have: &HashMap<i64, i64>, filter: &str) -> Vec<
     l.iter().map(|s| {
         let (label, color) = rarity(&s.rarity);
         let mine = have.contains_key(&s.id);
-        CollCard { title: ss(&s.name), sub: ss(if mine { format!("Possédé, {}", label.to_lowercase()) } else { label.to_string() }), pic: ss(&s.pic), gem: color, gem_on: true, idx: 0, owned: mine || have.is_empty() }
+        CollCard { title: ss(&s.name), sub: ss(if mine { tf!("Possédé, {}", "Owned, {}", label.to_lowercase()) } else { label.to_string() }), pic: ss(&s.pic), gem: color, gem_on: true, idx: 0, owned: mine || have.is_empty() }
     }).collect()
 }
 
@@ -285,7 +289,7 @@ fn group_key(st: &St, it: &Item) -> (String, String) {
             if bought > 0 {
                 (format!("{:04}", 9999 - bought / 10000), (bought / 10000).to_string())
             } else {
-                ("9999".into(), "Date inconnue".into())
+                ("9999".into(), tr!("Date inconnue", "Unknown date").into())
             }
         }
         "rarity" => {
@@ -298,7 +302,7 @@ fn group_key(st: &St, it: &Item) -> (String, String) {
         }
         "line" => match it.lines.first().and_then(|l| st.cat.lines.get(l)) {
             Some(n) => (crate::text::fold(n), n.clone()),
-            None => ("~".into(), "Sans gamme".into()),
+            None => ("~".into(), tr!("Sans gamme", "No set").into()),
         },
         _ => (String::new(), String::new()),
     }
@@ -351,7 +355,7 @@ pub fn view(st: &mut St) -> CollData {
     shown.sort_by_cached_key(|&i| group_key(st, &st.items()[i]).0);
     let total = st.items().len();
     let have = st.items().iter().filter(|it| st.bought(it.id).is_some()).count();
-    let what = if st.wards { "apparences de balise" } else { "skins" };
+    let what = if st.wards { tr!("apparences de balise", "ward skins") } else { "skins" };
     let mut counts = vec![];
     if !st.wards {
         for (k, label, c) in RARITIES.iter() {
@@ -379,33 +383,33 @@ pub fn view(st: &mut St) -> CollData {
     let mut lines: Vec<(i64, String)> = st.cat.lines.iter().map(|(i, n)| (*i, n.clone())).collect();
     lines.sort_by_key(|c| crate::text::fold(&c.1));
     let label = |opts: &[(String, String)], cur: &str, none: &str| opts.iter().find(|o| o.0 == cur).map(|o| o.1.clone()).unwrap_or_else(|| none.to_string());
-    let groups_opts: Vec<(String, String)> = [("year", "Année d'achat"), ("rarity", "Rareté"), ("champ", "Champion"), ("line", "Gamme"), ("none", "Sans groupe")].iter().filter(|g| !st.wards || ["year", "none"].contains(&g.0)).map(|(k, l)| (k.to_string(), l.to_string())).collect();
-    let sort_opts: Vec<(String, String)> = [("date", "Date d'achat"), ("name", "Nom"), ("rarity", "Rareté")].iter().filter(|g| !st.wards || g.0 != "rarity").map(|(k, l)| (k.to_string(), l.to_string())).collect();
+    let groups_opts: Vec<(String, String)> = [("year", tr!("Année d'achat", "Purchase year")), ("rarity", tr!("Rareté", "Rarity")), ("champ", "Champion"), ("line", tr!("Gamme", "Set")), ("none", tr!("Sans groupe", "No group"))].iter().filter(|g| !st.wards || ["year", "none"].contains(&g.0)).map(|(k, l)| (k.to_string(), l.to_string())).collect();
+    let sort_opts: Vec<(String, String)> = [("date", tr!("Date d'achat", "Purchase date")), ("name", tr!("Nom", "Name")), ("rarity", tr!("Rareté", "Rarity"))].iter().filter(|g| !st.wards || g.0 != "rarity").map(|(k, l)| (k.to_string(), l.to_string())).collect();
     let open = st.open.and_then(|p| shown.get(p).map(|&i| (p, i)));
     let detail = open.map(|(p, i)| card(st, i, p, true)).unwrap_or_default();
     let d_item = open.map(|(_, i)| st.items()[i].clone()).unwrap_or_default();
     let (r_label, r_color) = rarity(&d_item.rarity);
-    let more = if shown.len() > CAP { format!("{CAP} affichés sur {}. Cherche un nom ou filtre pour voir les autres.", crate::text::fr(shown.len() as i64)) } else { String::new() };
+    let more = if shown.len() > CAP { tf!("{CAP} affichés sur {}. Cherche un nom ou filtre pour voir les autres.", "{CAP} shown out of {}. Search a name or filter to see the others.", crate::text::fr(shown.len() as i64)) } else { String::new() };
     let data = CollData {
         loading: false,
         error: ss(""),
         wards: st.wards,
-        head: ss(format!("{} {what} sur {}", crate::text::fr(have as i64), crate::text::fr(total as i64))),
-        pct: ss(format!("{} %", if total > 0 { have * 100 / total } else { 0 })),
+        head: ss(tf!("{} {what} sur {}", "{} {what} out of {}", crate::text::fr(have as i64), crate::text::fr(total as i64))),
+        pct: ss(tf!("{} %", "{}%", if total > 0 { have * 100 / total } else { 0 })),
         counts: ms(counts),
-        tabs: ms(vec![opt("coll-tab:skins", format!("Skins {}", st.cat.skins.iter().filter(|s| st.owned.contains_key(&s.id)).count()), !st.wards), opt("coll-tab:wards", format!("Balises {}", st.cat.wards.iter().filter(|w| st.owned_wards.contains_key(&w.id)).count()), st.wards)]),
-        own: ms(vec![opt("coll-own:0", "Possédés", st.own == 0), opt("coll-own:1", "Manquants", st.own == 1), opt("coll-own:2", "Tout", st.own == 2)]),
-        rarity_opts: ms(std::iter::once(opt("coll-rar:", "Toutes les raretés", st.rarity.is_empty())).chain(RARITIES.iter().map(|r| opt(format!("coll-rar:{}", r.0), r.1, st.rarity == r.0))).collect()),
-        rarity_label: ss(RARITIES.iter().find(|r| r.0 == st.rarity).map(|r| r.1).unwrap_or("Rareté")),
-        champ_opts: ms(std::iter::once(opt("coll-champ:0", "Tous les champions", st.champ == 0)).chain(champs.iter().map(|(i, n)| opt(format!("coll-champ:{i}"), n, st.champ == *i))).collect()),
+        tabs: ms(vec![opt("coll-tab:skins", format!("Skins {}", st.cat.skins.iter().filter(|s| st.owned.contains_key(&s.id)).count()), !st.wards), opt("coll-tab:wards", tf!("Balises {}", "Wards {}", st.cat.wards.iter().filter(|w| st.owned_wards.contains_key(&w.id)).count()), st.wards)]),
+        own: ms(vec![opt("coll-own:0", tr!("Possédés", "Owned"), st.own == 0), opt("coll-own:1", tr!("Manquants", "Missing"), st.own == 1), opt("coll-own:2", tr!("Tout", "All"), st.own == 2)]),
+        rarity_opts: ms(std::iter::once(opt("coll-rar:", tr!("Toutes les raretés", "All rarities"), st.rarity.is_empty())).chain(RARITIES.iter().map(|r| opt(format!("coll-rar:{}", r.0), r.1, st.rarity == r.0))).collect()),
+        rarity_label: ss(RARITIES.iter().find(|r| r.0 == st.rarity).map(|r| r.1.get()).unwrap_or(tr!("Rareté", "Rarity"))),
+        champ_opts: ms(std::iter::once(opt("coll-champ:0", tr!("Tous les champions", "All champions"), st.champ == 0)).chain(champs.iter().map(|(i, n)| opt(format!("coll-champ:{i}"), n, st.champ == *i))).collect()),
         champ_label: ss(st.cat.champs.get(&st.champ).cloned().unwrap_or_else(|| "Champion".into())),
-        line_opts: ms(std::iter::once(opt("coll-line:0", "Toutes les gammes", st.line == 0)).chain(lines.iter().map(|(i, n)| opt(format!("coll-line:{i}"), n, st.line == *i))).collect()),
-        line_label: ss(st.cat.lines.get(&st.line).cloned().unwrap_or_else(|| "Gamme".into())),
+        line_opts: ms(std::iter::once(opt("coll-line:0", tr!("Toutes les gammes", "All sets"), st.line == 0)).chain(lines.iter().map(|(i, n)| opt(format!("coll-line:{i}"), n, st.line == *i))).collect()),
+        line_label: ss(st.cat.lines.get(&st.line).cloned().unwrap_or_else(|| tr!("Gamme", "Set").into())),
         group_opts: ms(groups_opts.iter().map(|(k, l)| opt(format!("coll-group:{k}"), l, st.group == *k)).collect()),
-        group_label: ss(format!("Par {}", label(&groups_opts, &st.group, "Rien").to_lowercase())),
+        group_label: ss(tf!("Par {}", "By {}", label(&groups_opts, &st.group, tr!("Rien", "Nothing")).to_lowercase())),
         sort_opts: ms(sort_opts.iter().map(|(k, l)| opt(format!("coll-sort:{k}"), l, st.sort == *k)).collect()),
-        sort_label: ss(format!("Tri : {}", label(&sort_opts, &st.sort, "Date d'achat").to_lowercase())),
-        sizes: ms(vec![opt("coll-size:0", "Petit", st.size == 0), opt("coll-size:1", "Moyen", st.size == 1), opt("coll-size:2", "Grand", st.size == 2)]),
+        sort_label: ss(tf!("Tri : {}", "Sort: {}", label(&sort_opts, &st.sort, tr!("Date d'achat", "Purchase date")).to_lowercase())),
+        sizes: ms(vec![opt("coll-size:0", tr!("Petit", "Small"), st.size == 0), opt("coll-size:1", tr!("Moyen", "Medium"), st.size == 1), opt("coll-size:2", tr!("Grand", "Large"), st.size == 2)]),
         size: st.size,
         recent: ms(recent),
         flat: st.group == "none",
@@ -418,18 +422,18 @@ pub fn view(st: &mut St) -> CollData {
         d_color: r_color,
         d_champ: ss(st.cat.champs.get(&d_item.champ).cloned().unwrap_or_default()),
         d_line: ss(d_item.lines.iter().filter_map(|l| st.cat.lines.get(l)).cloned().collect::<Vec<_>>().join(", ")),
-        d_bought: ss(st.bought(d_item.id).map(|b| day(b, true)).unwrap_or_else(|| "Pas encore".into())),
+        d_bought: ss(st.bought(d_item.id).map(|b| day(b, true)).unwrap_or_else(|| tr!("Pas encore", "Not yet").into())),
         d_text: ss(&d_item.sub),
         d_price: ss(match st.shop.get(&d_item.id) {
             _ if st.wards => String::new(),
             Some((rp, _)) if *rp > 0 => format!("{} RP", crate::text::fr(*rp)),
-            Some(_) => "Hors boutique".into(),
+            Some(_) => tr!("Hors boutique", "Not in shop").into(),
             None if st.shop.is_empty() => String::new(),
-            None => "Hors boutique".into(),
+            None => tr!("Hors boutique", "Not in shop").into(),
         }),
         d_release: ss(st.shop.get(&d_item.id).map(|x| day(x.1, true)).unwrap_or_default()),
         d_chromas: ms(d_item.chromas.iter().map(|(id, name, pic)| CollChroma { name: ss(name), pic: ss(pic), owned: st.owned.contains_key(id) }).collect()),
-        d_pos: ss(open.map(|(p, _)| format!("{} sur {}", p + 1, shown.len())).unwrap_or_default()),
+        d_pos: ss(open.map(|(p, _)| tf!("{} sur {}", "{} over {}", p + 1, shown.len())).unwrap_or_default()),
     };
     st.shown = shown;
     data

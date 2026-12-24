@@ -38,23 +38,23 @@ pub fn render(a: &mut App) {
     d.riot_game = ["lol", "tft", "valo"].contains(&a.game.as_str());
     d.game = ss(&a.game);
     d.runes = ms(vec![
-        o("autoAccept", "Accepter la partie", "Dès qu'une partie League est trouvée. Tu as 2 secondes pour refuser.", s.auto_accept),
-        o("autoRunes", "Importer les runes", "Une page « Kairo » dès que tu verrouilles ton champion.", s.auto_runes),
-        o("autoSpells", "Importer les sorts", "Les sorts les plus joués avec ce champion.", s.auto_spells),
-        o("autoItems", "Créer l'item set", "Ton build dans la boutique en jeu.", s.auto_items),
+        o("autoAccept", tr!("Accepter la partie", "Accept the game"), tr!("Dès qu'une partie League est trouvée. Tu as 2 secondes pour refuser.", "As soon as a League game is found. You have 2 seconds to decline."), s.auto_accept),
+        o("autoRunes", tr!("Importer les runes", "Import runes"), tr!("Une page « Kairo » dès que tu verrouilles ton champion.", "A \"Kairo\" page as soon as you lock in your champion."), s.auto_runes),
+        o("autoSpells", tr!("Importer les sorts", "Import spells"), tr!("Les sorts les plus joués avec ce champion.", "The most played spells with this champion."), s.auto_spells),
+        o("autoItems", tr!("Créer l'item set", "Create the item set"), tr!("Ton build dans la boutique en jeu.", "Your build in the in-game shop."), s.auto_items),
     ]);
     d.overlays = ms(vec![
-        o("ovEnabled", "Activer les overlays", "Ctrl Maj O les montre ou les cache, même en jeu.", s.ov_enabled),
-        o("ovLoading", "Écran de chargement", "League : les 10 joueurs en grand, avec leur rang.", s.ov_loading),
-        o("ovTimers", "Timers des objectifs", "League : dragon, Nashor et inhibiteurs.", s.ov_timers),
-        o("ovValo", "Joueurs de la partie", "VALORANT : rang, winrate et forme de chacun.", s.ov_valo),
+        o("ovEnabled", tr!("Activer les overlays", "Turn on overlays"), tr!("Ctrl Maj O les montre ou les cache, même en jeu.", "Ctrl Shift O shows or hides them, even in game."), s.ov_enabled),
+        o("ovLoading", tr!("Écran de chargement", "Loading screen"), tr!("League : les 10 joueurs en grand, avec leur rang.", "League: all 10 players in large, with their rank."), s.ov_loading),
+        o("ovTimers", tr!("Timers des objectifs", "Objective timers"), tr!("League : dragon, Nashor et inhibiteurs.", "League: dragon, Baron and inhibitors."), s.ov_timers),
+        o("ovValo", tr!("Joueurs de la partie", "Players in the game"), tr!("VALORANT : rang, winrate et forme de chacun.", "VALORANT: everyone's rank, win rate and form."), s.ov_valo),
     ]);
     let (installed, on) = crate::clips::status();
     d.clip_installed = installed;
     d.clip_state = ss(match (installed, on) {
-        (_, true) => "Ethone Clip est lancé : tes parties sont déjà enregistrées.",
-        (true, false) => "Ethone Clip est installé. Ouvre-le pour enregistrer tes parties.",
-        _ => "Ethone Clip n'est pas installé. Tu pourras l'ajouter plus tard depuis la page Clips.",
+        (_, true) => tr!("Ethone Clip est lancé : tes parties sont déjà enregistrées.", "Ethone Clip is running: your games are already recorded."),
+        (true, false) => tr!("Ethone Clip est installé. Ouvre-le pour enregistrer tes parties.", "Ethone Clip is installed. Open it to record your games."),
+        _ => tr!("Ethone Clip n'est pas installé. Tu pourras l'ajouter plus tard depuis la page Clips.", "Ethone Clip isn't installed. You can add it later from the Clips page."),
     });
     a.data().set_onboard(d);
 }

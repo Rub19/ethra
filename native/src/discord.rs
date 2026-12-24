@@ -10,12 +10,12 @@ static STATE: AtomicU8 = AtomicU8::new(0);
 
 pub fn status() -> &'static str {
     if APP_ID.is_empty() {
-        return "Pas encore active : il manque l'identifiant de l'application Discord de Kairo.";
+        return tr!("Pas encore active : il manque l'identifiant de l'application Discord de Kairo.", "Not active yet: Kairo's Discord application ID is missing.");
     }
     match STATE.load(Ordering::SeqCst) {
-        1 => "Connecté à Discord. Ton profil montre ta sélection, ta partie et ton champion.",
-        2 => "Discord n'est pas ouvert sur ce PC.",
-        _ => "Montre sur ton profil Discord ce que tu fais : salon, sélection, partie et champion.",
+        1 => tr!("Connecté à Discord. Ton profil montre ta sélection, ta partie et ton champion.", "Connected to Discord. Your profile shows your draft, your game and your champion."),
+        2 => tr!("Discord n'est pas ouvert sur ce PC.", "Discord isn't open on this PC."),
+        _ => tr!("Montre sur ton profil Discord ce que tu fais : salon, sélection, partie et champion.", "Shows what you're doing on your Discord profile: lobby, draft, game and champion."),
     }
 }
 
@@ -46,20 +46,20 @@ fn connect() -> Option<File> {
 
 pub fn activity(game: &str, phase: &str, champ: Option<(&str, &str)>, score: &str, since: i64) -> Value {
     let (title, state) = match (game, phase) {
-        ("valo", "PREGAME") => ("VALORANT", "Sélection des agents"),
-        ("valo", "INGAME") => ("VALORANT", "En partie"),
-        ("valo", _) => ("VALORANT", "Dans les menus"),
-        ("lol" | "tft", "ChampSelect") => ("League of Legends", "Sélection des champions"),
-        ("lol" | "tft", "InProgress" | "GameStart" | "Reconnect") => ("League of Legends", "En partie"),
-        ("lol" | "tft", "Matchmaking" | "ReadyCheck") => ("League of Legends", "En file d'attente"),
-        ("lol" | "tft", "Lobby") => ("League of Legends", "Dans le salon"),
-        ("tft", _) => ("Teamfight Tactics", "Regarde ses parties"),
-        ("deadlock", _) => ("Deadlock", "Regarde les héros"),
-        ("rivals", _) => ("Marvel Rivals", "Regarde les héros"),
-        ("apex", _) => ("Apex Legends", "Regarde les légendes"),
-        ("cs2", _) => ("Counter-Strike 2", "Regarde les skins"),
-        ("fortnite", _) => ("Fortnite", "Regarde la boutique"),
-        _ => ("League of Legends", "Regarde ses stats"),
+        ("valo", "PREGAME") => ("VALORANT", tr!("Sélection des agents", "Agent select")),
+        ("valo", "INGAME") => ("VALORANT", tr!("En partie", "In game")),
+        ("valo", _) => ("VALORANT", tr!("Dans les menus", "In the menus")),
+        ("lol" | "tft", "ChampSelect") => ("League of Legends", tr!("Sélection des champions", "Champion select")),
+        ("lol" | "tft", "InProgress" | "GameStart" | "Reconnect") => ("League of Legends", tr!("En partie", "In game")),
+        ("lol" | "tft", "Matchmaking" | "ReadyCheck") => ("League of Legends", tr!("En file d'attente", "In queue")),
+        ("lol" | "tft", "Lobby") => ("League of Legends", tr!("Dans le salon", "In the lobby")),
+        ("tft", _) => ("Teamfight Tactics", tr!("Regarde ses parties", "Looking at their games")),
+        ("deadlock", _) => ("Deadlock", tr!("Regarde les héros", "Looking at heroes")),
+        ("rivals", _) => ("Marvel Rivals", tr!("Regarde les héros", "Looking at heroes")),
+        ("apex", _) => ("Apex Legends", tr!("Regarde les légendes", "Looking at legends")),
+        ("cs2", _) => ("Counter-Strike 2", tr!("Regarde les skins", "Looking at skins")),
+        ("fortnite", _) => ("Fortnite", tr!("Regarde la boutique", "Looking at the shop")),
+        _ => ("League of Legends", tr!("Regarde ses stats", "Looking at their stats")),
     };
     let mut a = json!({"details": title, "state": state, "timestamps": {"start": since}});
     if let Some((name, icon)) = champ {
@@ -92,7 +92,7 @@ fn wanted(a: &App) -> Wanted {
             let x = d.agents.get(&me.agent.to_lowercase())?;
             Some((x.name.clone(), x.icon.clone()))
         });
-        let score = live.and_then(|l| l.score).filter(|_| valo == "INGAME").map(|(x, y)| format!("{x} à {y}")).unwrap_or_default();
+        let score = live.and_then(|l| l.score).filter(|_| valo == "INGAME").map(|(x, y)| tf!("{x} à {y}", "{x} to {y}")).unwrap_or_default();
         return (game, valo, agent, score);
     }
     let phase = lol;
@@ -111,6 +111,7 @@ pub fn start() {
         let mut pipe: Option<File> = None;
         let mut last = None;
         let mut since = 0;
+        let mut spoken = crate::lang::en();
         loop {
             std::thread::sleep(Duration::from_secs(if STATE.load(Ordering::SeqCst) == 2 { 15 } else { 5 }));
             if !crate::store::settings().discord_rpc {
@@ -128,12 +129,13 @@ pub fn start() {
                 last = None;
             }
             STATE.store(if pipe.is_some() { 1 } else { 2 }, Ordering::SeqCst);
-            let Some(p) = pipe.as_mut().filter(|_| last.as_ref() != Some(&now)) else { continue };
+            let Some(p) = pipe.as_mut().filter(|_| last.as_ref() != Some(&now) || spoken != crate::lang::en()) else { continue };
             since = if last.is_none() || last.as_ref().is_some_and(|l: &Wanted| l.1 != now.1) { chrono::Local::now().timestamp() } else { since };
             let act = activity(&now.0, &now.1, now.2.as_ref().map(|c| (c.0.as_str(), c.1.as_str())), &now.3, since);
             let msg = json!({"cmd": "SET_ACTIVITY", "nonce": since.to_string(), "args": {"pid": std::process::id(), "activity": act}});
             if p.write_all(&frame(1, &msg)).is_ok() && reply(p).is_some() {
                 last = Some(now);
+                spoken = crate::lang::en();
             } else {
                 pipe = None;
             }

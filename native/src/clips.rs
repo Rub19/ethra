@@ -30,11 +30,11 @@ pub fn last_clip(v: &serde_json::Value) -> String {
 
 fn sentence(installed: bool, on: bool, mode: &str) -> &'static str {
     match (installed, on, mode) {
-        (_, true, "erreur") => "Ethone Clip est lancé, mais son enregistreur est en erreur : ouvre-le pour voir pourquoi.",
-        (_, true, "pause") => "Ethone Clip est en pause : rien n'est enregistré pour l'instant.",
-        (_, true, _) => "Ethone Clip est lancé : tes parties sont enregistrées.",
-        (true, false, _) => "Ethone Clip est installé mais fermé : rien n'est enregistré pour l'instant.",
-        _ => "Ethone Clip n'est pas installé sur ce PC.",
+        (_, true, "erreur") => tr!("Ethone Clip est lancé, mais son enregistreur est en erreur : ouvre-le pour voir pourquoi.", "Ethone Clip is running, but its recorder has an error: open it to see why."),
+        (_, true, "pause") => tr!("Ethone Clip est en pause : rien n'est enregistré pour l'instant.", "Ethone Clip is paused: nothing is being recorded right now."),
+        (_, true, _) => tr!("Ethone Clip est lancé : tes parties sont enregistrées.", "Ethone Clip is running: your games are recorded."),
+        (true, false, _) => tr!("Ethone Clip est installé mais fermé : rien n'est enregistré pour l'instant.", "Ethone Clip is installed but closed: nothing is being recorded right now."),
+        _ => tr!("Ethone Clip n'est pas installé sur ce PC.", "Ethone Clip isn't installed on this PC."),
     }
 }
 
@@ -72,13 +72,13 @@ pub fn action(a: &mut App, key: &str) -> bool {
         return false;
     };
     if std::env::var("KAIRO_READONLY").is_ok() {
-        a.toast("Mode lecture seule : Ethone Clip n'est pas lancé");
+        a.toast(tr!("Mode lecture seule : Ethone Clip n'est pas lancé", "Read-only mode: Ethone Clip was not started"));
         return true;
     }
     match exe() {
         Some(p) => match std::process::Command::new(p).args(["--page", page]).spawn() {
             Ok(_) => {
-                a.toast("Ethone Clip s'ouvre");
+                a.toast(tr!("Ethone Clip s'ouvre", "Ethone Clip is opening"));
                 let gen = a.gen;
                 slint::Timer::single_shot(Duration::from_secs(3), move || {
                     crate::with_app(|a| {
@@ -88,9 +88,9 @@ pub fn action(a: &mut App, key: &str) -> bool {
                     });
                 });
             }
-            Err(e) => a.toast(format!("Impossible d'ouvrir Ethone Clip : {e}")),
+            Err(e) => a.toast(tf!("Impossible d'ouvrir Ethone Clip : {e}", "Can't open Ethone Clip: {e}")),
         },
-        None => a.toast("Ethone Clip n'est pas installé sur ce PC"),
+        None => a.toast(tr!("Ethone Clip n'est pas installé sur ce PC", "Ethone Clip isn't installed on this PC")),
     }
     true
 }

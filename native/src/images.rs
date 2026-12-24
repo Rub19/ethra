@@ -6,11 +6,13 @@ use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 use tokio::sync::Semaphore;
 
 const MAX_DIM: u32 = 1280;
 const MAX_WIDE: u32 = 2560;
+static WIDE: AtomicU32 = AtomicU32::new(1280);
 const MAX_BYTES: usize = 48 * 1024 * 1024;
 const MAX_AGE_DAYS: u64 = 30;
 
@@ -189,7 +191,10 @@ fn styled(bytes: &[u8], look: Look) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
         Look::Wide { ratio, x, y } => {
             let im = image::load_from_memory(bytes).ok()?.into_rgba8();
             let area = wide_box(im.width(), im.height(), ratio, x, y);
-            fit(crop(im, area), MAX_WIDE, MAX_WIDE)
+            {
+                let max = WIDE.load(Ordering::Relaxed);
+                fit(crop(im, area), max, max)
+            }
         }
         Look::Small(h) => fit(image::load_from_memory(bytes).ok()?.into_rgba8(), MAX_DIM, h),
         Look::Trim => {
@@ -320,6 +325,22 @@ pub fn take_dirty() -> bool {
         mark();
     }
     dirty
+}
+
+pub fn widen(width: u32) {
+    let width = width.clamp(1280, MAX_WIDE);
+    if width <= WIDE.fetch_max(width, Ordering::Relaxed) {
+        return;
+    }
+    let dropped = CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        let before = c.len();
+        c.retain(|url, _| !url.starts_with("hd:"));
+        before > c.len()
+    });
+    if dropped {
+        DIRTY.with(|d| d.set(true));
+    }
 }
 
 pub fn mark() {

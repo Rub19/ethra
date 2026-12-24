@@ -13,9 +13,9 @@ type Style = (&'static str, f64, i64);
 
 pub fn styles_of(summary: &Value) -> Vec<Style> {
     let fr = |k: &str| match k {
-        "FIGHTER" => "Combattant",
+        "FIGHTER" => tr!("Combattant", "Fighter"),
         "TANK" => "Tank",
-        "MARKSMAN" => "Tireur",
+        "MARKSMAN" => tr!("Tireur", "Marksman"),
         "MAGE" => "Mage",
         "ASSASSIN" => "Assassin",
         "SUPPORT" => "Support",

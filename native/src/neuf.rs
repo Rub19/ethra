@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::lol::{img_champ, CDN, DD};
 use crate::{ss, store, AnCard};
 use serde::{Deserialize, Serialize};
@@ -10,25 +11,25 @@ const PAUSE: i64 = 14 * DAY;
 const SHOWN: i64 = 7 * DAY;
 const MAX: usize = 8;
 const GLOBAL: f64 = 20_000.0;
-const STATS: [(&str, &str); 18] = [
-    ("hp", "PV"),
-    ("hpperlevel", "PV par niveau"),
-    ("hpregen", "Régénération (PV)"),
-    ("hpregenperlevel", "Régénération (PV) par niveau"),
-    ("mp", "{}"),
-    ("mpperlevel", "{} par niveau"),
-    ("mpregen", "Régénération ({})"),
-    ("mpregenperlevel", "Régénération ({}) par niveau"),
-    ("attackdamage", "Dégâts d'attaque"),
-    ("attackdamageperlevel", "Dégâts d'attaque par niveau"),
-    ("attackspeed", "Vitesse d'attaque"),
-    ("attackspeedperlevel", "Vitesse d'attaque par niveau (%)"),
-    ("armor", "Armure"),
-    ("armorperlevel", "Armure par niveau"),
-    ("spellblock", "Résistance magique"),
-    ("spellblockperlevel", "Résistance magique par niveau"),
-    ("attackrange", "Portée d'attaque"),
-    ("movespeed", "Vitesse de déplacement"),
+const STATS: [(&str, Tr); 18] = [
+    ("hp", Tr("PV", "HP")),
+    ("hpperlevel", Tr("PV par niveau", "HP per level")),
+    ("hpregen", Tr("Régénération (PV)", "Regen (HP)")),
+    ("hpregenperlevel", Tr("Régénération (PV) par niveau", "Regen (HP) per level")),
+    ("mp", Tr("{}", "{}")),
+    ("mpperlevel", Tr("{} par niveau", "{} per level")),
+    ("mpregen", Tr("Régénération ({})", "Regen ({})")),
+    ("mpregenperlevel", Tr("Régénération ({}) par niveau", "Regen ({}) per level")),
+    ("attackdamage", Tr("Dégâts d'attaque", "Attack damage")),
+    ("attackdamageperlevel", Tr("Dégâts d'attaque par niveau", "Attack damage per level")),
+    ("attackspeed", Tr("Vitesse d'attaque", "Attack speed")),
+    ("attackspeedperlevel", Tr("Vitesse d'attaque par niveau (%)", "Attack speed per level (%)")),
+    ("armor", Tr("Armure", "Armor")),
+    ("armorperlevel", Tr("Armure par niveau", "Armor per level")),
+    ("spellblock", Tr("Résistance magique", "Magic resist")),
+    ("spellblockperlevel", Tr("Résistance magique par niveau", "Magic resist per level")),
+    ("attackrange", Tr("Portée d'attaque", "Attack range")),
+    ("movespeed", Tr("Vitesse de déplacement", "Movement speed")),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -70,10 +71,10 @@ fn champ_diff(a: &Value, b: &Value) -> Vec<String> {
     let mut out = vec![];
     let mut add = |label: String, x: String, y: String, unit: &str| {
         if x != y {
-            out.push(format!("{label} : {} → {}{unit}", x.replace('.', ","), y.replace('.', ",")));
+            out.push(tf!("{label} : {} → {}{unit}", "{label}: {} → {}{unit}", crate::lang::dec(x), crate::lang::dec(y)));
         }
     };
-    let res = b["partype"].as_str().filter(|p| !p.is_empty() && *p != "Aucune");
+    let res = b["partype"].as_str().filter(|p| !p.is_empty() && *p != "Aucune" && *p != "None");
     for (key, label) in STATS {
         let (Some(x), Some(y)) = (a["stats"][key].as_f64(), b["stats"][key].as_f64()) else { continue };
         if label.contains("{}") && res.is_none() {
@@ -84,7 +85,7 @@ fn champ_diff(a: &Value, b: &Value) -> Vec<String> {
     let spells = |c: &Value| c["spells"].as_array().cloned().unwrap_or_default();
     for ((x, y), key) in spells(a).iter().zip(&spells(b)).zip(["A", "Z", "E", "R"]) {
         let name = y["name"].as_str().unwrap_or_default();
-        for (field, label, unit) in [("cooldownBurn", "temps de recharge", " s"), ("costBurn", "coût", ""), ("rangeBurn", "portée", "")] {
+        for (field, label, unit) in [("cooldownBurn", tr!("temps de recharge", "cooldown"), " s"), ("costBurn", tr!("coût", "cost"), ""), ("rangeBurn", tr!("portée", "range"), "")] {
             let (Some(p), Some(q)) = (x[field].as_str(), y[field].as_str()) else { continue };
             let real = |s: &Value, burn: &str| match field {
                 "costBurn" => s["resource"].as_str().is_some_and(|r| r.contains("{{ cost }}")),
@@ -117,7 +118,7 @@ pub async fn load(d: Arc<DD>, champs: Vec<i64>) -> Option<Neuf> {
         store::save(KEY, &seen);
         return None;
     }
-    let url = |v: &str| format!("{CDN}/{v}/data/fr_FR/championFull.json");
+    let url = |v: &str| format!("{CDN}/{v}/data/{}/championFull.json", crate::lang::riot());
     let (a, b) = (url(&seen.from), url(&d.v));
     let (a, b) = tokio::join!(crate::net::json_url(&a), crate::net::json_url(&b));
     let (a, b) = (a.ok()?, b.ok()?);
@@ -129,21 +130,21 @@ pub async fn load(d: Arc<DD>, champs: Vec<i64>) -> Option<Neuf> {
 }
 
 pub fn title(n: &Neuf) -> String {
-    if n.back { "Ce qui a changé pendant ton absence".into() } else { "Quoi de neuf pour toi".into() }
+    if n.back { tr!("Ce qui a changé pendant ton absence", "What changed while you were away").into() } else { tr!("Quoi de neuf pour toi", "What's new for you").into() }
 }
 
 pub fn sub(n: &Neuf) -> String {
-    format!("Changements repérés sur tes champions les plus joués, du patch {} au patch {}. Les dégâts des sorts ne sont pas couverts par ces données.", n.from, n.to)
+    tf!("Changements repérés sur tes champions les plus joués, du patch {} au patch {}. Les dégâts des sorts ne sont pas couverts par ces données.", "Changes spotted on your most played champions, from patch {} to patch {}. Ability damage isn't covered by this data.", n.from, n.to)
 }
 
 pub fn cards(n: &Neuf, d: &DD) -> Vec<AnCard> {
     if n.champs.is_empty() {
-        return vec![AnCard { title: ss("Aucun changement repéré"), text: ss(format!("Tes champions les plus joués ont les mêmes chiffres qu'au patch {}.", n.from)), ..Default::default() }];
+        return vec![AnCard { title: ss(tr!("Aucun changement repéré", "No changes spotted")), text: ss(tf!("Tes champions les plus joués ont les mêmes chiffres qu'au patch {}.", "Your most played champions have the same numbers as in patch {}.", n.from)), ..Default::default() }];
     }
     n.champs
         .iter()
         .map(|(id, list)| AnCard {
-            tag: ss(if list.len() > 1 { format!("{} changements repérés", list.len()) } else { "1 changement repéré".into() }),
+            tag: ss(if list.len() > 1 { tf!("{} changements repérés", "{} changes spotted", list.len()) } else { tr!("1 changement repéré", "1 change spotted").into() }),
             title: ss(d.champs.get(id).map(|c| c.name.as_str()).unwrap_or_default()),
             text: ss(list.join("\n")),
             icon: ss(img_champ(d, *id)),

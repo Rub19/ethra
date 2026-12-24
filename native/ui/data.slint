@@ -106,7 +106,7 @@ export struct SetRow { title: string, help: string, btn: string, key: string, en
 export struct SettingsData {
     general: [Opt], lol: [Opt], source-label: string, source-opts: [Opt], rank-label: string, rank-opts: [Opt],
     seen: SetRow, keys: [KeyLine], data-rows: [SetRow], version: string, update-note: string, update-tone: int, update-url: string, update-label: string, migrated: string,
-    sub: string, onboard: SetRow, theme-opts: [Opt], scale-opts: [Opt], look: [Opt],
+    sub: string, onboard: SetRow, theme-opts: [Opt], lang-opts: [Opt], scale-opts: [Opt], look: [Opt],
     acc-on: bool, acc-name: string, acc-tag: string, acc-sub: string, acc-avatar: string, riot: string, riot-ok: bool, riot-saved: string,
     ai: SetRow, discord: [Opt],
 }
@@ -251,11 +251,12 @@ export global Data {
     in property <[Opt]> tabs;
     in property <[TopTab]> top-tabs;
     in property <bool> xmas;
+    in property <bool> en;
     in property <bool> can-back;
     in property <bool> can-fwd;
     in property <bool> maximized;
     in property <bool> searchable: true;
-    in property <string> search-hint: "Rechercher";
+    in property <string> search-hint: @tr("Rechercher");
     in-out property <string> search-text;
     in property <int> search-sel;
     in property <[SearchOpt]> search-opts;

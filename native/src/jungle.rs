@@ -3,11 +3,11 @@ const SCUTTLES: [(f64, f64); 2] = [(4400.0, 9600.0), (10500.0, 5200.0)];
 
 fn camp(k: &str) -> (&'static str, (f64, f64)) {
     match k {
-        "blue" => ("Buff bleu", (3821.0, 8101.0)),
+        "blue" => (tr!("Buff bleu", "Blue Buff"), (3821.0, 8101.0)),
         "gromp" => ("Gromp", (2288.0, 8448.0)),
-        "wolves" => ("Loups", (3783.0, 6495.0)),
+        "wolves" => (tr!("Loups", "Wolves"), (3783.0, 6495.0)),
         "raptors" => ("Raptors", (6823.0, 5508.0)),
-        "red" => ("Buff rouge", (7765.0, 4020.0)),
+        "red" => (tr!("Buff rouge", "Red Buff"), (7765.0, 4020.0)),
         _ => ("Krugs", (8394.0, 2641.0)),
     }
 }
@@ -25,7 +25,7 @@ pub fn route(team: &str, start: &str) -> Route {
     let dist = |a: (f64, f64)| (a.0 - last.0).hypot(a.1 - last.1);
     let crab = if dist(SCUTTLES[0]) <= dist(SCUTTLES[1]) { SCUTTLES[0] } else { SCUTTLES[1] };
     let side = if crab.1 > crab.0 { "top" } else { "bot" };
-    steps.push(("Crabe", crab));
+    steps.push((tr!("Crabe", "Scuttle"), crab));
     Route { steps, side }
 }
 

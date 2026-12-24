@@ -64,15 +64,15 @@ pub fn highlights(m: &VMatch, who: &str) -> Vec<Moment> {
         match mine.len() {
             0..=2 => {}
             n if n >= theirs.len() => labels.push("Ace".to_string()),
-            n => labels.push(format!("{n} éliminations")),
+            n => labels.push(tf!("{n} éliminations", "{n} kills")),
         }
         let alone = if won { alone_against(&kills, who, &ours, &theirs) } else { 0 };
         if alone > 0 {
-            labels.push(format!("Seul contre {alone}, gagné"));
+            labels.push(tf!("Seul contre {alone}, gagné", "1v{alone} clutch won"));
             weight += 15 + alone as i64 * 10;
         }
         if mine.iter().any(|k| k.finishing_damage.as_ref().is_some_and(|f| f.damage_type == "Melee")) {
-            labels.push("Au couteau".into());
+            labels.push(tr!("Au couteau", "Knife kill").into());
             weight += 5;
         }
         if !labels.is_empty() {
@@ -87,8 +87,8 @@ pub fn halves(m: &VMatch, who: &str) -> Vec<Half> {
     let Some(me) = m.players.iter().find(|p| p.subject == who) else { return vec![] };
     let Some(half) = half_of(&m.match_info.queue_id) else { return vec![] };
     let red = me.team_id == "Red";
-    let side = |attack: bool| if attack { "Attaque" } else { "Défense" };
-    let mut out = vec![Half { name: "1re mi-temps", side: side(red), ..Default::default() }, Half { name: "2e mi-temps", side: side(!red), ..Default::default() }, Half { name: "Prolongations", ..Default::default() }];
+    let side = |attack: bool| if attack { tr!("Attaque", "Attack") } else { tr!("Défense", "Defense") };
+    let mut out = vec![Half { name: tr!("1re mi-temps", "1st half"), side: side(red), ..Default::default() }, Half { name: tr!("2e mi-temps", "2nd half"), side: side(!red), ..Default::default() }, Half { name: tr!("Prolongations", "Overtime"), ..Default::default() }];
     for r in m.round_results.iter().flatten().filter(|r| r.played()) {
         let h = &mut out[(r.round_num as usize / half).min(2)];
         h.rounds += 1;
@@ -141,7 +141,7 @@ fn grouped<'a>(all: &[&'a Value]) -> Vec<Fight<'a>> {
 }
 
 pub fn fights(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
-    let mut out = Out { cols: vec![col("Temps", 70.0), col("Lieu", 150.0), col("Kills", 90.0), col("Ton rôle", 0.0), col("Dans la minute", 260.0), col("Résultat", 110.0)], ..Default::default() };
+    let mut out = Out { cols: vec![col(tr!("Temps", "Time"), 70.0), col(tr!("Lieu", "Place"), 150.0), col("Kills", 90.0), col(tr!("Ton rôle", "Your part"), 0.0), col(tr!("Dans la minute", "Within a minute"), 260.0), col(tr!("Résultat", "Result"), 110.0)], ..Default::default() };
     if frames.is_empty() {
         out.note = no_timeline();
         return out;
@@ -172,22 +172,22 @@ pub fn fights(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
             toned("Absent", 4)
         } else {
             let mut parts = vec![];
-            for (n, one, many) in [(k, "kill", "kills"), (a, "assistance", "assistances"), (v, "mort", "morts")] {
+            for (n, one, many) in [(k, "kill", "kills"), (a, tr!("assistance", "assist"), tr!("assistances", "assists")), (v, tr!("mort", "death"), tr!("morts", "deaths"))] {
                 if n > 0 {
                     parts.push(format!("{n} {}", if n > 1 { many } else { one }));
                 }
             }
             if first {
-                parts.push("tombé en premier".into());
+                parts.push(tr!("tombé en premier", "died first").into());
             }
             txt(parts.join(", "))
         };
         let after = all.iter().filter(|e| (0..=60_000).contains(&(e["timestamp"].as_i64().unwrap_or(0) - f.end))).find_map(|e| objective(e).map(|(name, owner)| (name, owner.map(|t| t != p.team_id).unwrap_or_else(|| ours(e["killerId"].as_i64().unwrap_or(0))))));
-        let after = after.map(|(n, us)| toned(format!("{n} pour {}", if us { "toi" } else { "eux" }), if us { 1 } else { 2 })).unwrap_or_else(|| toned("Rien", 4));
+        let after = after.map(|(n, us)| toned(tf!("{n} pour {}", "{n} for {}", if us { tr!("toi", "you") } else { tr!("eux", "them") }), if us { 1 } else { 2 })).unwrap_or_else(|| toned(tr!("Rien", "Nothing"), 4));
         let result = match taken.cmp(&lost) {
-            std::cmp::Ordering::Greater => toned("Gagné", 1),
-            std::cmp::Ordering::Less => toned("Perdu", 2),
-            _ => toned("Égalité", 4),
+            std::cmp::Ordering::Greater => toned(tr!("Gagné", "Won"), 1),
+            std::cmp::Ordering::Less => toned(tr!("Perdu", "Lost"), 2),
+            _ => toned(tr!("Égalité", "Tie"), 4),
         };
         let mut place = txt(if g.map_id == 11 { zone(f.at.0, f.at.1, p.team_id == 100) } else { "" });
         if place.text.is_empty() {
@@ -195,24 +195,24 @@ pub fn fights(g: &Game, p: &Participant, frames: &[Value], d: &DD) -> Out {
             seen.dedup();
             place = icons(seen.into_iter().take(5).map(|c| img_champ(d, c)).collect());
         }
-        out.rows.push(row(vec![toned(mmss(f.start), 4), place, txt(format!("{taken} à {lost}")), role, after, result], ""));
+        out.rows.push(row(vec![toned(mmss(f.start), 4), place, txt(tf!("{taken} à {lost}", "{taken} to {lost}")), role, after, result], ""));
     }
     let total = there + away;
     if total == 0 {
-        out.note = "Aucun combat d'au moins 3 kills dans cette partie.".into();
+        out.note = tr!("Aucun combat d'au moins 3 kills dans cette partie.", "No fight with at least 3 kills in this game.").into();
         return out;
     }
-    out.note = format!("{total} combat{} d'au moins 3 kills. {} gagné{}.", if total > 1 { "s" } else { "" }, there_won + away_won, if there_won + away_won > 1 { "s" } else { "" });
+    out.note = tf!("{total} combat{} d'au moins 3 kills. {} gagné{}.", "{total} fight{} with at least 3 kills. {} won{:.0}.", crate::lang::s(total as usize), there_won + away_won, if there_won + away_won > 1 { "s" } else { "" });
     if there >= 2 && there_won * 2 > there {
-        out.good.push(format!("{there_won} combats gagnés sur {there} quand tu es là."));
+        out.good.push(tf!("{there_won} combats gagnés sur {there} quand tu es là.", "{there_won} fights won out of {there} when you are there."));
     } else if there >= 2 && there_won * 2 < there {
-        out.work.push(format!("{there_won} combat{} gagné{} sur {there} quand tu es là : regarde qui manque avant d'engager.", if there_won > 1 { "s" } else { "" }, if there_won > 1 { "s" } else { "" }));
+        out.work.push(tf!("{there_won} combat{} gagné{} sur {there} quand tu es là : regarde qui manque avant d'engager.", "{there_won} fight{} won{:.0} out of {there} when you are there: check who is missing before engaging.", crate::lang::s(there_won as usize), crate::lang::s(there_won as usize)));
     }
     if away >= 2 && away_won * 2 < away {
-        out.work.push(format!("{away} combats sans toi, dont {} pas gagnés : rejoins plus vite ton équipe.", away - away_won));
+        out.work.push(tf!("{away} combats sans toi, dont {} pas gagnés : rejoins plus vite ton équipe.", "{away} fights without you, {} of them not won: join your team faster.", away - away_won));
     }
     if alone_first >= 2 {
-        out.work.push(format!("Tombé en premier dans {alone_first} combats : laisse quelqu'un d'autre entrer avant toi."));
+        out.work.push(tf!("Tombé en premier dans {alone_first} combats : laisse quelqu'un d'autre entrer avant toi.", "Died first in {alone_first} fights: let someone else go in before you."));
     }
     out
 }

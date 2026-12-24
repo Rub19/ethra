@@ -75,7 +75,7 @@ async fn ask(req: reqwest::RequestBuilder) -> Result<Value, String> {
     if !status.is_success() {
         return Err(format!("{status}"));
     }
-    res.json().await.map_err(|_| "réponse illisible".to_string())
+    res.json().await.map_err(|_| tr!("réponse illisible", "unreadable response").to_string())
 }
 
 async fn complete(t: Tokens) -> Result<Session, String> {
@@ -87,7 +87,7 @@ async fn complete(t: Tokens) -> Result<Session, String> {
     let account = Account { puuid: text(&info["sub"]), name: text(&info["acct"]["game_name"]), tag: text(&info["acct"]["tag_line"]), region: text(&geo["affinities"]["live"]) };
     let entitlements = text(&ent["entitlements_token"]);
     if account.puuid.is_empty() || account.region.is_empty() || entitlements.is_empty() {
-        return Err("Riot n'a pas renvoyé ton compte".into());
+        return Err(tr!("Riot n'a pas renvoyé ton compte", "Riot didn't return your account").into());
     }
     crate::net::write_json(&file(), &serde_json::to_value(&account).unwrap_or_default());
     let s = Session { access: t.access, entitlements, account, until: Instant::now() + Duration::from_secs(t.lasts.saturating_sub(60)) };
@@ -107,7 +107,7 @@ fn window(visible: bool) -> Result<Tokens, String> {
         .creation_flags(0x0800_0000)
         .spawn()
         .map_err(|e| e.to_string())?;
-    let out = child.stdout.take().ok_or("fenêtre fermée")?;
+    let out = child.stdout.take().ok_or(tr!("fenêtre fermée", "window closed"))?;
     *CHILD.lock().unwrap() = Some(child);
     let found = std::io::BufReader::new(out).lines().map_while(Result::ok).find_map(|l| tokens_of(&l));
     stop();
@@ -189,7 +189,7 @@ pub fn child() -> bool {
 }
 
 fn run(dir: PathBuf, visible: bool) {
-    launch("Kairo, connexion à Riot", (480.0, 740.0), dir, visible, None);
+    launch(tr!("Kairo, connexion à Riot", "Kairo, sign in to Riot"), (480.0, 740.0), dir, visible, None);
 }
 
 pub fn view(title: &str, size: (f64, f64), dir: PathBuf, html: String) {

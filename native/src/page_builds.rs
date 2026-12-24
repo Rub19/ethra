@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::build_data::*;
 use crate::history::{cs, kda, win, Game};
 use crate::jungle;
@@ -97,7 +98,7 @@ fn render_tier(a: &mut App) {
     let st = &a.tier;
     let Some(rows) = &st.rows else { return };
     let tabs: Vec<Opt> = crate::meta_tabs::TABS.iter().map(|(k, l)| opt(format!("ttab:{k}"), l, st.tab == *k)).collect();
-    let mut roles: Vec<Opt> = vec![opt("tpos:all", "Tous", st.pos == "all")];
+    let mut roles: Vec<Opt> = vec![opt("tpos:all", tr!("Tous", "All"), st.pos == "all")];
     for (k, l) in POS_LABEL {
         let mut o = opt(format!("tpos:{k}"), l, st.pos == k);
         o.icon = ss(img_role(k));
@@ -117,8 +118,8 @@ fn render_tier(a: &mut App) {
             champ_opts: ms(o.champ_opts),
             champ_label: ss(o.champ_label),
             region_opts: ms(o.region_opts),
-            empty_title: ss(if empty { "Rien à montrer" } else { "" }),
-            empty_text: ss(if empty { "OP.GG n'a pas renvoyé de données pour ce choix." } else { "" }),
+            empty_title: ss(if empty { tr!("Rien à montrer", "Nothing to show") } else { "" }),
+            empty_text: ss(if empty { tr!("OP.GG n'a pas renvoyé de données pour ce choix.", "OP.GG returned no data for this selection.") } else { "" }),
             ..Default::default()
         });
         return;
@@ -143,9 +144,9 @@ fn render_tier(a: &mut App) {
     });
     let moves = list.iter().filter(|r| r.rank_prev != 0 && r.rank_prev != r.rank).count() * 5 > list.len();
     let th = |k: &str, l: &str, px: f32| sort_col(l, px, format!("tsort:{k}"), st.sort == k, st.desc);
-    let mut cols = vec![col("#", 44.0), col("Rôle", 110.0), col("Champion", 0.0), th("tier", "Tier", 80.0), th("winRate", "Winrate", 90.0), th("pickRate", "Pick", 80.0), th("banRate", "Ban", 80.0), th("kda", "KDA", 70.0), th("play", "Parties", 100.0)];
+    let mut cols = vec![col("#", 44.0), col(tr!("Rôle", "Role"), 110.0), col("Champion", 0.0), th("tier", "Tier", 80.0), th("winRate", tr!("Winrate", "Win rate"), 90.0), th("pickRate", "Pick", 80.0), th("banRate", "Ban", 80.0), th("kda", "KDA", 70.0), th("play", tr!("Parties", "Games"), 100.0)];
     if moves {
-        cols.push(col("Évolution", 90.0));
+        cols.push(col(tr!("Évolution", "Trend"), 90.0));
     }
     let mut out: Vec<crate::TRow> = list
         .iter()
@@ -179,12 +180,12 @@ fn render_tier(a: &mut App) {
     let empty_title = if !list.is_empty() {
         ""
     } else if st.fav_only && favs.is_empty() {
-        "Aucun favori"
+        tr!("Aucun favori", "No favorites")
     } else {
-        "Aucun champion"
+        tr!("Aucun champion", "No champions")
     };
-    let empty_text = if st.fav_only && favs.is_empty() { "Clique sur l'étoile d'un champion pour le retrouver ici et dans la recherche." } else { "Change de rôle ou de recherche." };
-    let fav_label = if favs.is_empty() { "Favoris".to_string() } else { format!("Favoris ({})", favs.len()) };
+    let empty_text = if st.fav_only && favs.is_empty() { tr!("Clique sur l'étoile d'un champion pour le retrouver ici et dans la recherche.", "Click a champion's star to find it here and in the search.") } else { tr!("Change de rôle ou de recherche.", "Change the role or the search.") };
+    let fav_label = if favs.is_empty() { tr!("Favoris", "Favorites").to_string() } else { tf!("Favoris ({})", "Favorites ({})", favs.len()) };
     let rest = if a.data().get_tier().loading { out.split_off(out.len().min(30)) } else { vec![] };
     let model = std::rc::Rc::new(slint::VecModel::from(out));
     feed(model.clone(), rest);
@@ -204,7 +205,7 @@ fn render_tier(a: &mut App) {
     });
 }
 
-const CLASSES: [(&str, &str); 7] = [("", "Tous"), ("Assassin", "Assassins"), ("Fighter", "Combattants"), ("Mage", "Mages"), ("Marksman", "Tireurs"), ("Support", "Supports"), ("Tank", "Tanks")];
+const CLASSES: [(&str, Tr); 7] = [("", Tr("Tous", "All")), ("Assassin", Tr("Assassins", "Assassins")), ("Fighter", Tr("Combattants", "Fighters")), ("Mage", Tr("Mages", "Mages")), ("Marksman", Tr("Tireurs", "Marksmen")), ("Support", Tr("Supports", "Supports")), ("Tank", Tr("Tanks", "Tanks"))];
 
 #[derive(Default)]
 pub struct ChampsState {
@@ -312,13 +313,13 @@ fn render_champs(a: &mut App) {
         rows.sort_by_key(|r| fold(&r.name));
     }
     let th = |k: &str, l: &str, px: f32| sort_col(l, px, format!("csort:{k}"), st.sort == k, st.desc);
-    let cols = vec![col("#", 44.0), th("name", "Champion", 0.0), col("Classe", 120.0), th("g", "Parties", 100.0), th("wr", "Winrate", 90.0), th("k", "KDA", 80.0), th("cs", "CS/min", 80.0), th("last", "Dernière", 130.0)];
+    let cols = vec![col("#", 44.0), th("name", "Champion", 0.0), col(tr!("Classe", "Class"), 120.0), th("g", tr!("Parties", "Games"), 100.0), th("wr", tr!("Winrate", "Win rate"), 90.0), th("k", "KDA", 80.0), th("cs", "CS/min", 80.0), th("last", tr!("Dernière", "Last"), 130.0)];
     let maxg = rows.iter().map(|r| r.g).fold(1.0, f64::max);
     let trows = rows
         .iter()
         .enumerate()
         .map(|(i, r)| {
-            let class = CLASSES.iter().find(|(k, _)| Some(*k) == d.champs[&r.id].tags.first().map(String::as_str)).map(|x| x.1).unwrap_or("");
+            let class = CLASSES.iter().find(|(k, _)| Some(*k) == d.champs[&r.id].tags.first().map(String::as_str)).map(|x| x.1.get()).unwrap_or("");
             let mut g = txt((r.g as i64).to_string());
             g.bar = (r.g / maxg) as f32;
             row(
@@ -329,26 +330,26 @@ fn render_champs(a: &mut App) {
         .collect();
     let grid = rows
         .iter()
-        .map(|r| GridChamp { icon: ss(img_champ(&d, r.id)), name: ss(&r.name), sub: ss(if r.g > 0.0 { format!("{} sur {} parties", pct0(r.w / r.g), r.g) } else { String::new() }), route: ss(format!("champion/{}", r.id)) })
+        .map(|r| GridChamp { icon: ss(img_champ(&d, r.id)), name: ss(&r.name), sub: ss(if r.g > 0.0 { tf!("{} sur {} parties", "{} of {} games", pct0(r.w / r.g), r.g) } else { String::new() }), route: ss(format!("champion/{}", r.id)) })
         .collect();
     let text = match &st.games {
-        None => "Analyse de tes 100 dernières parties…".to_string(),
-        Some(g) if !g.is_empty() => format!("Tes stats sur {}. Clique sur un champion pour voir et importer son build.", if g.len() == 1 { "ta dernière partie".to_string() } else { format!("tes {} dernières parties", g.len()) }),
-        _ => "Clique sur un champion pour voir son build méta. Lance le client League pour ajouter tes stats personnelles.".to_string(),
+        None => tr!("Analyse de tes 100 dernières parties…", "Analyzing your last 100 games…").to_string(),
+        Some(g) if !g.is_empty() => tf!("Tes stats sur {}. Clique sur un champion pour voir et importer son build.", "Your stats over {}. Click a champion to see and import its build.", if g.len() == 1 { tr!("ta dernière partie", "your last game").to_string() } else { tf!("tes {} dernières parties", "your last {} games", g.len()) }),
+        _ => tr!("Clique sur un champion pour voir son build méta. Lance le client League pour ajouter tes stats personnelles.", "Click a champion to see its meta build. Start the League client to add your personal stats.").to_string(),
     };
     a.data().set_champions(ChampionsData {
         loading: false,
         text: ss(text),
-        lanes: ms(std::iter::once(opt("clane:", "Toutes", st.lane.is_empty()))
+        lanes: ms(std::iter::once(opt("clane:", tr!("Toutes", "All"), st.lane.is_empty()))
             .chain([("top", "Top"), ("jungle", "Jungle"), ("mid", "Mid"), ("adc", "ADC"), ("support", "Support")].iter().map(|(k, l)| {
                 let mut o = opt(format!("clane:{k}"), l, st.lane == *k);
                 o.icon = ss(img_role(k));
                 o
             }))
             .collect()),
-        class_label: ss(CLASSES.iter().find(|c| c.0 == st.cls && !c.0.is_empty()).map(|c| c.1).unwrap_or("Toutes les classes")),
+        class_label: ss(CLASSES.iter().find(|c| c.0 == st.cls && !c.0.is_empty()).map(|c| c.1.get()).unwrap_or(tr!("Toutes les classes", "All classes"))),
         classes: ms(CLASSES.iter().map(|(k, l)| opt(format!("ccls:{k}"), l, st.cls == *k)).collect()),
-        played: ms(if stats.is_empty() { vec![] } else { vec![opt("cplayed:1", "Joués", st.played), opt("cplayed:0", "Tous", !st.played)] }),
+        played: ms(if stats.is_empty() { vec![] } else { vec![opt("cplayed:1", tr!("Joués", "Played"), st.played), opt("cplayed:0", tr!("Tous", "All"), !st.played)] }),
         show_table: show_played,
         cols: ms(cols),
         rows: ms(trows),
@@ -431,7 +432,7 @@ pub fn load_builds(a: &mut App) {
             match b {
                 Ok(Some(x)) => {
                     if !x.players.is_empty() {
-                        a.builds.msg = format!("Rune principale seulement, pas importée. Joueurs : {}", x.players.join(", "));
+                        a.builds.msg = tf!("Rune principale seulement, pas importée. Joueurs : {}", "Keystone only, not imported. Players: {}", x.players.join(", "));
                     }
                     a.builds.b = Some(x);
                     a.builds.loaded = true;
@@ -441,7 +442,7 @@ pub fn load_builds(a: &mut App) {
                     "otp" => {
                         a.builds.src = "opgg".into();
                         load_builds(a);
-                        a.builds.msg = "Pas assez de parties de spécialistes trouvées : voici la méta OP.GG.".into();
+                        a.builds.msg = tr!("Pas assez de parties de spécialistes trouvées : voici la méta OP.GG.", "Not enough specialist games found: here is the OP.GG meta.").into();
                     }
                     "opgg" => {
                         a.builds.src = "toi".into();
@@ -478,7 +479,7 @@ fn steps(d: &DD, ids: &[i64], arrows: bool) -> slint::ModelRc<ItemStep> {
 }
 
 fn iopt_rows(d: &DD, label: &str, opts: &[&Opt2], arrows: bool) -> IOptRow {
-    let list: Vec<IOpt> = opts.iter().enumerate().map(|(i, o)| IOpt { items: steps(d, &o.ids, arrows), win: ss(pct1(o.win)), tone: good(o.win >= 0.5), pick: ss(format!("{} des parties", pct1(o.pick))), best: i == 0 }).collect();
+    let list: Vec<IOpt> = opts.iter().enumerate().map(|(i, o)| IOpt { items: steps(d, &o.ids, arrows), win: ss(pct1(o.win)), tone: good(o.win >= 0.5), pick: ss(tf!("{} des parties", "{} of games", pct1(o.pick))), best: i == 0 }).collect();
     let chunks: Vec<slint::ModelRc<IOpt>> = list.chunks(2).map(|c| ms(c.to_vec())).collect();
     IOptRow { label: ss(label), rows: ms(chunks) }
 }
@@ -501,8 +502,8 @@ fn jungle_data(a: &App, d: &DD) -> JungleData {
     let leash = if (st.jteam == "blue") == (st.jstart == "red") { "bot" } else { "top" };
     JungleData {
         show: true,
-        teams: ms(vec![opt("jteam:blue", "Équipe bleue", st.jteam == "blue"), opt("jteam:red", "Équipe rouge", st.jteam == "red")]),
-        starts: ms(vec![opt("jstart:red", "Départ rouge", st.jstart == "red"), opt("jstart:blue", "Départ bleu", st.jstart == "blue")]),
+        teams: ms(vec![opt("jteam:blue", tr!("Équipe bleue", "Blue side"), st.jteam == "blue"), opt("jteam:red", tr!("Équipe rouge", "Red side"), st.jteam == "red")]),
+        starts: ms(vec![opt("jstart:red", tr!("Départ rouge", "Red start"), st.jstart == "red"), opt("jstart:blue", tr!("Départ bleu", "Blue start"), st.jstart == "blue")]),
         map: ss(format!("https://ddragon.leagueoflegends.com/cdn/{}/img/map/map11.png", d.v)),
         path: ss(path),
         steps: ms(r
@@ -515,9 +516,9 @@ fn jungle_data(a: &App, d: &DD) -> JungleData {
                     n: ss(if i == last { "C".to_string() } else { (i + 1).to_string() }),
                     name: ss(s.0),
                     note: ss(if i == 0 {
-                        "apparition 1:30"
+                        tr!("apparition 1:30", "spawns at 1:30")
                     } else if i == last {
-                        "apparition 3:30"
+                        tr!("apparition 3:30", "spawns at 3:30")
                     } else {
                         ""
                     }),
@@ -527,11 +528,10 @@ fn jungle_data(a: &App, d: &DD) -> JungleData {
                 }
             })
             .collect()),
-        text: ss(format!(
-            "Full clear classique qui finit côté {} : prépare ton premier gank {}, puis prends le crabe de cette rivière. Le départ {} demande en général un leash de ta lane {leash}.",
+        text: ss(tf!("Full clear classique qui finit côté {} : prépare ton premier gank {}, puis prends le crabe de cette rivière. Le départ {} demande en général un leash de ta lane {leash}.", "Standard full clear ending {} side: set up your first gank {}, then take the scuttle in that river. The {} start usually needs a leash from your {leash} lane.",
             r.side,
-            if r.side == "top" { "sur le top ou le mid" } else { "sur le bot ou le mid" },
-            if st.jstart == "red" { "rouge" } else { "bleu" },
+            if r.side == "top" { tr!("sur le top ou le mid", "top or mid") } else { tr!("sur le bot ou le mid", "bot or mid") },
+            if st.jstart == "red" { tr!("rouge", "red") } else { tr!("bleu", "blue") },
         )),
     }
 }
@@ -551,9 +551,9 @@ pub fn render_builds(a: &mut App) {
             roles.push(x);
         }
     }
-    let mut sources = vec![opt("bsrc:opgg", "Méta OP.GG", st.src == "opgg"), opt("bsrc:toi", "Tes parties", st.src == "toi"), opt("bsrc:riot", "Reco Riot", st.src == "riot")];
+    let mut sources = vec![opt("bsrc:opgg", tr!("Méta OP.GG", "OP.GG meta"), st.src == "opgg"), opt("bsrc:toi", tr!("Tes parties", "Your games"), st.src == "toi"), opt("bsrc:riot", tr!("Reco Riot", "Riot picks"), st.src == "riot")];
     if !aram {
-        sources.insert(1, opt("bsrc:otp", "Spécialistes", st.src == "otp"));
+        sources.insert(1, opt("bsrc:otp", tr!("Spécialistes", "Specialists"), st.src == "otp"));
     }
     let ranks = if st.src == "opgg" && !aram { RANK_FILTERS.iter().map(|(k, l)| opt(format!("brank:{k}"), l, st.rank == *k)).collect() } else { vec![] };
     let mut data = BuildsData {
@@ -566,7 +566,7 @@ pub fn render_builds(a: &mut App) {
         splash: ss(c.map(|x| img_splash(&x.id)).unwrap_or_default()),
         route: ss(format!("champion/{}/{}", st.champ, st.role)),
         sources: ms(sources),
-        modes: ms(vec![opt("bmode:ranked", "Faille", !aram), opt("bmode:aram", "ARAM", aram)]),
+        modes: ms(vec![opt("bmode:ranked", tr!("Faille", "Rift"), !aram), opt("bmode:aram", "ARAM", aram)]),
         roles: ms(roles),
         ranks: ms(ranks),
         msg: ss(&st.msg),
@@ -580,22 +580,22 @@ pub fn render_builds(a: &mut App) {
         data.has_stats = !st.compact;
         data.tier = ss(tier_label(x.tier));
         data.tier_tone = x.tier.min(3) as i32;
-        data.stats = ms(vec![stat(pct1(x.win_rate), "Winrate", good(x.win_rate >= 0.5)), stat(pct1(x.pick_rate), "Pick", 0), stat(pct1(x.ban_rate), "Ban", 0), stat(fr(st.b.as_ref().map(|b| b.games).unwrap_or(0)), "Parties", 0)]);
+        data.stats = ms(vec![stat(pct1(x.win_rate), tr!("Winrate", "Win rate"), good(x.win_rate >= 0.5)), stat(pct1(x.pick_rate), "Pick", 0), stat(pct1(x.ban_rate), "Ban", 0), stat(fr(st.b.as_ref().map(|b| b.games).unwrap_or(0)), tr!("Parties", "Games"), 0)]);
     }
     if let Some(b) = &st.b {
         data.rune_chips = ms(if let Some(x) = o {
-            vec![chip(format!("{} victoires", pct1(x.rune_win)), good(x.rune_win >= 0.5)), chip(format!("{} des joueurs", pct1(x.rune_pick)), 4), chip(format!("{} parties", fr(x.rune_play)), 4)]
+            vec![chip(tf!("{} victoires", "{} wins", pct1(x.rune_win)), good(x.rune_win >= 0.5)), chip(tf!("{} des joueurs", "{} of players", pct1(x.rune_pick)), 4), chip(tf!("{} parties", "{} games", fr(x.rune_play)), 4)]
         } else if b.games > 0 {
             let w = b.wins as f64 / b.games as f64;
-            let mut v = vec![chip(format!("{} victoires", pct0(w)), good(w >= 0.5))];
+            let mut v = vec![chip(tf!("{} victoires", "{} wins", pct0(w)), good(w >= 0.5))];
             if b.source == "otp" {
-                v.extend([chip(format!("{} parties classées, {} spécialistes", b.games, b.players.len()), 4)]);
+                v.extend([chip(tf!("{} parties classées, {} spécialistes", "{} ranked games, {} specialists", b.games, b.players.len()), 4)]);
             } else {
-                v.push(chip(format!("{} de tes parties", b.games), 4));
+                v.push(chip(tf!("{} de tes parties", "{} of your games", b.games), 4));
             }
             v
         } else {
-            vec![chip("Recommandation Riot", 4)]
+            vec![chip(tr!("Recommandation Riot", "Riot recommendation"), 4)]
         });
         data.page_name = ss(page_name(&d, st.champ, b, &st.role, aram));
         let mut trees = vec![];
@@ -614,21 +614,21 @@ pub fn render_builds(a: &mut App) {
         data.shards = ms(if b.perks.len() >= 9 { b.perks[6..9].iter().map(|id| ss(img_rune(&d, *id))).collect() } else { vec![] });
         data.spells = ms(b.spells.iter().map(|s| ss(img_spell(&d, *s))).collect());
         data.spell_chips = ms(match o {
-            Some(x) if x.spell_play > 0 => vec![chip(format!("{} victoires", pct1(x.spell_win)), good(x.spell_win >= 0.5)), chip(format!("{} des joueurs", pct1(x.spell_pick)), 4)],
+            Some(x) if x.spell_play > 0 => vec![chip(tf!("{} victoires", "{} wins", pct1(x.spell_win)), good(x.spell_win >= 0.5)), chip(tf!("{} des joueurs", "{} of players", pct1(x.spell_pick)), 4)],
             _ => vec![],
         });
         if let Some(x) = o {
             let mut rows = vec![];
             if let Some(v) = &x.start_opt {
-                rows.push(iopt_rows(&d, "Départ", &[v], false));
+                rows.push(iopt_rows(&d, tr!("Départ", "Starter"), &[v], false));
             }
             if let Some(v) = &x.core_opt {
-                rows.push(iopt_rows(&d, "Build principal", &[v], true));
+                rows.push(iopt_rows(&d, tr!("Build principal", "Main build"), &[v], true));
             }
             if let Some(v) = &x.boots_opt {
-                rows.push(iopt_rows(&d, "Bottes", &[v], false));
+                rows.push(iopt_rows(&d, tr!("Bottes", "Boots"), &[v], false));
             }
-            for (l, list) in [("4e objet", &x.fourth), ("5e objet", &x.fifth), ("6e objet", &x.sixth)] {
+            for (l, list) in [(tr!("4e objet", "4th item"), &x.fourth), (tr!("5e objet", "5th item"), &x.fifth), (tr!("6e objet", "6th item"), &x.sixth)] {
                 if !list.is_empty() {
                     rows.push(iopt_rows(&d, l, &list.iter().collect::<Vec<_>>(), false));
                 }
@@ -636,7 +636,7 @@ pub fn render_builds(a: &mut App) {
             data.opts = ms(rows);
         } else {
             let mut plain = vec![];
-            for (t, ids, arrows) in [("Objets de départ", &b.start, false), ("Ordre d'achat", &b.order, true), ("Objets finis les plus joués", &b.core, false)] {
+            for (t, ids, arrows) in [(tr!("Objets de départ", "Starting items"), &b.start, false), (tr!("Ordre d'achat", "Build order"), &b.order, true), (tr!("Objets finis les plus joués", "Most played finished items"), &b.core, false)] {
                 if !ids.is_empty() {
                     plain.push(ItemsPlain { title: ss(t), items: steps(&d, ids, arrows) });
                 }
@@ -692,7 +692,7 @@ pub fn render_builds(a: &mut App) {
         kind: "build".into(),
         route: data.route.to_string(),
         title: data.name.to_string(),
-        sub: if aram { "Build ARAM".into() } else { format!("Build {}", pos_label(&a.builds.role)) },
+        sub: if aram { tr!("Build ARAM", "ARAM build").into() } else { tf!("Build {}", "{} build", pos_label(&a.builds.role)) },
         icon: data.champ.to_string(),
     });
     a.data().set_builds(data);
@@ -712,8 +712,8 @@ fn apply_click(a: &mut App) {
                 return;
             }
             a.builds.msg = match r {
-                Ok(done) => format!("Importé : {}", done.join(", ")),
-                Err(e) => format!("Erreur : {e}"),
+                Ok(done) => tf!("Importé : {}", "Imported: {}", done.join(", ")),
+                Err(e) => tf!("Erreur : {e}", "Error: {e}"),
             };
             render_builds(a);
         });
@@ -861,9 +861,9 @@ pub fn trades_of(s: &serde_json::Value) -> HashMap<i64, (i64, String)> {
 
 fn trade_word(state: &str) -> (&'static str, &'static str) {
     match state {
-        "AVAILABLE" => ("request", "Échanger"),
-        "RECEIVED" => ("accept", "Accepter"),
-        "SENT" => ("cancel", "Annuler"),
+        "AVAILABLE" => ("request", tr!("Échanger", "Trade")),
+        "RECEIVED" => ("accept", tr!("Accepter", "Accept")),
+        "SENT" => ("cancel", tr!("Annuler", "Cancel")),
         _ => ("", ""),
     }
 }
@@ -878,10 +878,10 @@ fn aram_tiles(a: &App, d: &DD) -> (Vec<LiveTile>, Vec<LiveTile>) {
         .map(|s| {
             let (verb, word) = a.live.trades.get(&s.cell).filter(|_| !s.me).map(|t| trade_word(&t.1)).unwrap_or_default();
             let key = a.live.trades.get(&s.cell).filter(|_| !verb.is_empty()).map(|t| format!("aram-trade:{}:{verb}", t.0)).unwrap_or_default();
-            LiveTile { me: s.me, act: ss(if s.me { "Toi" } else { word }), key: ss(key), hot: verb == "accept", ..tile(s.champion) }
+            LiveTile { me: s.me, act: ss(if s.me { tr!("Toi", "You") } else { word }), key: ss(key), hot: verb == "accept", ..tile(s.champion) }
         })
         .collect();
-    let mut bench: Vec<LiveTile> = a.live.pool.iter().map(|id| LiveTile { key: ss(format!("aram-bench:{id}")), act: ss("Prendre"), ..tile(*id) }).collect();
+    let mut bench: Vec<LiveTile> = a.live.pool.iter().map(|id| LiveTile { key: ss(format!("aram-bench:{id}")), act: ss(tr!("Prendre", "Take")), ..tile(*id) }).collect();
     bench.resize(bench.len().max(10), LiveTile::default());
     (team, bench)
 }
@@ -892,8 +892,8 @@ fn aram_send(path: String, ok: &'static str) {
         on_ui(move |a| {
             a.toast(match r {
                 Ok(_) => ok.to_string(),
-                Err(e) if e == "LECTURE_SEULE" => "Mode lecture seule : rien n'est envoyé au client".to_string(),
-                Err(_) => "Le client a refusé cet échange".to_string(),
+                Err(e) if e == "LECTURE_SEULE" => tr!("Mode lecture seule : rien n'est envoyé au client", "Read-only mode: nothing is sent to the client").to_string(),
+                Err(_) => tr!("Le client a refusé cet échange", "The client refused this trade").to_string(),
             });
             load_live(a);
         });
@@ -944,11 +944,11 @@ pub fn player_tags(info: &PlayerInfo, champ: i64) -> Vec<String> {
         tags.push("OTP".to_string());
     }
     if streak >= 3 {
-        tags.push(if first == Some(true) { format!("{streak} wins") } else { format!("{streak} défaites") });
+        tags.push(if first == Some(true) { format!("{streak} wins") } else { tf!("{streak} défaites", "{streak} losses") });
     }
     if champ != 0 && !g.is_empty() && on_champ == 0 {
         let first = info.mastered.as_ref().is_some_and(|m| !m.contains_key(&champ));
-        tags.push(if first { "1re sur ce champ" } else { "Pas joué récemment" }.to_string());
+        tags.push(if first { tr!("1re sur ce champ", "1st on this champ") } else { tr!("Pas joué récemment", "Not played recently") }.to_string());
     }
     tags
 }
@@ -1006,31 +1006,31 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(String, u32)>) -> Play
                 let high = TIERS.iter().position(|t| *t == q.tier).unwrap_or(0) >= 7;
                 format!("{} {}", title_tier(&q.tier), if high { "" } else { q.division.as_str() })
             }
-            None if info.is_some() => "Non classé".to_string(),
+            None if info.is_some() => tr!("Non classé", "Unranked").to_string(),
             None => String::new(),
         }),
         rank_color: tier.map(|q| tier_color(&q.tier)).unwrap_or(plain),
-        record: ss(q.filter(|q| q.wins + q.losses > 0).map(|q| format!("{}V - {}D", q.wins, q.losses)).unwrap_or_default()),
+        record: ss(q.filter(|q| q.wins + q.losses > 0).map(|q| tf!("{}V - {}D", "{}W - {}L", q.wins, q.losses)).unwrap_or_default()),
         name: ss(info.map(|i| i.name.clone()).filter(|x| !x.is_empty()).unwrap_or_else(|| {
             if !s.name.is_empty() {
                 s.name.clone()
             } else if s.puuid.is_empty() {
-                "Joueur masqué".to_string()
+                tr!("Joueur masqué", "Hidden player").to_string()
             } else {
                 "…".to_string()
             }
         })),
-        sub: ss(format!("{}{}", c.map(|x| x.name.as_str()).unwrap_or("Pas encore choisi"), if s.position.is_empty() { String::new() } else { format!(", {}", pos_fr(&s.position)) })),
+        sub: ss(format!("{}{}", c.map(|x| x.name.as_str()).unwrap_or(tr!("Pas encore choisi", "Not picked yet")), if s.position.is_empty() { String::new() } else { format!(", {}", pos_fr(&s.position)) })),
         wr: ss(if g.is_empty() { String::new() } else { pct0(wr) }),
         wr_tone: good(wr >= 0.5),
         dmg: damage(std::slice::from_ref(s), d, ""),
         tops: ms(info.map(top_champs).unwrap_or_default().iter().map(|(id, p)| stat(img_champ(d, *id), crate::welcome::points(*p).replace(" points", ""), i32::from(*id == s.champion))).collect()),
         stats_title: ss(match c {
-            Some(c) if !on.is_empty() => format!("Avec {}", c.name),
-            _ if !g.is_empty() => "Tous champions".to_string(),
+            Some(c) if !on.is_empty() => tf!("Avec {}", "With {}", c.name),
+            _ if !g.is_empty() => tr!("Tous champions", "All champions").to_string(),
             _ => String::new(),
         }),
-        stats: ms(if shown.is_empty() { vec![] } else { vec![stat(pct0(sw), "victoires", good(sw >= 0.5)), stat(d1(sk), "KDA", if sk >= 3.0 { 1 } else { 0 }), stat(shown.len().to_string(), if shown.len() > 1 { "parties" } else { "partie" }, 0)] }),
+        stats: ms(if shown.is_empty() { vec![] } else { vec![stat(pct0(sw), tr!("victoires", "wins"), good(sw >= 0.5)), stat(d1(sk), "KDA", if sk >= 3.0 { 1 } else { 0 }), stat(shown.len().to_string(), if shown.len() > 1 { tr!("parties", "games") } else { tr!("partie", "game") }, 0)] }),
         route: ss(if s.puuid.is_empty() { String::new() } else { format!("profil/{}", s.puuid) }),
         me: s.me,
     }
@@ -1054,7 +1054,7 @@ pub fn render_live(a: &mut App) {
     let (picks_note, picks, sheet) = if show_picks { crate::live_draft::picks_view(a, &d) } else { Default::default() };
     if cs_phase && crate::overlay::selecting() {
         let me = a.live.mine.clone();
-        let title = if a.live.aram { "Champions de cette ARAM".to_string() } else { format!("Champions conseillés, {}", pos_label(&a.draft.pos).to_lowercase()) };
+        let title = if a.live.aram { tr!("Champions de cette ARAM", "Champions in this ARAM").to_string() } else { tf!("Champions conseillés, {}", "Recommended champions, {}", pos_label(&a.draft.pos).to_lowercase()) };
         let picks: Vec<crate::OvPart> = picks.iter().take(5).map(|p| crate::OvPart { icon: p.icon.clone(), text: p.name.clone(), state: p.win.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0) }).collect();
         let picks = if a.live.aram { crate::aram::picks(&d, &a.live.bench).into_iter().take(8).map(|x| crate::OvPart { icon: x.icon, text: x.name, state: if x.letter.is_empty() { -5 } else { -(x.rank as i32) } }).collect() } else { picks };
         let (dd, aram, src) = (d.clone(), a.live.aram, settings().source);
@@ -1073,24 +1073,24 @@ pub fn render_live(a: &mut App) {
     let (aram_team, aram_bench) = if cs_phase && a.live.aram { aram_tiles(a, &d) } else { Default::default() };
     let styles = if cs_phase && a.live.aram { crate::aram::styles(a.live.mine.0) } else { vec![] };
     let now = if cs_phase { None } else { crate::overlay::now() }.unwrap_or_default();
-    let now_items = now.items.iter().filter_map(|(id, why)| Some(crate::OvAug { icon: ss(crate::lol::img_item(&d, *id)), name: ss(&d.items.get(id)?.name), letter: ss(why), tone: i32::from(why == "Déjà acheté") })).collect::<Vec<_>>();
+    let now_items = now.items.iter().filter_map(|(id, why)| Some(crate::OvAug { icon: ss(crate::lol::img_item(&d, *id)), name: ss(&d.items.get(id)?.name), letter: ss(why), tone: i32::from(why == tr!("Déjà acheté", "Already bought")) })).collect::<Vec<_>>();
     let data = LiveData {
         now_note: ss(&now.note),
         now_items: ms(now_items),
         aram_team: ms(aram_team),
         aram_bench: ms(aram_bench),
-        styles: ms(styles.into_iter().map(|(n, w, p)| Stat { value: ss(pct0(w)), label: ss(format!("{n}, {} parties", fr(p))), tone: good(w >= 0.5) }).collect()),
+        styles: ms(styles.into_iter().map(|(n, w, p)| Stat { value: ss(pct0(w)), label: ss(tf!("{n}, {} parties", "{n}, {} games", fr(p))), tone: good(w >= 0.5) }).collect()),
         waiting: false,
         auto_accept: settings().auto_accept,
-        title: ss(if cs_phase { "Sélection des champions" } else { "Partie en cours" }),
+        title: ss(if cs_phase { tr!("Sélection des champions", "Champion select") } else { tr!("Partie en cours", "Game in progress") }),
         tabs: ms(crate::live_draft::tabs(a, cs_phase)),
         tab: ss(if a.draft.tab.is_empty() { "draft" } else { a.draft.tab.as_str() }),
         show_build: cs_phase && a.live.mine.0 != 0,
         build_hint: cs_phase && a.live.mine.0 == 0,
-        dmg1: damage(&t[0], &d, "Dégâts de ton équipe (estimés)"),
-        dmg2: if t[1].iter().any(|x| x.champion != 0) { damage(&t[1], &d, "Dégâts adverses (estimés)") } else { DmgBar::default() },
+        dmg1: damage(&t[0], &d, tr!("Dégâts de ton équipe (estimés)", "Your team's damage (estimated)")),
+        dmg2: if t[1].iter().any(|x| x.champion != 0) { damage(&t[1], &d, tr!("Dégâts adverses (estimés)", "Enemy damage (estimated)")) } else { DmgBar::default() },
         show_picks,
-        picks_title: ss(format!("Picks conseillés · {}", pos_label(&a.draft.pos))),
+        picks_title: ss(tf!("Picks conseillés · {}", "Recommended picks · {}", pos_label(&a.draft.pos))),
         picks_note: ss(picks_note),
         picks: ms(picks),
         sheet,
@@ -1114,12 +1114,12 @@ async fn accept_match() {
             return;
         }
         if net::lcu("POST", "/lol-matchmaking/v1/ready-check/accept", None).await.is_ok() {
-            on_ui(|a| a.toast("Partie acceptée automatiquement"));
+            on_ui(|a| a.toast(tr!("Partie acceptée automatiquement", "Game accepted automatically")));
             return;
         }
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     }
-    on_ui(|a| a.toast("Kairo n'a pas pu accepter la partie : accepte-la dans le client"));
+    on_ui(|a| a.toast(tr!("Kairo n'a pas pu accepter la partie : accepte-la dans le client", "Kairo couldn't accept the game: accept it in the client")));
 }
 
 pub fn on_phase(a: &mut App, p: Option<String>) {
@@ -1215,21 +1215,21 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
             let key = position_key(&pos);
             let name = dd.champs.get(&champ).map(|c| c.name.clone()).unwrap_or_default();
             let Some(b) = best_build(&dd, champ, key, map, &s.source).await else {
-                return Ok(format!("Pas de build trouvé pour {name}"));
+                return Ok(tf!("Pas de build trouvé pour {name}", "No build found for {name}"));
             };
             let sent = apply_build(&dd, champ, &b, ApplyOpts { runes: s.auto_runes, spells: s.auto_spells, items: s.auto_items, flash_left: s.flash_left, role: if key == "NONE" { "" } else { key }, aram: map == 12 }).await;
             let list = match sent {
-                Err(e) if e.contains(PARTIAL) => return Ok(format!("Import incomplet : {e}")),
+                Err(e) if e.contains(PARTIAL.get()) => return Ok(tf!("Import incomplet : {e}", "Import incomplete: {e}")),
                 r => r?,
             };
             let origin = match b.source {
-                "toi" => format!("tes {} parties", b.games),
-                "opgg" => "méta OP.GG".to_string(),
-                "otp" if s.auto_runes && b.perks.len() >= 9 => "spécialistes, runes de la source Auto".to_string(),
-                "otp" => "spécialistes".to_string(),
-                _ => "reco Riot".to_string(),
+                "toi" => tf!("tes {} parties", "your {} games", b.games),
+                "opgg" => tr!("méta OP.GG", "OP.GG meta").to_string(),
+                "otp" if s.auto_runes && b.perks.len() >= 9 => tr!("spécialistes, runes de la source Auto", "specialists, runes from the Auto source").to_string(),
+                "otp" => tr!("spécialistes", "specialists").to_string(),
+                _ => tr!("reco Riot", "Riot picks").to_string(),
             };
-            Ok(format!("{name} : {} importés ({origin})", list.join(", ")))
+            Ok(tf!("{name} : {} importés ({origin})", "{name}: {} imported ({origin})", list.join(", ")))
         }
         .await;
         if r.is_err() && IMPORT_TRIES.fetch_add(1, Ordering::SeqCst) < 2 {
@@ -1241,7 +1241,7 @@ fn auto_import(a: &mut App, s: crate::store::Settings) {
             });
             return;
         }
-        let msg = r.unwrap_or_else(|e| format!("Import impossible : {e}"));
+        let msg = r.unwrap_or_else(|e| tf!("Import impossible : {e}", "Import failed: {e}"));
         on_ui(move |a| {
             a.toast(msg);
             if s.focus_lock {
@@ -1257,12 +1257,12 @@ pub fn action(a: &mut App, key: &str) -> bool {
         return true;
     }
     if let Some(id) = key.strip_prefix("aram-bench:").and_then(|x| x.parse::<i64>().ok()) {
-        aram_send(format!("/lol-champ-select/v1/session/bench/swap/{id}"), "Champion pris sur le banc");
+        aram_send(format!("/lol-champ-select/v1/session/bench/swap/{id}"), tr!("Champion pris sur le banc", "Champion taken from the bench"));
     } else if let Some((id, verb)) = key.strip_prefix("aram-trade:").and_then(|x| x.split_once(':')).and_then(|(i, v)| Some((i.parse::<i64>().ok()?, v))) {
         let done = match verb {
-            "accept" => "Échange accepté",
-            "cancel" => "Demande annulée",
-            _ => "Échange demandé",
+            "accept" => tr!("Échange accepté", "Trade accepted"),
+            "cancel" => tr!("Demande annulée", "Request canceled"),
+            _ => tr!("Échange demandé", "Trade requested"),
         };
         aram_send(format!("/lol-champ-select/v1/session/champion-swaps/{id}/{verb}"), done);
     } else if let Some(k) = key.strip_prefix("tier-q:") {

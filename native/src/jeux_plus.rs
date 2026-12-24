@@ -1,10 +1,11 @@
+use crate::lang::Tr;
 use crate::net::{cached, json_now, net};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
 const RIVALS: &str = "https://www.marvelrivals.com/heroes_data/";
 const RIVAL: &str = "https://www.marvelrivals.com/heroes/";
-const EA: &str = "https://www.ea.com/fr/games/apex-legends/apex-legends/characters-hub";
+const EA: Tr = Tr("https://www.ea.com/fr/games/apex-legends/apex-legends/characters-hub", "https://www.ea.com/games/apex-legends/apex-legends/characters-hub");
 const WIKI: &str = "https://apexlegends.wiki.gg/api.php?format=json&formatversion=2&action=query&prop=imageinfo&iiprop=url&iiurlwidth=640&titles=";
 const APEX: &str = "https://apexlegends.fandom.com/api.php?format=json&formatversion=2";
 const STEAM_IMG: &str = "https://clan.fastly.steamstatic.com/images/";
@@ -24,7 +25,7 @@ pub fn banner(app: u32) -> String {
 }
 
 pub async fn load(what: &str) -> Result<Value, String> {
-    let key = format!("json:plus2:{what}");
+    let key = format!("json:plus2{}:{what}", crate::lang::pick("", "en"));
     let slug = |p: &str| what.strip_prefix(p).filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).map(String::from);
     if let Some(s) = slug("rival/") {
         return cached(&key, rival(s)).await;
@@ -35,11 +36,11 @@ pub async fn load(what: &str) -> Result<Value, String> {
     match what {
         "rivals" => cached(&key, rivals()).await,
         "tft-objets" => {
-            let (r, d) = (crate::opgg::call("tft_list_item_combinations", json!({"lang": "fr_FR"})).await?, crate::tft_api::tft_data().await?);
+            let (r, d) = (crate::opgg::call("tft_list_item_combinations", json!({"lang": crate::lang::riot()})).await?, crate::tft_api::tft_data().await?);
             Ok(r["data"].as_array().into_iter().flatten().map(|x| json!({"name": x["name"], "kind": x["category"], "desc": x["desc"], "parts": x["composition"], "image": x["apiName"].as_str().and_then(|k| d.items.get(k)).map(|i| i.icon.clone())})).collect())
         }
         "tft-augments" => {
-            let r = crate::opgg::call("tft_list_augments", json!({"lang": "fr_FR"})).await?;
+            let r = crate::opgg::call("tft_list_augments", json!({"lang": crate::lang::riot()})).await?;
             Ok(r["rows"].as_array().into_iter().flatten().map(|x| json!({"desc": x[1], "name": x[2], "kind": x[3], "image": x[4]})).collect())
         }
         "legendes" => cached(&key, legends()).await,
@@ -58,18 +59,18 @@ fn between<'a>(s: &'a str, a: &str, b: &str) -> Option<&'a str> {
 }
 
 async fn rival(id: String) -> Result<Value, String> {
-    parse_rival(&page(format!("{RIVAL}{id}/")).await?).ok_or_else(|| "page du héros changée".into())
+    parse_rival(&page(format!("{RIVAL}{id}/")).await?).ok_or_else(|| tr!("page du héros changée", "hero page changed").into())
 }
 
 async fn one_legend(slug: String) -> Result<Value, String> {
-    next_data(&page(format!("{EA}/{slug}")).await?).and_then(|v| parse_legend(&v)).ok_or_else(|| "page de la légende changée".into())
+    next_data(&page(format!("{EA}/{slug}")).await?).and_then(|v| parse_legend(&v)).ok_or_else(|| tr!("page de la légende changée", "legend page changed").into())
 }
 
 async fn rivals() -> Result<Value, String> {
     let html = page(RIVALS.into()).await?;
-    let src = html.split("src=\"").skip(1).filter_map(|x| x.split('"').next()).find(|x| x.contains("/js/index")).ok_or("page des héros changée")?.to_string();
+    let src = html.split("src=\"").skip(1).filter_map(|x| x.split('"').next()).find(|x| x.contains("/js/index")).ok_or(tr!("page des héros changée", "heroes page changed"))?.to_string();
     let base = src.split("/js/").next().unwrap_or_default().to_string();
-    let mut v = parse_rivals(&page(src).await?, &base).ok_or("page des héros changée")?;
+    let mut v = parse_rivals(&page(src).await?, &base).ok_or(tr!("page des héros changée", "heroes page changed"))?;
     let first = v["heroes"].as_object().and_then(|h| h.keys().next().cloned()).unwrap_or_default();
     if let Ok(html) = page(format!("{RIVAL}{first}/")).await {
         for (id, card) in rival_cards(&html) {
@@ -88,27 +89,27 @@ fn rival_cards(html: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-const RIVAL_STATS: [(&str, &str); 15] = [
-    ("DAMAGE", "Dégâts"),
-    ("HEALING AMOUNT", "Soin"),
-    ("HEALING OVER TIME", "Soin continu"),
-    ("COOLDOWN", "Recharge"),
-    ("ENERGY COST", "Énergie"),
-    ("DURATION", "Durée"),
-    ("ABILITY DURATION", "Durée"),
-    ("RANGE", "Zone"),
-    ("MAXIMUM DISTANCE", "Portée"),
-    ("DASH DISTANCE", "Ruée"),
-    ("AMMO", "Munitions"),
-    ("FIRE RATE", "Cadence"),
-    ("CHARGES", "Charges"),
-    ("BONUS HEALTH", "Vie bonus"),
-    ("SLOW RATE", "Ralentit"),
+const RIVAL_STATS: [(&str, Tr); 15] = [
+    ("DAMAGE", Tr("Dégâts", "Damage")),
+    ("HEALING AMOUNT", Tr("Soin", "Healing")),
+    ("HEALING OVER TIME", Tr("Soin continu", "Healing over time")),
+    ("COOLDOWN", Tr("Recharge", "Cooldown")),
+    ("ENERGY COST", Tr("Énergie", "Energy")),
+    ("DURATION", Tr("Durée", "Duration")),
+    ("ABILITY DURATION", Tr("Durée", "Duration")),
+    ("RANGE", Tr("Zone", "Area")),
+    ("MAXIMUM DISTANCE", Tr("Portée", "Range")),
+    ("DASH DISTANCE", Tr("Ruée", "Dash")),
+    ("AMMO", Tr("Munitions", "Ammo")),
+    ("FIRE RATE", Tr("Cadence", "Fire rate")),
+    ("CHARGES", Tr("Charges", "Charges")),
+    ("BONUS HEALTH", Tr("Vie bonus", "Bonus health")),
+    ("SLOW RATE", Tr("Ralentit", "Slow")),
 ];
 
 fn rival_value(v: &str) -> String {
     let mut out = v.trim().to_string();
-    for (a, b) in [(" damage per round", ""), (" rounds per second", " tirs/s"), (" strikes per second", " coups/s"), (" hits per second", " coups/s"), (" per round", ""), (" per hit", ""), ("m spherical radius", " m"), ("Infinite", "Infini")] {
+    for (a, b) in [(" damage per round", ""), (" rounds per second", " tirs/s"), (" strikes per second", " coups/s"), (" hits per second", " coups/s"), (" per round", ""), (" per hit", ""), ("m spherical radius", " m"), ("Infinite", tr!("Infini", "Infinite"))] {
         out = out.replace(a, b);
     }
     out
@@ -119,8 +120,8 @@ fn rival_stats(list: &Value) -> Vec<Value> {
     for (key, label) in RIVAL_STATS {
         let found = list.as_array().into_iter().flatten().find(|s| s["label"].as_str().is_some_and(|l| l.trim() == key));
         let Some(value) = found.and_then(|s| s["value"].as_str()).map(rival_value).filter(|v| !v.is_empty() && v.chars().count() <= 18) else { continue };
-        if out.len() < 5 && !out.iter().any(|x| x.0 == label) {
-            out.push((label, value));
+        if out.len() < 5 && !out.iter().any(|x| x.0 == label.get()) {
+            out.push((label.get(), value));
         }
     }
     out.into_iter().map(|(l, v)| json!([l, v])).collect()
@@ -138,22 +139,22 @@ pub fn parse_rival(html: &str) -> Option<Value> {
             continue;
         }
         let key = match s["key"].as_str().unwrap_or_default() {
-            "mouse-left" => "clic gauche",
-            "mouse-right" => "clic droit",
-            "shift" => "Maj",
-            "space" => "Espace",
+            "mouse-left" => tr!("clic gauche", "left click"),
+            "mouse-right" => tr!("clic droit", "right click"),
+            "shift" => tr!("Maj", "Shift"),
+            "space" => tr!("Espace", "Space"),
             "none" => "",
             k => k,
         };
         let ult = key == "Q" && s["stats"].as_array().into_iter().flatten().any(|x| x["label"].as_str().is_some_and(|l| l.trim() == "ENERGY COST"));
-        let base = if ult { "Ultime" } else if kind == "normal" { "Attaque" } else { "Capacité" };
-        let kind = if key == "passive" { "Passif".to_string() } else if key.is_empty() { base.to_string() } else { format!("{base}, {key}") };
+        let base = if ult { tr!("Ultime", "Ultimate") } else if kind == "normal" { tr!("Attaque", "Attack") } else { tr!("Capacité", "Ability") };
+        let kind = if key == "passive" { tr!("Passif", "Passive").to_string() } else if key.is_empty() { base.to_string() } else { format!("{base}, {key}") };
         spells.push(json!({"icon": s["icon"], "kind": kind, "name": label, "text": text, "stats": rival_stats(&s["stats"])}));
     }
     for t in d["teamups"].as_array().into_iter().flatten() {
         let text = t["tiers"][0]["description"].as_str().unwrap_or_default().split("Enhanced Effect").next().unwrap_or_default().trim().trim_start_matches("Base Effect:");
         if let Some(n) = t["name"].as_str().filter(|_| !text.is_empty()) {
-            spells.push(json!({"icon": t["icon"], "kind": "Combo d'équipe", "name": title_case(n), "text": plain(text), "stats": []}));
+            spells.push(json!({"icon": t["icon"], "kind": tr!("Combo d'équipe", "Team-Up"), "name": title_case(n), "text": plain(text), "stats": []}));
         }
     }
     let pic = |k: &str| html.split(['"', '\'', '(', ')']).find(|u| u.starts_with("https://") && u.contains(k)).unwrap_or_default().to_string();
@@ -246,10 +247,10 @@ pub fn parse_legend(page: &Value) -> Option<Value> {
     for l in unescape(g["description"].as_str().unwrap_or_default()).lines().map(str::trim).filter(|l| !l.is_empty()) {
         if let Some(f) = l.strip_prefix("- ") {
             let f = f.replace('*', "");
-            if let Some((k, v)) = f.split_once(':').map(|(k, v)| (k.trim(), v.trim())).filter(|(k, v)| !v.is_empty() && !k.starts_with("Classe") && !k.starts_with("Capacité")) {
+            if let Some((k, v)) = f.split_once(':').map(|(k, v)| (k.trim(), v.trim())).filter(|(k, v)| !v.is_empty() && !k.starts_with("Class") && !k.starts_with("Capacité")) {
                 facts.push(json!([k, v]));
             }
-        } else if !l.starts_with("**Classe") {
+        } else if !l.starts_with("**Class") {
             let clean = l.trim_matches(|c: char| "*#\"«» \u{a0}".contains(c)).to_string();
             if quote.is_empty() {
                 quote = clean;
@@ -265,8 +266,8 @@ pub fn parse_legend(page: &Value) -> Option<Value> {
         .iter()
         .filter_map(|p| {
             let raw = p["description"].as_str()?;
-            let (head, text) = raw.split_once(':').filter(|x| x.0.starts_with("CAPACIT")).unwrap_or(("", raw));
-            let kind = [("TACTIQUE", "Tactique"), ("PASSIVE", "Passif"), ("ULTIME", "Ultime")].iter().find(|k| head.contains(k.0)).map(|k| k.1).unwrap_or("Capacité");
+            let (head, text) = raw.split_once(':').filter(|x| x.0.starts_with("CAPACIT") || x.0.ends_with(" ABILITY")).unwrap_or(("", raw));
+            let kind = [("TACTI", tr!("Tactique", "Tactical")), ("PASSIVE", tr!("Passif", "Passive")), ("ULTIM", tr!("Ultime", "Ultimate"))].iter().find(|k| head.contains(k.0)).map(|k| k.1).unwrap_or(tr!("Capacité", "Ability"));
             Some(json!({"icon": p["iconUrl"], "kind": kind, "name": p["name"].as_str()?.trim(), "text": unescape(&plain(text)), "stats": []}))
         })
         .collect();
@@ -334,7 +335,7 @@ async fn legends() -> Result<Value, String> {
         }
     }
     if out.is_empty() {
-        return Err("page des légendes changée".into());
+        return Err(tr!("page des légendes changée", "legends page changed").into());
     }
     Ok(json!(out))
 }
@@ -343,7 +344,7 @@ pub fn field(wiki: &str, key: &str) -> String {
     let raw = wiki.lines().filter_map(|l| l.trim().strip_prefix('|')?.split_once('=')).find(|x| x.0.trim() == key).map(|x| x.1.trim()).unwrap_or_default();
     if let Some(levels) = between(raw, "{{Level0123|", "}}").filter(|_| raw.starts_with("{{")) {
         let l: Vec<&str> = levels.split('|').collect();
-        return format!("{} à {}", l[0], l[l.len() - 1]);
+        return tf!("{} à {}", "{} to {}", l[0], l[l.len() - 1]);
     }
     let end = raw.find(['<', '{', '[', '(']).unwrap_or(raw.len());
     raw[..end].trim().to_string()
@@ -371,7 +372,7 @@ async fn weapons() -> Result<Value, String> {
     }
     let mut list: Vec<Value> = out.into_values().filter(|x| x["type"].as_str().is_some_and(|t| !t.is_empty()) && x["body"].as_str().is_some_and(|t| !t.is_empty())).collect();
     if list.is_empty() {
-        return Err("page des armes changée".into());
+        return Err(tr!("page des armes changée", "weapons page changed").into());
     }
     for part in list.chunks_mut(50) {
         let titles: Vec<String> = part.iter().map(|x| format!("File:{}.png", x["name"].as_str().unwrap_or_default())).collect();

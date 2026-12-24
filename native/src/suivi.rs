@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::bilan::{fact, letter, letter_tone, Fact, MIN_GROUP};
 use crate::history::{is_remake, queues_in, Game, REMAKE_SECONDS};
 use crate::page_profile::{col, row, toned, txt, LpPt};
@@ -21,7 +22,7 @@ fn avg(v: impl Iterator<Item = f64>) -> Option<f64> {
 }
 
 fn count(n: usize, word: &str) -> String {
-    format!("{n} {word}{}", if n > 1 { "s" } else { "" })
+    format!("{n} {word}{}", crate::lang::s(n as usize))
 }
 
 fn card(tag: &str, title: impl AsRef<str>, text: impl AsRef<str>, proof: impl AsRef<str>, tone: i32) -> AnCard {
@@ -32,12 +33,12 @@ fn or_dash(v: Option<String>) -> Cell {
     v.map(txt).unwrap_or_else(|| toned("–", 4))
 }
 
-pub const GOALS: [(&str, &str); 5] = [
-    ("tot", "Pas de mort avant 6 minutes"),
-    ("morts", "6 morts au plus"),
-    ("farm", "CS par minute"),
-    ("vision", "Vision par minute"),
-    ("pink", "Au moins une balise de contrôle"),
+pub const GOALS: [(&str, Tr); 5] = [
+    ("tot", Tr("Pas de mort avant 6 minutes", "No death before 6 minutes")),
+    ("morts", Tr("6 morts au plus", "6 deaths at most")),
+    ("farm", Tr("CS par minute", "CS per minute")),
+    ("vision", Tr("Vision par minute", "Vision per minute")),
+    ("pink", Tr("Au moins une balise de contrôle", "At least one control ward")),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -91,8 +92,8 @@ pub fn goal_saved() -> Option<Goal> {
 impl Goal {
     pub fn title(&self) -> String {
         match self.key.as_str() {
-            "farm" => format!("{} CS par minute", d1(self.target)),
-            "vision" => format!("{} de vision par minute", d2(self.target)),
+            "farm" => tf!("{} CS par minute", "{} CS per minute", d1(self.target)),
+            "vision" => tf!("{} de vision par minute", "{} vision per minute", d2(self.target)),
             k => GOALS.iter().find(|g| g.0 == k).map(|g| g.1.to_string()).unwrap_or_default(),
         }
     }
@@ -100,11 +101,11 @@ impl Goal {
     pub fn check(&self, x: &Fact) -> Option<Check> {
         let v = measure(&self.key, x)?;
         let (held, text) = match self.key.as_str() {
-            "tot" => (v >= self.target, if v == f64::MAX { "Aucune mort".into() } else { format!("Première mort à {}", crate::text::mmss(v * 60.0)) }),
-            "morts" => (v <= self.target, count(v as usize, "mort")),
-            "farm" => (v >= self.target, format!("{} CS par minute", d1(v))),
-            "vision" => (v >= self.target, format!("{} de vision par minute", d2(v))),
-            _ => (v >= self.target, if v == 0.0 { "Aucune balise".into() } else { count(v as usize, "balise") }),
+            "tot" => (v >= self.target, if v == f64::MAX { tr!("Aucune mort", "No deaths").into() } else { tf!("Première mort à {}", "First death at {}", crate::text::mmss(v * 60.0)) }),
+            "morts" => (v <= self.target, count(v as usize, tr!("mort", "death"))),
+            "farm" => (v >= self.target, tf!("{} CS par minute", "{} CS per minute", d1(v))),
+            "vision" => (v >= self.target, tf!("{} de vision par minute", "{} vision per minute", d2(v))),
+            _ => (v >= self.target, if v == 0.0 { tr!("Aucune balise", "No wards").into() } else { count(v as usize, tr!("balise", "ward")) }),
         };
         Some(Check { id: x.id, at: x.at, champ: x.champ, win: x.win, held, text })
     }
@@ -128,25 +129,25 @@ pub fn goal_cards(goal: Option<&Goal>, f: &[Fact]) -> Vec<AnCard> {
             .iter()
             .filter_map(|(k, _)| {
                 let g = goal_new(k, f, 0)?;
-                let from = if matches!(*k, "farm" | "vision") && f.iter().filter(|x| measure(k, x).is_some()).count() >= MIN_GROUP { "Le seuil vient de ta moyenne récente." } else { "" };
-                Some(button(card("Objectif", g.title(), from, "", 0), format!("goal-pick:{k}"), "Choisir"))
+                let from = if matches!(*k, "farm" | "vision") && f.iter().filter(|x| measure(k, x).is_some()).count() >= MIN_GROUP { tr!("Le seuil vient de ta moyenne récente.", "The threshold comes from your recent average.") } else { "" };
+                Some(button(card(tr!("Objectif", "Goal"), g.title(), from, "", 0), format!("goal-pick:{k}"), tr!("Choisir", "Choose")))
             })
             .collect();
     };
     let (list, lost) = g.checks(f);
-    let skipped = if lost > 0 { format!("{} sans cette donnée, non {}.", count(lost, "partie"), if lost > 1 { "comptées" } else { "comptée" }) } else { String::new() };
-    let mut out = vec![button(card("Ton objectif", g.title(), format!("Choisi le {}.", date_long(g.at)), &skipped, 3), "goal-drop".into(), "Changer d'objectif")];
+    let skipped = if lost > 0 { tf!("{} sans cette donnée, non {}.", "{} without this data, not {}.", count(lost, tr!("partie", "game")), if lost > 1 { tr!("comptées", "counted") } else { tr!("comptée", "counted") }) } else { String::new() };
+    let mut out = vec![button(card(tr!("Ton objectif", "Your goal"), g.title(), tf!("Choisi le {}.", "Chosen on {}.", date_long(g.at)), &skipped, 3), "goal-drop".into(), tr!("Changer d'objectif", "Change goal"))];
     let Some(last) = list.first() else {
-        out.push(card("En attente", "Aucune partie comptée pour l'instant", "Le résultat s'affiche ici après ta prochaine partie.", "", 4));
+        out.push(card(tr!("En attente", "Pending"), tr!("Aucune partie comptée pour l'instant", "No games counted yet"), tr!("Le résultat s'affiche ici après ta prochaine partie.", "The result shows up here after your next game."), "", 4));
         return out;
     };
-    out.push(card("Dernière partie comptée", if last.held { "Objectif tenu" } else { "Objectif manqué" }, format!("{}.", last.text), "", good(last.held)));
+    out.push(card(tr!("Dernière partie comptée", "Last game counted"), if last.held { tr!("Objectif tenu", "Goal met") } else { tr!("Objectif manqué", "Goal missed") }, format!("{}.", last.text), "", good(last.held)));
     let side = |held: bool| {
         let l: Vec<&Check> = list.iter().filter(|c| c.held == held).collect();
-        if l.is_empty() { "aucune partie".to_string() } else { format!("{} sur {}", count(l.iter().filter(|c| c.win).count(), "victoire"), count(l.len(), "partie")) }
+        if l.is_empty() { tr!("aucune partie", "no games").to_string() } else { tf!("{} sur {}", "{} over {}", count(l.iter().filter(|c| c.win).count(), tr!("victoire", "win")), count(l.len(), tr!("partie", "game"))) }
     };
     let held = list.iter().filter(|c| c.held).count();
-    let mut c = card("Bilan", format!("Tenu {held} fois sur {}", count(list.len(), "partie")), format!("Quand il est tenu : {}. Quand il est manqué : {}.", side(true), side(false)), if list.len() < 10 { "Encore peu de parties pour comparer." } else { "" }, 0);
+    let mut c = card(tr!("Bilan", "Record"), tf!("Tenu {held} fois sur {}", "Met {held} times out of {}", count(list.len(), tr!("partie", "game"))), tf!("Quand il est tenu : {}. Quand il est manqué : {}.", "When met: {}. When missed: {}.", side(true), side(false)), if list.len() < 10 { tr!("Encore peu de parties pour comparer.", "Still too few games to compare.") } else { "" }, 0);
     c.bar = held as f32 / list.len() as f32;
     out.push(c);
     out
@@ -158,12 +159,12 @@ pub fn goal_table(g: &Goal, f: &[Fact], who: &str, champ: &dyn Fn(i64) -> Cell) 
         .0
         .iter()
         .take(20)
-        .map(|c| row(vec![champ(c.champ), toned(if c.held { "Tenu" } else { "Manqué" }, good(c.held)), txt(&c.text), toned(if c.win { "Victoire" } else { "Défaite" }, good(c.win)), toned(date_short(c.at), 4)], format!("match/{}/{who}", c.id)))
+        .map(|c| row(vec![champ(c.champ), toned(if c.held { tr!("Tenu", "Met") } else { tr!("Manqué", "Missed") }, good(c.held)), txt(&c.text), toned(if c.win { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") }, good(c.win)), toned(date_short(c.at), 4)], format!("match/{}/{who}", c.id)))
         .collect();
-    AnTable { title: ss("Partie après partie"), note: ss(g.title()), cols: ms(vec![col("Champion", 0.0), col("Objectif", 100.0), col("Chiffre", 200.0), col("Résultat", 100.0), col("Date", 100.0)]), rows: ms(rows) }
+    AnTable { title: ss(tr!("Partie après partie", "Game after game")), note: ss(g.title()), cols: ms(vec![col("Champion", 0.0), col(tr!("Objectif", "Goal"), 100.0), col(tr!("Chiffre", "Number"), 200.0), col(tr!("Résultat", "Result"), 100.0), col("Date", 100.0)]), rows: ms(rows) }
 }
 
-pub const FEELS: [&str; 3] = ["Facile", "Équilibré", "Difficile"];
+pub const FEELS: [Tr; 3] = [Tr("Facile", "Easy"), Tr("Équilibré", "Even"), Tr("Difficile", "Hard")];
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -221,17 +222,17 @@ fn clean(text: &str) -> String {
 
 impl Duel {
     fn record(&self) -> String {
-        format!("{} V - {} D", self.wins, self.games - self.wins)
+        tf!("{} V - {} D", "{}W - {}L", self.wins, self.games - self.wins)
     }
 
     pub fn card(&self, champ: &str, foe: &str) -> AnCard {
-        let feel = self.feel.map(|i| format!("Ta dernière réponse : {}.", FEELS[i])).unwrap_or_default();
+        let feel = self.feel.map(|i| tf!("Ta dernière réponse : {}.", "Your last answer: {}.", FEELS[i])).unwrap_or_default();
         let text = if self.games == 0 {
-            "Aucun duel trouvé dans les parties lues en détail.".to_string()
+            tr!("Aucun duel trouvé dans les parties lues en détail.", "No matchup found in the games read in detail.").to_string()
         } else {
-            format!("{} sur {}. {} morts et {} CS par minute en moyenne. Dernier duel le {}.", self.record(), count(self.games, "partie"), d1(self.deaths), d1(self.cs_min), date_long(self.last))
+            tf!("{} sur {}. {} morts et {} CS par minute en moyenne. Dernier duel le {}.", "{} over {}. {} deaths and {} CS per minute on average. Last matchup on {}.", self.record(), count(self.games, tr!("partie", "game")), d1(self.deaths), d1(self.cs_min), date_long(self.last))
         };
-        let mut c = card("Carnet de duel", format!("{champ} contre {foe}"), text, feel, if self.games < FEW { 4 } else { good(self.wins * 2 >= self.games) });
+        let mut c = card(tr!("Carnet de duel", "Matchup notebook"), tf!("{champ} contre {foe}", "{champ} vs {foe}"), text, feel, if self.games < FEW { 4 } else { good(self.wins * 2 >= self.games) });
         c.todo = ss(self.notes.first().map(|n| n.1.as_str()).unwrap_or_default());
         c
     }
@@ -240,7 +241,7 @@ impl Duel {
         let mut p = vec![];
         if self.games > 0 {
             p.push(self.record());
-            p.push(format!("{} morts en moyenne", d1(self.deaths)));
+            p.push(tf!("{} morts en moyenne", "{} deaths on average", d1(self.deaths)));
         }
         p.extend(self.feel.map(|i| FEELS[i].to_string()));
         p.extend(self.notes.first().map(|n| if n.1.chars().count() > 80 { format!("{}…", n.1.chars().take(79).collect::<String>().trim_end()) } else { n.1.clone() }));
@@ -313,11 +314,11 @@ pub struct Fit {
 impl Fit {
     pub fn verdict(&self) -> (&'static str, i32) {
         if self.on_time * 10 >= self.games * 9 {
-            ("Ça passe", 1)
+            (tr!("Ça passe", "You have time"), 1)
         } else if self.on_time * 2 >= self.games {
-            ("Risqué", 3)
+            (tr!("Risqué", "Risky"), 3)
         } else {
-            ("Trop court", 2)
+            (tr!("Trop court", "Too short"), 2)
         }
     }
 }
@@ -342,11 +343,11 @@ pub fn fits(games: &[Game], now: i64, at: i64) -> Vec<Fit> {
 pub fn leave_cards(games: &[Game], now: i64, at: i64, queue: &dyn Fn(i64) -> String) -> Vec<AnCard> {
     let hour = clock(at).map(|c| c.1).unwrap_or_default();
     if at <= now {
-        return vec![card("Départ", format!("Il est {hour} passé"), "L'heure de départ est atteinte.", "", 4)];
+        return vec![card(tr!("Départ", "Starter"), tf!("Il est {hour} passé", "It is past {hour}"), tr!("L'heure de départ est atteinte.", "Your leaving time has been reached."), "", 4)];
     }
     let list = fits(games, now, at);
     if list.is_empty() {
-        return vec![card("Départ", format!("Départ à {hour}"), "Aucune partie des 30 derniers jours pour estimer une durée.", "", 4)];
+        return vec![card(tr!("Départ", "Starter"), tf!("Départ à {hour}", "Leaving at {hour}"), tr!("Aucune partie des 30 derniers jours pour estimer une durée.", "No games in the last 30 days to estimate a length."), "", 4)];
     }
     list.iter()
         .map(|f| {
@@ -356,8 +357,8 @@ pub fn leave_cards(games: &[Game], now: i64, at: i64, queue: &dyn Fn(i64) -> Str
             let mut c = card(
                 tag,
                 queue(f.queue),
-                format!("{} sur {} {} finie{} avant {hour}, avec 8 minutes pour la file, la sélection et le chargement.", f.on_time, count(f.games, "partie"), if f.on_time > 1 { "seraient" } else { "serait" }, if f.on_time > 1 { "s" } else { "" }),
-                format!("{}{}", if f.games < 10 { format!("La plus longue a duré {long} min.") } else { format!("Environ 1 partie sur 10 dépasse {long} min.") }, if few { " Peu de parties : réponse peu sûre." } else { "" }),
+                tf!("{} sur {} {} finie{} avant {hour}, avec 8 minutes pour la file, la sélection et le chargement.", "{} of {} {} finished{:.0} before {hour}, with 8 minutes for the queue, the draft and the loading.", f.on_time, count(f.games, tr!("partie", "game")), if f.on_time > 1 { tr!("seraient", "would be") } else { tr!("serait", "would be") }, crate::lang::s(f.on_time as usize)),
+                format!("{}{}", if f.games < 10 { tf!("La plus longue a duré {long} min.", "The longest one lasted {long} min.") } else { tf!("Environ 1 partie sur 10 dépasse {long} min.", "About 1 game in 10 goes over {long} min.") }, if few { tr!(" Peu de parties : réponse peu sûre.", " Few games: not very reliable.") } else { "" }),
                 if few { 4 } else { tone },
             );
             c.bar = f.on_time as f32 / f.games as f32;
@@ -447,9 +448,9 @@ pub fn season_table(m: &[Month]) -> AnTable {
         })
         .collect();
     AnTable {
-        title: ss("Mois par mois"),
-        note: ss("Parties sur la Faille gardées par Kairo : le premier mois peut être incomplet. La note ne compte que les parties lues en détail. LP : le gain du mois en Solo/Duo, quand il est connu."),
-        cols: ms(vec![col("Mois", 0.0), col("Parties", 80.0), col("Victoires", 90.0), col("KDA", 80.0), col("CS / min", 90.0), col("Vision / min", 110.0), col("Note", 80.0), col("LP", 80.0)]),
+        title: ss(tr!("Mois par mois", "Month by month")),
+        note: ss(tr!("Parties sur la Faille gardées par Kairo : le premier mois peut être incomplet. La note ne compte que les parties lues en détail. LP : le gain du mois en Solo/Duo, quand il est connu.", "Summoner's Rift games kept by Kairo: the first month may be incomplete. The grade only counts games read in detail. LP: the month's Solo/Duo gain, when known.")),
+        cols: ms(vec![col(tr!("Mois", "Month"), 0.0), col(tr!("Parties", "Games"), 80.0), col(tr!("Victoires", "Wins"), 90.0), col("KDA", 80.0), col("CS / min", 90.0), col("Vision / min", 110.0), col(tr!("Note", "Grade"), 80.0), col("LP", 80.0)]),
         rows: ms(rows),
     }
 }

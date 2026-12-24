@@ -137,7 +137,7 @@ component Setup inherits Rectangle {
                 alignment: start;
                 spacing: 12px;
                 padding-top: 4px;
-                Ghost { label: "Utiliser ma propre clé"; clicked => { Act.act("open:" + Data.gs.link); } }
+                Ghost { label: @tr("Utiliser ma propre clé"); clicked => { Act.act("open:" + Data.gs.link); } }
                 Small { text: Data.gs.link-text; font-size: 13px; }
             }
         }
@@ -145,18 +145,18 @@ component Setup inherits Rectangle {
             width: 340px;
             alignment: start;
             spacing: 14px;
-            if Data.gs.ask-name: Field { label: "Ton pseudo en jeu"; hint: Data.gs.name-hint; value <=> Data.gs-name; done => { Act.act("gs-save"); } }
+            if Data.gs.ask-name: Field { label: @tr("Ton pseudo en jeu"); hint: Data.gs.name-hint; value <=> Data.gs-name; done => { Act.act("gs-save"); } }
             if Data.gs.platforms.length > 0: HorizontalLayout { alignment: start; Seg { options: Data.gs.platforms; } }
-            if Data.gs.link != "": Field { label: Data.gs.key-saved != "" ? "Ta clé (enregistrée : " + Data.gs.key-saved + ")" : "Ta clé (facultatif)"; hint: Data.gs.key-saved != "" ? "Laisse vide pour la garder" : "Colle ta clé ici"; secret: true; value <=> Data.gs-key; done => { Act.act("gs-save"); } }
+            if Data.gs.link != "": Field { label: Data.gs.key-saved != "" ? @tr("Ta clé (enregistrée : ") + Data.gs.key-saved + ")" : @tr("Ta clé (facultatif)"); hint: Data.gs.key-saved != "" ? @tr("Laisse vide pour la garder") : @tr("Colle ta clé ici"); secret: true; value <=> Data.gs-key; done => { Act.act("gs-save"); } }
             if Data.gs.setup-error != "": Text { text: Data.gs.setup-error; font-size: 13.5px; color: Theme.loss; wrap: word-wrap; }
             HorizontalLayout {
                 alignment: start;
                 spacing: 10px;
-                Primary { label: "Voir mes stats"; clicked => { Act.act("gs-save"); } }
-                if Data.gs.can-cancel: Ghost { label: "Annuler"; clicked => { Act.act("gs-cancel"); } }
-                if Data.gs.key-saved != "": Ghost { label: "Oublier ma clé"; clicked => { Act.act("gs-forget"); } }
+                Primary { label: @tr("Voir mes stats"); clicked => { Act.act("gs-save"); } }
+                if Data.gs.can-cancel: Ghost { label: @tr("Annuler"); clicked => { Act.act("gs-cancel"); } }
+                if Data.gs.key-saved != "": Ghost { label: @tr("Oublier ma clé"); clicked => { Act.act("gs-forget"); } }
             }
-            Small { text: Data.gs.link == "" ? "Ton pseudo passe par le site Kairo." : "Sans clé, ton pseudo passe par le site Kairo. Ta clé, elle, reste sur ce PC et va seulement au site qui te l'a donnée."; font-size: 12.5px; wrap: word-wrap; }
+            Small { text: Data.gs.link == "" ? @tr("Ton pseudo passe par le site Kairo.") : @tr("Sans clé, ton pseudo passe par le site Kairo. Ta clé, elle, reste sur ce PC et va seulement au site qui te l'a donnée."); font-size: 12.5px; wrap: word-wrap; }
         }
     }
 }
@@ -314,9 +314,9 @@ export component GameStatsView inherits Rectangle {
                 spacing: 12px;
                 if Data.gs.periods.length > 0: Seg { options: Data.gs.periods; }
                 Rectangle { horizontal-stretch: 1; }
-                if Data.gs.can-edit: Ghost { label: "Modifier"; clicked => { Act.act("gs-edit"); } }
+                if Data.gs.can-edit: Ghost { label: @tr("Modifier"); clicked => { Act.act("gs-edit"); } }
             }
-            if Data.gs.error != "": Empty { title: "Stats indisponibles"; text: Data.gs.error; button: "Réessayer"; key: "retry"; }
+            if Data.gs.error != "": Empty { title: @tr("Stats indisponibles"); text: Data.gs.error; button: @tr("Réessayer"); key: "retry"; }
             if Data.gs.tip-title != "": Tip { }
             if Data.gs.setup: Setup { room: root.room; }
             if Data.gs.loading: Skeleton { rows: 5; row-height: 72px; }
@@ -332,7 +332,7 @@ export component GameStatsView inherits Rectangle {
                     spacing: 16px;
                     if Data.gs.games.length > 0: VerticalLayout {
                         spacing: 8px;
-                        Text { text: "Parties récentes"; font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; }
+                        Text { text: @tr("Parties récentes"); font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; }
                         for g in Data.gs.games: GameLine { g: g; }
                     }
                     for g in Data.gs.left: ListCard { g: g; }

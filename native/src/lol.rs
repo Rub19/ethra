@@ -97,7 +97,7 @@ pub fn parse_dd(v: String, c: &Value, i: &Value, st: &Value, s: &Value, perks: &
                 into: x["into"].as_array().is_some_and(|a| !a.is_empty()),
                 from: strs(&x["from"]).iter().map(|k| to_i(k)).collect(),
                 tags: strs(&x["tags"]),
-                wounds: x["description"].as_str().is_some_and(|t| t.contains("Hémorragie")),
+                wounds: x["description"].as_str().is_some_and(|t| t.contains("Hémorragie") || t.contains("Grievous Wounds")),
                 shop: x["maps"]["11"] == true && x["gold"]["purchasable"] != false && x["inStore"] != false && x["requiredChampion"].is_null() && x["requiredAlly"].is_null() && to_i(k) < 10_000,
             },
         );
@@ -122,8 +122,8 @@ pub fn parse_dd(v: String, c: &Value, i: &Value, st: &Value, s: &Value, perks: &
 }
 
 pub async fn ddragon() -> Result<Arc<DD>, String> {
-    static KEPT: tokio::sync::Mutex<Option<(std::time::Instant, Arc<DD>)>> = tokio::sync::Mutex::const_new(None);
-    let mut kept = KEPT.lock().await;
+    static KEPT: [tokio::sync::Mutex<Option<(std::time::Instant, Arc<DD>)>>; 2] = [const { tokio::sync::Mutex::const_new(None) }; 2];
+    let mut kept = KEPT[crate::lang::en() as usize].lock().await;
     let old = kept.as_ref().map(|x| x.1.clone());
     if let Some((_, d)) = kept.as_ref().filter(|x| x.0.elapsed().as_secs() < 1800) {
         return Ok(d.clone());
@@ -138,11 +138,11 @@ pub async fn ddragon() -> Result<Arc<DD>, String> {
 
 async fn load_dd(old: Option<&Arc<DD>>) -> Result<Arc<DD>, String> {
     let vs = json_url("https://ddragon.leagueoflegends.com/api/versions.json").await?;
-    let v = vs[0].as_str().ok_or("version Data Dragon absente")?.to_string();
+    let v = vs[0].as_str().ok_or(tr!("version Data Dragon absente", "Data Dragon version missing"))?.to_string();
     if let Some(d) = old.filter(|d| d.v == v) {
         return Ok(d.clone());
     }
-    let file = |f: &str| format!("{CDN}/{v}/data/fr_FR/{f}.json");
+    let file = |f: &str| format!("{CDN}/{v}/data/{}/{f}.json", crate::lang::riot());
     let (uc, ui, us, uz, up) = (file("champion"), file("item"), file("runesReforged"), file("summoner"), format!("{CD}v1/perks.json"));
     let (c, i, st, s, perks) = tokio::join!(json_url(&uc), json_url(&ui), json_url(&us), json_url(&uz), json_url(&up));
     Ok(Arc::new(parse_dd(v.clone(), &c?, &i?, &st?, &s?, &perks.unwrap_or(Value::Null))))
@@ -247,7 +247,7 @@ pub async fn find_player(riot_id: &str) -> Result<String, String> {
     if let Some(p) = r["puuid"].as_str().filter(|p| !p.is_empty()) {
         return Ok(p.to_string());
     }
-    crate::public::find(name.trim(), tag.trim()).await.ok_or_else(|| "Joueur introuvable".to_string())
+    crate::public::find(name.trim(), tag.trim()).await.ok_or_else(|| tr!("Joueur introuvable", "Player not found").to_string())
 }
 
 pub fn history_path(puuid: &str, count: i64) -> String {
@@ -310,10 +310,10 @@ pub async fn ranked(puuid: &str) -> Result<HashMap<String, Queue>, String> {
 }
 
 pub async fn queue_names() -> Result<Arc<HashMap<i64, String>>, String> {
-    static CACHE: OnceCell<Arc<HashMap<i64, String>>> = OnceCell::const_new();
-    CACHE
+    static CACHE: [OnceCell<Arc<HashMap<i64, String>>>; 2] = [const { OnceCell::const_new() }; 2];
+    CACHE[crate::lang::en() as usize]
         .get_or_try_init(|| async {
-            let qs = get("/lol-game-queues/v1/queues").await?;
+            let qs = if crate::lang::en() { json_url("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/queues.json").await? } else { get("/lol-game-queues/v1/queues").await? };
             let mut out = HashMap::new();
             for q in qs.as_array().into_iter().flatten() {
                 let d = q["description"].as_str().filter(|s| !s.is_empty()).or(q["name"].as_str()).unwrap_or_default();
@@ -340,15 +340,15 @@ pub fn rank_score(q: &Queue) -> i64 {
 
 pub fn title_tier(t: &str) -> String {
     match t.to_uppercase().as_str() {
-        "IRON" => "Fer".into(),
+        "IRON" => tr!("Fer", "Iron").into(),
         "BRONZE" => "Bronze".into(),
-        "SILVER" => "Argent".into(),
-        "GOLD" => "Or".into(),
-        "PLATINUM" => "Platine".into(),
-        "EMERALD" => "Émeraude".into(),
-        "DIAMOND" => "Diamant".into(),
-        "MASTER" => "Maître".into(),
-        "GRANDMASTER" => "Grand Maître".into(),
+        "SILVER" => tr!("Argent", "Silver").into(),
+        "GOLD" => tr!("Or", "Gold").into(),
+        "PLATINUM" => tr!("Platine", "Platinum").into(),
+        "EMERALD" => tr!("Émeraude", "Emerald").into(),
+        "DIAMOND" => tr!("Diamant", "Diamond").into(),
+        "MASTER" => tr!("Maître", "Master").into(),
+        "GRANDMASTER" => tr!("Grand Maître", "Grandmaster").into(),
         "CHALLENGER" => "Challenger".into(),
         _ => {
             let mut c = t.chars();
@@ -367,7 +367,7 @@ pub fn rank_label(q: Option<&Queue>) -> String {
             let div = if tier_index(&q.tier) >= 7 { "" } else { q.division.as_str() };
             format!("{} {div} {} LP", title_tier(&q.tier), q.league_points).replace("  ", " ")
         }
-        _ => "Non classé".into(),
+        _ => tr!("Non classé", "Unranked").into(),
     }
 }
 

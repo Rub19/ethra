@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::{net, on_ui, spawn, text, App};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -10,8 +11,8 @@ static OPENED: AtomicI64 = AtomicI64::new(0);
 
 const GAME: &str = "League of Legends.exe";
 const PLAYBACK: &str = "https://127.0.0.1:2999/replay/playback";
-const CLOSED: &str = "Ouvre le client League of Legends, puis réessaie.";
-const DOWNLOAD_FAILED: &str = "Le téléchargement du replay a raté. Réessaie dans un instant.";
+const CLOSED: Tr = Tr("Ouvre le client League of Legends, puis réessaie.", "Open the League of Legends client, then try again.");
+const DOWNLOAD_FAILED: Tr = Tr("Le téléchargement du replay a raté. Réessaie dans un instant.", "The replay download failed. Try again in a moment.");
 
 struct Busy;
 
@@ -62,11 +63,11 @@ fn step(state: &str, waited: u64, asked: Option<u64>) -> Result<Step, &'static s
         "watch" => Ok(Step::Watch),
         "download" | "retryDownload" if asked.is_none() => Ok(Step::Download),
         "found" if asked.is_none() && waited >= 5 => Ok(Step::Download),
-        "missingOrExpired" => Err("Ce replay a expiré : Riot les retire au patch suivant."),
-        "incompatible" => Err("Ce replay vient d'un ancien patch : le jeu ne peut plus le lire."),
-        "lost" => Err("Riot n'a pas gardé le replay de cette partie."),
-        "unsupported" => Err("Ce type de partie n'a pas de replay."),
-        "retryDownload" | "error" if !fresh => Err(DOWNLOAD_FAILED),
+        "missingOrExpired" => Err(tr!("Ce replay a expiré : Riot les retire au patch suivant.", "This replay has expired: Riot removes them on the next patch.")),
+        "incompatible" => Err(tr!("Ce replay vient d'un ancien patch : le jeu ne peut plus le lire.", "This replay comes from an old patch: the game can't play it anymore.")),
+        "lost" => Err(tr!("Riot n'a pas gardé le replay de cette partie.", "Riot didn't keep the replay of this game.")),
+        "unsupported" => Err(tr!("Ce type de partie n'a pas de replay.", "This type of game has no replay.")),
+        "retryDownload" | "error" if !fresh => Err(DOWNLOAD_FAILED.get()),
         _ => Ok(Step::Wait),
     }
 }
@@ -123,7 +124,7 @@ fn plain(e: String) -> String {
 
 async fn config_file() -> Result<PathBuf, String> {
     let dir = net::lcu("GET", "/data-store/v1/install-dir", None).await.map_err(plain)?;
-    let dir = dir.as_str().filter(|d| !d.is_empty()).ok_or("Dossier de League of Legends introuvable.")?;
+    let dir = dir.as_str().filter(|d| !d.is_empty()).ok_or(tr!("Dossier de League of Legends introuvable.", "League of Legends folder not found."))?;
     Ok(PathBuf::from(dir).join("Config").join("game.cfg"))
 }
 
@@ -135,10 +136,10 @@ async fn api_on() -> Option<bool> {
 async fn free() -> Result<(), String> {
     let phase = net::lcu("GET", "/lol-gameflow/v1/gameflow-phase", None).await.map_err(plain)?;
     if matches!(phase.as_str(), Some("ReadyCheck" | "ChampSelect" | "GameStart" | "InProgress" | "Reconnect")) {
-        return Err("Une partie est en cours ou va commencer : attends la fin pour ouvrir le replay.".into());
+        return Err(tr!("Une partie est en cours ou va commencer : attends la fin pour ouvrir le replay.", "A game is in progress or about to start: wait for it to end to open the replay.").into());
     }
     if net::process_running(GAME) {
-        return Err("Le jeu est déjà ouvert : ferme-le d'abord.".into());
+        return Err(tr!("Le jeu est déjà ouvert : ferme-le d'abord.", "The game is already open: close it first.").into());
     }
     Ok(())
 }
@@ -171,7 +172,7 @@ async fn prepare(id: i64, context: &Value) -> Result<(), String> {
                 Step::Download => {
                     net::lcu("POST", &format!("/lol-replays/v1/rofls/{id}/download"), Some(context.clone())).await.map_err(|e| if e.starts_with(|c: char| c.is_ascii_digit()) { DOWNLOAD_FAILED.into() } else { plain(e) })?;
                     asked = Some(Instant::now());
-                    on_ui(|a| a.toast("Téléchargement du replay…"));
+                    on_ui(|a| a.toast(tr!("Téléchargement du replay…", "Downloading the replay…")));
                 }
                 Step::Wait => {}
             },
@@ -185,7 +186,7 @@ async fn prepare(id: i64, context: &Value) -> Result<(), String> {
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
-    Err("Le replay met trop de temps à arriver. Réessaie dans un instant.".into())
+    Err(tr!("Le replay met trop de temps à arriver. Réessaie dans un instant.", "The replay is taking too long to arrive. Try again in a moment.").into())
 }
 
 async fn playback(body: Option<Value>) -> Option<Value> {
@@ -227,19 +228,19 @@ async fn seek(target: f64) -> bool {
 
 async fn open(id: i64, death_ms: i64) -> Result<String, String> {
     let target = start_at(death_ms);
-    let by_hand = format!("Avance jusqu'à {}", text::mmss(target));
+    let by_hand = tf!("Avance jusqu'à {}", "Skip forward to {}", text::mmss(target));
     let c = net::lcu("GET", "/lol-replays/v1/configuration", None).await.map_err(plain)?;
     let already = c["isPlayingReplay"] == true;
     if already && OPENED.load(SeqCst) != id {
-        return Err("Un replay est déjà ouvert : ferme-le d'abord.".into());
+        return Err(tr!("Un replay est déjà ouvert : ferme-le d'abord.", "A replay is already open: close it first.").into());
     }
     if !already {
         free().await?;
         if c["isPatching"] == true {
-            return Err("League of Legends se met à jour : réessaie après.".into());
+            return Err(tr!("League of Legends se met à jour : réessaie après.", "League of Legends is updating: try again afterwards.").into());
         }
         if c["isReplaysEnabled"] != true {
-            return Err("Les replays sont désactivés par Riot pour le moment.".into());
+            return Err(tr!("Les replays sont désactivés par Riot pour le moment.", "Replays are currently disabled by Riot.").into());
         }
     }
     let api = api_on().await;
@@ -252,7 +253,7 @@ async fn open(id: i64, death_ms: i64) -> Result<String, String> {
         OPENED.store(id, SeqCst);
     }
     if api != Some(true) {
-        let text = format!("Le replay s'ouvre. {by_hand}");
+        let text = tf!("Le replay s'ouvre. {by_hand}", "The replay is opening. {by_hand}");
         if !already {
             let now = text.clone();
             on_ui(move |a| a.toast(now));
@@ -261,23 +262,23 @@ async fn open(id: i64, death_ms: i64) -> Result<String, String> {
         return Ok(text);
     }
     if !already {
-        on_ui(|a| a.toast("Le replay s'ouvre, Kairo va avancer jusqu'à ta mort"));
+        on_ui(|a| a.toast(tr!("Le replay s'ouvre, Kairo va avancer jusqu'à ta mort", "The replay is opening, Kairo will skip to your death")));
     }
-    Ok(if seek(target).await { "Le replay est 15 secondes avant ta mort".into() } else { format!("Kairo n'a pas pu avancer seul. {by_hand}") })
+    Ok(if seek(target).await { tr!("Le replay est 15 secondes avant ta mort", "The replay is 15 seconds before your death").into() } else { tf!("Kairo n'a pas pu avancer seul. {by_hand}", "Kairo couldn't skip forward on its own. {by_hand}") })
 }
 
 async fn enable_api() -> Result<String, String> {
     let path = config_file().await?;
     if net::process_running(GAME) {
-        return Err("Ferme d'abord la partie ou le replay, puis réessaie.".into());
+        return Err(tr!("Ferme d'abord la partie ou le replay, puis réessaie.", "Close the game or the replay first, then try again.").into());
     }
-    let old = std::fs::read(&path).map_err(|e| format!("Impossible de lire game.cfg : {e}"))?;
-    let new = patched(&old).ok_or("Format de game.cfg inconnu : Kairo n'y touche pas.")?;
+    let old = std::fs::read(&path).map_err(|e| tf!("Impossible de lire game.cfg : {e}", "Can't read game.cfg: {e}"))?;
+    let new = patched(&old).ok_or(tr!("Format de game.cfg inconnu : Kairo n'y touche pas.", "Unknown game.cfg format: Kairo leaves it alone."))?;
     if new != old {
         if std::fs::metadata(&path).is_ok_and(|m| m.permissions().readonly()) {
-            return Err("game.cfg est en lecture seule : Kairo n'y touche pas.".into());
+            return Err(tr!("game.cfg est en lecture seule : Kairo n'y touche pas.", "game.cfg is read-only: Kairo leaves it alone.").into());
         }
-        let fail = |e: std::io::Error| format!("Impossible de modifier game.cfg : {e}");
+        let fail = |e: std::io::Error| tf!("Impossible de modifier game.cfg : {e}", "Can't edit game.cfg: {e}");
         std::fs::copy(&path, path.with_file_name("game.cfg.kairo-sauvegarde")).map_err(fail)?;
         let tmp = path.with_file_name("game.cfg.kairo-tmp");
         std::fs::write(&tmp, new).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| {
@@ -286,7 +287,7 @@ async fn enable_api() -> Result<String, String> {
         })?;
     }
     WANTS_API.store(false, SeqCst);
-    Ok("C'est activé. Reclique sur une mort pour y aller directement".into())
+    Ok(tr!("C'est activé. Reclique sur une mort pour y aller directement", "It's on. Click a death again to go straight to it").into())
 }
 
 pub fn action(a: &mut App, key: &str) -> bool {
@@ -299,15 +300,15 @@ pub fn action(a: &mut App, key: &str) -> bool {
         return true;
     }
     if target.is_some_and(|(id, _)| id <= 0 || crate::public::is_public(id)) {
-        a.toast("Cette partie ne vient pas du client League of Legends : pas de replay.");
+        a.toast(tr!("Cette partie ne vient pas du client League of Legends : pas de replay.", "This game doesn't come from the League of Legends client: no replay."));
         return true;
     }
     let Some(busy) = Busy::take() else {
-        a.toast("Un replay est déjà en préparation, patiente un instant");
+        a.toast(tr!("Un replay est déjà en préparation, patiente un instant", "A replay is already being prepared, hang on"));
         return true;
     };
     if target.is_some() {
-        a.toast("Préparation du replay…");
+        a.toast(tr!("Préparation du replay…", "Preparing the replay…"));
     }
     spawn(async move {
         let done = match target {

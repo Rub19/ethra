@@ -20,7 +20,7 @@ component ThemeCard inherits Rectangle {
     p := Press {
         ring-radius: 12px;
         accessible-role: button;
-        accessible-label: "Thème " + root.o.label + (root.o.on ? ", choisi" : "");
+        accessible-label: @tr("Thème ") + root.o.label + (root.o.on ? @tr(", choisi") : "");
         clicked => { Act.act(root.o.key); }
     }
     Rectangle {
@@ -106,7 +106,7 @@ component Field inherits VerticalLayout {
 component ClipState inherits Sec {
     in property <string> page;
     title: "Ethone Clip";
-    Para { text: "Kairo n'enregistre pas lui-même tes parties : c'est Ethone Clip, l'app d'enregistrement d'Ethone Studio, qui s'en charge. Les réglages sont dans Ethone Clip."; }
+    Para { text: @tr("Kairo n'enregistre pas lui-même tes parties : c'est Ethone Clip, l'app d'enregistrement d'Ethone Studio, qui s'en charge. Les réglages sont dans Ethone Clip."); }
     HorizontalLayout {
         padding-top: 14px;
         padding-bottom: 8px;
@@ -121,18 +121,18 @@ component ClipState inherits Sec {
                 background: Data.clips.loading ? Theme.muted : Data.clips.running ? Theme.teal : Data.clips.installed ? Theme.accent : Theme.loss;
             }
         }
-        T { text: Data.clips.loading ? "Recherche d'Ethone Clip…" : Data.clips.state; font-size: 13.5px; font-weight: 600; wrap: word-wrap; overflow: clip; }
+        T { text: Data.clips.loading ? @tr("Recherche d'Ethone Clip…") : Data.clips.state; font-size: 13.5px; font-weight: 600; wrap: word-wrap; overflow: clip; }
     }
     HorizontalLayout {
         padding-top: 6px;
         padding-bottom: 8px;
         alignment: start;
         if Data.clips.installed: Primary {
-            label: "Ouvrir Ethone Clip";
+            label: @tr("Ouvrir Ethone Clip");
             clicked => { Act.act("clip-open:" + root.page); }
         }
         if !Data.clips.installed && !Data.clips.loading: Ghost {
-            label: "Découvrir Ethone Clip";
+            label: @tr("Découvrir Ethone Clip");
             clicked => { Act.act("open:https://ethone.dev"); }
         }
     }
@@ -155,13 +155,13 @@ export component SettingsView inherits Rectangle {
         height: 100%;
         max-w: 860px;
         PageHead {
-            title: sub == "apparence" ? "Apparence" : sub == "compte" ? "Compte" : sub == "enregistrement" ? "Enregistrement" : sub == "video" ? "Vidéo et audio" : sub == "ia" ? "Apps d'IA" : sub == "discord" ? "Discord" : sub == "donnees" ? "Données" : "Général";
-            text: sub == "apparence" ? "Le thème, la taille de l'interface et les animations." : sub == "compte" ? "Le compte League que Kairo lit, et le Riot ID gardé sur ce PC." : sub == "enregistrement" ? "Les clips de tes parties, avec Ethone Clip." : sub == "video" ? "La qualité vidéo et le son des enregistrements, avec Ethone Clip." : sub == "ia" ? "Donne tes stats à une IA pour qu'elle t'aide à progresser." : sub == "discord" ? "Ce que Discord montre de tes parties." : sub == "donnees" ? "Ce que Kairo garde sur ce PC, et comment l'effacer." : "Kairo est gratuit. Il lit tes clients Riot sur ce PC, la méta sur OP.GG et les images sur Data Dragon, CommunityDragon et valorant-api.com.";
+            title: sub == "apparence" ? @tr("Apparence") : sub == "compte" ? @tr("Compte") : sub == "enregistrement" ? @tr("Enregistrement") : sub == "video" ? @tr("Vidéo et audio") : sub == "ia" ? @tr("Apps d'IA") : sub == "discord" ? "Discord" : sub == "donnees" ? @tr("Données") : @tr("Général");
+            text: sub == "apparence" ? @tr("Le thème, la taille de l'interface et les animations.") : sub == "compte" ? @tr("Le compte League que Kairo lit, et le Riot ID gardé sur ce PC.") : sub == "enregistrement" ? @tr("Les clips de tes parties, avec Ethone Clip.") : sub == "video" ? @tr("La qualité vidéo et le son des enregistrements, avec Ethone Clip.") : sub == "ia" ? @tr("Donne tes stats à une IA pour qu'elle t'aide à progresser.") : sub == "discord" ? @tr("Ce que Discord montre de tes parties.") : sub == "donnees" ? @tr("Ce que Kairo garde sur ce PC, et comment l'effacer.") : @tr("Kairo est gratuit. Il lit tes clients Riot sur ce PC, la méta sur OP.GG et les images sur Data Dragon, CommunityDragon et valorant-api.com.");
         }
         if sub == "general": VerticalLayout {
             spacing: 16px;
             Sec {
-                title: "Général";
+                title: @tr("Général");
                 for o[i] in Data.settings.general: Toggle {
                     title: o.label;
                     help: o.sub;
@@ -180,8 +180,8 @@ export component SettingsView inherits Rectangle {
                     on: o.on;
                 }
                 Field {
-                    title: "Source des builds";
-                    help: "« Auto » prend la méta OP.GG, sinon tes parties, sinon la recommandation Riot.";
+                    title: @tr("Source des builds");
+                    help: @tr("« Auto » prend la méta OP.GG, sinon tes parties, sinon la recommandation Riot.");
                     Select {
                         label: Data.settings.source-label;
                         options: Data.settings.source-opts;
@@ -189,8 +189,8 @@ export component SettingsView inherits Rectangle {
                     }
                 }
                 Field {
-                    title: "Rang des builds";
-                    help: "Les builds OP.GG viennent des parties de ce niveau, aussi pour l'import automatique.";
+                    title: @tr("Rang des builds");
+                    help: @tr("Les builds OP.GG viennent des parties de ce niveau, aussi pour l'import automatique.");
                     Select {
                         label: Data.settings.rank-label;
                         options: Data.settings.rank-opts;
@@ -200,12 +200,12 @@ export component SettingsView inherits Rectangle {
             }
             Sec {
                 index: 2;
-                title: "Premier lancement";
+                title: @tr("Premier lancement");
                 SetLine { r: Data.settings.onboard; }
             }
             Sec {
                 index: 3;
-                title: "Raccourcis";
+                title: @tr("Raccourcis");
                 for k in Data.settings.keys: HorizontalLayout {
                     height: 38px;
                     spacing: 12px;
@@ -234,7 +234,7 @@ export component SettingsView inherits Rectangle {
             }
             Sec {
                 index: 4;
-                title: "À propos";
+                title: @tr("À propos");
                 VerticalLayout {
                     padding-top: 8px;
                     spacing: 10px;
@@ -252,38 +252,43 @@ export component SettingsView inherits Rectangle {
                         }
                     }
                     HorizontalLayout {
-                        Small { text: "Nouveautés"; font-size: 13px; }
-                        LinkBtn { label: "Voir ce qui a changé"; clicked => { Act.act("link:info"); } }
+                        Small { text: @tr("Nouveautés"); font-size: 13px; }
+                        LinkBtn { label: @tr("Voir ce qui a changé"); clicked => { Act.act("link:info"); } }
                     }
                     HorizontalLayout {
-                        Small { text: "Code source"; font-size: 13px; }
+                        Small { text: @tr("Code source"); font-size: 13px; }
                         LinkBtn {
                             label: "github.com/Rub19/ethra";
                             clicked => { Act.act("open:https://github.com/Rub19/ethra"); }
                         }
                     }
-                    Small { text: "Kairo n'est pas approuvé par Riot Games et ne reflète pas ses opinions. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc. Deadlock et Counter-Strike sont des marques de Valve, Fortnite une marque d'Epic Games, Apex Legends une marque d'Electronic Arts, Marvel Rivals un jeu de NetEase Games et MARVEL."; font-size: 11.5px; wrap: word-wrap; }
+                    Small { text: @tr("Kairo n'est pas approuvé par Riot Games et ne reflète pas ses opinions. League of Legends, VALORANT et Teamfight Tactics sont des marques de Riot Games, Inc. Deadlock et Counter-Strike sont des marques de Valve, Fortnite une marque d'Epic Games, Apex Legends une marque d'Electronic Arts, Marvel Rivals un jeu de NetEase Games et MARVEL."); font-size: 11.5px; wrap: word-wrap; }
                     AboutSlint { height: 110px; }
-                    Small { text: "Polices Barlow et Barlow Semi Condensed sous licence SIL OFL."; font-size: 11px; }
+                    Small { text: @tr("Polices Barlow et Barlow Semi Condensed sous licence SIL OFL."); font-size: 11px; }
                 }
             }
         }
         if sub == "apparence": VerticalLayout {
             spacing: 16px;
             Sec {
-                title: "Thème";
+                title: @tr("Thème");
                 Field {
-                    title: "Couleurs";
-                    help: "Six ambiances. Les overlays en jeu restent sombres.";
+                    title: @tr("Couleurs");
+                    help: @tr("Six ambiances. Les overlays en jeu restent sombres.");
                 }
                 HorizontalLayout {
                     height: 96px;
                     spacing: 10px;
                     for o[i] in Data.settings.theme-opts: ThemeCard { o: o; i: i; }
                 }
+                Field {
+                    title: @tr("Langue");
+                    help: @tr("Change tout Kairo, sans redémarrer.");
+                    Seg { options: Data.settings.lang-opts; }
+                }
                 Toggle {
-                    title: "Thème de saison";
-                    help: "Neige, guirlande et poro en décembre.";
+                    title: @tr("Thème de saison");
+                    help: @tr("Neige, guirlande et poro en décembre.");
                     key: "xmas-toggle";
                     on: Data.xmas;
                     sep: false;
@@ -291,10 +296,10 @@ export component SettingsView inherits Rectangle {
             }
             Sec {
                 index: 1;
-                title: "Taille de l'interface";
+                title: @tr("Taille de l'interface");
                 Field {
                     title: "Zoom";
-                    help: "Agrandit ou réduit tout Kairo, en plus de la mise à l'échelle de Windows.";
+                    help: @tr("Agrandit ou réduit tout Kairo, en plus de la mise à l'échelle de Windows.");
                     Seg { options: Data.settings.scale-opts; }
                 }
             }
@@ -313,7 +318,7 @@ export component SettingsView inherits Rectangle {
         if sub == "compte": VerticalLayout {
             spacing: 16px;
             Sec {
-                title: "Compte League connecté";
+                title: @tr("Compte League connecté");
                 if Data.settings.acc-on: HorizontalLayout {
                     padding-top: 12px;
                     padding-bottom: 10px;
@@ -341,42 +346,42 @@ export component SettingsView inherits Rectangle {
                         alignment: center;
                         horizontal-stretch: 0;
                         Ghost {
-                            label: "Mon profil";
+                            label: @tr("Mon profil");
                             clicked => { Act.act("go:profil"); }
                         }
                     }
                 }
                 if !Data.settings.acc-on: Para {
-                    text: "Le client League est fermé. Kairo trouve ton compte tout seul dès que le client est ouvert : il n'y a pas de mot de passe à donner.";
+                    text: @tr("Le client League est fermé. Kairo trouve ton compte tout seul dès que le client est ouvert : il n'y a pas de mot de passe à donner.");
                 }
                 Rectangle { height: 8px; }
             }
             Sec {
                 index: 1;
-                title: "Riot ID enregistré";
-                Para { text: "Celui que tu as donné au premier lancement. Il reste sur ce PC. Tes parties viennent toujours du compte ouvert dans le client League."; }
+                title: @tr("Riot ID enregistré");
+                Para { text: @tr("Celui que tu as donné au premier lancement. Il reste sur ce PC. Tes parties viennent toujours du compte ouvert dans le client League."); }
                 HorizontalLayout {
                     padding-top: 12px;
                     padding-bottom: 6px;
                     spacing: 10px;
                     SearchBox {
-                        placeholder: "Pseudo#TAG, par exemple Rub19#EUW";
+                        placeholder: @tr("Pseudo#TAG, par exemple Rub19#EUW");
                         key: "set-riot:";
                         value: Data.settings.riot;
                     }
                     Primary {
-                        label: "Enregistrer";
+                        label: @tr("Enregistrer");
                         enabled: Data.settings.riot-ok && Data.settings.riot != Data.settings.riot-saved;
                         clicked => { Act.act("riot-save"); }
                     }
                     Ghost {
-                        label: "Oublier";
+                        label: @tr("Oublier");
                         enabled: Data.settings.riot-saved != "";
                         clicked => { Act.act("riot-forget"); }
                     }
                 }
                 Small {
-                    text: Data.settings.riot == "" ? "Aucun Riot ID enregistré." : Data.settings.riot-ok ? (Data.settings.riot == Data.settings.riot-saved ? "Enregistré." : "Riot ID valide.") : "Il faut le pseudo, un #, puis le tag.";
+                    text: Data.settings.riot == "" ? @tr("Aucun Riot ID enregistré.") : Data.settings.riot-ok ? (Data.settings.riot == Data.settings.riot-saved ? @tr("Enregistré.") : @tr("Riot ID valide.")) : @tr("Il faut le pseudo, un #, puis le tag.");
                     color: Data.settings.riot-ok ? Theme.teal : Theme.muted;
                     font-size: 12px;
                 }
@@ -388,12 +393,12 @@ export component SettingsView inherits Rectangle {
             ClipState { page: "jeux"; }
             Sec {
                 index: 1;
-                title: "Ce qui se règle dans Ethone Clip";
-                Line { label: "Parties"; text: "Enregistrer tes parties tout seul, et pour quels modes : Faille, ARAM, Arena et les autres."; }
-                Line { label: "Moments gardés"; text: "Kills, morts, assists, objectifs, vols et tourelles. Tu peux aussi garder la partie entière."; }
-                Line { label: "Avant et après"; text: "Combien de secondes garder autour de chaque moment."; }
-                Line { label: "Raccourcis"; text: "Clip court, clip long, et enregistrer l'écran avec Alt+F10."; }
-                Line { label: "Stockage"; text: "Le dossier des clips et la place qu'ils peuvent prendre."; }
+                title: @tr("Ce qui se règle dans Ethone Clip");
+                Line { label: @tr("Parties"); text: @tr("Enregistrer tes parties tout seul, et pour quels modes : Faille, ARAM, Arena et les autres."); }
+                Line { label: @tr("Moments gardés"); text: @tr("Kills, morts, assists, objectifs, vols et tourelles. Tu peux aussi garder la partie entière."); }
+                Line { label: @tr("Avant et après"); text: @tr("Combien de secondes garder autour de chaque moment."); }
+                Line { label: @tr("Raccourcis"); text: @tr("Clip court, clip long, et enregistrer l'écran avec Alt+F10."); }
+                Line { label: @tr("Stockage"); text: @tr("Le dossier des clips et la place qu'ils peuvent prendre."); }
             }
         }
         if sub == "video": VerticalLayout {
@@ -401,16 +406,16 @@ export component SettingsView inherits Rectangle {
             ClipState { page: "capture"; }
             Sec {
                 index: 1;
-                title: "Ce qui se règle dans Ethone Clip";
-                Line { label: "Vidéo"; text: "Résolution, images par seconde, qualité, codec H.264 ou HEVC, et le curseur affiché ou non."; }
-                Line { label: "Audio"; text: "Son du jeu, son du PC et micro, avec des pistes séparées pour le montage."; }
+                title: @tr("Ce qui se règle dans Ethone Clip");
+                Line { label: @tr("Vidéo"); text: @tr("Résolution, images par seconde, qualité, codec H.264 ou HEVC, et le curseur affiché ou non."); }
+                Line { label: "Audio"; text: @tr("Son du jeu, son du PC et micro, avec des pistes séparées pour le montage."); }
             }
         }
         if sub == "ia": VerticalLayout {
             spacing: 16px;
             Sec {
-                title: "Apps d'IA";
-                Para { text: "Une IA comme Claude ou ChatGPT peut lire tes stats et te dire quoi travailler. Kairo prépare un texte clair avec ton rang, tes champions et tes 20 dernières parties : tu le colles dans la conversation. Rien n'est envoyé par Kairo."; }
+                title: @tr("Apps d'IA");
+                Para { text: @tr("Une IA comme Claude ou ChatGPT peut lire tes stats et te dire quoi travailler. Kairo prépare un texte clair avec ton rang, tes champions et tes 20 dernières parties : tu le colles dans la conversation. Rien n'est envoyé par Kairo."); }
                 SetLine { r: Data.settings.ai; }
             }
         }
@@ -425,14 +430,14 @@ export component SettingsView inherits Rectangle {
                     on: o.on;
                     sep: false;
                 }
-                Para { text: "Kairo parle seulement au Discord ouvert sur ce PC. Rien ne part ailleurs, et tout disparaît quand tu coupes l'option."; }
+                Para { text: @tr("Kairo parle seulement au Discord ouvert sur ce PC. Rien ne part ailleurs, et tout disparaît quand tu coupes l'option."); }
                 Rectangle { height: 8px; }
             }
         }
         if sub == "donnees": VerticalLayout {
             spacing: 16px;
             Sec {
-                title: "Sur ce PC";
+                title: @tr("Sur ce PC");
                 for r in Data.settings.data-rows: SetLine { r: r; }
                 if Data.settings.migrated != "": Small {
                     text: Data.settings.migrated;
@@ -629,11 +634,11 @@ export component TftDecksView inherits Rectangle {
         width: 100%;
         height: 100%;
         PageHead {
-            title: "Decks méta";
+            title: @tr("Decks méta");
             sub: Data.tft-decks.sub;
             text: Data.tft-decks.text;
         }
-        if Data.tft-decks.error != "": Empty { title: "Données TFT indisponibles"; text: Data.tft-decks.error; button: "Réessayer"; key: "retry"; }
+        if Data.tft-decks.error != "": Empty { title: @tr("Données TFT indisponibles"); text: Data.tft-decks.error; button: @tr("Réessayer"); key: "retry"; }
         if Data.tft-decks.loading && Data.tft-decks.error == "": Skeleton { rows: 4; row-height: 200px; }
         if !Data.tft-decks.loading && Data.tft-decks.error == "": grid := Rectangle {
             property <int> cols: max(1, floor((self.width + 16px) / 976px));
@@ -730,13 +735,13 @@ export component TftProfileView inherits Rectangle {
         width: 100%;
         height: 100%;
         if Data.tft-profile.error != "": Empty {
-            title: "Historique TFT indisponible";
+            title: @tr("Historique TFT indisponible");
             text: Data.tft-profile.error;
-            button: "Réessayer";
+            button: @tr("Réessayer");
             key: "retry";
         }
         if Data.tft-profile.loading && Data.tft-profile.error == "": VerticalLayout {
-            PageHead { title: "Profil TFT"; }
+            PageHead { title: @tr("Profil TFT"); }
             Skeleton { rows: 6; }
         }
         if !Data.tft-profile.loading && Data.tft-profile.error == "": VerticalLayout {
@@ -809,7 +814,7 @@ export component TftProfileView inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;
-                            CardTitle { text: "Tes traits les plus joués"; }
+                            CardTitle { text: @tr("Tes traits les plus joués"); }
                             for f in Data.tft-profile.top-traits: PerfRow { f: f; }
                         }
                     }
@@ -817,7 +822,7 @@ export component TftProfileView inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;
-                            CardTitle { text: "Tes unités les plus jouées"; }
+                            CardTitle { text: @tr("Tes unités les plus jouées"); }
                             for f in Data.tft-profile.top-units: PerfRow { f: f; }
                         }
                     }
@@ -826,7 +831,7 @@ export component TftProfileView inherits Rectangle {
                     spacing: 8px;
                     alignment: start;
                     horizontal-stretch: 1;
-                    if Data.tft-profile.empty: Empty { title: "Aucune partie TFT"; text: "Tes parties récentes s'afficheront ici."; }
+                    if Data.tft-profile.empty: Empty { title: @tr("Aucune partie TFT"); text: @tr("Tes parties récentes s'afficheront ici."); }
                     for g[i] in Data.tft-profile.games: TftGameLine {
                         g: g;
                         index: i;
@@ -851,7 +856,7 @@ export component NewsView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        PageHead { title: "Nouveautés"; }
+        PageHead { title: @tr("Nouveautés"); }
         for n in Data.news: HorizontalLayout {
             spacing: 24px;
             padding-bottom: 40px;
@@ -861,7 +866,7 @@ export component NewsView inherits Rectangle {
                 width: 170px;
                 Num { text: n.version; font-size: 30px; font-weight: 700; horizontal-alignment: left; }
                 Small { text: n.date; font-size: 13.5px; }
-                if n.installed: Text { text: "Installée"; font-size: 13.5px; color: Theme.accent; }
+                if n.installed: Text { text: @tr("Installée"); font-size: 13.5px; color: Theme.accent; }
             }
             VerticalLayout {
                 alignment: start;

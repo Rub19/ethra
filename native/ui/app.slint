@@ -80,6 +80,39 @@ component HeadIcon {
     }
 }
 
+component FlagBtn {
+    accessible-role: button;
+    accessible-label: Data.en ? "Switch to French" : "Passer en anglais";
+    accessible-action-default => { Act.act("lang"); }
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background: fp.hover ? Theme.ink.with-alpha(0.059) : transparent;
+            animate background { duration: Motion.xfast; }
+            fp := Press {
+                ring-radius: 9px;
+                clicked => { Act.act("lang"); }
+            }
+            Rectangle {
+                width: 18px;
+                height: 12px;
+                border-radius: 2.5px;
+                clip: true;
+                background: Data.en ? #012169 : #ffffff;
+                if !Data.en: Rectangle { x: 0px; width: 6px; background: #1f3f94; }
+                if !Data.en: Rectangle { x: 12px; width: 6px; background: #e1303b; }
+                if Data.en: Path { width: 100%; height: 100%; viewbox-width: 18; viewbox-height: 12; commands: "M0 0L18 12M18 0L0 12"; stroke: #ffffff; stroke-width: 2.6px; }
+                if Data.en: Path { width: 100%; height: 100%; viewbox-width: 18; viewbox-height: 12; commands: "M0 0L18 12M18 0L0 12"; stroke: #c8102e; stroke-width: 1px; }
+                if Data.en: Path { width: 100%; height: 100%; viewbox-width: 18; viewbox-height: 12; commands: "M9 0V12M0 6H18"; stroke: #ffffff; stroke-width: 4px; }
+                if Data.en: Path { width: 100%; height: 100%; viewbox-width: 18; viewbox-height: 12; commands: "M9 0V12M0 6H18"; stroke: #c8102e; stroke-width: 2.2px; }
+            }
+        }
+    }
+}
+
 component GameMark {
     in property <string> game;
     in property <length> size: 30px;
@@ -273,7 +306,7 @@ component Header {
                     horizontal-stretch: 0;
                     Rectangle {
                         accessible-role: tab;
-                        accessible-label: (t.pinned ? "Onglet épinglé " : "Onglet ") + t.title;
+                        accessible-label: (t.pinned ? @tr("Onglet épinglé ") : @tr("Onglet ")) + t.title;
                         accessible-action-default => { Act.act("tab:" + i); }
                         width: t.pinned ? 44px : strip.tab-w;
                         height: 34px;
@@ -512,10 +545,11 @@ component Header {
                         }
                     }
                 }
-                HeadIcon { key: "link:info"; label: "Nouveautés"; path: "M14.5 8a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0M8 7.3v3.9M8 4.9v.1"; }
+                FlagBtn { }
+                HeadIcon { key: "link:info"; label: @tr("Nouveautés"); path: "M14.5 8a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0M8 7.3v3.9M8 4.9v.1"; }
                 HeadIcon { key: "link:discord"; label: "Discord"; path: "M4.6 4.1q3.4-1.3 6.8 0q1.9 2.9 2 6.4q-1.4 1.2-3.1 1.6l-.8-1.3q-1.5.4-3 0l-.8 1.3q-1.7-.4-3.1-1.6q.1-3.5 2-6.4M6.2 8.3v.2M9.8 8.3v.2"; }
                 HeadIcon { key: "link:x"; label: "X"; path: "M2.8 2.5h3.1l7.3 11h-3.1zM13 2.5l-4.4 5M3 13.5l4.4-5"; }
-                HeadIcon { key: "link:bug"; label: "Signaler un bug"; path: "M5.5 6.6a2.5 2.5 0 0 1 5 0v3a2.5 2.5 0 0 1-5 0zM8 6.8v5.4M5.5 8.3H2.8M10.5 8.3h2.7M5.7 11.2l-2 1.5M10.3 11.2l2 1.5M6 4.9 4.4 3.3M10 4.9l1.6-1.6"; }
+                HeadIcon { key: "link:bug"; label: @tr("Signaler un bug"); path: "M5.5 6.6a2.5 2.5 0 0 1 5 0v3a2.5 2.5 0 0 1-5 0zM8 6.8v5.4M5.5 8.3H2.8M10.5 8.3h2.7M5.7 11.2l-2 1.5M10.3 11.2l2 1.5M6 4.9 4.4 3.3M10 4.9l1.6-1.6"; }
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
@@ -715,16 +749,16 @@ component AccountMenu inherits Rectangle {
                             background: #000000aa;
                             opacity: av.hover ? 1 : 0;
                             animate opacity { duration: Motion.fast; }
-                            Text { text: "Modifier"; font-size: 10px; font-weight: 700; color: white; }
+                            Text { text: @tr("Modifier"); font-size: 10px; font-weight: 700; color: white; }
                         }
                     }
                     VerticalLayout {
                         alignment: center;
                         T { text: Data.acc-name; font-weight: 700; }
-                        Small { text: "#" + Data.acc-tag + ", niveau " + Data.acc-level; }
+                        Small { text: "#" + Data.acc-tag + @tr(", niveau ") + Data.acc-level; }
                     }
                 }
-                for it in [{ l: "Mon profil", k: "go:profil" }, { l: "Changer d'avatar", k: "picker-open" }, { l: "", k: "" }, { l: "Overlays", k: "go:overlays" }, { l: "Paramètres", k: "go:reglages" }, { l: "", k: "" }]: Rectangle {
+                for it in [{ l: @tr("Mon profil"), k: "go:profil" }, { l: @tr("Changer d'avatar"), k: "picker-open" }, { l: "", k: "" }, { l: "Overlays", k: "go:overlays" }, { l: @tr("Paramètres"), k: "go:reglages" }, { l: "", k: "" }]: Rectangle {
                     height: it.l == "" ? 9px : 38px;
                     border-radius: 8px;
                     background: ip.hover && it.l != "" ? Theme.panel2 : transparent;
@@ -747,7 +781,7 @@ component AccountMenu inherits Rectangle {
                 Small {
                     x: 10px;
                     height: 26px;
-                    text: "Kairo, gratuit et open source";
+                    text: @tr("Kairo, gratuit et open source");
                     font-size: 11px;
                 }
             }
@@ -792,23 +826,23 @@ component AvatarPicker inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: center;
-                            Text { text: "Choisir un avatar"; font-family: Theme.num; font-weight: 700; font-size: 18px; color: Theme.text; }
+                            Text { text: @tr("Choisir un avatar"); font-family: Theme.num; font-weight: 700; font-size: 18px; color: Theme.text; }
                             Small { text: Data.picker.count; }
                         }
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 0;
-                            Ghost { label: "Icône LoL"; clicked => { Act.act("picker-reset"); } }
+                            Ghost { label: @tr("Icône LoL"); clicked => { Act.act("picker-reset"); } }
                         }
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 0;
-                            Primary { label: "Utiliser"; clicked => { Act.act("picker-use"); } }
+                            Primary { label: @tr("Utiliser"); clicked => { Act.act("picker-use"); } }
                         }
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 0;
-                            Ghost { label: "Fermer"; clicked => { Act.act("picker-close"); } }
+                            Ghost { label: @tr("Fermer"); clicked => { Act.act("picker-close"); } }
                         }
                     }
                     Seg { options: Data.picker.tabs; }
@@ -831,12 +865,12 @@ component AvatarPicker inherits Rectangle {
                             }
                             if pi.text == "": Text {
                                 x: 14px;
-                                text: "Rechercher une série ou un personnage";
+                                text: @tr("Rechercher une série ou un personnage");
                                 color: Theme.muted;
                                 vertical-alignment: center;
                             }
                         }
-                        Ghost { label: "Ma photo"; clicked => { Act.act("picker-file"); } }
+                        Ghost { label: @tr("Ma photo"); clicked => { Act.act("picker-file"); } }
                     }
                     ScrollView {
                         vertical-stretch: 1;
@@ -846,7 +880,7 @@ component AvatarPicker inherits Rectangle {
                             width: parent.visible-width;
                             spacing: 18px;
                             alignment: start;
-                            if Data.picker.sections.length == 0: Small { text: "Aucun résultat."; horizontal-alignment: center; font-size: 14px; }
+                            if Data.picker.sections.length == 0: Small { text: @tr("Aucun résultat."); horizontal-alignment: center; font-size: 14px; }
                             for s in Data.picker.sections: VerticalLayout {
                                 spacing: 8px;
                                 HorizontalLayout {
@@ -894,7 +928,7 @@ component AvatarPicker inherits Rectangle {
                         }
                     }
                     Small {
-                        text: "Personnages et logos © leurs ayants droit respectifs";
+                        text: @tr("Personnages et logos © leurs ayants droit respectifs");
                         font-size: 11px;
                         horizontal-alignment: right;
                     }
@@ -1077,7 +1111,7 @@ component Sidebar inherits Rectangle {
                     }
                 }
                 NavItem {
-                    label: "Paramètres";
+                    label: @tr("Paramètres");
                     icon: "M8 10.2a2.2 2.2 0 1 0 0-4.4a2.2 2.2 0 1 0 0 4.4M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4";
                     on: Data.view == "reglages" && !Data.set-open;
                     slim: root.slim;
@@ -1213,7 +1247,7 @@ component UpdateCorner inherits Rectangle {
                         label: Data.update.primary;
                         clicked => { Act.act("update-go"); }
                     }
-                    Ghost { label: "Plus tard"; clicked => { Act.act("update-later"); } }
+                    Ghost { label: @tr("Plus tard"); clicked => { Act.act("update-later"); } }
                 }
             }
         }
@@ -1235,7 +1269,7 @@ export component MiniWindow inherits Window {
     VerticalLayout {
         padding: 14px;
         spacing: 6px;
-        Small { text: "Session du jour"; }
+        Small { text: @tr("Session du jour"); }
         HorizontalLayout {
             spacing: 14px;
             T { text: root.record; font-size: 22px; font-weight: 700; }
@@ -1387,7 +1421,7 @@ component Welcome inherits Rectangle {
             }
         }
         Text {
-            text: "Bienvenue sur Kairo";
+            text: @tr("Bienvenue sur Kairo");
             horizontal-alignment: center;
             font-size: 14px;
             font-weight: 600;
@@ -1437,7 +1471,7 @@ component Welcome inherits Rectangle {
             alignment: center;
             padding-top: 18px;
             Primary {
-                label: "Entrer dans Kairo";
+                label: @tr("Entrer dans Kairo");
                 clicked => { Act.act("welcome-close"); }
             }
         }
@@ -1741,7 +1775,7 @@ export component AppWindow inherits Window {
                             height: 36px;
                             border-radius: 10px;
                             background: Theme.accent;
-                            Text { text: "Ouvrir"; color: Theme.on-accent; font-weight: 700; font-size: 14px; }
+                            Text { text: @tr("Ouvrir"); color: Theme.on-accent; font-weight: 700; font-size: 14px; }
                         }
                     }
                 }

@@ -72,7 +72,7 @@ export component WrapCard inherits Rectangle {
             Pop { i: 0; HorizontalLayout { spacing: 8px; Image { source: @image-url("../assets/logo-128.png"); width: 26px; height: 26px; } Text { text: "Kairo"; font-size: 22px; font-weight: 800; color: #1a0d06; vertical-alignment: center; } } }
             Pop { i: 1; Text { text: "Wrapped"; font-size: 64px; font-weight: 800; color: #fff; } }
             Pop { i: 2; Big { text: w.year; font-size: 132px; color: #1a0d06; } }
-            Pop { i: 3; Text { text: "Ton année sur League."; font-size: 22px; font-weight: 700; color: #fff; } }
+            Pop { i: 3; Text { text: @tr("Ton année sur League."); font-size: 22px; font-weight: 700; color: #fff; } }
             Rectangle { }
         }
     }
@@ -80,9 +80,9 @@ export component WrapCard inherits Rectangle {
     if w.kind == "games": VerticalLayout {
         padding: 30px;
         spacing: 10px;
-        Pop { i: 0; Head { text: "Tu as joué"; } }
+        Pop { i: 0; Head { text: @tr("Tu as joué"); } }
         Pop { i: 1; Big { text: w.games; font-size: 150px; color: Theme.accent; } }
-        Pop { i: 2; Head { text: "parties en " + w.year; font-size: 30px; } }
+        Pop { i: 2; Head { text: @tr("parties en ") + w.year; font-size: 30px; } }
         Pop { i: 3; Small { text: w.busy; font-size: 15px; wrap: word-wrap; } }
         Rectangle { }
         Foot { name: w.name; year: w.year; }
@@ -91,8 +91,8 @@ export component WrapCard inherits Rectangle {
     if w.kind == "top": VerticalLayout {
         padding: 30px;
         spacing: 14px;
-        Pop { i: 0; HorizontalLayout { spacing: 8px; alignment: start; Head { text: "Ton top"; } Head { text: "3"; color: Theme.accent; } } }
-        Small { text: "Le plus de victoires en " + w.year + ". À toi de deviner le premier."; font-size: 14px; wrap: word-wrap; }
+        Pop { i: 0; HorizontalLayout { spacing: 8px; alignment: start; Head { text: @tr("Ton top"); } Head { text: "3"; color: Theme.accent; } } }
+        Small { text: @tr("Le plus de victoires en ") + w.year + @tr(". À toi de deviner le premier."); font-size: 14px; wrap: word-wrap; }
         Rectangle { height: 10px; }
         HorizontalLayout {
             spacing: 10px;
@@ -115,7 +115,7 @@ export component WrapCard inherits Rectangle {
                     Big { text: i + 1; font-size: 28px; color: Theme.accent; }
                     VerticalLayout {
                         alignment: center;
-                        T { text: i == 0 ? "C'est qui ?" : w.top[i].label; font-size: 13px; font-weight: 700; overflow: elide; }
+                        T { text: i == 0 ? @tr("C'est qui ?") : w.top[i].label; font-size: 13px; font-weight: 700; overflow: elide; }
                         if i != 0: Small { text: w.top[i].text; font-size: 11px; }
                     }
                 }
@@ -125,7 +125,7 @@ export component WrapCard inherits Rectangle {
         if !root.capture: HorizontalLayout {
             spacing: 18px;
             alignment: center;
-            Small { text: "Ton choix"; vertical-alignment: center; font-size: 13px; }
+            Small { text: @tr("Ton choix"); vertical-alignment: center; font-size: 13px; }
             for g[k] in w.guess: VerticalLayout {
                 spacing: 4px;
                 Rectangle {
@@ -151,9 +151,9 @@ export component WrapCard inherits Rectangle {
             padding: 30px;
             spacing: 4px;
             Rectangle { }
-            Pop { i: 0; Head { text: w.guess-ok ? "Bien vu." : "Raté, c'était"; font-size: 24px; } }
+            Pop { i: 0; Head { text: w.guess-ok ? @tr("Bien vu.") : @tr("Raté, c'était"); font-size: 24px; } }
             Pop { i: 1; Head { text: w.first-name; color: Theme.accent; font-size: 44px; } }
-            Pop { i: 2; Head { text: "t'a porté"; font-size: 38px; } }
+            Pop { i: 2; Head { text: @tr("t'a porté"); font-size: 38px; } }
             Pop {
                 i: 3;
                 HorizontalLayout {
@@ -175,7 +175,7 @@ export component WrapCard inherits Rectangle {
         spacing: 8px;
         Pop { i: 0; HorizontalLayout { spacing: 10px; alignment: start; Head { text: w.champ-count; color: Theme.accent; } Head { text: w.champ-word; } } }
         Pop { i: 1; Head { text: w.champ-lead; } }
-        Small { text: "Parties par champion, ton top 8."; font-size: 14px; }
+        Small { text: @tr("Parties par champion, ton top 8."); font-size: 14px; }
         Pop { i: 2; HorizontalLayout { alignment: start; spacing: 6px; Big { text: w.top3-share + " %"; font-size: 56px; color: Theme.accent; } Small { text: w.champ-share-text; vertical-alignment: center; font-size: 12px; } } }
         bars := Rectangle {
             vertical-stretch: 1;
@@ -209,8 +209,8 @@ export component WrapCard inherits Rectangle {
         padding: 30px;
         spacing: 8px;
         Pop { i: 0; Head { text: w.role-name; } }
-        Pop { i: 1; HorizontalLayout { spacing: 10px; alignment: start; Head { text: "ton"; } Head { text: "QG"; color: Theme.accent; } } }
-        Small { text: "La longueur donne les parties jouées, le remplissage ton taux de victoire."; font-size: 13px; wrap: word-wrap; }
+        Pop { i: 1; HorizontalLayout { spacing: 10px; alignment: start; Head { text: @tr("ton"); } Head { text: @tr("QG"); color: Theme.accent; } } }
+        Small { text: @tr("La longueur donne les parties jouées, le remplissage ton taux de victoire."); font-size: 13px; wrap: word-wrap; }
         Rectangle { height: 10px; }
         for r[i] in w.roles: Pop {
             i: i + 2;
@@ -257,7 +257,7 @@ export component WrapCard inherits Rectangle {
             padding: 30px;
             spacing: 4px;
             Rectangle { }
-            Pop { i: 0; Head { text: "Toujours avec"; } }
+            Pop { i: 0; Head { text: @tr("Toujours avec"); } }
             Pop { i: 1; Head { text: w.duo-name; color: Theme.accent; } }
             Rectangle { height: 14px; }
             Pop {
@@ -267,7 +267,7 @@ export component WrapCard inherits Rectangle {
                     Big { text: w.duo-pct + "%"; font-size: 84px; color: Theme.accent; }
                     VerticalLayout {
                         alignment: center;
-                        Small { text: "de victoires ensemble"; font-size: 12px; }
+                        Small { text: @tr("de victoires ensemble"); font-size: 12px; }
                         Small { text: w.duo-text; font-size: 12px; wrap: word-wrap; }
                     }
                 }
@@ -299,8 +299,8 @@ export component WrapCard inherits Rectangle {
             padding: 30px;
             spacing: 4px;
             Rectangle { }
-            Pop { i: 0; Head { text: "Meilleure"; font-size: 46px; } }
-            Pop { i: 1; Head { text: "partie"; color: Theme.accent; font-size: 46px; } }
+            Pop { i: 0; Head { text: @tr("Meilleure"); font-size: 46px; } }
+            Pop { i: 1; Head { text: @tr("partie"); color: Theme.accent; font-size: 46px; } }
             Pop {
                 i: 2;
                 HorizontalLayout {
@@ -321,7 +321,7 @@ export component WrapCard inherits Rectangle {
     if w.kind == "night": VerticalLayout {
         padding: 30px;
         spacing: 8px;
-        Pop { i: 0; HorizontalLayout { spacing: 10px; alignment: start; Head { text: "Ton heure :"; font-size: 30px; } } }
+        Pop { i: 0; HorizontalLayout { spacing: 10px; alignment: start; Head { text: @tr("Ton heure :"); font-size: 30px; } } }
         Pop { i: 1; Head { text: w.style; color: Theme.accent; } }
         Pop {
             i: 2;
@@ -365,7 +365,7 @@ export component WrapCard inherits Rectangle {
                 spacing: 4px;
                 alignment: start;
                 horizontal-stretch: 1;
-                Small { text: "Champions principaux"; font-size: 11px; }
+                Small { text: @tr("Champions principaux"); font-size: 11px; }
                 for c[i] in w.final-champs: HorizontalLayout {
                     spacing: 8px;
                     Text { text: i + 1; color: Theme.accent; font-weight: 700; width: 12px; }
@@ -377,7 +377,7 @@ export component WrapCard inherits Rectangle {
                 spacing: 4px;
                 alignment: start;
                 horizontal-stretch: 1;
-                Small { text: "Meilleures parties"; font-size: 11px; }
+                Small { text: @tr("Meilleures parties"); font-size: 11px; }
                 for c[i] in w.final-best: HorizontalLayout {
                     spacing: 8px;
                     Text { text: i + 1; color: Theme.accent; font-weight: 700; width: 12px; }
@@ -386,14 +386,14 @@ export component WrapCard inherits Rectangle {
                     Text { text: c.text; color: c.hi ? #f5c451 : Theme.text; font-weight: 800; font-family: Theme.num; }
                 }
                 Rectangle { height: 6px; }
-                Small { text: "Style de jeu"; font-size: 11px; }
+                Small { text: @tr("Style de jeu"); font-size: 11px; }
                 T { text: w.style; font-size: 16px; font-weight: 800; }
             }
         }
         Rectangle { }
         HorizontalLayout {
             spacing: 10px;
-            for s[i] in [{ l: "Parties", v: w.games }, { l: "Victoires", v: w.winrate }, { l: "Heures", v: w.hours-played }]: VerticalLayout {
+            for s[i] in [{ l: @tr("Parties"), v: w.games }, { l: @tr("Victoires"), v: w.winrate }, { l: @tr("Heures"), v: w.hours-played }]: VerticalLayout {
                 horizontal-stretch: 1;
                 Small { text: s.l; font-size: 11px; }
                 Big { text: s.v; font-size: 34px; }
@@ -470,7 +470,7 @@ export component WrapView inherits Rectangle {
             alignment: center;
             Big { text: w.year; font-size: 110px; color: Theme.accent; horizontal-alignment: center; }
             T { text: w.error != "" ? w.error : w.status; horizontal-alignment: center; wrap: word-wrap; }
-            if w.loading: Small { text: "La première fois prend une minute ou deux. Tu peux fermer, ça continue."; horizontal-alignment: center; wrap: word-wrap; font-size: 12px; }
+            if w.loading: Small { text: @tr("La première fois prend une minute ou deux. Tu peux fermer, ça continue."); horizontal-alignment: center; wrap: word-wrap; font-size: 12px; }
         }
     }
     if !w.loading && w.error == "": HorizontalLayout {
@@ -492,14 +492,14 @@ export component WrapView inherits Rectangle {
             border-radius: 10px;
             background: sp.hover ? Theme.panel2 : Theme.panel;
             sp := Press { ring-radius: 10px; clicked => { Act.act("wrap-copy"); } }
-            Text { text: "Copier l'image"; color: Theme.text; font-size: 12.5px; }
+            Text { text: @tr("Copier l'image"); color: Theme.text; font-size: 12.5px; }
         }
         if w.kind != "intro" && w.kind != "top": Rectangle {
             width: 100px;
             border-radius: 10px;
             background: dp.hover ? Theme.panel2 : Theme.panel;
             dp := Press { ring-radius: 10px; clicked => { Act.act("wrap-save"); } }
-            Text { text: "Enregistrer"; color: Theme.text; font-size: 12.5px; }
+            Text { text: @tr("Enregistrer"); color: Theme.text; font-size: 12.5px; }
         }
         Small { text: w.share-msg; vertical-alignment: center; font-size: 12px; overflow: elide; horizontal-stretch: 1; }
         if w.kind != "top": Rectangle {
@@ -507,7 +507,7 @@ export component WrapView inherits Rectangle {
             border-radius: 10px;
             background: np.hover ? Theme.accent.brighter(0.1) : Theme.accent;
             np := Press { ring-radius: 10px; clicked => { Act.act(w.kind == "final" ? "wrap-again" : "wrap-next"); } }
-            Text { text: w.kind == "final" ? "Revoir" : "Suivant"; color: Theme.on-accent; font-weight: 700; font-size: 13px; }
+            Text { text: w.kind == "final" ? @tr("Revoir") : @tr("Suivant"); color: Theme.on-accent; font-weight: 700; font-size: 13px; }
         }
     }
 }

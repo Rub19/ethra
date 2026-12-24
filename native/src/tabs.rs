@@ -53,7 +53,7 @@ fn flags(a: &App) -> Vec<bool> {
 pub fn open_new(a: &mut App, route: &str) {
     save(a);
     if a.tabs.len() >= MAX {
-        a.toast(format!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre"));
+        a.toast(tf!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre", "{MAX} tabs at most: close one to open another"));
         return;
     }
     let i = open_at(&flags(a), a.tab);
@@ -99,7 +99,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
     if key == "tab-new" {
         save(a);
         if a.tabs.len() >= MAX {
-            a.toast(format!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre"));
+            a.toast(tf!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre", "{MAX} tabs at most: close one to open another"));
             return true;
         }
         a.tabs.push(Slot { stack: vec![home(&a.game).to_string()], at: 0, pinned: false });
@@ -113,13 +113,13 @@ pub fn action(a: &mut App, key: &str) -> bool {
         }
     } else if key == "tab-reopen" {
         let Some(t) = a.closed.pop() else {
-            a.toast("Aucun onglet fermé à rouvrir");
+            a.toast(tr!("Aucun onglet fermé à rouvrir", "No closed tab to reopen"));
             return true;
         };
         save(a);
         if a.tabs.len() >= MAX {
             a.closed.push(t);
-            a.toast(format!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre"));
+            a.toast(tf!("{MAX} onglets au plus : ferme-en un pour en ouvrir un autre", "{MAX} tabs at most: close one to open another"));
             return true;
         }
         a.tabs.push(t);
@@ -133,7 +133,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             return true;
         }
         if a.tabs[i].pinned {
-            a.toast("Onglet épinglé : clic droit dessus pour le détacher, puis ferme-le");
+            a.toast(tr!("Onglet épinglé : clic droit dessus pour le détacher, puis ferme-le", "Pinned tab: right-click it to unpin it, then close it"));
             return true;
         }
         a.closed.push(a.tabs[i].clone());
@@ -172,7 +172,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             let a0 = if active > i { active - 1 } else { active };
             if a0 >= to { a0 + 1 } else { a0 }
         };
-        a.toast(if on { "Onglet épinglé : il reste à gauche et ne se ferme plus par erreur" } else { "Onglet détaché" });
+        a.toast(if on { tr!("Onglet épinglé : il reste à gauche et ne se ferme plus par erreur", "Pinned tab: it stays on the left and can't be closed by mistake") } else { tr!("Onglet détaché", "Tab unpinned") });
         render(a);
     } else if let Some(r) = key.strip_prefix("tab-open:") {
         open_new(a, r);
@@ -195,26 +195,26 @@ fn label(a: &App, route: &str) -> (String, String, String) {
         "champion" => champ(1).map(|(n, p)| (n, p, String::new())).unwrap_or(("Champion".into(), String::new(), crate::CHAMPS.into())),
         "matchups" if parts.len() > 1 => champ(1).map(|(n, p)| (format!("{n}, matchups"), p, String::new())).unwrap_or(("Matchups".into(), String::new(), VERSUS.into())),
         "profil" | "v-profil" if parts.len() > 1 => {
-            let name = if a.profile.sum.puuid == parts[1] && !a.profile.sum.game_name.is_empty() { a.profile.sum.game_name.clone() } else { "Joueur".into() };
+            let name = if a.profile.sum.puuid == parts[1] && !a.profile.sum.game_name.is_empty() { a.profile.sum.game_name.clone() } else { tr!("Joueur", "Player").into() };
             (name, String::new(), PROFIL.into())
         }
         "v-agent" => a.valo.d.as_ref().and_then(|d| d.agents.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Agent".into(), String::new(), PROFIL.into())),
-        "v-carte" => a.valo.d.as_ref().and_then(|d| d.places.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Carte".into(), String::new(), crate::MAP.into())),
-        "v-equipement" => ("Équipement".into(), String::new(), crate::LAYERS.into()),
-        "v-maitrise" => ("Maîtrise".into(), String::new(), PROFIL.into()),
-        "v-groupe" => ("Groupe".into(), String::new(), crate::GROUP.into()),
+        "v-carte" => a.valo.d.as_ref().and_then(|d| d.places.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or((tr!("Carte", "Map").into(), String::new(), crate::MAP.into())),
+        "v-equipement" => (tr!("Équipement", "Loadout").into(), String::new(), crate::LAYERS.into()),
+        "v-maitrise" => (tr!("Maîtrise", "Mastery").into(), String::new(), PROFIL.into()),
+        "v-groupe" => (tr!("Groupe", "Party").into(), String::new(), crate::GROUP.into()),
         "v-missions" => ("Missions".into(), String::new(), crate::STAR.into()),
-        "v-passe" => ("Passe de combat".into(), String::new(), crate::CROWN.into()),
-        "v-objectifs" => ("Objectifs".into(), String::new(), crate::AIM.into()),
-        "d-heros-fiche" => ("Héros".into(), String::new(), crate::CHAMPS.into()),
-        "r-heros-fiche" => ("Héros".into(), String::new(), crate::CHAMPS.into()),
-        "a-legendes-fiche" => ("Légende".into(), String::new(), crate::CHAMPS.into()),
-        "a-armes-fiche" => ("Arme".into(), String::new(), crate::AIM.into()),
-        "nouveautes" => ("Nouveautés".into(), String::new(), crate::STAR.into()),
-        "match" | "v-match" => ("Partie".into(), String::new(), crate::LIVE.into()),
+        "v-passe" => (tr!("Passe de combat", "Battle pass").into(), String::new(), crate::CROWN.into()),
+        "v-objectifs" => (tr!("Objectifs", "Objectives").into(), String::new(), crate::AIM.into()),
+        "d-heros-fiche" => (tr!("Héros", "Hero").into(), String::new(), crate::CHAMPS.into()),
+        "r-heros-fiche" => (tr!("Héros", "Hero").into(), String::new(), crate::CHAMPS.into()),
+        "a-legendes-fiche" => (tr!("Légende", "Legend").into(), String::new(), crate::CHAMPS.into()),
+        "a-armes-fiche" => (tr!("Arme", "Weapon").into(), String::new(), crate::AIM.into()),
+        "nouveautes" => (tr!("Nouveautés", "What's new").into(), String::new(), crate::STAR.into()),
+        "match" | "v-match" => (tr!("Partie", "Game").into(), String::new(), crate::LIVE.into()),
         "reglages" => {
             let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
-            (sub.map(|x| x.1).unwrap_or("Paramètres").into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
+            (sub.map(|x| x.1.get()).unwrap_or(tr!("Paramètres", "Settings")).into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
         }
         _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals"]
             .iter()

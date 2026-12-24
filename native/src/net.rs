@@ -403,7 +403,7 @@ fn allowed(url: &str) -> bool {
 
 pub fn open_url(url: &str) -> Result<(), String> {
     if !allowed(url) {
-        return Err("lien refusé".into());
+        return Err(tr!("lien refusé", "link refused").into());
     }
     std::process::Command::new("cmd").args(["/C", "start", "", url]).creation_flags(NO_WINDOW).spawn().map(|_| ()).map_err(|e| e.to_string())
 }

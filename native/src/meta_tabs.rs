@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::lol::*;
 use crate::opgg::{call, opgg_build, pos_label, tier_label, Build, MetaRow};
 use crate::page_profile::{col, iconed, row, toned, txt};
@@ -7,7 +8,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-pub const TABS: [(&str, &str); 8] = [("champions", "Champions"), ("items", "Objets"), ("runes", "Runes"), ("duos", "Duos"), ("tricks", "One-tricks"), ("stats", "Stats"), ("patch", "Patch"), ("neuf", "Nouveautés")];
+pub const TABS: [(&str, Tr); 8] = [("champions", Tr("Champions", "Champions")), ("items", Tr("Objets", "Items")), ("runes", Tr("Runes", "Runes")), ("duos", Tr("Duos", "Duos")), ("tricks", Tr("One-tricks", "One-tricks")), ("stats", Tr("Stats", "Stats")), ("patch", Tr("Patch", "Patch")), ("neuf", Tr("Nouveautés", "What's new"))];
 pub const REGIONS: [(&str, &str); 5] = [("euw", "EUW"), ("eune", "EUNE"), ("na", "NA"), ("kr", "KR"), ("br", "BR")];
 const SAMPLE: usize = 6;
 
@@ -43,6 +44,10 @@ struct Cache {
 }
 
 static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
+
+pub fn forget() {
+    *CACHE.lock().unwrap() = None;
+}
 
 fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
     f(CACHE.lock().unwrap().get_or_insert_with(Default::default))
@@ -89,7 +94,7 @@ pub fn news(kind: &'static str, now: &Value, old: &Value) -> Vec<Fresh> {
                 _ => 0,
             };
             let icon = ["tilePath", "squarePortraitPath", "augmentSmallIconPath", "iconPath"].iter().map(|k| s(x, k)).find(|p| !p.is_empty()).unwrap_or_default();
-            let sub = if kind == "Augment" { crate::ov_extra::RARITIES.iter().find(|r| x["rarity"] == r.0).map(|r| r.1.to_string()).unwrap_or_default() } else if kind == "Objet" { x["priceTotal"].as_i64().filter(|p| *p > 0).map(|p| format!("{} or", fr(p))).unwrap_or_default() } else { String::new() };
+            let sub = if kind == "Augment" { crate::ov_extra::RARITIES.iter().find(|r| x["rarity"] == r.0).map(|r| r.1.to_string()).unwrap_or_default() } else if kind == tr!("Objet", "Item") { x["priceTotal"].as_i64().filter(|p| *p > 0).map(|p| tf!("{} or", "{} gold", fr(p))).unwrap_or_default() } else { String::new() };
             Fresh { kind, name: ["name", "nameTRA"].iter().map(|k| s(x, k)).find(|p| !p.is_empty()).unwrap_or_default(), icon: crate::collection::cd(&icon), sub, route: if champ > 0 { format!("champion/{champ}") } else { String::new() } }
         })
         .filter(|f| !f.name.is_empty() && !f.name.contains('@') && seen.insert(f.name.clone()))
@@ -107,8 +112,8 @@ async fn load_fresh(d: &Arc<DD>) -> Vec<Fresh> {
     let Ok(all) = crate::net::json_url("https://ddragon.leagueoflegends.com/api/versions.json").await else { return vec![] };
     let Some(old) = before(&all, &d.v) else { return vec![] };
     let mut set = tokio::task::JoinSet::new();
-    for (i, (kind, file)) in [("Champion", "champion-summary"), ("Augment", "cherry-augments"), ("Objet", "items"), ("Skin", "skins")].into_iter().enumerate() {
-        let url = |p: &str| format!("https://raw.communitydragon.org/{p}/plugins/rcp-be-lol-game-data/global/fr_fr/v1/{file}.json");
+    for (i, (kind, file)) in [("Champion", "champion-summary"), ("Augment", "cherry-augments"), (tr!("Objet", "Item"), "items"), ("Skin", "skins")].into_iter().enumerate() {
+        let url = |p: &str| format!("https://raw.communitydragon.org/{p}/plugins/rcp-be-lol-game-data/global/{}/v1/{file}.json", crate::lang::cdragon());
         let (a, b) = (url("latest"), url(&old));
         set.spawn(async move {
             let (now, was) = tokio::join!(crate::net::json_url(&a), crate::net::json_url(&b));
@@ -285,7 +290,7 @@ pub fn parse_tricks(v: &Value) -> Vec<Trick> {
 }
 
 pub fn trick_table(d: &DD, champ: i64, list: &[Trick]) -> (Vec<Col>, Vec<TRow>) {
-    let cols = vec![col("#", 44.0), col("Joueur", 0.0), col("Rang", 190.0), col("Parties", 90.0), col("Winrate", 90.0), col("KDA", 70.0)];
+    let cols = vec![col("#", 44.0), col(tr!("Joueur", "Player"), 0.0), col(tr!("Rang", "Rank"), 190.0), col(tr!("Parties", "Games"), 90.0), col(tr!("Winrate", "Win rate"), 90.0), col("KDA", 70.0)];
     let rows = list
         .iter()
         .map(|t| {
@@ -348,7 +353,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 .collect();
             list.sort_by(|a, b| b.1.total_cmp(&a.1));
             list.truncate(40);
-            out.cols = vec![col("#", 44.0), col(if tab == "runes" { "Rune clé" } else { "Objet" }, 0.0), col("Présence", 100.0), col("Winrate", 90.0), col("Coût", 80.0), col("Champions qui le prennent", 230.0)];
+            out.cols = vec![col("#", 44.0), col(if tab == "runes" { tr!("Rune clé", "Keystone") } else { tr!("Objet", "Item") }, 0.0), col(tr!("Présence", "Pick rate"), 100.0), col(tr!("Winrate", "Win rate"), 90.0), col(tr!("Coût", "Cost"), 80.0), col(tr!("Champions qui le prennent", "Champions who take it"), 230.0)];
             if tab == "runes" {
                 out.cols.remove(4);
             }
@@ -364,7 +369,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                     row(cells, champs.first().map(|c| format!("champion/{c}")).unwrap_or_default())
                 })
                 .collect();
-            out.note = format!("Calculé sur les {} champions les plus joués de chaque rôle, d'après OP.GG.", SAMPLE);
+            out.note = tf!("Calculé sur les {} champions les plus joués de chaque rôle, d'après OP.GG.", "Computed from the {} most played champions of each role, from OP.GG.", SAMPLE);
         }
         "duos" => {
             let Some(mut duos) = with(|c| c.duos.clone()) else {
@@ -373,9 +378,9 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 return out;
             };
             duos.sort_by(|a, b| b.win.total_cmp(&a.win));
-            out.cols = vec![col("#", 44.0), col("Duo", 90.0), col("Tireur", 0.0), col("Support", 0.0), col("Tier", 80.0), col("Winrate", 90.0), col("Parties", 100.0)];
+            out.cols = vec![col("#", 44.0), col("Duo", 90.0), col(tr!("Tireur", "Marksman"), 0.0), col("Support", 0.0), col("Tier", 80.0), col(tr!("Winrate", "Win rate"), 90.0), col(tr!("Parties", "Games"), 100.0)];
             out.rows = duos.iter().take(40).enumerate().map(|(i, x)| row(vec![toned((i + 1).to_string(), 4), icons(vec![img_champ(&d, x.adc), img_champ(&d, x.sup)]), txt(name(x.adc)), txt(name(x.sup)), tier_cell(x.tier), toned(pct1(x.win), good(x.win >= 0.5)), txt(fr(x.play))], link(x.adc, "adc"))).collect();
-            out.note = "Les supports les mieux associés aux tireurs les plus joués, avec au moins 300 parties ensemble.".into();
+            out.note = tr!("Les supports les mieux associés aux tireurs les plus joués, avec au moins 300 parties ensemble.", "The supports that pair best with the most played marksmen, with at least 300 games together.").into();
         }
         "tricks" => {
             let mut champs: Vec<&MetaRow> = rows.iter().filter(|r| r.champ != 0).collect();
@@ -398,7 +403,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 return out;
             };
             (out.cols, out.rows) = trick_table(&d, champ, &list);
-            out.note = format!("Les meilleurs joueurs {} de {} sur ce champion, d'après OP.GG.", REGIONS.iter().find(|r| r.0 == region).map(|r| r.1).unwrap_or(""), name(champ));
+            out.note = tf!("Les meilleurs joueurs {} de {} sur ce champion, d'après OP.GG.", "The best {} players of {} on this champion, from OP.GG.", REGIONS.iter().find(|r| r.0 == region).map(|r| r.1).unwrap_or(""), name(champ));
         }
         "neuf" => {
             let Some(list) = with(|c| c.fresh.clone()) else {
@@ -406,23 +411,23 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 fetch(a, "neuf", rows, 0, "");
                 return out;
             };
-            let added: Vec<String> = [("Champion", "champion"), ("Augment", "augment"), ("Objet", "objet"), ("Skin", "skin")].iter().map(|(k, word)| (list.iter().filter(|f| f.kind == *k).count(), word)).filter(|x| x.0 > 0).map(|(n, word)| format!("{n} {word}{}", if n > 1 { "s" } else { "" })).collect();
-            out.cols = vec![col("Type", 120.0), col("Nom", 0.0), col("Détail", 180.0)];
+            let added: Vec<String> = [("Champion", "champion"), ("Augment", "augment"), (tr!("Objet", "Item"), tr!("objet", "item")), ("Skin", "skin")].iter().map(|(k, word)| (list.iter().filter(|f| f.kind == *k).count(), word)).filter(|x| x.0 > 0).map(|(n, word)| format!("{n} {word}{}", crate::lang::s(n as usize))).collect();
+            out.cols = vec![col("Type", 120.0), col(tr!("Nom", "Name"), 0.0), col(tr!("Détail", "Detail"), 180.0)];
             out.rows = list.iter().take(150).map(|f| row(vec![toned(f.kind, 4), iconed(&f.name, &f.icon), txt(if f.sub.is_empty() { f.route.strip_prefix("champion/").and_then(|c| c.parse().ok()).map(&name).unwrap_or_default() } else { f.sub.clone() })], &f.route)).collect();
-            out.note = if list.is_empty() { "Rien de nouveau trouvé par rapport au patch précédent.".into() } else { format!("Ajoutés depuis le patch précédent : {}. La liste se met à jour toute seule.", added.join(", ")) };
+            out.note = if list.is_empty() { tr!("Rien de nouveau trouvé par rapport au patch précédent.", "Nothing new found compared to the previous patch.").into() } else { tf!("Ajoutés depuis le patch précédent : {}. La liste se met à jour toute seule.", "Added since the previous patch: {}. The list updates on its own.", added.join(", ")) };
         }
         "stats" => {
             let list: Vec<&MetaRow> = rows.iter().filter(in_pos).filter(|r| r.champ != 0 && r.pick_rate >= 0.005).collect();
             let best = |f: &dyn Fn(&MetaRow) -> f64, low: bool| -> Option<&MetaRow> { list.iter().copied().max_by(|a, b| if low { f(b).total_cmp(&f(a)) } else { f(a).total_cmp(&f(b)) }) };
             let lines: Vec<(&str, Option<&MetaRow>, Box<dyn Fn(&MetaRow) -> String>)> = vec![
-                ("Meilleur taux de victoire", best(&|r| r.win_rate, false), Box::new(|r| pct1(r.win_rate))),
-                ("Pire taux de victoire", best(&|r| r.win_rate, true), Box::new(|r| pct1(r.win_rate))),
-                ("Le plus joué", best(&|r| r.pick_rate, false), Box::new(|r| format!("{} des parties", pct1(r.pick_rate)))),
-                ("Le plus banni", best(&|r| r.ban_rate, false), Box::new(|r| format!("{} des parties", pct1(r.ban_rate)))),
-                ("Meilleur KDA", best(&|r| r.kda, false), Box::new(|r| crate::text::d2(r.kda))),
-                ("Le plus de parties", best(&|r| r.play as f64, false), Box::new(|r| fr(r.play))),
+                (tr!("Meilleur taux de victoire", "Highest win rate"), best(&|r| r.win_rate, false), Box::new(|r| pct1(r.win_rate))),
+                (tr!("Pire taux de victoire", "Lowest win rate"), best(&|r| r.win_rate, true), Box::new(|r| pct1(r.win_rate))),
+                (tr!("Le plus joué", "Most played"), best(&|r| r.pick_rate, false), Box::new(|r| tf!("{} des parties", "{} of games", pct1(r.pick_rate)))),
+                (tr!("Le plus banni", "Most banned"), best(&|r| r.ban_rate, false), Box::new(|r| tf!("{} des parties", "{} of games", pct1(r.ban_rate)))),
+                (tr!("Meilleur KDA", "Best KDA"), best(&|r| r.kda, false), Box::new(|r| crate::text::d2(r.kda))),
+                (tr!("Le plus de parties", "Most games"), best(&|r| r.play as f64, false), Box::new(|r| fr(r.play))),
             ];
-            out.cols = vec![col("Record", 240.0), col("Champion", 0.0), col("Rôle", 120.0), col("Valeur", 220.0)];
+            out.cols = vec![col("Record", 240.0), col("Champion", 0.0), col(tr!("Rôle", "Role"), 120.0), col(tr!("Valeur", "Value"), 220.0)];
             out.rows = lines
                 .into_iter()
                 .filter_map(|(l, r, v)| r.map(|r| row(vec![txt(l), iconed(name(r.champ), img_champ(&d, r.champ)), txt(pos_label(&r.position)), toned(v(r), 1)], link(r.champ, &r.position))))
@@ -434,14 +439,14 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                 }
                 let avg = l.iter().map(|r| r.win_rate).sum::<f64>() / l.len() as f64;
                 let top = l.iter().min_by(|a, b| a.tier.cmp(&b.tier).then(a.rank.cmp(&b.rank))).unwrap();
-                out.rows.push(row(vec![txt(format!("Meilleur {}", pos_label(p).to_lowercase())), iconed(name(top.champ), img_champ(&d, top.champ)), txt(pos_label(p)), toned(format!("rôle à {} en moyenne", pct1(avg)), 4)], link(top.champ, p)));
+                out.rows.push(row(vec![txt(tf!("Meilleur {}", "Best {}", pos_label(p).to_lowercase())), iconed(name(top.champ), img_champ(&d, top.champ)), txt(pos_label(p)), toned(tf!("rôle à {} en moyenne", "role at {} on average", pct1(avg)), 4)], link(top.champ, p)));
             }
-            out.note = "Records du patch en cours, parmi les champions joués dans au moins 0,5 % des parties.".into();
+            out.note = tr!("Records du patch en cours, parmi les champions joués dans au moins 0,5 % des parties.", "Current patch records, among champions played in at least 0.5% of games.").into();
         }
         _ => {
             let mut list: Vec<&MetaRow> = rows.iter().filter(in_pos).filter(|r| r.champ != 0 && r.rank_prev != 0 && r.rank_prev != r.rank).collect();
             list.sort_by_key(|r| -(r.rank_prev - r.rank).abs());
-            out.cols = vec![col("Sens", 90.0), col("Champion", 0.0), col("Rôle", 120.0), col("Place", 110.0), col("Tier", 80.0), col("Winrate", 90.0)];
+            out.cols = vec![col(tr!("Sens", "Trend"), 90.0), col("Champion", 0.0), col(tr!("Rôle", "Role"), 120.0), col(tr!("Place", "Position"), 110.0), col("Tier", 80.0), col(tr!("Winrate", "Win rate"), 90.0)];
             out.rows = list
                 .iter()
                 .take(40)
@@ -452,7 +457,7 @@ pub fn render(a: &App, tab: &str, rows: &[MetaRow], pos: &str, champ: i64, regio
                     row(vec![m, iconed(name(r.champ), img_champ(&d, r.champ)), txt(pos_label(&r.position)), txt(format!("{} → {}", r.rank_prev, r.rank)), tier_cell(r.tier), toned(pct1(r.win_rate), good(r.win_rate >= 0.5))], link(r.champ, &r.position))
                 })
                 .collect();
-            out.note = "Les plus gros changements de place dans la tier list depuis le patch précédent.".into();
+            out.note = tr!("Les plus gros changements de place dans la tier list depuis le patch précédent.", "The biggest tier list moves since the previous patch.").into();
         }
     }
     out

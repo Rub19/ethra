@@ -114,11 +114,11 @@ export component VLine inherits Rectangle {
         HorizontalLayout {
             padding-left: 16px;
             padding-right: 14px;
-            Small { text: "Impossible de charger cette partie pour l'instant."; font-size: 14px; }
+            Small { text: @tr("Impossible de charger cette partie pour l'instant."); font-size: 14px; }
             VerticalLayout {
                 alignment: center;
                 Ghost {
-                    label: "Réessayer";
+                    label: @tr("Réessayer");
                     clicked => { Act.act("vretry:" + root.r.id); }
                 }
             }
@@ -285,7 +285,7 @@ export component VProfileView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.vprofile.error != "": AskId { title: Data.vprofile.ask ? "Quel est ton pseudo ?" : "Profil VALORANT indisponible"; text: Data.vprofile.error; ask: Data.vprofile.ask; }
+        if Data.vprofile.error != "": AskId { title: Data.vprofile.ask ? @tr("Quel est ton pseudo ?") : @tr("Profil VALORANT indisponible"); text: Data.vprofile.error; ask: Data.vprofile.ask; }
         if Data.vprofile.loading && Data.vprofile.error == "": Skeleton { rows: 7; }
         if !Data.vprofile.loading && Data.vprofile.error == "": VerticalLayout {
             spacing: 6px;
@@ -359,7 +359,7 @@ export component VProfileView inherits Rectangle {
                                 fit: ImageFit.contain;
                             }
                         }
-                        Num { text: Data.vprofile.rank-name != "" ? Data.vprofile.rank-name : "Non classé"; font-size: 20px; color: Theme.legible(Data.vprofile.rank-color); horizontal-alignment: center; }
+                        Num { text: Data.vprofile.rank-name != "" ? Data.vprofile.rank-name : @tr("Non classé"); font-size: 20px; color: Theme.legible(Data.vprofile.rank-color); horizontal-alignment: center; }
                         Small { text: Data.vprofile.rank-rr; horizontal-alignment: center; }
                     }
                 }
@@ -451,7 +451,7 @@ export component VProfileView inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 12px;
-                            CardTitle { text: "Où tu touches"; }
+                            CardTitle { text: @tr("Où tu touches"); }
                             HorizontalLayout {
                                 spacing: 26px;
                                 padding-left: 14px;
@@ -462,7 +462,7 @@ export component VProfileView inherits Rectangle {
                                         spacing: 8px;
                                         height: 40px;
                                         Num { text: h; font-size: 20px; width: 52px; vertical-alignment: center; color: i == 0 ? Theme.accent : Theme.text; }
-                                        Small { text: i == 0 ? "tête" : i == 1 ? "corps" : "jambes"; font-size: 14px; vertical-alignment: center; }
+                                        Small { text: i == 0 ? @tr("tête") : i == 1 ? @tr("corps") : @tr("jambes"); font-size: 14px; vertical-alignment: center; }
                                     }
                                 }
                             }
@@ -534,7 +534,7 @@ export component VProfileView inherits Rectangle {
                         wc := VerticalLayout {
                             padding: 14px;
                             spacing: 4px;
-                            if Data.vprofile.weapons-empty: Small { text: "Aucune élimination sur ces parties."; font-size: 14px; }
+                            if Data.vprofile.weapons-empty: Small { text: @tr("Aucune élimination sur ces parties."); font-size: 14px; }
                             for w in Data.vprofile.weapons: HorizontalLayout {
                                 spacing: 14px;
                                 height: 50px;
@@ -584,7 +584,7 @@ export component VMatchView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.vmatch.error != "": Empty { title: "Partie indisponible"; text: Data.vmatch.error; button: "Réessayer"; key: "retry"; }
+        if Data.vmatch.error != "": Empty { title: @tr("Partie indisponible"); text: Data.vmatch.error; button: @tr("Réessayer"); key: "retry"; }
         if Data.vmatch.loading && Data.vmatch.error == "": Skeleton { rows: 10; }
         if !Data.vmatch.loading && Data.vmatch.error == "": VerticalLayout {
             spacing: 16px;
@@ -623,7 +623,7 @@ export component VMatchView inherits Rectangle {
                 rc := VerticalLayout {
                     padding: 16px;
                     spacing: 10px;
-                    CardTitle { text: "Manches"; }
+                    CardTitle { text: @tr("Manches"); }
                     HorizontalLayout {
                         spacing: 18px;
                         alignment: start;
@@ -678,7 +678,7 @@ export component VMatchView inherits Rectangle {
                     HorizontalLayout {
                         spacing: 16px;
                         alignment: start;
-                        for g in [{ p: "M8 2v3M8 11v3M2 8h3M11 8h3M8 5a3 3 0 1 0 0 6a3 3 0 1 0 0-6", l: "Élimination" }, { p: "M8 1.5 9.6 5.5 14 4.2 11.6 8 14 11.8 9.6 10.5 8 14.5 6.4 10.5 2 11.8 4.4 8 2 4.2 6.4 5.5z", l: "Spike explosé" }, { p: "M8 1.8 13 3.8V8c0 3-2.2 5-5 6.2C5.2 13 3 11 3 8V3.8zM5.8 8l1.6 1.6 3-3.2", l: "Spike désamorcé" }, { p: "M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 5v3.2l2.2 1.4", l: "Temps écoulé" }]: HorizontalLayout {
+                        for g in [{ p: "M8 2v3M8 11v3M2 8h3M11 8h3M8 5a3 3 0 1 0 0 6a3 3 0 1 0 0-6", l: @tr("Élimination") }, { p: "M8 1.5 9.6 5.5 14 4.2 11.6 8 14 11.8 9.6 10.5 8 14.5 6.4 10.5 2 11.8 4.4 8 2 4.2 6.4 5.5z", l: @tr("Spike explosé") }, { p: "M8 1.8 13 3.8V8c0 3-2.2 5-5 6.2C5.2 13 3 11 3 8V3.8zM5.8 8l1.6 1.6 3-3.2", l: @tr("Spike désamorcé") }, { p: "M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 5v3.2l2.2 1.4", l: @tr("Temps écoulé") }]: HorizontalLayout {
                             spacing: 6px;
                             VerticalLayout {
                                 alignment: center;
@@ -686,7 +686,7 @@ export component VMatchView inherits Rectangle {
                             }
                             Small { text: g.l; }
                         }
-                        for g in [{ c: Theme.text.with-alpha(0.55), l: "Achat complet" }, { c: #c9a95b, l: "Achat partiel" }, { c: Theme.ink.with-alpha(0.12), l: "Éco ou pistolet" }]: HorizontalLayout {
+                        for g in [{ c: Theme.text.with-alpha(0.55), l: @tr("Achat complet") }, { c: #c9a95b, l: @tr("Achat partiel") }, { c: Theme.ink.with-alpha(0.12), l: @tr("Éco ou pistolet") }]: HorizontalLayout {
                             spacing: 6px;
                             VerticalLayout {
                                 alignment: center;
@@ -695,7 +695,7 @@ export component VMatchView inherits Rectangle {
                             Small { text: g.l; }
                         }
                     }
-                    if !Data.vmatch.selected: Small { text: "Clique sur une manche pour voir ses éliminations."; font-size: 13px; }
+                    if !Data.vmatch.selected: Small { text: @tr("Clique sur une manche pour voir ses éliminations."); font-size: 13px; }
                     if Data.vmatch.selected: VerticalLayout {
                         spacing: 8px;
                         padding-top: 10px;
@@ -707,7 +707,7 @@ export component VMatchView inherits Rectangle {
                             Small { text: Data.vmatch.detail-eco; font-size: 13.5px; }
                         }
                         if Data.vmatch.spike != "": Text { text: Data.vmatch.spike; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
-                        if Data.vmatch.kills.length == 0: Small { text: "Aucune élimination dans cette manche."; font-size: 14px; }
+                        if Data.vmatch.kills.length == 0: Small { text: @tr("Aucune élimination dans cette manche."); font-size: 14px; }
                         for k in Data.vmatch.kills: Rectangle {
                             height: 36px;
                             border-radius: 9px;
@@ -763,7 +763,7 @@ export component VMatchView inherits Rectangle {
                     VerticalLayout {
                         padding: 16px;
                         spacing: 12px;
-                        CardTitle { text: "Ta place parmi les joueurs de la partie"; }
+                        CardTitle { text: @tr("Ta place parmi les joueurs de la partie"); }
                         HorizontalLayout {
                             spacing: 10px;
                             for x in Data.vmatch.scores: Rectangle {
@@ -789,7 +789,7 @@ export component VMatchView inherits Rectangle {
                                 }
                             }
                         }
-                        Small { text: "100 : personne n'a fait mieux dans la partie. 0 : tout le monde a fait mieux."; }
+                        Small { text: @tr("100 : personne n'a fait mieux dans la partie. 0 : tout le monde a fait mieux."); }
                         if Data.vmatch.x-stats.length > 0: HorizontalLayout {
                             spacing: 34px;
                             alignment: start;
@@ -800,7 +800,7 @@ export component VMatchView inherits Rectangle {
                 }
                 HorizontalLayout {
                     spacing: 16px;
-                    for b in [{ t: "Points forts", l: Data.vmatch.x-good, e: "Rien qui ressorte vraiment cette fois.", c: Theme.teal }, { t: "À travailler", l: Data.vmatch.x-work, e: "Rien de nettement sous la moyenne de la partie.", c: Theme.accent }]: Card {
+                    for b in [{ t: @tr("Points forts"), l: Data.vmatch.x-good, e: @tr("Rien qui ressorte vraiment cette fois."), c: Theme.teal }, { t: @tr("À travailler"), l: Data.vmatch.x-work, e: @tr("Rien de nettement sous la moyenne de la partie."), c: Theme.accent }]: Card {
                         horizontal-stretch: 1;
                         VerticalLayout {
                             padding: 16px;
@@ -821,8 +821,8 @@ export component VMatchView inherits Rectangle {
                 VerticalLayout {
                     padding: 16px;
                     spacing: 10px;
-                    CardTitle { text: "Manche par manche"; }
-                    Small { text: "Au-dessus du numéro, les éliminations de ton équipe. En dessous, celles des adversaires. En bas, ton score de combat ; le trait est la moyenne de la partie. " + Data.vmatch.rd-text; wrap: word-wrap; font-size: 13.5px; }
+                    CardTitle { text: @tr("Manche par manche"); }
+                    Small { text: @tr("Au-dessus du numéro, les éliminations de ton équipe. En dessous, celles des adversaires. En bas, ton score de combat ; le trait est la moyenne de la partie. ") + Data.vmatch.rd-text; wrap: word-wrap; font-size: 13.5px; }
                     rg := Rectangle {
                         height: 398px;
                         property <length> w: min(64px, self.width / max(1, Data.vmatch.rds.length));
@@ -846,9 +846,9 @@ export component VMatchView inherits Rectangle {
             if Data.vmatch.tab == "temps": VerticalLayout {
                 spacing: 16px;
                 Table { cols: Data.vmatch.x-cols; rows: Data.vmatch.x-rows; row-height: 52px; }
-                CardTitle { text: "Tes meilleures manches"; }
-                if Data.vmatch.m-rows.length == 0: Small { text: "Pas de manche à 3 éliminations ni gagnée seul cette fois."; font-size: 13.5px; }
-                if Data.vmatch.m-rows.length > 0: Small { text: "Clique sur une manche pour voir ses éliminations."; font-size: 13.5px; }
+                CardTitle { text: @tr("Tes meilleures manches"); }
+                if Data.vmatch.m-rows.length == 0: Small { text: @tr("Pas de manche à 3 éliminations ni gagnée seul cette fois."); font-size: 13.5px; }
+                if Data.vmatch.m-rows.length > 0: Small { text: @tr("Clique sur une manche pour voir ses éliminations."); font-size: 13.5px; }
                 if Data.vmatch.m-rows.length > 0: Table { cols: Data.vmatch.m-cols; rows: Data.vmatch.m-rows; row-height: 52px; }
             }
             if Data.vmatch.tab == "duels" || Data.vmatch.tab == "eco": Table { cols: Data.vmatch.x-cols; rows: Data.vmatch.x-rows; row-height: 52px; }
@@ -860,9 +860,9 @@ export component VMatchView inherits Rectangle {
                         spacing: 14px;
                         alignment: start;
                         Seg { options: Data.vmatch.dot-opts; }
-                        Small { text: "En vert, là où tes adversaires sont tombés. En rouge, là où tu es mort."; font-size: 13.5px; }
+                        Small { text: @tr("En vert, là où tes adversaires sont tombés. En rouge, là où tu es mort."); font-size: 13.5px; }
                     }
-                    if Data.vmatch.dots.length == 0: Small { text: "Aucune position connue pour cette partie."; font-size: 13.5px; }
+                    if Data.vmatch.dots.length == 0: Small { text: @tr("Aucune position connue pour cette partie."); font-size: 13.5px; }
                     HorizontalLayout {
                         alignment: center;
                         VMini { size: 620px; url: Data.vmatch.mini; dots: Data.vmatch.dots; }
@@ -1016,7 +1016,7 @@ component VLiveRowView inherits Rectangle {
                         spacing: 8px;
                         Small { text: root.p.sub; font-size: 13px; color: Theme.text.with-alpha(0.8); horizontal-stretch: 0; }
                         if root.p.level != "" && !(root.compact && root.p.in-party): Small { text: root.p.level; font-size: 12.5px; horizontal-stretch: 0; }
-                        if root.p.locked: VerticalLayout { alignment: center; horizontal-stretch: 0; Em { text: "Verrouillé"; fg: Theme.teal; } }
+                        if root.p.locked: VerticalLayout { alignment: center; horizontal-stretch: 0; Em { text: @tr("Verrouillé"); fg: Theme.teal; } }
                         if root.compact && root.p.in-party: VerticalLayout { alignment: center; horizontal-stretch: 0; PartyTag { text: root.p.party; tint: Theme.legible(root.p.party-color); } }
                         Rectangle { horizontal-stretch: 1; }
                     }
@@ -1051,7 +1051,7 @@ component VLiveRowView inherits Rectangle {
                         border-radius: 8px;
                         background: mp.hover ? Theme.ink.with-alpha(0.1) : transparent;
                         accessible-role: button;
-                        accessible-label: "Actions pour " + root.p.name;
+                        accessible-label: @tr("Actions pour ") + root.p.name;
                         accessible-action-default => { mp.clicked(); }
                         mp := Press {
                             clicked => {
@@ -1126,7 +1126,7 @@ component VLiveTeamCard inherits Card {
                     alignment: center;
                     Pic { url: root.team.avg-icon; width: 24px; height: 24px; fit: ImageFit.contain; }
                 }
-                if !root.compact: Small { text: "Rang moyen"; font-size: 13px; }
+                if !root.compact: Small { text: @tr("Rang moyen"); font-size: 13px; }
                 Num { text: root.team.avg; font-size: 14.5px; color: Theme.legible(root.team.avg-color); }
             }
         }
@@ -1222,12 +1222,12 @@ component VLiveHead inherits Rectangle {
                             spacing: 18px;
                             VerticalLayout {
                                 Text { text: Data.vlive.ours; font-family: Theme.num; font-weight: 700; font-size: 60px; color: #5fd4a8; horizontal-alignment: center; }
-                                Text { text: "Ton équipe"; font-size: 12px; color: #b5adb9; horizontal-alignment: center; }
+                                Text { text: @tr("Ton équipe"); font-size: 12px; color: #b5adb9; horizontal-alignment: center; }
                             }
                             Text { text: "–"; font-family: Theme.num; font-size: 40px; color: #b5adb9; vertical-alignment: center; }
                             VerticalLayout {
                                 Text { text: Data.vlive.theirs; font-family: Theme.num; font-weight: 700; font-size: 60px; color: #ff7a8e; horizontal-alignment: center; }
-                                Text { text: "Adversaires"; font-size: 12px; color: #b5adb9; horizontal-alignment: center; }
+                                Text { text: @tr("Adversaires"); font-size: 12px; color: #b5adb9; horizontal-alignment: center; }
                             }
                         }
                     }
@@ -1351,7 +1351,7 @@ component VGearPanel inherits Rectangle {
                     }
                     VerticalLayout {
                         alignment: center;
-                        Ghost { label: "Fermer"; clicked => { Act.act("vlive-gear-close"); } }
+                        Ghost { label: @tr("Fermer"); clicked => { Act.act("vlive-gear-close"); } }
                     }
                 }
                 if Data.vgear.note != "": Small { text: Data.vgear.note; font-size: 14px; wrap: word-wrap; }
@@ -1369,7 +1369,7 @@ component VGearPanel inherits Rectangle {
                             for g in line: VGearTile { g: g; }
                             for i in 4 - line.length: Rectangle { min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; }
                         }
-                        if Data.vgear.sprays.length > 0: Text { text: "Sprays et gestes"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                        if Data.vgear.sprays.length > 0: Text { text: @tr("Sprays et gestes"); font-size: 15px; font-weight: 700; color: Theme.text; }
                         if Data.vgear.sprays.length > 0: HorizontalLayout {
                             spacing: 12px;
                             alignment: start;
@@ -1385,7 +1385,7 @@ component VGearPanel inherits Rectangle {
                                 Small { text: s.name; horizontal-alignment: center; }
                             }
                         }
-                        if Data.vgear.loading: Small { text: "Chargement des noms, des sprays et des porte-bonheur"; }
+                        if Data.vgear.loading: Small { text: @tr("Chargement des noms, des sprays et des porte-bonheur"); }
                     }
                 }
             }
@@ -1400,16 +1400,16 @@ export component VLiveView inherits Rectangle {
         height: 100%;
         if Data.vlive.waiting: WaitPanel {
             status: Data.vlive.status;
-            title: "Lance une file dans VALORANT";
-            text: "Kairo suit la partie depuis le client Riot, de la sélection des agents à la fin du match.";
-            btn1: "Voir mon profil";
+            title: @tr("Lance une file dans VALORANT");
+            text: @tr("Kairo suit la partie depuis le client Riot, de la sélection des agents à la fin du match.");
+            btn1: @tr("Voir mon profil");
             key1: "go:v-profil";
-            btn2: "Tier list des agents";
+            btn2: @tr("Tier list des agents");
             key2: "go:v-agents";
             steps: [
-                { title: "Sélection des agents", text: "Ton côté de départ, le rang, le winrate de l'acte, la forme et les groupes de ton équipe." },
-                { title: "En partie", text: "Le score manche par manche et les mêmes infos pour les adversaires. Les joueurs masqués le restent." },
-                { title: "Après le match", text: "RR gagnés, détail des manches et tableau des scores dans ton profil." },
+                { title: @tr("Sélection des agents"), text: @tr("Ton côté de départ, le rang, le winrate de l'acte, la forme et les groupes de ton équipe.") },
+                { title: @tr("En partie"), text: @tr("Le score manche par manche et les mêmes infos pour les adversaires. Les joueurs masqués le restent.") },
+                { title: @tr("Après le match"), text: @tr("RR gagnés, détail des manches et tableau des scores dans ton profil.") },
             ];
         }
         if !Data.vlive.waiting: VerticalLayout {
@@ -1420,7 +1420,7 @@ export component VLiveView inherits Rectangle {
                 padding-left: 14px;
                 spacing: 18px;
                 alignment: start;
-                Small { text: "Agents qui gagnent ici"; font-size: 13px; }
+                Small { text: @tr("Agents qui gagnent ici"); font-size: 13px; }
                 for f in Data.vlive.picks: Rectangle {
                     border-radius: 9px;
                     background: pk.hover ? Theme.ink.with-alpha(0.06) : transparent;
@@ -1454,8 +1454,8 @@ export component VLiveView inherits Rectangle {
                     horizontal-stretch: 1;
                     alignment: center;
                     spacing: 2px;
-                    T { text: "Overlay dans VALORANT"; font-size: 14.5px; font-weight: 600; }
-                    Small { text: "Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et quand tu gardes Tab. Mets le jeu en fenêtré plein écran."; font-size: 13px; }
+                    T { text: @tr("Overlay dans VALORANT"); font-size: 14.5px; font-weight: 600; }
+                    Small { text: @tr("Ton équipe pendant la sélection des agents, puis les 10 joueurs au début de la partie et quand tu gardes Tab. Mets le jeu en fenêtré plein écran."); font-size: 13px; }
                 }
                 VerticalLayout { alignment: center; Switch { on: Data.vlive.overlay; key: "vlive-ov"; } }
             }

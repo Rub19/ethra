@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::history::{cs, kda, n, win, Game};
 use crate::lol::{img_champ, img_emblem, img_loading, img_role, summoner, tier_color, tier_index, title_tier, Queue, DD};
 use crate::opgg::call;
@@ -30,7 +31,7 @@ pub struct Lobby {
 
 pub const BOXES: [(&str, f32, f32); 8] = [("valo", 0.988, 0.84), ("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.575), ("jungle", 0.045, 0.33), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
 
-pub const LOAD_STATS: [(&str, &str); 8] = [("wr", "Winrate classé"), ("form", "20 dernières"), ("champ", "Sur ce champion"), ("mastery", "Maîtrise"), ("kda", "KDA"), ("csm", "CS/min"), ("dpm", "Dégâts/min"), ("vis", "Vision/min")];
+pub const LOAD_STATS: [(&str, Tr); 8] = [("wr", Tr("Winrate classé", "Ranked win rate")), ("form", Tr("20 dernières", "Last 20")), ("champ", Tr("Sur ce champion", "On this champion")), ("mastery", Tr("Maîtrise", "Mastery")), ("kda", Tr("KDA", "KDA")), ("csm", Tr("CS/min", "CS/min")), ("dpm", Tr("Dégâts/min", "Damage/min")), ("vis", Tr("Vision/min", "Vision/min"))];
 pub const LOAD_MAX: usize = 4;
 
 static LOBBY: Mutex<Option<Lobby>> = Mutex::new(None);
@@ -131,10 +132,10 @@ pub fn scout(d: &DD, g: &Value, list: &[Pl]) -> OvScout {
     let champ = d.champs.get(&p.champ).map(|c| c.name.clone()).unwrap_or_default();
     OvScout {
         show: true,
-        name: ss(if p.name.is_empty() { "Nom masqué" } else { &p.name }),
+        name: ss(if p.name.is_empty() { tr!("Nom masqué", "Hidden name") } else { &p.name }),
         champ: ss(&champ),
         art: ss(img_champ(d, p.champ)),
-        sub: ss(if me.is_some_and(|m| !m.pos.is_empty() && m.pos == p.pos) { format!("{champ}, ta lane") } else { champ.clone() }),
+        sub: ss(if me.is_some_and(|m| !m.pos.is_empty() && m.pos == p.pos) { tf!("{champ}, ta lane", "{champ}, your lane") } else { champ.clone() }),
         role: ss(if p.pos.is_empty() { String::new() } else { img_role(&p.pos) }),
         runes: ms(["keystone", "secondaryRuneTree"].iter().filter_map(|k| at(k)).collect()),
         spells: ms(["summonerSpellOne", "summonerSpellTwo"].iter().filter_map(|k| spell(k)).collect()),
@@ -142,14 +143,14 @@ pub fn scout(d: &DD, g: &Value, list: &[Pl]) -> OvScout {
         emblem: ss(q.map(|q| q.tier.as_str()).or(p.info.as_ref().map(|_| "unranked")).map(img_emblem).unwrap_or_default()),
         rank: ss(match (q, &p.info) {
             (Some(q), _) => rank_text(q),
-            (None, Some(_)) => "Non classé".into(),
-            _ if p.done => "Profil masqué".into(),
-            _ => "Lecture du profil…".into(),
+            (None, Some(_)) => tr!("Non classé", "Unranked").into(),
+            _ if p.done => tr!("Profil masqué", "Hidden profile").into(),
+            _ => tr!("Lecture du profil…", "Reading profile…").into(),
         }),
         color: q.map(|q| tier_color(&q.tier)).unwrap_or(slint::Color::from_rgb_u8(0xb5, 0xad, 0xa6)),
         stats: ms(p.info.as_ref().map(|i| ["wr", "form", "champ", "kda", "csm", "mastery"].iter().map(|k| load_stat(i, p.champ, k)).collect()).unwrap_or_default()),
         tags: ms(p.info.as_ref().map(|i| player_tags(i, p.champ).iter().take(1).map(ss).collect()).unwrap_or_default()),
-        tops: ms(tops.iter().take(3).map(|(c, w, n)| OvPart { icon: ss(img_champ(d, *c)), text: ss(format!("{:.0} %", *w as f64 / *n as f64 * 100.0)), state: if *n >= 3 { rate_tone(*w as f64 / *n as f64 * 100.0) } else { 0 } }).collect()),
+        tops: ms(tops.iter().take(3).map(|(c, w, n)| OvPart { icon: ss(img_champ(d, *c)), text: ss(tf!("{:.0} %", "{:.0}%", *w as f64 / *n as f64 * 100.0)), state: if *n >= 3 { rate_tone(*w as f64 / *n as f64 * 100.0) } else { 0 } }).collect()),
     }
 }
 
@@ -176,7 +177,7 @@ pub fn runes_card(d: &DD, champ: i64, role: &str, b: &crate::opgg::Build) -> OvR
         spells: ms([left, right].iter().filter(|s| **s > 0).map(|s| ss(crate::lol::img_spell(d, *s))).collect()),
         skills: ms(skill_order(&b.skills).iter().map(ss).collect()),
         items: ms(items.iter().take(7).map(|i| ss(crate::lol::img_item(d, *i))).collect()),
-        note: ss(if settings().auto_runes { "Runes placées dans le client" } else { "" }),
+        note: ss(if settings().auto_runes { tr!("Runes placées dans le client", "Runes set in the client") } else { "" }),
     }
 }
 
@@ -307,7 +308,7 @@ pub fn live_names(g: &Value, d: &DD) {
 }
 
 fn stat(value: String, label: &str, tone: i32) -> OvStat {
-    OvStat { label: ss(label), value: ss(value.replace('.', ",")), goal: ss(""), tone }
+    OvStat { label: ss(label), value: ss(crate::lang::dec(value)), goal: ss(""), tone }
 }
 
 fn mean(games: &[Game], f: impl Fn(&Game) -> f64) -> Option<f64> {
@@ -341,28 +342,28 @@ fn rate_tone(p: f64) -> i32 {
 }
 
 pub fn load_stat(i: &PlayerInfo, champ: i64, key: &str) -> OvStat {
-    let label = LOAD_STATS.iter().find(|x| x.0 == key).map(|x| x.1).unwrap_or(key);
+    let label = LOAD_STATS.iter().find(|x| x.0 == key).map(|x| x.1.get()).unwrap_or(key);
     let rate = |w: usize, t: usize| w as f64 / t.max(1) as f64 * 100.0;
     let none = || stat("–".into(), label, 0);
     match key {
         "wr" => match i.q.as_ref().filter(|q| q.wins + q.losses > 0) {
             Some(q) => {
                 let (w, t) = (q.wins as usize, (q.wins + q.losses) as usize);
-                stat(format!("{:.0} %", rate(w, t)), &format!("{label}, {t} p."), if t >= 10 { rate_tone(rate(w, t)) } else { 0 })
+                stat(tf!("{:.0} %", "{:.0}%", rate(w, t)), &tf!("{label}, {t} p.", "{label}, {t} g."), if t >= 10 { rate_tone(rate(w, t)) } else { 0 })
             }
             None => none(),
         },
         "form" if !i.games.is_empty() => {
             let w = i.games.iter().filter(|g| win(g.me())).count();
-            stat(format!("{w}V {}D", i.games.len() - w), label, rate_tone(rate(w, i.games.len())))
+            stat(tf!("{w}V {}D", "{w}W {}L", i.games.len() - w), label, rate_tone(rate(w, i.games.len())))
         }
         "champ" if !i.games.is_empty() => {
             let on: Vec<&Game> = i.games.iter().filter(|g| g.me().champion_id == champ).collect();
             let w = on.iter().filter(|g| win(g.me())).count();
             if on.is_empty() {
-                stat("0 partie".into(), "Champion, récent", 2)
+                stat(tr!("0 partie", "0 games").into(), tr!("Champion, récent", "Champion, recent"), 2)
             } else {
-                stat(format!("{:.0} %", rate(w, on.len())), &format!("Champion, {} p.", on.len()), if on.len() >= 3 { rate_tone(rate(w, on.len())) } else { 0 })
+                stat(tf!("{:.0} %", "{:.0}%", rate(w, on.len())), &tf!("Champion, {} p.", "Champion, {} g.", on.len()), if on.len() >= 3 { rate_tone(rate(w, on.len())) } else { 0 })
             }
         }
         "mastery" => match i.mastered.as_ref().map(|m| m.get(&champ).copied().unwrap_or(0)) {
@@ -370,7 +371,7 @@ pub fn load_stat(i: &PlayerInfo, champ: i64, key: &str) -> OvStat {
             Some(p) => stat(p.to_string(), label, 2),
             None => none(),
         },
-        "kda" => avg(&i.games, key).map(|v| stat(format!("{v:.1}"), "KDA moyen", if v >= 3.0 { 1 } else if v < 2.0 { 2 } else { 0 })).unwrap_or_else(none),
+        "kda" => avg(&i.games, key).map(|v| stat(format!("{v:.1}"), tr!("KDA moyen", "Average KDA"), if v >= 3.0 { 1 } else if v < 2.0 { 2 } else { 0 })).unwrap_or_else(none),
         "csm" => avg(&i.games, key).map(|v| stat(format!("{v:.1}"), label, 0)).unwrap_or_else(none),
         "vis" => avg(&i.games, key).map(|v| stat(format!("{v:.2}"), label, 0)).unwrap_or_else(none),
         "dpm" => avg(&i.games, key).map(|v| stat(format!("{v:.0}"), label, 0)).unwrap_or_else(none),
@@ -419,8 +420,8 @@ pub fn to_ov(d: Option<&DD>, list: &[Pl], ally: bool) -> Vec<OvPlayer> {
                 party_color: crate::history::mark_color(marks.get(&p.puuid)),
                 name: ss(match (p.name.is_empty(), p.done) {
                     (false, _) => p.name.as_str(),
-                    (true, false) => "Recherche du nom…",
-                    _ => "Nom masqué",
+                    (true, false) => tr!("Recherche du nom…", "Looking up the name…"),
+                    _ => tr!("Nom masqué", "Hidden name"),
                 }),
                 named: !p.name.is_empty(),
                 champ: ss(d.map(|d| img_champ(d, p.champ)).unwrap_or_default()),
@@ -429,11 +430,11 @@ pub fn to_ov(d: Option<&DD>, list: &[Pl], ally: bool) -> Vec<OvPlayer> {
                 role: ss(if p.pos.is_empty() { String::new() } else { img_role(&p.pos) }),
                 rank: ss(match (&p.info, q) {
                     (_, Some(q)) => rank_text(q),
-                    (Some(_), None) => "Non classé".into(),
-                    (None, _) if p.done => "Profil masqué".into(),
+                    (Some(_), None) => tr!("Non classé", "Unranked").into(),
+                    (None, _) if p.done => tr!("Profil masqué", "Hidden profile").into(),
                     _ => String::new(),
                 }),
-                division: ss(q.map(|q| rank_text(q).split(',').next().unwrap_or_default().to_string()).unwrap_or_else(|| if p.info.is_some() { "Non classé".into() } else if p.done { "Profil masqué".into() } else { String::new() })),
+                division: ss(q.map(|q| rank_text(q).split(',').next().unwrap_or_default().to_string()).unwrap_or_else(|| if p.info.is_some() { tr!("Non classé", "Unranked").into() } else if p.done { tr!("Profil masqué", "Hidden profile").into() } else { String::new() })),
                 emblem: ss(q.map(|q| q.tier.as_str()).or(p.info.as_ref().map(|_| "unranked")).map(img_emblem).unwrap_or_default()),
                 stats: ms(p.info.as_ref().map(|i| keys.iter().map(|k| load_stat(i, p.champ, k)).collect()).unwrap_or_default()),
                 tags: ms(p.info.as_ref().map(|i| player_tags(i, p.champ).iter().take(2).map(ss).collect()).unwrap_or_default()),
@@ -496,6 +497,10 @@ pub fn parse_aug_art(v: &Value) -> AugArt {
 
 static ART: Mutex<Option<std::sync::Arc<AugArt>>> = Mutex::new(None);
 
+pub fn forget() {
+    *ART.lock().unwrap() = None;
+}
+
 pub fn aug_art_now() -> std::sync::Arc<AugArt> {
     ART.lock().unwrap().clone().unwrap_or_default()
 }
@@ -504,7 +509,7 @@ pub async fn aug_art() -> std::sync::Arc<AugArt> {
     if let Some(a) = ART.lock().unwrap().clone() {
         return a;
     }
-    let v = crate::net::json_url("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/fr_fr/v1/cherry-augments.json").await.unwrap_or(Value::Null);
+    let v = crate::net::json_url(&format!("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/{}/v1/cherry-augments.json", crate::lang::cdragon())).await.unwrap_or(Value::Null);
     let art = std::sync::Arc::new(parse_aug_art(&v));
     if !art.is_empty() {
         *ART.lock().unwrap() = Some(art.clone());
@@ -590,7 +595,7 @@ pub fn warm_general(d: &DD) {
 }
 
 fn aug_args(champ: i64) -> Value {
-    json!({"champion_id": champ, "lang": "fr_FR", "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]})
+    json!({"champion_id": champ, "lang": crate::lang::riot(), "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]})
 }
 
 pub fn card_marks(cards: &[crate::screen::Card], set: &AugSet) -> Vec<crate::OvMark> {
@@ -605,7 +610,7 @@ pub fn card_marks(cards: &[crate::screen::Card], set: &AugSet) -> Vec<crate::OvM
         .collect()
 }
 
-pub const RARITIES: [(&str, &str, u32); 3] = [("kPrismatic", "Prismatique", 0xd9a6ff), ("kGold", "Or", 0xffc861), ("kSilver", "Argent", 0xc9d3e0)];
+pub const RARITIES: [(&str, Tr, u32); 3] = [("kPrismatic", Tr("Prismatique", "Prismatic"), 0xd9a6ff), ("kGold", Tr("Or", "Gold"), 0xffc861), ("kSilver", Tr("Argent", "Silver"), 0xc9d3e0)];
 
 pub fn aug_groups(list: &[Aug], art: &AugArt, max: usize) -> Vec<OvAugs> {
     RARITIES

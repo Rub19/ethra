@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::opgg;
 use crate::page_profile::{col, iconed, row, sort_col, toned, txt};
 use crate::text::*;
@@ -9,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
-const REGIONS: [(&str, &str); 6] = [("eu", "Europe"), ("na", "Amérique du Nord"), ("latam", "Amérique latine"), ("br", "Brésil"), ("kr", "Corée"), ("ap", "Asie-Pacifique")];
+const REGIONS: [(&str, Tr); 6] = [("eu", Tr("Europe", "Europe")), ("na", Tr("Amérique du Nord", "North America")), ("latam", Tr("Amérique latine", "Latin America")), ("br", Tr("Brésil", "Brazil")), ("kr", Tr("Corée", "Korea")), ("ap", Tr("Asie-Pacifique", "Asia-Pacific"))];
 const RARITY: [(&str, &str, u32); 5] = [
     ("12683d76-48d7-84a3-4e09-6985794f0445", "Select", 0x5a9fe2),
     ("0cebb8be-46d7-c12a-d306-e9907bfc5a25", "Deluxe", 0x1fc7a0),
@@ -147,7 +148,7 @@ async fn by_map(d: &VD) -> Result<Arc<ByMap>, String> {
         }
     }
     if out.is_empty() {
-        return Err("OP.GG ne donne aucune carte".to_string());
+        return Err(tr!("OP.GG ne donne aucune carte", "OP.GG returned no maps").to_string());
     }
     let out = Arc::new(out);
     if whole {
@@ -238,7 +239,7 @@ fn load_comps(a: &mut App) {
             }
             a.valo.meta.busy = false;
             a.valo.meta.comps = r.as_ref().map(parse_comps).unwrap_or_default();
-            a.valo.meta.note = if r.is_err() { "OP.GG ne répond pas pour cette carte.".into() } else { String::new() };
+            a.valo.meta.note = if r.is_err() { tr!("OP.GG ne répond pas pour cette carte.", "OP.GG isn't responding for this map.").into() } else { String::new() };
             if a.page() == "v-carte" {
                 render_map(a);
             } else {
@@ -260,7 +261,7 @@ fn load_board(a: &mut App) {
                 return;
             }
             a.valo.meta.busy = false;
-            a.valo.meta.note = if r.is_err() { "OP.GG ne répond pas pour cette région.".into() } else { String::new() };
+            a.valo.meta.note = if r.is_err() { tr!("OP.GG ne répond pas pour cette région.", "OP.GG isn't responding for this region.").into() } else { String::new() };
             a.valo.meta.board = r.ok().and_then(|r| r["data"].as_array().cloned()).unwrap_or_default();
             render_agents(a);
         });
@@ -302,7 +303,7 @@ fn agent_cols(sort: Option<(&str, bool)>) -> Vec<crate::Col> {
         Some((s, desc)) => sort_col(l, px, format!("vsort:{k}"), s == k, desc),
         None => col(l, px),
     };
-    vec![col("#", 44.0), col("Agent", 0.0), col("Tier", 70.0), th("wr", "Winrate", 90.0), th("pick", "Part des choix", 120.0), th("kd", "K/D", 70.0), th("acs", "ACS", 70.0), th("hs", "HS", 70.0), th("fkfd", "FK/FD", 80.0), th("games", "Parties", 100.0)]
+    vec![col("#", 44.0), col("Agent", 0.0), col("Tier", 70.0), th("wr", tr!("Winrate", "Win rate"), 90.0), th("pick", tr!("Part des choix", "Pick share"), 120.0), th("kd", "K/D", 70.0), th("acs", "ACS", 70.0), th("hs", "HS", 70.0), th("fkfd", "FK/FD", 80.0), th("games", tr!("Parties", "Games"), 100.0)]
 }
 
 fn comps_view(d: &VD, list: &[Comp], n: usize) -> Vec<VComp> {
@@ -310,7 +311,7 @@ fn comps_view(d: &VD, list: &[Comp], n: usize) -> Vec<VComp> {
         .take(n)
         .map(|c| {
             let ag: Vec<&Agent> = c.agents.iter().filter_map(|i| d.agents.get(i)).collect();
-            VComp { icons: ms(ag.iter().map(|x| ss(&x.icon)).collect()), names: ss(ag.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join(", ")), win: ss(pct1(c.wr)), tone: good(c.wr >= 0.5), games: ss(format!("{} parties", fr(c.picks))) }
+            VComp { icons: ms(ag.iter().map(|x| ss(&x.icon)).collect()), names: ss(ag.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join(", ")), win: ss(pct1(c.wr)), tone: good(c.wr >= 0.5), games: ss(tf!("{} parties", "{} games", fr(c.picks))) }
         })
         .collect()
 }
@@ -318,7 +319,7 @@ fn comps_view(d: &VD, list: &[Comp], n: usize) -> Vec<VComp> {
 fn board_row(d: &VD, x: &Value) -> crate::TRow {
     let s = |k: &str| x[k].as_str().map(String::from).or(x[k].as_i64().map(|v| v.to_string())).unwrap_or_default();
     let n = |k: &str| x[k].as_i64().unwrap_or(0);
-    let mut name = txt(if s("gameName").is_empty() { "Joueur masqué".into() } else { s("gameName") });
+    let mut name = txt(if s("gameName").is_empty() { tr!("Joueur masqué", "Hidden player").into() } else { s("gameName") });
     if !s("tagLine").is_empty() {
         name.sub = ss(format!("#{}", s("tagLine")));
     }
@@ -338,35 +339,35 @@ pub fn render_agents(a: &mut App) {
     let m = &a.valo.meta;
     let maps = rotation(&d, &m.by_map);
     let tab = m.tab.as_str();
-    let mut map_opts = if tab == "comps" { vec![] } else { vec![opt("vmap:", "Toutes les cartes", m.map.is_empty())] };
+    let mut map_opts = if tab == "comps" { vec![] } else { vec![opt("vmap:", tr!("Toutes les cartes", "All maps"), m.map.is_empty())] };
     map_opts.extend(maps.iter().map(|(id, n)| opt(format!("vmap:{id}"), n, m.map == *id)));
     let mut roles: Vec<(String, String)> = d.agents.values().filter(|x| !x.role.is_empty()).map(|x| (x.role.clone(), x.role_icon.clone())).collect();
     roles.sort();
     roles.dedup_by(|x, y| x.0 == y.0);
-    let mut role_opts = vec![opt("vrole:", "Tous", m.role.is_empty())];
+    let mut role_opts = vec![opt("vrole:", tr!("Tous", "All"), m.role.is_empty())];
     role_opts.extend(roles.iter().map(|(r, icon)| Opt { icon: ss(icon), ..opt(format!("vrole:{r}"), r, m.role == *r) }));
     let base = m.by_map.get(&m.map).unwrap_or(&m.agents);
     let list: Vec<AgentRow> = sorted(base, &m.sort, m.desc).into_iter().filter(|x| d.agents.get(&x.id).is_some_and(|y| m.role.is_empty() || y.role == m.role)).collect();
     let (cols, rows) = match tab {
         "agents" => (agent_cols(Some((&m.sort, m.desc))), agent_rows(&d, &list)),
-        "classement" => (vec![col("#", 60.0), col("Joueur", 0.0), col("Rang", 80.0), col("RR", 90.0), col("Victoires", 100.0), col("Agents joués", 150.0)], m.board.iter().map(|x| board_row(&d, x)).collect()),
+        "classement" => (vec![col("#", 60.0), col(tr!("Joueur", "Player"), 0.0), col(tr!("Rang", "Rank"), 80.0), col("RR", 90.0), col(tr!("Victoires", "Wins"), 100.0), col(tr!("Agents joués", "Agents played"), 150.0)], m.board.iter().map(|x| board_row(&d, x)).collect()),
         _ => (vec![], vec![]),
     };
     let note = match tab {
         _ if !m.note.is_empty() => m.note.as_str(),
-        "comps" => "Les équipes de cinq agents les plus jouées en compétition sur la carte choisie.",
-        "classement" => "Les meilleurs joueurs du classement de la région.",
-        _ => "Le tier vient du winrate : les 15 % meilleurs agents sont en S. Clique sur un agent pour sa fiche.",
+        "comps" => tr!("Les équipes de cinq agents les plus jouées en compétition sur la carte choisie.", "The most played five-agent comps in competitive on the selected map."),
+        "classement" => tr!("Les meilleurs joueurs du classement de la région.", "The best players of the region's leaderboard."),
+        _ => tr!("Le tier vient du winrate : les 15 % meilleurs agents sont en S. Clique sur un agent pour sa fiche.", "The tier comes from the win rate: the top 15% of agents are S. Click an agent for their page."),
     };
     let on_map = d.places.get(&m.map).filter(|_| tab != "classement").map(|p| format!(", {}", p.name)).unwrap_or_default();
     a.data().set_vagents(VAgentsData {
         loading: false,
         busy: m.busy,
         error: ss(""),
-        sub: ss(format!("Compétition{}{on_map}", if m.patch.is_empty() { String::new() } else { format!(", patch {}", m.patch) })),
+        sub: ss(tf!("Compétition{}{on_map}", "Competitive{}{on_map}", if m.patch.is_empty() { String::new() } else { format!(", patch {}", m.patch) })),
         note: ss(note),
         tab: ss(tab),
-        tabs: ms([("agents", "Agents"), ("comps", "Compositions"), ("classement", "Classement")].iter().map(|(k, l)| opt(format!("vmeta:{k}"), l, tab == *k)).collect()),
+        tabs: ms([("agents", "Agents"), ("comps", tr!("Compositions", "Comps")), ("classement", tr!("Classement", "Leaderboard"))].iter().map(|(k, l)| opt(format!("vmeta:{k}"), l, tab == *k)).collect()),
         maps: ms(if maps.is_empty() { vec![] } else { map_opts }),
         regions: ms(REGIONS.iter().map(|(k, l)| opt(format!("vregion:{k}"), l, m.region == *k)).collect()),
         roles: ms(role_opts),
@@ -386,14 +387,14 @@ fn render_agent(a: &mut App) {
     let Some(d) = a.valo.d.clone() else { return };
     let m = &a.valo.meta;
     let Some(ag) = d.agents.get(&m.id) else {
-        a.data().set_vagent(VAgentPage { error: ss("Cet agent n'existe pas."), ..Default::default() });
+        a.data().set_vagent(VAgentPage { error: ss(tr!("Cet agent n'existe pas.", "This agent doesn't exist.")), ..Default::default() });
         return;
     };
     let quick = match m.agents.iter().find(|x| x.id == m.id) {
         Some(x) => vec![
             stat(LETTER[x.tier.clamp(0, 4) as usize], "Tier", if x.tier <= 2 { 3 } else { 0 }),
-            stat(pct1(x.wr), "Winrate", good(x.wr >= 0.5)),
-            stat(pct1(x.pick), "Part des choix", 0),
+            stat(pct1(x.wr), tr!("Winrate", "Win rate"), good(x.wr >= 0.5)),
+            stat(pct1(x.pick), tr!("Part des choix", "Pick share"), 0),
             stat(d2(x.kd), "K/D", 0),
             stat((x.acs.round() as i64).to_string(), "ACS", 0),
             stat(pct1(x.hs), "Headshots", 0),
@@ -433,7 +434,7 @@ fn render_agent(a: &mut App) {
         quick: ms(quick),
         mine: ms(mine),
         abilities: ms(ag.abilities.iter().map(|(k, n, t, i)| Ability { tier: 0, icon: ss(i), key: ss(k), name: ss(n), meta: ss(""), text: ss(crate::champ_tabs::clean(t)) }).collect()),
-        cols: ms(vec![col("Carte", 0.0), col("Tier", 60.0), col("Winrate", 80.0), col("Place", 70.0), col("Choix", 80.0), col("K/D", 70.0), col("ACS", 70.0), col("Parties", 100.0)]),
+        cols: ms(vec![col(tr!("Carte", "Map"), 0.0), col("Tier", 60.0), col(tr!("Winrate", "Win rate"), 80.0), col(tr!("Place", "Position"), 70.0), col(tr!("Choix", "Pick rate"), 80.0), col("K/D", 70.0), col("ACS", 70.0), col(tr!("Parties", "Games"), 100.0)]),
         rows: ms(rows),
     });
 }
@@ -468,7 +469,7 @@ fn render_map(a: &mut App) {
     let Some(d) = a.valo.d.clone() else { return };
     let m = &a.valo.meta;
     let Some(p) = d.places.get(&m.map) else {
-        a.data().set_vmap(VMapPage { error: ss("Cette carte n'existe pas."), ..Default::default() });
+        a.data().set_vmap(VMapPage { error: ss(tr!("Cette carte n'existe pas.", "This map doesn't exist.")), ..Default::default() });
         return;
     };
     let rows = m.by_map.get(&m.map).map(|r| sorted(r, "wr", true)).unwrap_or_default();
@@ -530,7 +531,7 @@ fn render_arms(a: &mut App) {
     let mut kinds: Vec<&str> = guns.iter().map(|x| x.kind.as_str()).collect();
     kinds.sort();
     kinds.dedup();
-    let mut tabs = vec![opt("varm:", "Toutes", m.arm_kind.is_empty())];
+    let mut tabs = vec![opt("varm:", tr!("Toutes", "All"), m.arm_kind.is_empty())];
     tabs.extend(kinds.iter().map(|k| opt(format!("varm:{k}"), k, m.arm_kind == *k)));
     let first = |x: &Arm| x.ranges.first().copied().unwrap_or_default();
     let last = |x: &Arm| x.ranges.last().copied().unwrap_or_default();
@@ -547,11 +548,11 @@ fn render_arms(a: &mut App) {
     let mut list: Vec<&Arm> = guns.into_iter().filter(|x| m.arm_kind.is_empty() || x.kind == m.arm_kind).collect();
     list.sort_by(|x, y| if m.arm_desc { val(y).total_cmp(&val(x)) } else { val(x).total_cmp(&val(y)) }.then(x.name.cmp(&y.name)));
     let th = |k: &str, l: &str, px: f32| sort_col(l, px, format!("varmsort:{k}"), m.arm_sort == k, m.arm_desc);
-    let num = |v: f64| if (v - v.round()).abs() < 0.05 { format!("{v:.0}") } else { format!("{v:.1}").replace('.', ",") };
+    let num = |v: f64| if (v - v.round()).abs() < 0.05 { format!("{v:.0}") } else { crate::lang::dec(format!("{v:.1}")) };
     let dmg = |x: &Arm, near: f64, far: f64| {
         let mut c = txt(if (near - far).abs() < 0.5 { num(near) } else { format!("{} → {}", num(near), num(far)) });
         let n = shots(150.0, near);
-        c.sub = ss(format!("{n} {}{}", if x.kind == "Fusils à pompe" || x.name == "Shorty" { "tir" } else { "balle" }, if n > 1 { "s" } else { "" }));
+        c.sub = ss(format!("{n} {}{}", if matches!(x.kind.as_str(), "Fusils à pompe" | "Shotguns") || x.name == "Shorty" { tr!("tir", "shot") } else { tr!("balle", "bullet") }, crate::lang::s(n as usize)));
         c
     };
     let rows = list
@@ -561,10 +562,10 @@ fn render_arms(a: &mut App) {
             c.kind = 7;
             c.sub = ss(&x.kind);
             let (f, l) = (first(x), last(x));
-            row(vec![c, txt(if x.cost == 0 { "Gratuit".into() } else { fr(x.cost) }), dmg(x, f.2, l.2), dmg(x, f.3, l.3), txt(format!("{} /s", num(x.rate))), txt(x.mag.to_string()), txt(format!("{} s", num(x.reload))), txt(if mine(x) > 0 { mine(x).to_string() } else { "–".into() })], "")
+            row(vec![c, txt(if x.cost == 0 { tr!("Gratuit", "Free").into() } else { fr(x.cost) }), dmg(x, f.2, l.2), dmg(x, f.3, l.3), txt(format!("{} /s", num(x.rate))), txt(x.mag.to_string()), txt(format!("{} s", num(x.reload))), txt(if mine(x) > 0 { mine(x).to_string() } else { "–".into() })], "")
         })
         .collect();
-    let cols = vec![col("Arme", 0.0), th("cost", "Prix", 80.0), th("head", "Tête", 120.0), th("body", "Corps", 120.0), th("rate", "Cadence", 90.0), th("mag", "Chargeur", 100.0), th("reload", "Recharge", 100.0), th("mine", "Tes frags", 100.0)];
+    let cols = vec![col(tr!("Arme", "Weapon"), 0.0), th("cost", tr!("Prix", "Price"), 80.0), th("head", tr!("Tête", "Head"), 120.0), th("body", tr!("Corps", "Body"), 120.0), th("rate", tr!("Cadence", "Fire rate"), 90.0), th("mag", tr!("Chargeur", "Magazine"), 100.0), th("reload", tr!("Recharge", "Cooldown"), 100.0), th("mine", tr!("Tes frags", "Your kills"), 100.0)];
     a.data().set_varms(VArms { loading: false, error: ss(""), tabs: ms(tabs), cols: ms(cols), rows: ms(rows) });
 }
 
@@ -639,26 +640,26 @@ fn render_coll(a: &mut App) {
             VSkin { video: ss(if k.video { format!("skin-video:{}", k.id) } else { String::new() }), pic: ss(&k.pic), name: ss(&k.name), sub: ss(r.map(|r| r.1).unwrap_or("")), color: slint::Color::from_argb_encoded(0xff000000 | r.map(|r| r.2).unwrap_or(0x9d95a3)), owned: *h || m.owned.is_none() }
         })
         .collect();
-    let mut weapons = vec![opt("vskin-w:", "Toutes les armes", m.weapon.is_empty())];
+    let mut weapons = vec![opt("vskin-w:", tr!("Toutes les armes", "All weapons"), m.weapon.is_empty())];
     let mut arms: Vec<&Arm> = d.arms.iter().collect();
     arms.sort_by(|x, y| x.name.cmp(&y.name));
     weapons.extend(arms.iter().map(|w| opt(format!("vskin-w:{}", w.id), &w.name, m.weapon == w.id)));
-    let mut tiers = vec![opt("vskin-r:", "Toutes les raretés", m.rarity.is_empty())];
+    let mut tiers = vec![opt("vskin-r:", tr!("Toutes les raretés", "All rarities"), m.rarity.is_empty())];
     tiers.extend(RARITY.iter().rev().map(|(k, l, _)| opt(format!("vskin-r:{k}"), l, m.rarity == *k)));
     let picked = |l: &[Opt]| l.iter().find(|o| o.on).map(|o| o.label.clone()).unwrap_or_default();
     a.data().set_vcoll(VCollData {
         loading: false,
         error: ss(""),
-        head: ss(if m.owned.is_some() { format!("{owned} skins sur {}, {} %", fr(all as i64), (owned as f64 / all.max(1) as f64 * 100.0).round()) } else { format!("{} skins", fr(all as i64)) }),
-        note: ss(if m.owned.is_none() { "Ouvre VALORANT une première fois pour voir tes skins : Kairo les garde ensuite, même jeu fermé. En attendant, voici tout le catalogue." } else { "" }),
-        own: ms(if m.owned.is_some() { [("0", "Possédés"), ("1", "Manquants"), ("2", "Tout")].iter().map(|(k, l)| opt(format!("vskin-o:{k}"), l, m.own == *k)).collect() } else { vec![] }),
+        head: ss(if m.owned.is_some() { tf!("{owned} skins sur {}, {} %", "{owned} skins of {}, {}%", fr(all as i64), (owned as f64 / all.max(1) as f64 * 100.0).round()) } else { format!("{} skins", fr(all as i64)) }),
+        note: ss(if m.owned.is_none() { tr!("Ouvre VALORANT une première fois pour voir tes skins : Kairo les garde ensuite, même jeu fermé. En attendant, voici tout le catalogue.", "Open VALORANT once to see your skins: Kairo then keeps them, even with the game closed. Meanwhile, here is the full catalog.") } else { "" }),
+        own: ms(if m.owned.is_some() { [("0", tr!("Possédés", "Owned")), ("1", tr!("Manquants", "Missing")), ("2", tr!("Tout", "All"))].iter().map(|(k, l)| opt(format!("vskin-o:{k}"), l, m.own == *k)).collect() } else { vec![] }),
         weapon_label: picked(&weapons),
         weapons: ms(weapons),
         tier_label: picked(&tiers),
         tiers: ms(tiers),
         empty: total == 0,
         skins: ms(skins),
-        more: ss(if total > m.shown { format!("Afficher {} skins de plus", (total - m.shown).min(STEP)) } else { String::new() }),
+        more: ss(if total > m.shown { tf!("Afficher {} skins de plus", "Show {} more skins", (total - m.shown).min(STEP)) } else { String::new() }),
     });
 }
 

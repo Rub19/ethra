@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::build_data::position_key;
 use crate::history::{kda, win, Game, Participant};
 use crate::lol::*;
@@ -10,7 +11,7 @@ use crate::{Cell, Chip, LivePick, PickAxis, PickSheet, RadarAxis, TRow};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
-pub const AXES: [&str; 5] = ["Contre", "Lane", "Scaling", "Méta", "Synergie"];
+pub const AXES: [Tr; 5] = [Tr("Contre", "Counter"), Tr("Lane", "Lane"), Tr("Scaling", "Scaling"), Tr("Méta", "Meta"), Tr("Synergie", "Synergy")];
 const LATE: [&str; 20] = ["Kayle", "Kassadin", "Veigar", "Vayne", "KogMaw", "Jinx", "Smolder", "Nasus", "Azir", "Senna", "AurelionSol", "Ryze", "Viktor", "Jax", "Gangplank", "Cassiopeia", "Twitch", "Zeri", "Kaisa", "Ornn"];
 const EARLY: [&str; 14] = ["Renekton", "LeeSin", "Draven", "Pantheon", "Elise", "Leblanc", "RekSai", "Kled", "Lucian", "Talon", "Nidalee", "XinZhao", "Darius", "Rengar"];
 
@@ -214,28 +215,28 @@ pub fn reasons(x: &Input, d: &DD, pos: &str) -> Vec<String> {
     let a = axes(x);
     let mut out: Vec<(f64, String)> = vec![];
     if let Some(v) = x.vs.iter().filter(|v| v.2).max_by(|p, q| (p.1 - 0.5).abs().total_cmp(&(q.1 - 0.5).abs())) {
-        let txt = if v.1 >= 0.5 { format!("Bon duel contre {} : {} de victoires", name(d, v.0), pct0(v.1)) } else { format!("Duel difficile contre {} : {} de victoires", name(d, v.0), pct0(v.1)) };
+        let txt = if v.1 >= 0.5 { tf!("Bon duel contre {} : {} de victoires", "Good matchup against {}: {} win rate", name(d, v.0), pct0(v.1)) } else { tf!("Duel difficile contre {} : {} de victoires", "Hard matchup against {}: {} win rate", name(d, v.0), pct0(v.1)) };
         out.push(((a[1] - 50.0).abs() + 1.0, txt));
     }
     let strong: Vec<String> = x.vs.iter().filter(|v| !v.2 && v.1 >= 0.52).map(|v| name(d, v.0)).collect();
     if !strong.is_empty() {
-        out.push((a[0] - 50.0, format!("Prend l'avantage sur {}", strong.join(" et "))));
+        out.push((a[0] - 50.0, tf!("Prend l'avantage sur {}", "Gets the edge on {}", strong.join(tr!(" et ", " and ")))));
     }
     if let Some(s) = x.syn.iter().max_by(|p, q| p.1.total_cmp(&q.1)) {
         if s.1 >= 0.515 {
-            out.push((a[4] - 50.0, format!("Va bien avec {} : {} ensemble", name(d, s.0), pct0(s.1))));
+            out.push((a[4] - 50.0, tf!("Va bien avec {} : {} ensemble", "Works well with {}: {} together", name(d, s.0), pct0(s.1))));
         } else if s.1 < 0.48 {
-            out.push((50.0 - a[4], format!("Peu de synergie avec {}", name(d, s.0))));
+            out.push((50.0 - a[4], tf!("Peu de synergie avec {}", "Little synergy with {}", name(d, s.0))));
         }
     }
-    out.push(((a[3] - 50.0).abs(), format!("Tier {} en {}, {} de victoires ce patch", x.tier.clamp(1, 5), pos_label(pos), pct0(x.meta_wr))));
+    out.push(((a[3] - 50.0).abs(), tf!("Tier {} en {}, {} de victoires ce patch", "Tier {} {}, {} win rate this patch", x.tier.clamp(1, 5), pos_label(pos), pct0(x.meta_wr))));
     if a[2] >= 65.0 {
-        out.push((a[2] - 50.0, "Monte en puissance en fin de partie".into()));
+        out.push((a[2] - 50.0, tr!("Monte en puissance en fin de partie", "Scales into late game").into()));
     } else if a[2] <= 40.0 {
-        out.push((50.0 - a[2], "Plus fort tôt : joue agressif avant 25 minutes".into()));
+        out.push((50.0 - a[2], tr!("Plus fort tôt : joue agressif avant 25 minutes", "Stronger early: play aggressive before 25 minutes").into()));
     }
     if x.games >= 2 {
-        out.push((20.0, format!("Tu l'as joué {} fois récemment : {} de victoires", x.games, pct0(x.wins as f64 / x.games as f64))));
+        out.push((20.0, tf!("Tu l'as joué {} fois récemment : {} de victoires", "You played it {} times recently: {} win rate", x.games, pct0(x.wins as f64 / x.games as f64))));
     }
     out.sort_by(|p, q| q.0.total_cmp(&p.0));
     out.into_iter().take(4).map(|x| x.1).collect()
@@ -294,9 +295,9 @@ fn fmt(v: f64) -> String {
 
 pub fn picks_view(a: &App, d: &DD) -> (String, Vec<LivePick>, PickSheet) {
     let list = match &a.draft.picks {
-        None => return ("Calcul des picks conseillés…".into(), vec![], PickSheet::default()),
-        Some(Err(e)) => return (format!("Picks indisponibles : {e}"), vec![], PickSheet::default()),
-        Some(Ok(l)) if l.is_empty() => return ("Aucun pick à conseiller pour ce rôle.".into(), vec![], PickSheet::default()),
+        None => return (tr!("Calcul des picks conseillés…", "Computing recommended picks…").into(), vec![], PickSheet::default()),
+        Some(Err(e)) => return (tf!("Picks indisponibles : {e}", "Picks unavailable: {e}"), vec![], PickSheet::default()),
+        Some(Ok(l)) if l.is_empty() => return (tr!("Aucun pick à conseiller pour ce rôle.", "No pick to recommend for this role.").into(), vec![], PickSheet::default()),
         Some(Ok(l)) => ranked(l),
     };
     let sel = list.iter().position(|x| x.champ == a.draft.sel).unwrap_or(0);
@@ -305,7 +306,7 @@ pub fn picks_view(a: &App, d: &DD) -> (String, Vec<LivePick>, PickSheet) {
         .enumerate()
         .map(|(i, x)| {
             let ax = axes(x);
-            let tags = [0usize, 4, 1, 2].iter().filter(|k| ax[**k] >= 60.0).map(|k| chip(AXES[*k], 1)).collect();
+            let tags = [0usize, 4, 1, 2].iter().filter(|k| ax[**k] >= 60.0).map(|k| chip(&AXES[*k], 1)).collect();
             LivePick { key: ss(format!("lpick:{}", x.champ)), icon: ss(img_champ(d, x.champ)), name: ss(name(d, x.champ)), win: ss(pct0(est_win(x))), tags: ms(tags), on: i == sel }
         })
         .collect();
@@ -323,7 +324,7 @@ pub fn picks_view(a: &App, d: &DD) -> (String, Vec<LivePick>, PickSheet) {
         grid: ss(radar_grid()),
         shape: ss(radar_path(&ax)),
         other_shape: ss(if has_other { radar_path(&ox) } else { String::new() }),
-        other_name: ss(if has_other { format!("{} ({})", name(d, other.champ), if sel == 0 { "2e choix" } else { "1er choix" }) } else { String::new() }),
+        other_name: ss(if has_other { format!("{} ({})", name(d, other.champ), if sel == 0 { tr!("2e choix", "2nd choice") } else { tr!("1er choix", "1st choice") }) } else { String::new() }),
         other_icon: ss(if has_other { img_champ(d, other.champ) } else { String::new() }),
         axes: ms((0..5)
             .map(|i| {
@@ -357,13 +358,13 @@ pub fn marks(info: Option<&PlayerInfo>, s: &Slot) -> Vec<(String, i32)> {
     let mut out = vec![];
     let Some(i) = info else {
         if s.puuid.is_empty() {
-            out.push(("Profil masqué".to_string(), 4));
+            out.push((tr!("Profil masqué", "Hidden profile").to_string(), 4));
         }
         return out;
     };
     let g = &i.games;
     if g.is_empty() {
-        out.push(("Aucune partie visible".into(), 4));
+        out.push((tr!("Aucune partie visible", "No visible games").into(), 4));
         return out;
     }
     let on = g.iter().filter(|x| x.me().champion_id == s.champion).count();
@@ -372,8 +373,8 @@ pub fn marks(info: Option<&PlayerInfo>, s: &Slot) -> Vec<(String, i32)> {
     }
     if s.champion != 0 && on == 0 {
         match &i.mastered {
-            Some(m) if !m.contains_key(&s.champion) => out.push(("Première fois sur ce champion".into(), 2)),
-            _ if g.len() >= 5 => out.push(("Pas joué récemment".into(), 4)),
+            Some(m) if !m.contains_key(&s.champion) => out.push((tr!("Première fois sur ce champion", "First time on this champion").into(), 2)),
+            _ if g.len() >= 5 => out.push((tr!("Pas joué récemment", "Not played recently").into(), 4)),
             _ => {}
         }
     }
@@ -391,28 +392,28 @@ pub fn marks(info: Option<&PlayerInfo>, s: &Slot) -> Vec<(String, i32)> {
 }
 
 pub fn scout_cols() -> Vec<crate::Col> {
-    vec![col("Joueur", 0.0), col("Rang", 150.0), col("Forme récente", 150.0), col("Champions favoris", 130.0), col("Sur ce champion", 150.0), col("Repère", 220.0)]
+    vec![col(tr!("Joueur", "Player"), 0.0), col(tr!("Rang", "Rank"), 150.0), col(tr!("Forme récente", "Recent form"), 150.0), col(tr!("Champions favoris", "Favorite champions"), 130.0), col(tr!("Sur ce champion", "On this champion"), 150.0), col(tr!("Repère", "Tag"), 220.0)]
 }
 
 pub fn scout_row(s: &Slot, info: Option<&PlayerInfo>, d: &DD, mine_team: bool, display: &str) -> TRow {
     let g: &[Game] = info.map(|i| i.games.as_slice()).unwrap_or(&[]);
     let c = d.champs.get(&s.champion);
     let mut who = iconed(display, img_champ(d, s.champion));
-    who.sub = ss(format!("{}{}", c.map(|x| x.name.as_str()).unwrap_or("Pas encore choisi"), if mine_team { " · ton équipe" } else { " · adverse" }));
+    who.sub = ss(format!("{}{}", c.map(|x| x.name.as_str()).unwrap_or(tr!("Pas encore choisi", "Not picked yet")), if mine_team { tr!(" · ton équipe", " · your team") } else { tr!(" · adverse", " · enemy") }));
     who.mark = if mine_team { slint::Color::from_rgb_u8(0x3d, 0xd6, 0xc0) } else { slint::Color::from_rgb_u8(0xff, 0x6b, 0x7d) };
     let q = info.and_then(|i| i.q.as_ref()).filter(|q| has_rank(Some(q)));
-    let mut rank = toned(if info.is_none() { String::new() } else { q.map(|q| rank_label(Some(q))).unwrap_or_else(|| "Non classé".into()) }, 0);
+    let mut rank = toned(if info.is_none() { String::new() } else { q.map(|q| rank_label(Some(q))).unwrap_or_else(|| tr!("Non classé", "Unranked").into()) }, 0);
     if let Some(q) = q {
         rank.use_color = true;
         rank.color = tier_color(&q.tier);
         if q.wins + q.losses > 0 {
-            rank.sub = ss(format!("{}V {}D · {}", q.wins, q.losses, pct0(q.wins as f64 / (q.wins + q.losses) as f64)));
+            rank.sub = ss(tf!("{}V {}D · {}", "{}W {}L · {}", q.wins, q.losses, pct0(q.wins as f64 / (q.wins + q.losses) as f64)));
         }
     }
     let last: Vec<&Game> = g.iter().take(10).collect();
     let w = last.iter().filter(|x| win(x.me())).count();
-    let mut form = toned(if last.is_empty() { String::new() } else { format!("{}V {}D", w, last.len() - w) }, if last.is_empty() { 0 } else { crate::good(w * 2 >= last.len()) });
-    form.sub = ss(last.iter().take(5).map(|x| if win(x.me()) { "V" } else { "D" }).collect::<Vec<_>>().join(" "));
+    let mut form = toned(if last.is_empty() { String::new() } else { tf!("{}V {}D", "{}W {}L", w, last.len() - w) }, if last.is_empty() { 0 } else { crate::good(w * 2 >= last.len()) });
+    form.sub = ss(last.iter().take(5).map(|x| if win(x.me()) { tr!("V", "W") } else { tr!("D", "L") }).collect::<Vec<_>>().join(" "));
     let mut count: HashMap<i64, usize> = HashMap::new();
     for x in g {
         *count.entry(x.me().champion_id).or_default() += 1;
@@ -426,9 +427,9 @@ pub fn scout_row(s: &Slot, info: Option<&PlayerInfo>, d: &DD, mine_team: bool, d
         if info.is_none() || s.champion == 0 {
             String::new()
         } else if on.is_empty() {
-            "Aucune partie".into()
+            tr!("Aucune partie", "No games").into()
         } else {
-            format!("{} partie{}", on.len(), if on.len() > 1 { "s" } else { "" })
+            tf!("{} partie{}", "{} game{}", on.len(), crate::lang::s(on.len() as usize))
         },
         0,
     );
@@ -443,7 +444,7 @@ pub fn scout_row(s: &Slot, info: Option<&PlayerInfo>, d: &DD, mine_team: bool, d
 
 pub fn tabs(a: &App, cs: bool) -> Vec<crate::Opt> {
     let t = if a.draft.tab.is_empty() { "draft" } else { a.draft.tab.as_str() };
-    vec![opt("ltab:draft", if cs { "Draft" } else { "Équipes" }, t == "draft"), opt("ltab:scout", "Scouting", t == "scout")]
+    vec![opt("ltab:draft", if cs { "Draft" } else { tr!("Équipes", "Teams") }, t == "draft"), opt("ltab:scout", "Scouting", t == "scout")]
 }
 
 pub fn action(a: &mut App, key: &str) -> bool {

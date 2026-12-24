@@ -7,7 +7,6 @@ use chrono::{Datelike, TimeZone, Timelike};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const PAGE: i64 = 100;
 const MAX_GAMES: i64 = 1500;
 
@@ -55,11 +54,11 @@ fn role_of(p: &Participant) -> String {
     let lane = t["lane"].as_str().unwrap_or("");
     let role = t["role"].as_str().unwrap_or("");
     match lane {
-        "TOP" => "Haut",
+        "TOP" => tr!("Haut", "Top"),
         "JUNGLE" => "Jungle",
-        "MIDDLE" | "MID" => "Milieu",
+        "MIDDLE" | "MID" => tr!("Milieu", "Mid"),
         "BOTTOM" | "BOT" if role.contains("SUPPORT") => "Support",
-        "BOTTOM" | "BOT" => "Bas",
+        "BOTTOM" | "BOT" => tr!("Bas", "Bot"),
         _ => "",
     }
     .to_string()
@@ -100,7 +99,7 @@ fn year_of(ms: i64) -> i32 {
 pub fn open(a: &mut App) {
     let Some(year) = wrap_year().or_else(|| Some(chrono::Local::now().year())) else { return };
     let Some(me) = a.self_.clone() else {
-        a.toast("Ouvre le client League pour voir ton Wrapped");
+        a.toast(tr!("Ouvre le client League pour voir ton Wrapped", "Open the League client to see your Wrapped"));
         return;
     };
     {
@@ -112,7 +111,7 @@ pub fn open(a: &mut App) {
             return;
         }
     }
-    a.data().set_wrap(WrapData { show: true, loading: true, year: ss(year.to_string()), status: ss("Lecture de tes parties…"), ..Default::default() });
+    a.data().set_wrap(WrapData { show: true, loading: true, year: ss(year.to_string()), status: ss(tr!("Lecture de tes parties…", "Reading your games…")), ..Default::default() });
     let puuid = me.puuid.clone();
     spawn(async move {
         let mut games: Vec<Game> = crate::store::load(&format!("rw-games-{puuid}")).unwrap_or_default();
@@ -144,7 +143,7 @@ pub fn open(a: &mut App) {
                 list.push(p);
             }
             if i % 10 == 9 {
-                let msg = format!("{} parties lues sur {}", i + 1, total);
+                let msg = tf!("{} parties lues sur {}", "{} games read out of {}", i + 1, total);
                 on_ui(move |a| {
                     let mut w = a.data().get_wrap();
                     w.status = ss(msg);
@@ -258,13 +257,13 @@ fn style(list: &[Played]) -> String {
     }
     let nights: usize = (0..24).filter(|h| night(*h as u32)).map(|h| hours[h]).sum();
     if nights * 10 >= list.len().max(1) * 4 {
-        return "Oiseau de nuit".into();
+        return tr!("Oiseau de nuit", "Night owl").into();
     }
     let peak = (0..24).max_by_key(|h| hours[*h]).unwrap_or(20);
     match peak {
-        5..=11 => "Lève-tôt",
-        12..=17 => "Joueur d'après-midi",
-        _ => "Joueur du soir",
+        5..=11 => tr!("Lève-tôt", "Early bird"),
+        12..=17 => tr!("Joueur d'après-midi", "Afternoon player"),
+        _ => tr!("Joueur du soir", "Evening player"),
     }
     .into()
 }
@@ -282,7 +281,7 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
         let t = local(p.at);
         *days.entry((t.month(), t.day())).or_default() += 1;
     }
-    let busy = days.iter().max_by_key(|x| (x.1, std::cmp::Reverse(*x.0))).map(|((m, dd), c)| format!("Jour le plus chargé : {dd} {}, {c} parties.", MONTHS[(*m as usize).saturating_sub(1).min(11)])).unwrap_or_default();
+    let busy = days.iter().max_by_key(|x| (x.1, std::cmp::Reverse(*x.0))).map(|((m, dd), c)| tf!("Jour le plus chargé : {dd} {}, {c} parties.", "Busiest day: {} {dd}, {c} games.", crate::text::MONTHS[(*m as usize).saturating_sub(1).min(11)])).unwrap_or_default();
     let champs = by_champ(list);
     let top = top_wins(list);
     let first = top.first().copied().unwrap_or_default();
@@ -347,13 +346,13 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
     let minutes: f64 = list.iter().map(|p| p.minutes).sum();
     let date = |at: i64| {
         let t = local(at);
-        format!("{} {}", t.day(), MONTHS[t.month0() as usize])
+        tf!("{} {}", "{1} {0}", t.day(), crate::text::MONTHS[t.month0() as usize])
     };
     let kind = st.kinds.get(st.page).copied().unwrap_or("intro");
     WrapData {
         show: true,
         loading: false,
-        error: ss(if total == 0 { format!("Aucune partie trouvée en {} sur ce compte.", st.year) } else { String::new() }),
+        error: ss(if total == 0 { tf!("Aucune partie trouvée en {} sur ce compte.", "No games found in {} on this account.", st.year) } else { String::new() }),
         status: ss(""),
         page: st.page as i32,
         pages: st.kinds.len() as i32,
@@ -362,7 +361,7 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
         name: ss(name),
         games: ss(fr(total as i64)),
         busy: ss(busy),
-        top: ms(top.iter().map(|t| bar(cname(t.0), loading(t.0), t.2 as f64, format!("{} victoires", t.2), format!("{} parties", t.1), false)).collect()),
+        top: ms(top.iter().map(|t| bar(cname(t.0), loading(t.0), t.2 as f64, tf!("{} victoires", "{} wins", t.2), tf!("{} parties", "{} games", t.1), false)).collect()),
         guess: ms(choices.iter().map(|c| bar(cname(*c), img_champ(d, *c), 0.0, "", "", *c == first.0)).collect()),
         guessed: st.guess,
         guess_ok: choices.get(st.guess.max(0) as usize) == Some(&first.0) && st.guess >= 0,
@@ -370,18 +369,18 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
         first_splash: ss(splash(first.0)),
         first_pct: ss(format!("{}", (rate1 * 100.0).round() as i64)),
         first_wl: ss(format!("{} / {}", first.2, first.1 - first.2)),
-        first_text: ss(format!("de victoires en {} parties, {} {} que tes autres champions.", first.1, diff.abs(), if diff >= 0 { "points de plus" } else { "points de moins" })),
+        first_text: ss(tf!("de victoires en {} parties, {} {} que tes autres champions.", "win rate in {} games, {} {} than your other champions.", first.1, diff.abs(), if diff >= 0 { tr!("points de plus", "points higher") } else { tr!("points de moins", "points lower") })),
         champ_count: ss(champs.len().to_string()),
         champ_word: ss(if champs.len() > 1 { "champions," } else { "champion," }),
-        champ_lead: ss(match champs.len() { 1 => "un seul pour tout", 2 => "deux en tête", _ => "trois en tête" }),
-        champ_share_text: ss(match champs.len() { 1 => "de tes parties avec lui", 2 => "de tes parties sur ces deux", _ => "de tes parties sur ces trois" }),
+        champ_lead: ss(match champs.len() { 1 => tr!("un seul pour tout", "one above all"), 2 => tr!("deux en tête", "two in the lead"), _ => tr!("trois en tête", "three in the lead") }),
+        champ_share_text: ss(match champs.len() { 1 => tr!("de tes parties avec lui", "of your games with them"), 2 => tr!("de tes parties sur ces deux", "of your games on these two"), _ => tr!("de tes parties sur ces trois", "of your games on these three") }),
         top3_share: ss(format!("{}", (top3_share * 100.0).round() as i64)),
         champs: ms(champs.iter().take(8).enumerate().map(|(i, c)| bar(cname(c.0), img_champ(d, c.0), c.1 as f64 / maxg, c.1.to_string(), "", i < 3)).collect()),
         role_name: ss(roles.first().map(|r| r.0.clone()).unwrap_or_default()),
-        roles: ms(roles.iter().map(|r| WBar { rate: (r.2 as f64 / r.1.max(1) as f64) as f32, ..bar(&r.0, img_role(&role_key(&r.0)), r.1 as f64 / rmax, pct0(r.2 as f64 / r.1.max(1) as f64), format!("{} parties", r.1), false) }).collect()),
+        roles: ms(roles.iter().map(|r| WBar { rate: (r.2 as f64 / r.1.max(1) as f64) as f32, ..bar(&r.0, img_role(&role_key(&r.0)), r.1 as f64 / rmax, pct0(r.2 as f64 / r.1.max(1) as f64), tf!("{} parties", "{} games", r.1), false) }).collect()),
         duo_name: ss(duo.as_ref().map(|x| x.1.clone()).unwrap_or_default()),
         duo_pct: ss(format!("{}", (duo_w as f64 / duo_g.max(1) as f64 * 100.0).round() as i64)),
-        duo_text: ss(format!("{} sans ton duo. {} parties ensemble, {} V / {} D.", pct0(alone_rate), duo_g, duo_w, duo_g - duo_w)),
+        duo_text: ss(tf!("{} sans ton duo. {} parties ensemble, {} V / {} D.", "{} without your duo. {} games together, {} W / {} L.", pct0(alone_rate), duo_g, duo_w, duo_g - duo_w)),
         duo_a: ss(splash(most(&my_in_duo))),
         duo_b: ss(splash(most(&friend_champ))),
         best_splash: ss(splash(b0.champ)),
@@ -392,11 +391,11 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
         best_score: ss(b0.score.to_string()),
         best_mvp: b0.mvp,
         night_pct: ss(format!("{}", (ng as f64 / total.max(1) as f64 * 100.0).round() as i64)),
-        night_text: ss(format!("de tes parties lancées après 22 h. Tu en as gagné {}, contre {} le reste de la journée.", pct0(nw as f64 / ng.max(1) as f64), pct0(dw as f64 / dg.max(1) as f64))),
+        night_text: ss(tf!("de tes parties lancées après 22 h. Tu en as gagné {}, contre {} le reste de la journée.", "of your games started after 10 pm. You won {} of them, vs {} the rest of the day.", pct0(nw as f64 / ng.max(1) as f64), pct0(dw as f64 / dg.max(1) as f64))),
         hours: ms(hours.iter().enumerate().map(|(h, c)| bar(format!("{h:02}"), "", *c as f64 / hmax, c.to_string(), "", night(h as u32))).collect()),
         style: ss(style(list)),
         final_splash: ss(splash(champs.first().map(|c| c.0).unwrap_or(0))),
-        final_champs: ms(champs.iter().take(5).map(|c| bar(cname(c.0), "", 0.0, format!("{} parties", c.1), "", false)).collect()),
+        final_champs: ms(champs.iter().take(5).map(|c| bar(cname(c.0), "", 0.0, tf!("{} parties", "{} games", c.1), "", false)).collect()),
         final_best: ms(best.iter().take(3).map(|p| bar(cname(p.champ), "", 0.0, p.score.to_string(), format!("{} min", p.minutes.round() as i64), p.mvp)).collect()),
         winrate: ss(pct0(wins as f64 / total.max(1) as f64)),
         hours_played: ss(format!("{}", (minutes / 60.0).round() as i64)),
@@ -406,10 +405,10 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
 
 fn role_key(r: &str) -> String {
     match r {
-        "Haut" => "top",
+        "Haut" | "Top" => "top",
         "Jungle" => "jungle",
-        "Milieu" => "mid",
-        "Bas" => "adc",
+        "Milieu" | "Mid" => "mid",
+        "Bas" | "Bot" => "adc",
         _ => "support",
     }
     .into()
@@ -431,7 +430,7 @@ fn share(a: &mut App, save: bool) {
     use slint::winit_030::{winit, WinitWindowAccessor};
     let win = match crate::WrapShareWindow::new() {
         Ok(w) => w,
-        Err(e) => return msg(a, &format!("Image impossible : {e}")),
+        Err(e) => return msg(a, &tf!("Image impossible : {e}", "Image failed: {e}")),
     };
     win.global::<crate::Api>().on_img(|u, _| crate::images::img(&u));
     win.set_w(a.data().get_wrap());
@@ -452,14 +451,14 @@ fn share(a: &mut App, save: bool) {
                     let dir = dirs_pictures();
                     let kind = a.data().get_wrap().kind.to_string();
                     let path = dir.join(format!("Kairo Wrapped {} {kind}.png", a.data().get_wrap().year));
-                    image::save_buffer(&path, b.as_bytes(), b.width(), b.height(), image::ColorType::Rgba8).map(|_| format!("Image enregistrée dans {}", dir.display())).map_err(|e| e.to_string())
+                    image::save_buffer(&path, b.as_bytes(), b.width(), b.height(), image::ColorType::Rgba8).map(|_| tf!("Image enregistrée dans {}", "Image saved to {}", dir.display())).map_err(|e| e.to_string())
                 } else {
-                    crate::page_profile::copy_rgba(b.width() as usize, b.height() as usize, b.as_bytes()).map(|_| "Image copiée, colle-la sur Discord".to_string())
+                    crate::page_profile::copy_rgba(b.width() as usize, b.height() as usize, b.as_bytes()).map(|_| tr!("Image copiée, colle-la sur Discord", "Image copied, paste it on Discord").to_string())
                 }
             });
             match r {
                 Ok(m) => msg(a, &m),
-                Err(e) => msg(a, &format!("Image impossible : {e}")),
+                Err(e) => msg(a, &tf!("Image impossible : {e}", "Image failed: {e}")),
             }
         });
     });

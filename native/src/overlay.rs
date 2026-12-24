@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::jungle::route;
 use crate::lol::{ddragon, img_champ, img_item, DD};
 use crate::net::live;
@@ -74,11 +75,11 @@ pub fn icon_inhib() -> String {
 fn obj_icon(l: &str) -> String {
     if l.starts_with("Dragon") {
         icon_dragon()
-    } else if l.starts_with("Nashor") {
+    } else if l.starts_with(tr!("Nashor", "Baron")) {
         icon_baron()
-    } else if l == "Larves" {
+    } else if l == tr!("Larves", "Grubs") {
         format!("{CD}game/assets/ux/minimap/icons/grub.png")
-    } else if l == "Héraut" {
+    } else if l == tr!("Héraut", "Herald") {
         format!("{CD}game/assets/ux/minimap/icons/riftherald.png")
     } else {
         icon_inhib()
@@ -88,14 +89,14 @@ fn obj_icon(l: &str) -> String {
 fn period(l: &str) -> f64 {
     if l.starts_with("Dragon") {
         DRAGON_RESPAWN
-    } else if l.starts_with("Nashor") {
+    } else if l.starts_with(tr!("Nashor", "Baron")) {
         BARON_RESPAWN
     } else {
         INHIB_RESPAWN
     }
 }
 
-pub const PERF_STATS: [(&str, &str); 9] = [("csm", "CS/min"), ("cs", "CS"), ("gpm", "Or/min"), ("worth", "Objets"), ("kp", "Particip."), ("kda", "KDA"), ("lvl", "Niveau"), ("vis", "Vision"), ("diff", "Écart équipe")];
+pub const PERF_STATS: [(&str, Tr); 9] = [("csm", Tr("CS/min", "CS/min")), ("cs", Tr("CS", "CS")), ("gpm", Tr("Or/min", "Gold/min")), ("worth", Tr("Objets", "Items")), ("kp", Tr("Particip.", "KP")), ("kda", Tr("KDA", "KDA")), ("lvl", Tr("Niveau", "Level")), ("vis", Tr("Vision", "Vision")), ("diff", Tr("Écart équipe", "Team gap"))];
 pub const PERF_MAX: usize = 9;
 
 #[derive(Default)]
@@ -148,13 +149,13 @@ pub fn objectives(g: &Value, t: f64) -> (Vec<(String, f64)>, Vec<(String, f64)>)
         timers.push(("Dragon".to_string(), last("DragonKill").map(|x| x + wait).unwrap_or(DRAGON_FIRST)));
         let count = |name: &str| events.iter().filter(|e| e["EventName"] == name).count();
         if t < GRUBS.1 && count("HordeKill") < 3 {
-            timers.push(("Larves".to_string(), GRUBS.0));
+            timers.push((tr!("Larves", "Grubs").to_string(), GRUBS.0));
         }
         if (GRUBS.0..HERALD.1).contains(&t) && count("HeraldKill") == 0 {
-            timers.push(("Héraut".to_string(), HERALD.0));
+            timers.push((tr!("Héraut", "Herald").to_string(), HERALD.0));
         }
         if t >= HERALD.0 {
-            timers.push(("Nashor".to_string(), last("BaronKill").map(|x| x + BARON_RESPAWN).unwrap_or(BARON_FIRST)));
+            timers.push((tr!("Nashor", "Baron").to_string(), last("BaronKill").map(|x| x + BARON_RESPAWN).unwrap_or(BARON_FIRST)));
         }
     }
     let inhibs = events
@@ -171,7 +172,7 @@ pub fn objectives(g: &Value, t: f64) -> (Vec<(String, f64)>, Vec<(String, f64)>)
             } else {
                 ""
             };
-            (format!("Inhib {lane}{}", if name.contains("_T1_") { "bleu" } else { "rouge" }), e["EventTime"].as_f64().unwrap_or(0.0) + INHIB_RESPAWN)
+            (format!("Inhib {lane}{}", if name.contains("_T1_") { tr!("bleu", "blue") } else { tr!("rouge", "red") }), e["EventTime"].as_f64().unwrap_or(0.0) + INHIB_RESPAWN)
         })
         .collect();
     (timers, inhibs)
@@ -230,7 +231,7 @@ pub fn buy_view(d: &DD, path: &[i64], owned: &[i64], gold: i64) -> Option<OvBuy>
         icon: ss(img_item(d, next)),
         name: ss(&it.name),
         why: ss(""),
-        note: ss(if left <= gold { "Tu peux l'acheter".to_string() } else { format!("encore {} or", fr(left - gold)) }),
+        note: ss(if left <= gold { tr!("Tu peux l'acheter", "You can buy it").to_string() } else { tf!("encore {} or", "{} gold to go", fr(left - gold)) }),
         ready: left <= gold,
         bar: if left > 0 { (gold as f32 / left as f32).min(1.0) } else { 1.0 },
         total: ss(if total > 0 { fr(if left <= gold { left } else { total }) } else { String::new() }),
@@ -261,8 +262,8 @@ fn live_value(d: &DD, s: &Side, key: &str) -> Option<f64> {
 
 fn perf_text(key: &str, v: f64) -> String {
     match key {
-        "csm" | "kda" => format!("{v:.1}").replace('.', ","),
-        "worth" => format!("{:.1}k", v / 1000.0).replace('.', ","),
+        "csm" | "kda" => crate::lang::dec(format!("{v:.1}")),
+        "worth" => crate::lang::dec(format!("{:.1}k", v / 1000.0)),
         "kp" => format!("{v:.0}%"),
         _ => format!("{v:.0}"),
     }
@@ -305,7 +306,7 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
             .map(|x| {
                 let left = x.1 - t;
                 let soon = cfg.ov_alerts && left > 0.0 && left <= cfg.ov_alert_sec as f64 && !x.0.starts_with("Inhib");
-                OvObj { icon: ss(obj_icon(&x.0)), name: ss(&x.0), time: ss(if left <= 0.0 { "EN VIE".to_string() } else { mmss(left) }), state: if left <= 0.0 { 3 } else if soon { 1 } else { 0 }, bar: (1.0 - left / period(&x.0)).clamp(0.0, 1.0) as f32 }
+                OvObj { icon: ss(obj_icon(&x.0)), name: ss(&x.0), time: ss(if left <= 0.0 { tr!("EN VIE", "ALIVE").to_string() } else { mmss(left) }), state: if left <= 0.0 { 3 } else if soon { 1 } else { 0 }, bar: (1.0 - left / period(&x.0)).clamp(0.0, 1.0) as f32 }
             })
             .collect();
     }
@@ -317,12 +318,12 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
     if cfg.ov_jungle && sr && position == "JUNGLE" && t < 240.0 {
         let r = route(if my_team == "CHAOS" { "red" } else { "blue" }, if cfg.jungle_route == "blue" { "blue" } else { "red" });
         let last = r.steps.len() - 1;
-        out.jungle_title = format!("Jungle, fin côté {}", r.side);
+        out.jungle_title = tf!("Jungle, fin côté {}", "Jungle, ends {} side", r.side);
         out.jungle = r
             .steps
             .iter()
             .enumerate()
-            .map(|(i, x)| OvStat { label: ss(x.0), value: ss(if i < last { String::new() } else if t < 210.0 { mmss(210.0 - t) } else { "EN VIE".into() }), goal: ss(if i < last { (i + 1).to_string() } else { "C".into() }), tone: if i == last && t >= 210.0 { 1 } else { 0 } })
+            .map(|(i, x)| OvStat { label: ss(x.0), value: ss(if i < last { String::new() } else if t < 210.0 { mmss(210.0 - t) } else { tr!("EN VIE", "ALIVE").into() }), goal: ss(if i < last { (i + 1).to_string() } else { "C".into() }), tone: if i == last && t >= 210.0 { 1 } else { 0 } })
             .collect();
     }
     let Some(d) = d else { return Some(out) };
@@ -338,7 +339,7 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
             let plan = crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t);
             let mut b = buy_view(d, &plan.path, &owned, gold)?;
             if !plan.why.is_empty() {
-                b.why = ss(format!("Choisi {}", plan.why));
+                b.why = ss(tf!("Choisi {}", "Picked by {}", plan.why));
             }
             if let Some(q) = crate::otp::quest(&owned, d) {
                 b.why = ss([b.why.as_str(), &q].join("\n").trim_start());
@@ -352,7 +353,7 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
         let foe = (cfg.ov_goal == "lane" && !position.is_empty()).then(|| players.iter().find(|p| p["team"] == enemy_team && p["position"] == position)).flatten();
         let b = foe.map(|p| Side { p, kills: kills(enemy_team), t });
         let foe_name = foe.and_then(|o| d.champs.get(&champ_id(d, o["championName"].as_str().unwrap_or_default()))).map(|c| c.name.clone());
-        out.perf_title = foe_name.map(|n| format!("contre {n}")).unwrap_or_else(|| "ta moyenne".into());
+        out.perf_title = foe_name.map(|n| tf!("contre {n}", "vs {n}")).unwrap_or_else(|| tr!("ta moyenne", "your average").into());
         let mut raw = vec![];
         out.perf = cfg
             .ov_perf
@@ -377,7 +378,7 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
     Some(out)
 }
 
-const PITS: [(&str, f32, f32); 8] = [("Dragon", 0.6634, 0.7053), ("Nashor", 0.3367, 0.3010), ("Inhib top bleu", 0.0788, 0.7616), ("Inhib mid bleu", 0.2154, 0.7858), ("Inhib bot bleu", 0.2321, 0.9175), ("Inhib top rouge", 0.7573, 0.0870), ("Inhib mid rouge", 0.7800, 0.2212), ("Inhib bot rouge", 0.9149, 0.2446)];
+const PITS: [(Tr, f32, f32); 8] = [(Tr("Dragon", "Dragon"), 0.6634, 0.7053), (Tr("Nashor", "Baron"), 0.3367, 0.3010), (Tr("Inhib top bleu", "Inhib top blue"), 0.0788, 0.7616), (Tr("Inhib mid bleu", "Inhib mid blue"), 0.2154, 0.7858), (Tr("Inhib bot bleu", "Inhib bot blue"), 0.2321, 0.9175), (Tr("Inhib top rouge", "Inhib top red"), 0.7573, 0.0870), (Tr("Inhib mid rouge", "Inhib mid red"), 0.7800, 0.2212), (Tr("Inhib bot rouge", "Inhib bot red"), 0.9149, 0.2446)];
 
 pub fn map_marks(timers: &[(String, f64)], inhibs: &[(String, f64)], t: f64, epic: bool, area: &crate::screen::Area) -> Vec<OvMark> {
     timers
@@ -386,7 +387,7 @@ pub fn map_marks(timers: &[(String, f64)], inhibs: &[(String, f64)], t: f64, epi
         .chain(inhibs)
         .filter(|x| x.1 > t)
         .filter_map(|(name, at)| {
-            let p = PITS.iter().find(|p| p.0 == name)?;
+            let p = PITS.iter().find(|p| p.0.get() == name)?;
             Some(OvMark { x: area.x + p.1 * area.w, y: area.y + p.2 * area.h, text: ss(mmss(at - t)), tone: i32::from(at - t <= 30.0) })
         })
         .collect()
@@ -929,8 +930,8 @@ fn load_duel(d: Option<&DD>, list: &[crate::ov_extra::Pl]) -> String {
     if line.is_empty() {
         return line;
     }
-    let name = d.and_then(|d| d.champs.get(&foe.champ)).map_or("ton adversaire", |c| c.name.as_str());
-    format!("Contre {name} : {line}")
+    let name = d.and_then(|d| d.champs.get(&foe.champ)).map_or(tr!("ton adversaire", "your opponent"), |c| c.name.as_str());
+    tf!("Contre {name} : {line}", "Against {name}: {line}")
 }
 
 pub fn show_loading(d: Option<&DD>, list: &[crate::ov_extra::Pl]) {

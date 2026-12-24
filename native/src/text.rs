@@ -1,10 +1,11 @@
+use crate::lang::Tr;
 use chrono::{Datelike, Local, TimeZone, Timelike};
 
 pub fn last_games(n: usize) -> String {
     match n {
-        0 => "Aucune partie".into(),
-        1 => "Dernière partie".into(),
-        _ => format!("{n} dernières parties"),
+        0 => tr!("Aucune partie", "No games").into(),
+        1 => tr!("Dernière partie", "Last game").into(),
+        _ => tf!("{n} dernières parties", "Last {n} games"),
     }
 }
 
@@ -13,25 +14,25 @@ pub fn friendly_error(raw: &str) -> String {
     let lower = raw.to_lowercase();
     let code = raw.split_whitespace().next().and_then(|word| word.parse::<u16>().ok());
     let message = if raw.starts_with("VALO_CLOSED") {
-        "Ouvre VALORANT une première fois. Kairo garde ensuite ton profil et tes parties, même jeu fermé."
+        tr!("Ouvre VALORANT une première fois. Kairo garde ensuite ton profil et tes parties, même jeu fermé.", "Open VALORANT once. Kairo then keeps your profile and your games, even with the game closed.")
     } else if raw.starts_with("LCU_CLOSED") {
-        "Ouvre League of Legends une première fois. Kairo garde ensuite ton profil et tes parties, même client fermé."
+        tr!("Ouvre League of Legends une première fois. Kairo garde ensuite ton profil et tes parties, même client fermé.", "Open League of Legends once. Kairo then keeps your profile and your games, even with the client closed.")
     } else if raw == "LECTURE_SEULE" {
-        "Mode lecture seule : cette action est désactivée."
+        tr!("Mode lecture seule : cette action est désactivée.", "Read-only mode: this action is disabled.")
     } else if raw.starts_with("OPGG") {
-        "OP.GG ne répond pas pour l'instant."
+        tr!("OP.GG ne répond pas pour l'instant.", "OP.GG isn't responding right now.")
     } else {
         match code {
-            Some(401 | 403) => "Session Riot expirée : relance le client ou le jeu.",
-            Some(404) => "Riot n'a pas ces données pour ce compte ou cette file.",
-            Some(429) => "Riot limite les requêtes : attends quelques secondes.",
-            Some(500..=599) => "Les serveurs Riot ont un souci, réessaie plus tard.",
-            _ if ["error sending request", "connect", "timed out", "dns", "connexion"].iter().any(|word| lower.contains(word)) => "Pas de réseau ou serveur injoignable.",
+            Some(401 | 403) => tr!("Session Riot expirée : relance le client ou le jeu.", "Riot session expired: restart the client or the game."),
+            Some(404) => tr!("Riot n'a pas ces données pour ce compte ou cette file.", "Riot doesn't have this data for this account or queue."),
+            Some(429) => tr!("Riot limite les requêtes : attends quelques secondes.", "Riot is limiting requests: wait a few seconds."),
+            Some(500..=599) => tr!("Les serveurs Riot ont un souci, réessaie plus tard.", "Riot's servers are having issues, try again later."),
+            _ if ["error sending request", "connect", "timed out", "dns", "connexion"].iter().any(|word| lower.contains(word)) => tr!("Pas de réseau ou serveur injoignable.", "No network or server unreachable."),
             _ => return raw.to_string(),
         }
     };
     match code {
-        Some(code) => format!("{message} (erreur {code})"),
+        Some(code) => tf!("{message} (erreur {code})", "{message} (error {code})"),
         None => message.to_string(),
     }
 }
@@ -41,7 +42,7 @@ pub fn fr(v: i64) -> String {
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
-            out.push('\u{202f}');
+            out.push(if crate::lang::en() { ',' } else { '\u{202f}' });
         }
         out.push(c);
     }
@@ -52,11 +53,11 @@ pub fn fr(v: i64) -> String {
 }
 
 pub fn d1(x: f64) -> String {
-    format!("{x:.1}").replace('.', ",")
+    crate::lang::dec(format!("{x:.1}"))
 }
 
 pub fn d2(x: f64) -> String {
-    format!("{x:.2}").replace('.', ",")
+    crate::lang::dec(format!("{x:.2}"))
 }
 
 pub fn pct1(x: f64) -> String {
@@ -87,13 +88,13 @@ pub fn now_ms() -> i64 {
 pub fn ago(t: i64) -> String {
     let m = ((now_ms() - t) as f64 / 60000.0).round() as i64;
     if m < 1 {
-        "à l'instant".into()
+        tr!("à l'instant", "just now").into()
     } else if m < 60 {
-        format!("il y a {m} min")
+        tf!("il y a {m} min", "{m} min ago")
     } else if m < 1440 {
-        format!("il y a {} h", (m as f64 / 60.0).round() as i64)
+        tf!("il y a {} h", "{}h ago", (m as f64 / 60.0).round() as i64)
     } else {
-        format!("il y a {} j", (m as f64 / 1440.0).round() as i64)
+        tf!("il y a {} j", "{}d ago", (m as f64 / 1440.0).round() as i64)
     }
 }
 
@@ -101,38 +102,38 @@ pub fn midnight_ms() -> i64 {
     Local::now().date_naive().and_hms_opt(0, 0, 0).and_then(|d| Local.from_local_datetime(&d).earliest()).map(|d| d.timestamp_millis()).unwrap_or(0)
 }
 
-const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const SHORT: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+pub const MONTHS: [Tr; 12] = [Tr("janvier", "January"), Tr("février", "February"), Tr("mars", "March"), Tr("avril", "April"), Tr("mai", "May"), Tr("juin", "June"), Tr("juillet", "July"), Tr("août", "August"), Tr("septembre", "September"), Tr("octobre", "October"), Tr("novembre", "November"), Tr("décembre", "December")];
+pub const SHORT: [Tr; 12] = [Tr("janv.", "Jan"), Tr("févr.", "Feb"), Tr("mars", "Mar"), Tr("avr.", "Apr"), Tr("mai", "May"), Tr("juin", "Jun"), Tr("juil.", "Jul"), Tr("août", "Aug"), Tr("sept.", "Sep"), Tr("oct.", "Oct"), Tr("nov.", "Nov"), Tr("déc.", "Dec")];
 
 fn local(t: i64) -> Option<chrono::DateTime<Local>> {
     Local.timestamp_millis_opt(t).single()
 }
 
 pub fn date_long_time(t: i64) -> String {
-    local(t).map(|d| format!("{} {} à {:02}:{:02}", d.day(), MONTHS[d.month0() as usize], d.hour(), d.minute())).unwrap_or_default()
+    local(t).map(|d| tf!("{} {} à {:02}:{:02}", "{1} {0} at {2:02}:{3:02}", d.day(), MONTHS[d.month0() as usize], d.hour(), d.minute())).unwrap_or_default()
 }
 
 pub fn date_long(t: i64) -> String {
-    local(t).map(|d| format!("{} {}", d.day(), MONTHS[d.month0() as usize])).unwrap_or_default()
+    local(t).map(|d| tf!("{} {}", "{1} {0}", d.day(), MONTHS[d.month0() as usize])).unwrap_or_default()
 }
 
-const DAYS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const DAYS: [Tr; 7] = [Tr("Lundi", "Monday"), Tr("Mardi", "Tuesday"), Tr("Mercredi", "Wednesday"), Tr("Jeudi", "Thursday"), Tr("Vendredi", "Friday"), Tr("Samedi", "Saturday"), Tr("Dimanche", "Sunday")];
 
 pub fn day_title(t: i64) -> String {
     let Some(d) = local(t) else { return String::new() };
     match (Local::now().date_naive() - d.date_naive()).num_days() {
-        0 => "Aujourd'hui".into(),
-        1 => "Hier".into(),
-        _ => format!("{} {}", DAYS[d.weekday().num_days_from_monday() as usize], date_long(t)),
+        0 => tr!("Aujourd'hui", "Today").into(),
+        1 => tr!("Hier", "Yesterday").into(),
+        _ => tf!("{} {}", "{}, {}", DAYS[d.weekday().num_days_from_monday() as usize], date_long(t)),
     }
 }
 
 pub fn date_short(t: i64) -> String {
-    local(t).map(|d| format!("{} {}", d.day(), SHORT[d.month0() as usize])).unwrap_or_default()
+    local(t).map(|d| tf!("{} {}", "{1} {0}", d.day(), SHORT[d.month0() as usize])).unwrap_or_default()
 }
 
 pub fn date_short_time(t: i64) -> String {
-    local(t).map(|d| format!("{} {}, {:02}:{:02}", d.day(), SHORT[d.month0() as usize], d.hour(), d.minute())).unwrap_or_default()
+    local(t).map(|d| tf!("{} {}, {:02}:{:02}", "{1} {0}, {2:02}:{3:02}", d.day(), SHORT[d.month0() as usize], d.hour(), d.minute())).unwrap_or_default()
 }
 
 pub fn fold(s: &str) -> String {

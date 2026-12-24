@@ -184,24 +184,24 @@ pub fn render(a: &mut App) {
     a.data().set_update(UpdateData {
         show: true,
         error: err,
-        title: ss(if err { "La mise à jour a échoué" } else { "Mise à jour disponible" }),
+        title: ss(if err { tr!("La mise à jour a échoué", "The update failed") } else { tr!("Mise à jour disponible", "Update available") }),
         text: ss(if err {
-            "Télécharge la nouvelle version depuis la page de Kairo.".to_string()
+            tr!("Télécharge la nouvelle version depuis la page de Kairo.", "Download the new version from the Kairo page.").to_string()
         } else if st.state == "installing" {
-            "Installation, Kairo va redémarrer…".to_string()
+            tr!("Installation, Kairo va redémarrer…", "Installing, Kairo will restart…").to_string()
         } else {
-            format!("Kairo {version} est prête. Tes réglages sont conservés.")
+            tf!("Kairo {version} est prête. Tes réglages sont conservés.", "Kairo {version} is ready. Your settings are kept.")
         }),
         notes: ss(if st.state.is_empty() { notes } else { String::new() }),
         progress: st.progress,
         busy,
-        progress_text: ss(if st.state == "installing" { "Installation…".to_string() } else { format!("Téléchargement {} %", (st.progress * 100.0).round()) }),
+        progress_text: ss(if st.state == "installing" { tr!("Installation…", "Installing…").to_string() } else { tf!("Téléchargement {} %", "Downloading {}%", (st.progress * 100.0).round()) }),
         primary: ss(if err {
-            "Ouvrir la page"
+            tr!("Ouvrir la page", "Open the page")
         } else if st.signed.is_some() {
-            "Redémarrer et mettre à jour"
+            tr!("Redémarrer et mettre à jour", "Restart and update")
         } else {
-            "Télécharger"
+            tr!("Télécharger", "Download")
         }),
     });
 }

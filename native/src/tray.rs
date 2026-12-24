@@ -31,6 +31,13 @@ pub fn free_heap() {
     }
 }
 
+pub fn rest() {
+    free_heap();
+    unsafe {
+        K32EmptyWorkingSet(GetCurrentProcess());
+    }
+}
+
 pub fn hide_window(a: &App) {
     crate::images::mark();
     let api = a.ui.global::<crate::Api>();
@@ -41,9 +48,18 @@ pub fn hide_window(a: &App) {
             let _ = ui.hide();
         }
         crate::images::trim(0);
-        free_heap();
-        unsafe {
-            K32EmptyWorkingSet(GetCurrentProcess());
+        rest();
+    });
+}
+
+thread_local! {
+    static ITEMS: std::cell::RefCell<Vec<MenuItem>> = const { std::cell::RefCell::new(vec![]) };
+}
+
+pub fn rename() {
+    ITEMS.with_borrow(|l| {
+        for (item, text) in l.iter().zip([tr!("Ouvrir Kairo", "Open Kairo"), tr!("Quitter", "Quit")]) {
+            item.set_text(text);
         }
     });
 }
@@ -52,11 +68,12 @@ pub fn start() -> Option<TrayIcon> {
     let im = image::load_from_memory(include_bytes!("../assets/logo-32.png")).ok()?.to_rgba8();
     let (w, h) = im.dimensions();
     let icon = Icon::from_rgba(im.into_raw(), w, h).ok()?;
-    let open = MenuItem::new("Ouvrir Kairo", true, None);
-    let quit = MenuItem::new("Quitter", true, None);
+    let open = MenuItem::new(tr!("Ouvrir Kairo", "Open Kairo"), true, None);
+    let quit = MenuItem::new(tr!("Quitter", "Quit"), true, None);
     let menu = Menu::new();
     menu.append_items(&[&open, &quit]).ok()?;
     let (open_id, quit_id) = (open.id().clone(), quit.id().clone());
+    ITEMS.set(vec![open, quit]);
     MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
         if e.id == open_id {
             show_window();

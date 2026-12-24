@@ -207,7 +207,7 @@ export component MatchLine inherits Rectangle {
                     Num { text: root.m.kda; font-size: 13px; color: root.m.kda-good ? Theme.teal : Theme.text; }
                     Small { text: root.m.csmin + " CS/min"; font-size: 12px; }
                     if root.m.kp != "": Small { text: root.m.kp; font-size: 12px; }
-                    Small { text: root.m.dmg + " dégâts"; font-size: 12px; }
+                    Small { text: root.m.dmg + @tr(" dégâts"); font-size: 12px; }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -308,7 +308,7 @@ export component LpChart inherits Rectangle {
                 border-color: Theme.panel;
             }
         }
-        Small { text: root.hover < 0 ? "Survole la courbe pour voir le détail" : root.lp.points[root.hover].tip; }
+        Small { text: root.hover < 0 ? @tr("Survole la courbe pour voir le détail") : root.lp.points[root.hover].tip; }
     }
 }
 
@@ -352,7 +352,7 @@ export component ProfilePage inherits Rectangle {
         width: 100%;
         height: 100%;
         if Data.profile.error != "": AskId {
-            title: Data.profile.ask ? "Quel est ton pseudo ?" : "Profil indisponible";
+            title: Data.profile.ask ? @tr("Quel est ton pseudo ?") : @tr("Profil indisponible");
             text: Data.profile.error;
             ask: Data.profile.ask;
         }
@@ -520,7 +520,7 @@ export component ProfilePage inherits Rectangle {
                         alignment: center;
                         spacing: 3px;
                         horizontal-stretch: 0;
-                        Small { text: "Score Kairo"; }
+                        Small { text: @tr("Score Kairo"); }
                         T { text: Data.home.score-title; font-weight: 700; font-size: 16px; }
                         Small { text: Data.home.score-sub; }
                     }
@@ -567,13 +567,13 @@ export component ProfilePage inherits Rectangle {
                             spacing: 8px;
                             HorizontalLayout {
                                 spacing: 10px;
-                                CardTitle { text: "Session du jour"; }
+                                CardTitle { text: @tr("Session du jour"); }
                                 LinkBtn {
-                                    label: "Mini fenêtre";
+                                    label: @tr("Mini fenêtre");
                                     clicked => { Act.act("mini-toggle"); }
                                 }
                                 if !Data.profile.session-empty: LinkBtn {
-                                    label: "Copier";
+                                    label: @tr("Copier");
                                     clicked => { Act.act("copy-session"); }
                                 }
                             }
@@ -621,8 +621,8 @@ export component ProfilePage inherits Rectangle {
                             CardTitle { text: Data.profile.versus-title; }
                             HorizontalLayout {
                                 Small { text: ""; horizontal-stretch: 1; }
-                                Small { text: "Toi"; width: 64px; horizontal-alignment: right; }
-                                Small { text: "Lui"; width: 64px; horizontal-alignment: right; }
+                                Small { text: @tr("Toi"); width: 64px; horizontal-alignment: right; }
+                                Small { text: @tr("Lui"); width: 64px; horizontal-alignment: right; }
                             }
                             for v in Data.profile.versus: HorizontalLayout {
                                 Small { text: v.label; horizontal-stretch: 1; }
@@ -635,7 +635,7 @@ export component ProfilePage inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;
-                            CardTitle { text: "Tendances"; }
+                            CardTitle { text: @tr("Tendances"); }
                             for t[i] in Data.profile.insights: VerticalLayout {
                                 spacing: 5px;
                                 if i > 0: Rectangle { height: 1px; background: Theme.line-soft; }
@@ -653,7 +653,7 @@ export component ProfilePage inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 8px;
-                            CardTitle { text: "Historique LP (Solo)"; }
+                            CardTitle { text: @tr("Historique LP (Solo)"); }
                             LpChart { lp: Data.profile.lp; }
                         }
                     }
@@ -687,7 +687,7 @@ export component ProfilePage inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;
-                            CardTitle { text: "Par mode de jeu"; }
+                            CardTitle { text: @tr("Par mode de jeu"); }
                             for f in Data.profile.queues: PerfRow { f: f; }
                         }
                     }
@@ -695,7 +695,7 @@ export component ProfilePage inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;
-                            CardTitle { text: "Maîtrise des champions"; }
+                            CardTitle { text: @tr("Maîtrise des champions"); }
                             for f in Data.profile.mastery: PerfRow { f: f; }
                         }
                     }
@@ -707,7 +707,7 @@ export component ProfilePage inherits Rectangle {
                     if Data.profile.games-loading: Skeleton { rows: 8; }
                     if !Data.profile.games-loading && Data.profile.empty-title != "": Empty {
                         title: Data.profile.empty-title;
-                        button: Data.profile.empty-filtered ? "Tout afficher" : "";
+                        button: Data.profile.empty-filtered ? @tr("Tout afficher") : "";
                         key: "clear-filters";
                     }
                     if !Data.profile.games-loading && Data.profile.empty-title == "" && Data.profile.sub == "apercu": VerticalLayout {
@@ -760,7 +760,7 @@ export component ProfilePage inherits Rectangle {
                         alignment: center;
                         padding-top: 6px;
                         Ghost {
-                            label: "Voir plus de parties";
+                            label: @tr("Voir plus de parties");
                             clicked => { Act.act("more"); }
                         }
                     }
@@ -832,9 +832,9 @@ export component ClipsView inherits Rectangle {
                         alignment: center;
                         spacing: 6px;
                         horizontal-stretch: 1;
-                        T { text: "Tes clips passent par Ethone Clip"; font-weight: 700; font-size: 18px; }
+                        T { text: @tr("Tes clips passent par Ethone Clip"); font-weight: 700; font-size: 18px; }
                         Small {
-                            text: "Kairo n'enregistre rien lui-même. Ethone Clip garde tes temps forts ou ta partie entière, avec tous les réglages : modes, moments, qualité, son, raccourcis.";
+                            text: @tr("Kairo n'enregistre rien lui-même. Ethone Clip garde tes temps forts ou ta partie entière, avec tous les réglages : modes, moments, qualité, son, raccourcis.");
                             wrap: word-wrap;
                             font-size: 13.5px;
                         }
@@ -856,7 +856,7 @@ export component ClipsView inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         Primary {
-                            label: Data.clips.running ? "Voir mes clips" : "Ouvrir Ethone Clip";
+                            label: Data.clips.running ? @tr("Voir mes clips") : @tr("Ouvrir Ethone Clip");
                             enabled: Data.clips.installed;
                             clicked => { Act.act("clip-open"); }
                         }
@@ -865,18 +865,18 @@ export component ClipsView inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 14px;
-                ClipFeat { title: "Temps forts ou partie entière"; text: "Kills, multi-kills, objectifs : Clip garde les moments choisis, la partie complète, ou les deux."; }
-                ClipFeat { title: "Modes de LoL"; text: "Tu choisis où les clips partent seuls : Faille, ARAM, Arena, autres modes."; }
-                ClipFeat { title: "Secondes avant et après"; text: "Chaque moment garde le temps que tu veux autour de l'action."; }
+                ClipFeat { title: @tr("Temps forts ou partie entière"); text: @tr("Kills, multi-kills, objectifs : Clip garde les moments choisis, la partie complète, ou les deux."); }
+                ClipFeat { title: @tr("Modes de LoL"); text: @tr("Tu choisis où les clips partent seuls : Faille, ARAM, Arena, autres modes."); }
+                ClipFeat { title: @tr("Secondes avant et après"); text: @tr("Chaque moment garde le temps que tu veux autour de l'action."); }
             }
             HorizontalLayout {
                 spacing: 14px;
-                ClipFeat { title: "Image"; text: "Résolution, images par seconde, qualité, H.264 ou HEVC, curseur affiché ou non."; }
-                ClipFeat { title: "Son"; text: "Jeu, micro et autres sons du PC, chacun sur sa piste avec son volume."; }
-                ClipFeat { title: "Enregistrer l'écran"; text: "Alt+F10 lance une vidéo de l'écran, en jeu ou non, un second appui l'arrête."; }
+                ClipFeat { title: @tr("Image"); text: @tr("Résolution, images par seconde, qualité, H.264 ou HEVC, curseur affiché ou non."); }
+                ClipFeat { title: @tr("Son"); text: @tr("Jeu, micro et autres sons du PC, chacun sur sa piste avec son volume."); }
+                ClipFeat { title: @tr("Enregistrer l'écran"); text: @tr("Alt+F10 lance une vidéo de l'écran, en jeu ou non, un second appui l'arrête."); }
             }
             Small {
-                text: "Les réglages, le lecteur, le dossier et le partage sont dans Ethone Clip.";
+                text: @tr("Les réglages, le lecteur, le dossier et le partage sont dans Ethone Clip.");
                 font-size: 12.5px;
             }
         }
@@ -922,7 +922,7 @@ component FavRow inherits Rectangle {
             alignment: center;
             horizontal-stretch: 0;
             LinkBtn {
-                label: "Retirer";
+                label: @tr("Retirer");
                 clicked => { Act.act(root.f.remove); }
             }
         }
@@ -936,15 +936,15 @@ export component FavsView inherits Rectangle {
         VerticalLayout {
             spacing: 16px;
             Text {
-                text: "Favoris";
+                text: @tr("Favoris");
                 font-family: Theme.num;
                 font-size: 26px;
                 font-weight: 700;
                 color: Theme.text;
             }
             if Data.favs.empty: Empty {
-                title: "Aucun favori";
-                text: "Clique sur l'étoile en haut d'une page de champion, d'un matchup ou d'une partie pour la retrouver ici. Les champions en favori dans la méta et les joueurs épinglés y sont aussi.";
+                title: @tr("Aucun favori");
+                text: @tr("Clique sur l'étoile en haut d'une page de champion, d'un matchup ou d'une partie pour la retrouver ici. Les champions en favori dans la méta et les joueurs épinglés y sont aussi.");
             }
             for s in Data.favs.sections: Card {
                 VerticalLayout {
@@ -1019,7 +1019,7 @@ export component MatchupsView inherits Rectangle {
         width: 100%;
         height: 100%;
         if Data.matchups.error != "": Empty {
-            title: "Matchups indisponibles";
+            title: @tr("Matchups indisponibles");
             text: Data.matchups.error;
         }
         if Data.matchups.loading && Data.matchups.error == "": Skeleton { rows: 7; }
@@ -1081,16 +1081,16 @@ export component MatchupsView inherits Rectangle {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 14px;
-                            CardTitle { text: "Répartition des matchups"; }
+                            CardTitle { text: @tr("Répartition des matchups"); }
                             HorizontalLayout {
                                 spacing: 30px;
                                 alignment: start;
-                                StatBox { s: { value: Data.matchups.good, label: "Favorables", tone: 1 }; }
-                                StatBox { s: { value: Data.matchups.even, label: "Équilibrés", tone: 0 }; }
-                                StatBox { s: { value: Data.matchups.hard, label: "Difficiles", tone: 2 }; }
+                                StatBox { s: { value: Data.matchups.good, label: @tr("Favorables"), tone: 1 }; }
+                                StatBox { s: { value: Data.matchups.even, label: @tr("Équilibrés"), tone: 0 }; }
+                                StatBox { s: { value: Data.matchups.hard, label: @tr("Difficiles"), tone: 2 }; }
                                 Rectangle { horizontal-stretch: 1; }
-                                MuFace { c: Data.matchups.hardest; label: "Le plus dur"; size: 36px; }
-                                MuFace { c: Data.matchups.easiest; label: "Le plus facile"; size: 36px; }
+                                MuFace { c: Data.matchups.hardest; label: @tr("Le plus dur"); size: 36px; }
+                                MuFace { c: Data.matchups.easiest; label: @tr("Le plus facile"); size: 36px; }
                             }
                             cl := Rectangle {
                                 height: Data.matchups.lanes * 40px;
@@ -1137,8 +1137,8 @@ export component MatchupsView inherits Rectangle {
                                     background: @linear-gradient(90deg, Theme.loss 0%, Theme.ink.with-alpha(0.188) 50%, Theme.teal 100%);
                                 }
                                 HorizontalLayout {
-                                    Small { text: "Difficile"; font-size: 12px; horizontal-stretch: 1; }
-                                    Small { text: "Favorable"; font-size: 12px; }
+                                    Small { text: @tr("Difficile"); font-size: 12px; horizontal-stretch: 1; }
+                                    Small { text: @tr("Favorable"); font-size: 12px; }
                                 }
                             }
                         }
@@ -1147,7 +1147,7 @@ export component MatchupsView inherits Rectangle {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 8px;
-                            CardTitle { text: "Fort contre, faible contre"; }
+                            CardTitle { text: @tr("Fort contre, faible contre"); }
                             Table {
                                 cols: Data.matchups.cols;
                                 rows: body.step >= 3 ? Data.matchups.rows : [];
@@ -1164,20 +1164,20 @@ export component MatchupsView inherits Rectangle {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 14px;
-                            CardTitle { text: "Contre " + Data.matchups.opp.name; }
+                            CardTitle { text: @tr("Contre ") + Data.matchups.opp.name; }
                             MuFace { c: Data.matchups.opp; size: 52px; }
                             VerticalLayout {
                                 spacing: 6px;
                                 if Data.matchups.advantage != "": HorizontalLayout {
-                                    Small { text: "Avantage en lane"; horizontal-stretch: 1; }
+                                    Small { text: @tr("Avantage en lane"); horizontal-stretch: 1; }
                                     T { text: Data.matchups.advantage; font-size: 13.5px; font-weight: 600; }
                                 }
                                 if Data.matchups.solo != "": HorizontalLayout {
-                                    Small { text: "Plus de solo kills"; horizontal-stretch: 1; }
+                                    Small { text: @tr("Plus de solo kills"); horizontal-stretch: 1; }
                                     T { text: Data.matchups.solo; font-size: 13.5px; font-weight: 600; }
                                 }
                                 if Data.matchups.style != "": HorizontalLayout {
-                                    Small { text: "Conseil"; horizontal-stretch: 1; }
+                                    Small { text: @tr("Conseil"); horizontal-stretch: 1; }
                                     T { text: Data.matchups.style; font-size: 13.5px; font-weight: 600; }
                                 }
                             }
@@ -1193,16 +1193,16 @@ export component MatchupsView inherits Rectangle {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 10px;
-                            CardTitle { text: "Carnet de duel"; }
+                            CardTitle { text: @tr("Carnet de duel"); }
                             Small { text: Data.matchups.duel.text; wrap: word-wrap; font-size: 13.5px; }
-                            if Data.matchups.duel.todo != "": T { text: "Dernière note : " + Data.matchups.duel.todo; wrap: word-wrap; font-size: 13.5px; }
-                            Small { text: "Ce duel, pour toi"; }
+                            if Data.matchups.duel.todo != "": T { text: @tr("Dernière note : ") + Data.matchups.duel.todo; wrap: word-wrap; font-size: 13.5px; }
+                            Small { text: @tr("Ce duel, pour toi"); }
                             HorizontalLayout {
                                 alignment: start;
                                 Seg { options: Data.matchups.feels; fsize: 13px; pad: 10px; }
                             }
                             SearchBox {
-                                placeholder: "Ma note sur ce duel…";
+                                placeholder: @tr("Ma note sur ce duel…");
                                 key: Data.matchups.duel-key;
                                 value <=> Data.duel-note;
                             }
@@ -1212,7 +1212,7 @@ export component MatchupsView inherits Rectangle {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 12px;
-                            CardTitle { text: "Build pour ce duel"; }
+                            CardTitle { text: @tr("Build pour ce duel"); }
                             HorizontalLayout {
                                 spacing: 10px;
                                 Small { text: "Runes"; width: 82px; vertical-alignment: center; }
@@ -1236,15 +1236,15 @@ export component MatchupsView inherits Rectangle {
                                     }
                                 }
                             }
-                            MuIcons { label: "Sorts"; icons: Data.matchups.spells; }
-                            MuIcons { label: "Départ"; icons: Data.matchups.start; }
-                            MuIcons { label: "Objets"; icons: Data.matchups.core; }
+                            MuIcons { label: @tr("Sorts"); icons: Data.matchups.spells; }
+                            MuIcons { label: @tr("Départ"); icons: Data.matchups.start; }
+                            MuIcons { label: @tr("Objets"); icons: Data.matchups.core; }
                             if Data.matchups.skills != "": HorizontalLayout {
                                 spacing: 10px;
-                                Small { text: "Montée"; width: 82px; }
+                                Small { text: @tr("Montée"); width: 82px; }
                                 T { text: Data.matchups.skills; font-size: 14px; font-weight: 600; }
                             }
-                            Small { text: "Données OP.GG, ce patch."; font-size: 12px; }
+                            Small { text: @tr("Données OP.GG, ce patch."); font-size: 12px; }
                         }
                     }
                 }
@@ -1304,7 +1304,7 @@ export component HomeView inherits Rectangle {
         width: 100%;
         height: 100%;
         if Data.profile.error != "": AskId {
-            title: Data.profile.ask ? "Quel est ton pseudo ?" : "Accueil indisponible";
+            title: Data.profile.ask ? @tr("Quel est ton pseudo ?") : @tr("Accueil indisponible");
             text: Data.profile.error;
             ask: Data.profile.ask;
         }
@@ -1314,7 +1314,7 @@ export component HomeView inherits Rectangle {
             HorizontalLayout {
                 spacing: 12px;
                 Text {
-                    text: "Accueil";
+                    text: @tr("Accueil");
                     font-family: Theme.num;
                     font-size: 26px;
                     font-weight: 700;
@@ -1353,7 +1353,7 @@ export component HomeView inherits Rectangle {
                         alignment: center;
                         spacing: 2px;
                         Text { text: "Kairo Wrapped"; color: Theme.skin > 1 ? Theme.on-accent : #1a0d06; font-size: 12.5px; font-weight: 700; }
-                        Text { text: "Ton Wrapped " + Data.wrap-year + " est prêt"; color: Theme.skin > 1 ? Theme.on-accent : #fff; font-size: 22px; font-weight: 800; }
+                        Text { text: @tr("Ton Wrapped ") + Data.wrap-year + @tr(" est prêt"); color: Theme.skin > 1 ? Theme.on-accent : #fff; font-size: 22px; font-weight: 800; }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     VerticalLayout {
@@ -1364,7 +1364,7 @@ export component HomeView inherits Rectangle {
                             border-radius: 19px;
                             background: wp.hover ? #000 : #1a0d06;
                             animate background { duration: Motion.fast; }
-                            Text { text: "Regarder"; color: #fff; font-weight: 700; font-size: 14px; }
+                            Text { text: @tr("Regarder"); color: #fff; font-weight: 700; font-size: 14px; }
                         }
                     }
                 }
@@ -1430,8 +1430,8 @@ export component HomeView inherits Rectangle {
                                     spacing: 8px;
                                     min-width: 200px;
                                     horizontal-stretch: 0;
-                                    Small { text: "Aujourd'hui"; }
-                                    if Data.profile.session-empty: T { text: "Aucune partie"; font-weight: 600; }
+                                    Small { text: @tr("Aujourd'hui"); }
+                                    if Data.profile.session-empty: T { text: @tr("Aucune partie"); font-weight: 600; }
                                     if !Data.profile.session-empty: HorizontalLayout {
                                         spacing: 14px;
                                         for s in Data.profile.session: StatBox { s: s; size: 18px; }
@@ -1460,9 +1460,9 @@ export component HomeView inherits Rectangle {
                             padding: 16px;
                             spacing: 8px;
                             HorizontalLayout {
-                                CardTitle { text: "Historique des parties"; }
+                                CardTitle { text: @tr("Historique des parties"); }
                                 LinkBtn {
-                                    label: "Tout voir";
+                                    label: @tr("Tout voir");
                                     clicked => { Act.act("go:profil"); }
                                 }
                             }
@@ -1486,7 +1486,7 @@ export component HomeView inherits Rectangle {
                         VerticalLayout {
                             padding-left: 18px;
                             padding-right: 18px;
-                            Toggle { title: "Accepter les parties"; help: "Kairo accepte pour toi. Tu as 2 secondes pour refuser."; key: "set:autoAccept"; on: Data.auto-accept; sep: false; }
+                            Toggle { title: @tr("Accepter les parties"); help: @tr("Kairo accepte pour toi. Tu as 2 secondes pour refuser."); key: "set:autoAccept"; on: Data.auto-accept; sep: false; }
                         }
                     }
                     Card {
@@ -1494,20 +1494,20 @@ export component HomeView inherits Rectangle {
                             padding: 18px;
                             spacing: 8px;
                             HorizontalLayout {
-                                CardTitle { text: "Un seul objectif"; }
-                                LinkBtn { label: "Suivi"; clicked => { Act.act("go:analyses/suivi"); } }
+                                CardTitle { text: @tr("Un seul objectif"); }
+                                LinkBtn { label: @tr("Suivi"); clicked => { Act.act("go:analyses/suivi"); } }
                             }
                             if Data.plus.goal.title != "": T { text: Data.plus.goal.title; font-weight: 600; font-size: 15px; wrap: word-wrap; }
                             if Data.plus.goal.text != "": Small { text: Data.plus.goal.text; wrap: word-wrap; }
                             if Data.plus.goal.proof != "": T { text: Data.plus.goal.proof; wrap: word-wrap; font-size: 13.5px; }
-                            Select { label: Data.plus.goal.key != "" ? "Changer d'objectif" : "Choisir un objectif"; options: Data.plus.goal-opts; }
+                            Select { label: Data.plus.goal.key != "" ? @tr("Changer d'objectif") : @tr("Choisir un objectif"); options: Data.plus.goal-opts; }
                         }
                     }
                     Card {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 10px;
-                            CardTitle { text: "J'ai le temps ?"; }
+                            CardTitle { text: @tr("J'ai le temps ?"); }
                             Select { label: Data.plus.times-label; options: Data.plus.times-opts; }
                             for t in Data.plus.times: VerticalLayout {
                                 spacing: 1px;
@@ -1535,7 +1535,7 @@ export component HomeView inherits Rectangle {
                                 VerticalLayout {
                                     alignment: center;
                                     spacing: 3px;
-                                    Small { text: "Score Kairo"; }
+                                    Small { text: @tr("Score Kairo"); }
                                     T { text: Data.home.score-title; font-weight: 700; font-size: 16px; }
                                     Small { text: Data.home.score-sub; }
                                 }
@@ -1548,7 +1548,7 @@ export component HomeView inherits Rectangle {
                                 path: mt.path;
                             }
                             Small {
-                                text: "Écart : tes 5 dernières parties comparées aux précédentes.";
+                                text: @tr("Écart : tes 5 dernières parties comparées aux précédentes.");
                                 font-size: 12px;
                                 wrap: word-wrap;
                             }
@@ -1561,7 +1561,7 @@ export component HomeView inherits Rectangle {
                             HorizontalLayout {
                                 CardTitle { text: "Champions"; }
                                 LinkBtn {
-                                    label: "Tout voir";
+                                    label: @tr("Tout voir");
                                     clicked => { Act.act("go:profil"); }
                                 }
                             }
@@ -1587,14 +1587,14 @@ export component HomeView inherits Rectangle {
                                     }
                                 }
                                 LinkBtn {
-                                    label: "Tout voir";
+                                    label: @tr("Tout voir");
                                     clicked => { Act.act("go:clips"); }
                                 }
                             }
                             if Data.clips.loading: Skeleton { rows: 1; }
                             if !Data.clips.loading && Data.clips.last != "": VerticalLayout {
                                 spacing: 2px;
-                                Small { text: Data.clips.session > 0 ? "Dernier clip, " + Data.clips.session + " depuis le lancement" : "Dernier clip"; font-size: 12px; }
+                                Small { text: Data.clips.session > 0 ? @tr("Dernier clip, ") + Data.clips.session + @tr(" depuis le lancement") : @tr("Dernier clip"); font-size: 12px; }
                                 T { text: Data.clips.last; font-weight: 600; font-size: 14px; overflow: elide; }
                             }
                             if !Data.clips.loading: Small {
@@ -1605,11 +1605,11 @@ export component HomeView inherits Rectangle {
                             if !Data.clips.loading: HorizontalLayout {
                                 alignment: start;
                                 if Data.clips.installed: Ghost {
-                                    label: Data.clips.running ? "Ouvrir mes clips" : "Activer";
+                                    label: Data.clips.running ? @tr("Ouvrir mes clips") : @tr("Activer");
                                     clicked => { Act.act("clip-open"); }
                                 }
                                 if !Data.clips.installed: Ghost {
-                                    label: "Découvrir Ethone Clip";
+                                    label: @tr("Découvrir Ethone Clip");
                                     clicked => { Act.act("go:clips"); }
                                 }
                             }
@@ -1620,14 +1620,14 @@ export component HomeView inherits Rectangle {
                             padding: 16px;
                             spacing: 4px;
                             HorizontalLayout {
-                                CardTitle { text: "Favoris"; }
+                                CardTitle { text: @tr("Favoris"); }
                                 LinkBtn {
-                                    label: "Tout voir";
+                                    label: @tr("Tout voir");
                                     clicked => { Act.act("go:favoris"); }
                                 }
                             }
                             if Data.home-favs.length == 0: Small {
-                                text: "Ajoute un champion, un build ou une partie avec l'étoile en haut à droite.";
+                                text: @tr("Ajoute un champion, un build ou une partie avec l'étoile en haut à droite.");
                                 font-size: 12.5px;
                                 wrap: word-wrap;
                             }
@@ -1803,7 +1803,7 @@ export component MatchChart inherits Rectangle {
     Small {
         y: 282px;
         height: 16px;
-        text: "Minutes de jeu. La ligne verticale marque 14 min, la fin de la phase de lane.";
+        text: @tr("Minutes de jeu. La ligne verticale marque 14 min, la fin de la phase de lane.");
         horizontal-alignment: center;
     }
 }
@@ -1897,7 +1897,7 @@ export component ShareCard inherits Rectangle {
                     clicked => { Act.act("share"); }
                 }
                 sl := Text {
-                    text: "Copier l'image";
+                    text: @tr("Copier l'image");
                     color: Theme.bg;
                     font-weight: 700;
                     horizontal-alignment: center;
@@ -1912,7 +1912,7 @@ export component MatchPageView inherits Rectangle {
     Page {
         width: 100%;
         height: 100%;
-        if Data.match.error != "": Empty { title: "Partie indisponible"; text: Data.match.error; button: "Réessayer"; key: "retry"; }
+        if Data.match.error != "": Empty { title: @tr("Partie indisponible"); text: Data.match.error; button: @tr("Réessayer"); key: "retry"; }
         if Data.match.loading && Data.match.error == "": Skeleton { rows: 4; row-height: 180px; }
         if !Data.match.loading && Data.match.error == "": VerticalLayout {
             spacing: 16px;
@@ -2021,11 +2021,11 @@ export component MatchPageView inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             spacing: 6px;
-                            Small { text: "Comparé aux 9 autres joueurs de la partie"; }
+                            Small { text: @tr("Comparé aux 9 autres joueurs de la partie"); }
                             HorizontalLayout {
                                 alignment: start;
                                 spacing: 6px;
-                                Text { text: "Ton point fort :"; font-size: 20px; color: Theme.text; }
+                                Text { text: @tr("Ton point fort :"); font-size: 20px; color: Theme.text; }
                                 Text { text: Data.match.best + "."; font-size: 20px; color: Theme.accent; }
                             }
                             Text {
@@ -2035,7 +2035,7 @@ export component MatchPageView inherits Rectangle {
                                 wrap: word-wrap;
                             }
                             SearchBox {
-                                placeholder: "Ma note sur cette partie, gardée sur ce PC…";
+                                placeholder: @tr("Ma note sur cette partie, gardée sur ce PC…");
                                 key: "match-note:";
                                 value: Data.match.note;
                             }
@@ -2051,7 +2051,7 @@ export component MatchPageView inherits Rectangle {
                         padding: 16px;
                         spacing: 10px;
                         HorizontalLayout {
-                            CardTitle { text: "Courbe de la partie"; }
+                            CardTitle { text: @tr("Courbe de la partie"); }
                             Seg { options: Data.match.chart.tabs; }
                         }
                         MatchChart { c: Data.match.chart; }
@@ -2108,9 +2108,9 @@ export component MatchPageView inherits Rectangle {
                             padding: 16px;
                             spacing: 8px;
                             alignment: start;
-                            CardTitle { text: "Points forts"; }
+                            CardTitle { text: @tr("Points forts"); }
                             for l in Data.match.x-good: HorizontalLayout { spacing: 8px; Rectangle { width: 6px; height: 6px; y: 7px; border-radius: 3px; background: Theme.teal; } Small { text: l; wrap: word-wrap; color: Theme.text; } }
-                            if Data.match.x-good.length == 0: Small { text: "Rien qui ressorte vraiment cette fois."; }
+                            if Data.match.x-good.length == 0: Small { text: @tr("Rien qui ressorte vraiment cette fois."); }
                         }
                     }
                     Card {
@@ -2120,9 +2120,9 @@ export component MatchPageView inherits Rectangle {
                             padding: 16px;
                             spacing: 8px;
                             alignment: start;
-                            CardTitle { text: Data.match.tab == "apres" ? "Objectif pour la suite" : "À travailler"; }
+                            CardTitle { text: Data.match.tab == "apres" ? @tr("Objectif pour la suite") : @tr("À travailler"); }
                             for l in Data.match.x-work: HorizontalLayout { spacing: 8px; Rectangle { width: 6px; height: 6px; y: 7px; border-radius: 3px; background: Theme.accent; } Small { text: l; wrap: word-wrap; color: Theme.text; } }
-                            if Data.match.x-work.length == 0: Small { text: "Rien en dessous de ton niveau habituel."; }
+                            if Data.match.x-work.length == 0: Small { text: @tr("Rien en dessous de ton niveau habituel."); }
                         }
                     }
                 }
@@ -2148,11 +2148,11 @@ export component TierListView inherits Rectangle {
         width: 100%;
         height: 100%;
         PageHead {
-            title: "Méta";
-            sub: "Classé Solo/Duo";
-            text: "Statistiques mondiales du patch en cours, fournies par OP.GG. Clique sur un champion pour son build.";
+            title: @tr("Méta");
+            sub: @tr("Classé Solo/Duo");
+            text: @tr("Statistiques mondiales du patch en cours, fournies par OP.GG. Clique sur un champion pour son build.");
         }
-        if Data.tier.error != "": Empty { title: "OP.GG ne répond pas"; text: Data.tier.error; button: "Réessayer"; key: "retry"; }
+        if Data.tier.error != "": Empty { title: @tr("OP.GG ne répond pas"); text: Data.tier.error; button: @tr("Réessayer"); key: "retry"; }
         if Data.tier.loading && Data.tier.error == "": Skeleton { rows: 10; row-height: 56px; }
         if !Data.tier.loading && Data.tier.error == "": VerticalLayout {
             spacing: 16px;
@@ -2165,7 +2165,7 @@ export component TierListView inherits Rectangle {
                 alignment: start;
                 if Data.tier.tab == "champions": SearchBox {
                     width: 240px;
-                    placeholder: "Rechercher un champion";
+                    placeholder: @tr("Rechercher un champion");
                     key: "tier-q:";
                     value <=> Data.tier-q;
                 }
@@ -2201,7 +2201,7 @@ export component ChampionsView inherits Rectangle {
                 alignment: start;
                 SearchBox {
                     width: 216px;
-                    placeholder: "Rechercher un champion";
+                    placeholder: @tr("Rechercher un champion");
                     key: "champ-q:";
                     value <=> Data.champ-q;
                 }
@@ -2286,7 +2286,7 @@ component JunglePathView inherits Rectangle {
             spacing: 10px;
             HorizontalLayout {
                 spacing: 8px;
-                CardTitle { text: "Jungle path"; }
+                CardTitle { text: @tr("Jungle path"); }
                 Seg { options: root.j.teams; }
                 Seg { options: root.j.starts; }
             }
@@ -2383,7 +2383,7 @@ component SkillOrderCard inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                CardTitle { text: "Ordre des compétences"; }
+                CardTitle { text: @tr("Ordre des compétences"); }
                 Small { text: Data.builds.max-line; }
             }
             if Data.builds.variants.length > 1: HorizontalLayout {
@@ -2651,7 +2651,7 @@ export component BuildsBody inherits Rectangle {
             Rectangle { horizontal-stretch: 1; }
             if Data.builds.msg != "": Small { text: Data.builds.msg; }
             Primary {
-                label: "Importer dans le client";
+                label: @tr("Importer dans le client");
                 enabled: Data.builds.can-apply;
                 clicked => { Act.act("apply-build"); }
             }
@@ -2667,7 +2667,7 @@ export component BuildsBody inherits Rectangle {
             ag := VerticalLayout {
                 padding: 20px;
                 spacing: 14px;
-                CardTitle { text: "Augments de l'ARAM du chaos"; }
+                CardTitle { text: @tr("Augments de l'ARAM du chaos"); }
                 HorizontalLayout {
                     spacing: 28px;
                     for g in Data.builds.augs: VerticalLayout {
@@ -2698,7 +2698,7 @@ export component BuildsBody inherits Rectangle {
             }
         }
         if root.show-build && Data.builds.loading: Skeleton { rows: 2; row-height: 220px; }
-        if root.show-build && !Data.builds.loading && Data.builds.none: Empty { text: "Aucun build disponible pour ce champion."; }
+        if root.show-build && !Data.builds.loading && Data.builds.none: Empty { text: @tr("Aucun build disponible pour ce champion."); }
         if root.show-build && !Data.builds.loading && !Data.builds.none: body := VerticalLayout {
             property <int> step;
             spacing: 16px;
@@ -2726,7 +2726,7 @@ export component BuildsBody inherits Rectangle {
                             }
                             HorizontalLayout {
                                 alignment: start;
-                                ChipView { c: { text: "Page « " + Data.builds.page-name + " »", tone: 3, pill: true }; }
+                                ChipView { c: { text: @tr("Page « ") + Data.builds.page-name + " »", tone: 3, pill: true }; }
                             }
                             HorizontalLayout {
                                 spacing: 32px;
@@ -2791,7 +2791,7 @@ export component BuildsBody inherits Rectangle {
                             padding: 16px;
                             spacing: 10px;
                             HorizontalLayout {
-                                CardTitle { text: "Sorts d'invocateur"; }
+                                CardTitle { text: @tr("Sorts d'invocateur"); }
                                 AutoSwitch { label: "Import auto"; key: "auto:autoSpells"; on: Data.builds.auto-spells; }
                             }
                             HorizontalLayout {
@@ -2810,7 +2810,7 @@ export component BuildsBody inherits Rectangle {
                             }
                             Rectangle { height: 1px; background: Theme.line-soft; }
                             HorizontalLayout {
-                                CardTitle { text: "Objets"; }
+                                CardTitle { text: @tr("Objets"); }
                                 AutoSwitch { label: "Item set auto"; key: "auto:autoItems"; on: Data.builds.auto-items; }
                             }
                             for row in (body.step >= 1 ? Data.builds.opts : []): HorizontalLayout {
@@ -2859,7 +2859,7 @@ export component BuildsBody inherits Rectangle {
                             }
                             if Data.builds.plain.length > 0: Rectangle { vertical-stretch: 1; }
                             if Data.builds.riot-note: Small {
-                                text: "Les objets recommandés par Riot sont déjà dans la boutique en jeu.";
+                                text: @tr("Les objets recommandés par Riot sont déjà dans la boutique en jeu.");
                                 wrap: word-wrap;
                             }
                         }
@@ -2885,7 +2885,7 @@ export component BuildsBody inherits Rectangle {
                         for side[si] in [Data.builds.weak, Data.builds.strong]: VerticalLayout {
                             spacing: 8px;
                             alignment: start;
-                            CardTitle { text: si == 0 ? "Matchups difficiles" : "Matchups faciles"; }
+                            CardTitle { text: si == 0 ? @tr("Matchups difficiles") : @tr("Matchups faciles"); }
                             HorizontalLayout {
                                 spacing: 10px;
                                 alignment: start;
@@ -2928,7 +2928,7 @@ export component BuildsBody inherits Rectangle {
         }
         if !Data.builds.compact && Data.builds.ctab != "build": VerticalLayout {
             spacing: 14px;
-            if Data.builds.ctab == "aram": CardTitle { text: "Augments de l'ARAM du chaos"; }
+            if Data.builds.ctab == "aram": CardTitle { text: @tr("Augments de l'ARAM du chaos"); }
             if Data.builds.ctab == "tricks": HorizontalLayout {
                 alignment: start;
                 Seg { options: Data.builds.region-opts; }
@@ -2950,7 +2950,7 @@ export component BuildsBody inherits Rectangle {
                 bs := VerticalLayout {
                     padding: 16px;
                     spacing: 10px;
-                    CardTitle { text: "Statistiques de base"; }
+                    CardTitle { text: @tr("Statistiques de base"); }
                     HorizontalLayout {
                         spacing: 26px;
                         alignment: start;
@@ -2965,7 +2965,7 @@ export component BuildsBody inherits Rectangle {
                 tl := VerticalLayout {
                     padding: 16px;
                     spacing: 8px;
-                    CardTitle { text: "Conseils"; }
+                    CardTitle { text: @tr("Conseils"); }
                     for t in Data.builds.tips: Text {
                         text: "• " + t;
                         wrap: word-wrap;
@@ -3096,7 +3096,7 @@ component PCard inherits Rectangle {
         Rectangle { height: 11px; }
         HorizontalLayout {
             height: 16px;
-            Text { text: root.c.form.length > 0 ? "Forme récente" : ""; color: #a79fac; font-size: 11.5px; vertical-alignment: center; horizontal-stretch: 1; }
+            Text { text: root.c.form.length > 0 ? @tr("Forme récente") : ""; color: #a79fac; font-size: 11.5px; vertical-alignment: center; horizontal-stretch: 1; }
             Text {
                 text: root.c.wr;
                 font-size: 13px;
@@ -3131,7 +3131,7 @@ component PCard inherits Rectangle {
             }
         }
         Rectangle { height: 12px; }
-        Text { height: 15px; text: root.c.tops.length > 0 ? "Ses champions" : ""; color: #a79fac; font-size: 11.5px; vertical-alignment: center; }
+        Text { height: 15px; text: root.c.tops.length > 0 ? @tr("Ses champions") : ""; color: #a79fac; font-size: 11.5px; vertical-alignment: center; }
         Rectangle { height: 5px; }
         HorizontalLayout {
             height: 50px;
@@ -3285,22 +3285,22 @@ component WaitingLol inherits VerticalLayout {
         VerticalLayout {
             padding-left: 18px;
             padding-right: 18px;
-            Toggle { title: "Accepter la partie automatiquement"; help: "Kairo accepte pour toi dès qu'une partie est trouvée. Tu as 2 secondes pour refuser."; key: "set:autoAccept"; on: Data.live.auto-accept; sep: false; }
+            Toggle { title: @tr("Accepter la partie automatiquement"); help: @tr("Kairo accepte pour toi dès qu'une partie est trouvée. Tu as 2 secondes pour refuser."); key: "set:autoAccept"; on: Data.live.auto-accept; sep: false; }
         }
       }
     }
     WaitPanel {
-        status: "En attente d'une partie";
-        title: "Lance une file dans le client League";
-        text: "Kairo prend le relais dès la sélection des champions, sans rien à faire de ton côté.";
-        btn1: "Voir la tier list";
+        status: @tr("En attente d'une partie");
+        title: @tr("Lance une file dans le client League");
+        text: @tr("Kairo prend le relais dès la sélection des champions, sans rien à faire de ton côté.");
+        btn1: @tr("Voir la tier list");
         key1: "go:tierlist";
-        btn2: "Régler les overlays";
+        btn2: @tr("Régler les overlays");
         key2: "go:overlays";
         steps: [
-            { title: "Sélection des champions", text: "Runes, sorts et item set importés quand tu verrouilles ton champion." },
-            { title: "Chargement", text: "Rang, winrate récent et champions favoris des 10 joueurs." },
-            { title: "En jeu", text: "Objectifs, ennemis morts, prochain objet, ordre des compétences et jungle path par-dessus le jeu." },
+            { title: @tr("Sélection des champions"), text: @tr("Runes, sorts et item set importés quand tu verrouilles ton champion.") },
+            { title: @tr("Chargement"), text: @tr("Rang, winrate récent et champions favoris des 10 joueurs.") },
+            { title: @tr("En jeu"), text: @tr("Objectifs, ennemis morts, prochain objet, ordre des compétences et jungle path par-dessus le jeu.") },
         ];
     }
 }
@@ -3335,7 +3335,7 @@ component PickTile inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 T { text: root.p.name; font-weight: 600; font-size: 14px; }
-                Num { text: root.p.win + " estimé"; font-size: 15px; color: root.p.on ? Theme.accent : Theme.muted; }
+                Num { text: root.p.win + @tr(" estimé"); font-size: 15px; color: root.p.on ? Theme.accent : Theme.muted; }
             }
         }
         HorizontalLayout {
@@ -3430,7 +3430,7 @@ component PicksCard inherits Card {
                 alignment: start;
                 spacing: 0px;
                 width: 260px;
-                Text { text: "Comparé à " + Data.live.sheet.other-name; color: Theme.text; font-weight: 600; font-size: 14px; wrap: word-wrap; }
+                Text { text: @tr("Comparé à ") + Data.live.sheet.other-name; color: Theme.text; font-weight: 600; font-size: 14px; wrap: word-wrap; }
                 Rectangle { height: 10px; }
                 HorizontalLayout {
                     height: 30px;
@@ -3454,15 +3454,15 @@ component PicksCard inherits Card {
                 HorizontalLayout {
                     spacing: 12px;
                     alignment: start;
-                    HorizontalLayout { spacing: 5px; Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 2px; background: Theme.accent; } Small { text: "Ce pick"; } }
-                    HorizontalLayout { spacing: 5px; Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 2px; background: Theme.muted; } Small { text: "L'autre"; } }
+                    HorizontalLayout { spacing: 5px; Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 2px; background: Theme.accent; } Small { text: @tr("Ce pick"); } }
+                    HorizontalLayout { spacing: 5px; Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 2px; background: Theme.muted; } Small { text: @tr("L'autre"); } }
                 }
             }
             VerticalLayout {
                 alignment: start;
                 spacing: 8px;
                 horizontal-stretch: 1;
-                Text { text: "Pourquoi ce pick"; color: Theme.text; font-weight: 600; font-size: 14px; }
+                Text { text: @tr("Pourquoi ce pick"); color: Theme.text; font-weight: 600; font-size: 14px; }
                 for r in Data.live.sheet.reasons: HorizontalLayout {
                     spacing: 10px;
                     VerticalLayout {
@@ -3555,15 +3555,15 @@ component AramSelect inherits Card {
         if root.wide: HorizontalLayout {
             spacing: 44px;
             alignment: start;
-            AramRow { title: "Ton équipe, clique pour échanger"; list: Data.live.aram-team; }
-            AramRow { title: "Le banc, clique pour prendre"; list: Data.live.aram-bench; }
+            AramRow { title: @tr("Ton équipe, clique pour échanger"); list: Data.live.aram-team; }
+            AramRow { title: @tr("Le banc, clique pour prendre"); list: Data.live.aram-bench; }
         }
-        if !root.wide: AramRow { title: "Ton équipe, clique pour échanger"; list: Data.live.aram-team; }
-        if !root.wide: AramRow { title: "Le banc, clique pour prendre"; list: Data.live.aram-bench; }
+        if !root.wide: AramRow { title: @tr("Ton équipe, clique pour échanger"); list: Data.live.aram-team; }
+        if !root.wide: AramRow { title: @tr("Le banc, clique pour prendre"); list: Data.live.aram-bench; }
         if Data.live.styles.length > 0: HorizontalLayout {
             spacing: 22px;
             alignment: start;
-            Small { text: "Styles joués avec ton champion"; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+            Small { text: @tr("Styles joués avec ton champion"); font-size: 13px; font-weight: 600; vertical-alignment: center; }
             for s in Data.live.styles: HorizontalLayout {
                 spacing: 7px;
                 Num { text: s.value; font-size: 16px; font-weight: 700; color: Theme.tone(s.tone); vertical-alignment: center; }
@@ -3595,7 +3595,7 @@ export component LiveView inherits Rectangle {
                 VerticalLayout {
                     padding: 16px;
                     spacing: 12px;
-                    CardTitle { text: "Ton build pour cette partie"; }
+                    CardTitle { text: @tr("Ton build pour cette partie"); }
                     Small { text: Data.live.now-note + "."; }
                     for r in ceil(Data.live.now-items.length / 3): HorizontalLayout {
                         spacing: 14px;
@@ -3626,7 +3626,7 @@ export component LiveView inherits Rectangle {
                 min-height: 54px;
                 Small {
                     x: 16px;
-                    text: "Survole ou choisis un champion pour voir son build ici.";
+                    text: @tr("Survole ou choisis un champion pour voir son build ici.");
                     font-size: 14px;
                 }
             }
@@ -3640,7 +3640,7 @@ export component LiveView inherits Rectangle {
                 for team[ti] in [Data.live.team1, Data.live.team2]: VerticalLayout {
                     spacing: 8px;
                     if team.length > 0: Text {
-                        text: ti == 0 ? "Ton équipe" : "Équipe adverse";
+                        text: ti == 0 ? @tr("Ton équipe") : @tr("Équipe adverse");
                         color: ti == 0 ? Theme.teal : Theme.loss;
                         font-weight: 700;
                         font-size: 14px;
@@ -3783,9 +3783,9 @@ export component CollectionView inherits Rectangle {
             }
             if Data.coll.loading: Skeleton { rows: 6; row-height: 120px; }
             if Data.coll.error != "": Empty {
-                title: "Collection indisponible";
+                title: @tr("Collection indisponible");
                 text: Data.coll.error;
-                button: "Réessayer";
+                button: @tr("Réessayer");
                 key: "coll-retry";
             }
             if !Data.coll.loading && Data.coll.error == "": VerticalLayout {
@@ -3796,7 +3796,7 @@ export component CollectionView inherits Rectangle {
                     SearchBox {
                         min-width: 150px;
                         max-width: 170px;
-                        placeholder: Data.coll.wards ? "Rechercher une balise" : "Rechercher des skins";
+                        placeholder: Data.coll.wards ? @tr("Rechercher une balise") : @tr("Rechercher des skins");
                         key: "coll-q:";
                         value <=> Data.coll-q;
                     }
@@ -3807,12 +3807,12 @@ export component CollectionView inherits Rectangle {
                     Seg { options: Data.coll.sizes; fsize: 12.5px; pad: 9px; }
                 }
                 if Data.coll.empty: Empty {
-                    title: "Rien ici";
-                    text: "Aucun élément ne correspond à ces filtres.";
+                    title: @tr("Rien ici");
+                    text: @tr("Aucun élément ne correspond à ces filtres.");
                 }
                 if Data.coll.recent.length > 0: VerticalLayout {
                     spacing: 12px;
-                    T { text: "Récents"; font-size: 17px; font-weight: 700; }
+                    T { text: @tr("Récents"); font-size: 17px; font-weight: 700; }
                     rw := Rectangle {
                         property <length> cw: (self.width - 3 * 14px) / 4;
                         height: rw.cw * 0.56 + 52px;
@@ -3932,19 +3932,19 @@ export component CollectionView inherits Rectangle {
             if Data.coll.d-price != "": VerticalLayout {
                 spacing: 4px;
                 alignment: start;
-                Small { text: "Prix"; font-size: 12px; }
+                Small { text: @tr("Prix"); font-size: 12px; }
                 T { text: Data.coll.d-price; font-size: 14px; font-weight: 600; }
             }
             if Data.coll.d-release != "": VerticalLayout {
                 spacing: 4px;
                 alignment: start;
-                Small { text: "Sortie"; font-size: 12px; }
+                Small { text: @tr("Sortie"); font-size: 12px; }
                 T { text: Data.coll.d-release; font-size: 14px; font-weight: 600; }
             }
             if Data.coll.d-rarity != "": VerticalLayout {
                 spacing: 4px;
                 alignment: start;
-                Small { text: "Rareté"; font-size: 12px; }
+                Small { text: @tr("Rareté"); font-size: 12px; }
                 HorizontalLayout {
                     spacing: 6px;
                     VerticalLayout {
@@ -3957,7 +3957,7 @@ export component CollectionView inherits Rectangle {
             VerticalLayout {
                 spacing: 4px;
                 alignment: start;
-                Small { text: "Acheté"; font-size: 12px; }
+                Small { text: @tr("Acheté"); font-size: 12px; }
                 T { text: Data.coll.d-bought; font-size: 14px; font-weight: 600; }
             }
         }
@@ -3974,7 +3974,7 @@ export component CollectionView inherits Rectangle {
             border-width: 1px;
             border-color: c.owned ? Theme.accent : Theme.line-soft;
             accessible-role: image;
-            accessible-label: c.name + (c.owned ? ", possédé" : "");
+            accessible-label: c.name + (c.owned ? @tr(", possédé") : "");
             Pic {
                 x: 3px;
                 y: 3px;

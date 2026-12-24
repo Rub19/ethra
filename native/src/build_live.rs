@@ -61,22 +61,22 @@ fn value(d: &DD, id: i64, t: &Threat) -> (f64, String) {
     };
     let hurt = if t.dying { 1.5 } else { 1.0 };
     if has("Armor") && t.physical >= 0.58 {
-        add((t.physical - 0.5) * 8.0 * hurt, "contre leurs dégâts physiques".into());
+        add((t.physical - 0.5) * 8.0 * hurt, tr!("contre leurs dégâts physiques", "against their physical damage").into());
     }
     if has("SpellBlock") && t.physical <= 0.42 {
-        add((0.5 - t.physical) * 8.0 * hurt, "contre leurs dégâts magiques".into());
+        add((0.5 - t.physical) * 8.0 * hurt, tr!("contre leurs dégâts magiques", "against their magic damage").into());
     }
     if !t.fed.is_empty() && has(if t.fed_physical { "Armor" } else { "SpellBlock" }) {
-        add(1.4 * hurt, format!("contre {}, très en avance", t.fed));
+        add(1.4 * hurt, tf!("contre {}, très en avance", "against {}, far ahead", t.fed));
     }
     if t.tank >= 1.2 && (has("ArmorPenetration") || has("MagicPenetration")) {
-        add(t.tank * 0.9, "contre leurs résistances".into());
+        add(t.tank * 0.9, tr!("contre leurs résistances", "against their resistances").into());
     }
     if t.heal >= 1.0 && it.wounds {
-        add(1.0 + t.heal * 0.6, "pour réduire leurs soins".into());
+        add(1.0 + t.heal * 0.6, tr!("pour réduire leurs soins", "to cut their healing").into());
     }
     if t.dying && CLEANSE.contains(&id) {
-        add(0.6, "pour te libérer des contrôles".into());
+        add(0.6, tr!("pour te libérer des contrôles", "to break free from crowd control").into());
     }
     best
 }
@@ -91,21 +91,21 @@ pub struct Plan {
 pub fn words(t: &Threat) -> String {
     let p = (t.physical * 100.0).round() as i64;
     let mut out = vec![match p {
-        58.. => format!("Leurs dégâts sont surtout physiques ({p} %)"),
-        ..=42 => format!("Leurs dégâts sont surtout magiques ({} %)", 100 - p),
-        _ => "Leurs dégâts sont mélangés".into(),
+        58.. => tf!("Leurs dégâts sont surtout physiques ({p} %)", "Their damage is mostly physical ({p}%)"),
+        ..=42 => tf!("Leurs dégâts sont surtout magiques ({} %)", "Their damage is mostly magic ({}%)", 100 - p),
+        _ => tr!("Leurs dégâts sont mélangés", "Their damage is mixed").into(),
     }];
     if !t.fed.is_empty() {
-        out.push(format!("{} est très en avance", t.fed));
+        out.push(tf!("{} est très en avance", "{} is far ahead", t.fed));
     }
     if t.tank >= 1.2 {
-        out.push("ils ont beaucoup de résistances".into());
+        out.push(tr!("ils ont beaucoup de résistances", "they have a lot of resistances").into());
     }
     if t.heal >= 1.0 {
-        out.push("ils se soignent beaucoup".into());
+        out.push(tr!("ils se soignent beaucoup", "they heal a lot").into());
     }
     if t.dying {
-        out.push("tu meurs souvent, un objet défensif aide".into());
+        out.push(tr!("tu meurs souvent, un objet défensif aide", "you die often, a defensive item helps").into());
     }
     out.join(", ")
 }
@@ -174,16 +174,16 @@ pub fn adapt(d: &DD, base: &[i64], pool: &[i64], owned: &[i64], t: &Threat) -> P
         }
     }
     let why = rest.first().filter(|x| Some(x.2) != anchor && x.1 > 0).map(|x| x.3.clone()).unwrap_or_default();
-    let mut notes = vec!["Déjà acheté".to_string(); done.len()];
+    let mut notes = vec![tr!("Déjà acheté", "Already bought").to_string(); done.len()];
     for (_, _, id, reason) in rest {
         notes.push(if Some(id) == anchor {
-            "Le cœur de ton build".into()
+            tr!("Le cœur de ton build", "The core of your build").into()
         } else if !reason.is_empty() {
             reason[..1].to_uppercase() + &reason[1..]
         } else if base.contains(&id) {
-            "Dans le build le plus joué".into()
+            tr!("Dans le build le plus joué", "In the most played build").into()
         } else {
-            "Souvent acheté ensuite".into()
+            tr!("Souvent acheté ensuite", "Often bought next").into()
         });
         done.push(id);
     }

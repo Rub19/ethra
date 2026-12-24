@@ -1064,7 +1064,7 @@ export component Skeleton inherits Rectangle {
     in property <int> rows: 6;
     in property <length> row-height: 76px;
     accessible-role: groupbox;
-    accessible-label: "Page en préparation";
+    accessible-label: @tr("Page en préparation");
     property <float> pulse;
     Timer {
         interval: 700ms;
@@ -1305,12 +1305,12 @@ export component AskId inherits Rectangle {
     VerticalLayout {
         alignment: center;
         spacing: 14px;
-        Empty { title: root.title; text: root.text; button: root.ask ? "" : "Réessayer"; key: "retry"; }
+        Empty { title: root.title; text: root.text; button: root.ask ? "" : @tr("Réessayer"); key: "retry"; }
         if root.ask: HorizontalLayout {
             alignment: center;
             spacing: 10px;
-            SearchBox { min-width: 320px; placeholder: "Pseudo#TAG, par exemple Nom#EUW"; key: "me-id:"; value <=> root.id; entered => { Act.act("me-go"); } }
-            Primary { label: "Voir mon profil"; clicked => { Act.act("me-go"); } }
+            SearchBox { min-width: 320px; placeholder: @tr("Pseudo#TAG, par exemple Nom#EUW"); key: "me-id:"; value <=> root.id; entered => { Act.act("me-go"); } }
+            Primary { label: @tr("Voir mon profil"); clicked => { Act.act("me-go"); } }
         }
     }
 }
@@ -1369,7 +1369,7 @@ export component PlayBtn inherits Rectangle {
     border-radius: 16px;
     background: p.hover ? Theme.accent : Theme.ink.with-alpha(0.1);
     accessible-role: button;
-    accessible-label: "Voir la vidéo de " + root.name;
+    accessible-label: @tr("Voir la vidéo de ") + root.name;
     Path { x: 11px; y: 9px; width: 12px; height: 14px; viewbox-width: 12; viewbox-height: 14; commands: "M1 1L11 7L1 13z"; fill: p.hover ? Theme.on-accent : Theme.text; }
     p := Press { ring-radius: 16px; clicked => { Act.act(root.key); } }
 }

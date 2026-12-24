@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
@@ -169,11 +170,11 @@ pub fn form_of(games: &[Game], kda_of: impl Fn(&Game) -> f64) -> Form {
 
 pub fn games_csv(games: &[Game], champ: impl Fn(i64) -> String, queue: impl Fn(i64) -> String, date: impl Fn(i64) -> String) -> String {
     let esc = |s: String| if s.contains([';', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s };
-    let mut out = String::from("\u{feff}Date;Mode;Champion;Résultat;Kills;Morts;Assists;CS;Dégâts;Or;Vision;Durée (s)\r\n");
+    let mut out = String::from(tr!("\u{feff}Date;Mode;Champion;Résultat;Kills;Morts;Assists;CS;Dégâts;Or;Vision;Durée (s)\r\n", "\u{feff}Date;Mode;Champion;Result;Kills;Deaths;Assists;CS;Damage;Gold;Vision;Duration (s)\r\n"));
     for g in games {
         let p = g.me();
         let s = &p.stats;
-        let result = if is_remake(g) { "Remake" } else if win(p) { "Victoire" } else { "Défaite" };
+        let result = if is_remake(g) { "Remake" } else if win(p) { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") };
         let line = [esc(date(g.game_creation)), esc(queue(g.queue_id)), esc(champ(p.champion_id)), result.to_string(), n(s, "kills").to_string(), n(s, "deaths").to_string(), n(s, "assists").to_string(), cs(s).to_string(), n(s, "totalDamageDealtToChampions").to_string(), n(s, "goldEarned").to_string(), n(s, "visionScore").to_string(), g.game_duration.to_string()].join(";");
         out += &line;
         out += "\r\n";
@@ -184,9 +185,9 @@ pub fn games_csv(games: &[Game], champ: impl Fn(i64) -> String, queue: impl Fn(i
 pub fn games_ai(games: &[Game], champ: impl Fn(i64) -> String, queue: impl Fn(i64) -> String, date: impl Fn(i64) -> String) -> String {
     let list = counted(games);
     let wins = list.iter().filter(|g| win(g.me())).count();
-    let mut out = format!("Parties analysées : {} ({} victoires, {} défaites", list.len(), wins, list.len() - wins);
+    let mut out = tf!("Parties analysées : {} ({} victoires, {} défaites", "Games analyzed: {} ({} wins, {} losses", list.len(), wins, list.len() - wins);
     if !list.is_empty() {
-        out += &format!(", {} de victoires", crate::text::pct0(wins as f64 / list.len() as f64));
+        out += &tf!(", {} de victoires", ", {} win rate", crate::text::pct0(wins as f64 / list.len() as f64));
     }
     out += ")\n";
     let mut per: Vec<(i64, usize, usize, f64, f64, f64)> = vec![];
@@ -205,18 +206,18 @@ pub fn games_ai(games: &[Game], champ: impl Fn(i64) -> String, queue: impl Fn(i6
     }
     per.sort_by(|a, b| b.1.cmp(&a.1));
     if !per.is_empty() {
-        out += "\nChampions les plus joués :\n";
+        out += tr!("\nChampions les plus joués :\n", "\nMost played champions:\n");
     }
     for (c, games, wins, ka, d, csm) in per.iter().take(5) {
-        out += &format!("- {} : {} parties, {} de victoires, KDA {}, {} CS/min\n", champ(*c), games, crate::text::pct0(*wins as f64 / *games as f64), crate::text::d1(ka / d.max(1.0)), crate::text::d1(csm / *games as f64));
+        out += &tf!("- {} : {} parties, {} de victoires, KDA {}, {} CS/min\n", "- {}: {} games, {} win rate, KDA {}, {} CS/min\n", champ(*c), games, crate::text::pct0(*wins as f64 / *games as f64), crate::text::d1(ka / d.max(1.0)), crate::text::d1(csm / *games as f64));
     }
     if !list.is_empty() {
-        out += "\nDernières parties :\n";
+        out += tr!("\nDernières parties :\n", "\nLatest games:\n");
     }
     for g in list.iter().take(20) {
         let p = g.me();
         let s = &p.stats;
-        out += &format!("- {}, {}, {}, {} : {}/{}/{}, {} CS, {} dégâts, vision {}, {}\n", date(g.game_creation), queue(g.queue_id), champ(p.champion_id), if win(p) { "victoire" } else { "défaite" }, n(s, "kills"), n(s, "deaths"), n(s, "assists"), cs(s), n(s, "totalDamageDealtToChampions"), n(s, "visionScore"), crate::text::mmss(g.game_duration as f64));
+        out += &tf!("- {}, {}, {}, {} : {}/{}/{}, {} CS, {} dégâts, vision {}, {}\n", "- {}, {}, {}, {}: {}/{}/{}, {} CS, {} damage, vision {}, {}\n", date(g.game_creation), queue(g.queue_id), champ(p.champion_id), if win(p) { tr!("victoire", "victory") } else { tr!("défaite", "defeat") }, n(s, "kills"), n(s, "deaths"), n(s, "assists"), cs(s), n(s, "totalDamageDealtToChampions"), n(s, "visionScore"), crate::text::mmss(g.game_duration as f64));
     }
     out
 }
@@ -343,8 +344,8 @@ pub fn tft_summary(games: &[TftGame]) -> TftSummary {
 
 pub fn tft_queue(id: i64) -> &'static str {
     match id {
-        1090 => "Normale",
-        1100 => "Classée",
+        1090 => tr!("Normale", "Normal"),
+        1100 => tr!("Classée", "Ranked"),
         1130 => "Hyper Roll",
         1160 => "Double Up",
         1170 => "Fortune's Favor",
@@ -362,7 +363,7 @@ pub fn versus(mine: &[&Game], theirs: &[&Game], champ: &dyn Fn(i64) -> String) -
     if mine.is_empty() || theirs.is_empty() {
         return Vec::new();
     }
-    let rate = |l: &[&Game]| format!("{} %", (l.iter().filter(|g| win(g.me())).count() as f64 / l.len() as f64 * 100.0).round());
+    let rate = |l: &[&Game]| tf!("{} %", "{}%", (l.iter().filter(|g| win(g.me())).count() as f64 / l.len() as f64 * 100.0).round());
     let kda_of = |l: &[&Game]| crate::text::d2(l.iter().map(|g| kda(&g.me().stats)).sum::<f64>() / l.len() as f64);
     let cs_of = |l: &[&Game]| crate::text::d1(l.iter().map(|g| cs(&g.me().stats) / (g.game_duration as f64 / 60.0).max(1.0)).sum::<f64>() / l.len() as f64);
     let fav = |l: &[&Game]| {
@@ -376,27 +377,27 @@ pub fn versus(mine: &[&Game], theirs: &[&Game], champ: &dyn Fn(i64) -> String) -
         counts.into_iter().max_by_key(|c| c.1).map(|c| champ(c.0)).unwrap_or_default()
     };
     vec![
-        ("Parties".to_string(), mine.len().to_string(), theirs.len().to_string()),
-        ("Taux de victoire".to_string(), rate(mine), rate(theirs)),
-        ("KDA moyen".to_string(), kda_of(mine), kda_of(theirs)),
-        ("CS par minute".to_string(), cs_of(mine), cs_of(theirs)),
-        ("Champion favori".to_string(), fav(mine), fav(theirs)),
+        (tr!("Parties", "Games").to_string(), mine.len().to_string(), theirs.len().to_string()),
+        (tr!("Taux de victoire", "Win rate").to_string(), rate(mine), rate(theirs)),
+        (tr!("KDA moyen", "Average KDA").to_string(), kda_of(mine), kda_of(theirs)),
+        (tr!("CS par minute", "CS per minute").to_string(), cs_of(mine), cs_of(theirs)),
+        (tr!("Champion favori", "Favorite champion").to_string(), fav(mine), fav(theirs)),
     ]
 }
 
-pub const HIGHLIGHTS: [(&str, &str); 8] = [
-    ("totalDamageDealtToChampions", "dégâts aux champions"),
-    ("totalHeal", "soins"),
-    ("timeCCingOthers", "secondes de contrôle"),
-    ("damageSelfMitigated", "dégâts réduits"),
-    ("totalDamageTaken", "dégâts subis"),
-    ("kills", "éliminations"),
-    ("goldEarned", "or gagné"),
-    ("visionScore", "score de vision"),
+pub const HIGHLIGHTS: [(&str, Tr); 8] = [
+    ("totalDamageDealtToChampions", Tr("dégâts aux champions", "damage to champions")),
+    ("totalHeal", Tr("soins", "healing")),
+    ("timeCCingOthers", Tr("secondes de contrôle", "seconds of crowd control")),
+    ("damageSelfMitigated", Tr("dégâts réduits", "damage mitigated")),
+    ("totalDamageTaken", Tr("dégâts subis", "damage taken")),
+    ("kills", Tr("éliminations", "kills")),
+    ("goldEarned", Tr("or gagné", "gold earned")),
+    ("visionScore", Tr("score de vision", "vision score")),
 ];
 
 pub fn highlight(g: &Game, p: &Participant) -> (&'static str, &'static str, f64) {
-    let mut best = (HIGHLIGHTS[0].0, HIGHLIGHTS[0].1, n(&p.stats, HIGHLIGHTS[0].0));
+    let mut best = (HIGHLIGHTS[0].0, HIGHLIGHTS[0].1.get(), n(&p.stats, HIGHLIGHTS[0].0));
     let mut best_rank = 0;
     for (key, label) in HIGHLIGHTS {
         let value = n(&p.stats, key);
@@ -405,7 +406,7 @@ pub fn highlight(g: &Game, p: &Participant) -> (&'static str, &'static str, f64)
         }
         let rank = g.participants.iter().filter(|x| n(&x.stats, key) < value).count();
         if rank > best_rank {
-            best = (key, label, value);
+            best = (key, label.get(), value);
             best_rank = rank;
         }
     }
@@ -454,7 +455,7 @@ pub fn party_label(size: usize) -> String {
     match size {
         2 => "Duo",
         3 => "Trio",
-        4 => "Quatuor",
+        4 => tr!("Quatuor", "Quad"),
         _ => "Five stack",
     }
     .to_string()
@@ -507,22 +508,22 @@ pub fn next_goal(goal: i64) -> i64 {
 
 pub fn goal_text(goal: i64, wins: usize) -> String {
     match goal {
-        0 => "Fixer un objectif".to_string(),
-        g if wins as i64 >= g => format!("Objectif atteint : {wins}/{g} victoires"),
-        g => format!("Objectif : {wins}/{g} victoires"),
+        0 => tr!("Fixer un objectif", "Set a goal").to_string(),
+        g if wins as i64 >= g => tf!("Objectif atteint : {wins}/{g} victoires", "Goal reached: {wins}/{g} wins"),
+        g => tf!("Objectif : {wins}/{g} victoires", "Goal: {wins}/{g} wins"),
     }
 }
 
 pub fn minutes_text(seconds: i64) -> String {
     let minutes = (seconds.max(0) + 30) / 60;
-    if minutes >= 60 { format!("{} h {:02}", minutes / 60, minutes % 60) } else { format!("{minutes} min") }
+    if minutes >= 60 { tf!("{} h {:02}", "{}h {:02}m", minutes / 60, minutes % 60) } else { format!("{minutes} min") }
 }
 
 pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) -> Slot, champ: &dyn Fn(i64) -> String) -> Vec<crate::AnBar> {
     let mut lines = Vec::new();
     let row = |label: &str, text: String, sub: String, value: f64, tone: i32| crate::AnBar { label: label.into(), text: text.into(), sub: sub.into(), value: value as f32, tone, ..Default::default() };
     let rate = |list: &[&&Game]| list.iter().filter(|g| win(g.me())).count() as f64 / list.len().max(1) as f64;
-    const PARTS: [(&str, u32, u32); 4] = [("La nuit", 0, 6), ("Le matin", 6, 12), ("L'après-midi", 12, 18), ("Le soir", 18, 24)];
+    const PARTS: [(Tr, u32, u32); 4] = [(Tr("La nuit", "Night"), 0, 6), (Tr("Le matin", "Morning"), 6, 12), (Tr("L'après-midi", "Afternoon"), 12, 18), (Tr("Le soir", "Evening"), 18, 24)];
     let best_part = PARTS
         .iter()
         .filter_map(|(label, from, to)| {
@@ -531,9 +532,9 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
         })
         .max_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((label, wr, n)) = best_part {
-        lines.push(row("Meilleur moment", label.to_string(), format!("{} % sur {n} parties", (wr * 100.0).round()), wr, 0));
+        lines.push(row(tr!("Meilleur moment", "Best time"), label.to_string(), tf!("{} % sur {n} parties", "{}% over {n} games", (wr * 100.0).round()), wr, 0));
     }
-    const DAYS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+    const DAYS: [Tr; 7] = [Tr("Lundi", "Monday"), Tr("Mardi", "Tuesday"), Tr("Mercredi", "Wednesday"), Tr("Jeudi", "Thursday"), Tr("Vendredi", "Friday"), Tr("Samedi", "Saturday"), Tr("Dimanche", "Sunday")];
     let best_day = (0..7u32)
         .filter_map(|d| {
             let list: Vec<&&Game> = games.iter().filter(|g| slot(g.game_creation).weekday == d).collect();
@@ -541,12 +542,12 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
         })
         .max_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((d, wr, n)) = best_day {
-        lines.push(row("Meilleur jour", DAYS[d as usize].to_string(), format!("{} % sur {n} parties", (wr * 100.0).round()), wr, 0));
+        lines.push(row(tr!("Meilleur jour", "Best day"), DAYS[d as usize].to_string(), tf!("{} % sur {n} parties", "{}% over {n} games", (wr * 100.0).round()), wr, 0));
     }
     let today: i64 = games.iter().filter(|g| g.game_creation >= day_start).map(|g| g.game_duration).sum();
     let week: i64 = games.iter().filter(|g| g.game_creation >= now - 7 * 86_400_000).map(|g| g.game_duration).sum();
     if week > 0 {
-        lines.push(row("Temps de jeu sur 7 jours", minutes_text(week), format!("{} aujourd'hui", minutes_text(today)), -1.0, 0));
+        lines.push(row(tr!("Temps de jeu sur 7 jours", "Playtime over 7 days"), minutes_text(week), tf!("{} aujourd'hui", "{} today", minutes_text(today)), -1.0, 0));
     }
     let mut champs: Vec<(i64, usize, usize)> = Vec::new();
     for g in games {
@@ -563,7 +564,7 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
     weak.sort_by(|a, b| (a.2 as f64 / a.1 as f64).total_cmp(&(b.2 as f64 / b.1 as f64)));
     if !weak.is_empty() {
         for c in weak.iter().take(2) {
-            lines.push(row("À éviter en ce moment", champ(c.0), format!("{}V {}D", c.2, c.1 - c.2), c.2 as f64 / c.1 as f64, 2));
+            lines.push(row(tr!("À éviter en ce moment", "Avoid for now"), champ(c.0), tf!("{}V {}D", "{}W {}L", c.2, c.1 - c.2), c.2 as f64 / c.1 as f64, 2));
         }
     }
     let mut ordered: Vec<&&Game> = games.iter().collect();
@@ -576,14 +577,14 @@ pub fn insights(games: &[&Game], now: i64, day_start: i64, slot: &dyn Fn(i64) ->
         if w { best_win = best_win.max(run) } else { best_loss = best_loss.max(run) }
     }
     if best_win >= 2 || best_loss >= 2 {
-        lines.push(row("Meilleure série", format!("{best_win} victoire{}", if best_win > 1 { "s" } else { "" }), format!("pire : {best_loss} défaite{}", if best_loss > 1 { "s" } else { "" }), -1.0, if best_win >= 2 { 1 } else { 0 }));
+        lines.push(row(tr!("Meilleure série", "Best streak"), tf!("{best_win} victoire{}", "{best_win} win{}", crate::lang::s(best_win as usize)), tf!("pire : {best_loss} défaite{}", "worst: {best_loss} in a row{:.0}", crate::lang::s(best_loss as usize)), -1.0, if best_win >= 2 { 1 } else { 0 }));
     }
     let average = |w: bool| {
         let list: Vec<i64> = games.iter().filter(|g| win(g.me()) == w).map(|g| g.game_duration).collect();
         (!list.is_empty()).then(|| list.iter().sum::<i64>() / list.len() as i64)
     };
     if let (Some(w), Some(l)) = (average(true), average(false)) {
-        lines.push(row("Durée d'une victoire", minutes_text(w), format!("défaite : {}", minutes_text(l)), -1.0, 0));
+        lines.push(row(tr!("Durée d'une victoire", "Length of a win"), minutes_text(w), tf!("défaite : {}", "loss: {}", minutes_text(l)), -1.0, 0));
     }
     lines
 }

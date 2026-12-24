@@ -50,7 +50,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         let mut list = all();
         let on = toggle(&mut list, h.clone());
         store::save(KEY, &list);
-        a.toast(if on { format!("{} ajouté aux favoris", h.title) } else { format!("{} retiré des favoris", h.title) });
+        a.toast(if on { tf!("{} ajouté aux favoris", "{} added to favorites", h.title) } else { tf!("{} retiré des favoris", "{} removed from favorites", h.title) });
         sync(a);
     } else if let Some(r) = key.strip_prefix("unfav:") {
         let mut list = all();
@@ -100,16 +100,16 @@ fn sections(a: &App) -> Vec<(&'static str, Vec<FavItem>)> {
     }
     let pinned: Vec<Value> = store::load("rw-pinned").unwrap_or_default();
     sections.push((
-        "Joueurs épinglés",
+        tr!("Joueurs épinglés", "Pinned players"),
         pinned
             .iter()
             .filter_map(|p| {
                 let puuid = p["puuid"].as_str()?;
-                Some(item(String::new(), p["name"].as_str().unwrap_or_default().into(), "Joueur".into(), format!("profil/{puuid}"), format!("unpin:{puuid}")))
+                Some(item(String::new(), p["name"].as_str().unwrap_or_default().into(), tr!("Joueur", "Player").into(), format!("profil/{puuid}"), format!("unpin:{puuid}")))
             })
             .collect(),
     ));
-    for (kind, title) in [("build", "Builds"), ("matchup", "Matchups"), ("match", "Parties")] {
+    for (kind, title) in [("build", "Builds"), ("matchup", "Matchups"), ("match", tr!("Parties", "Games"))] {
         sections.push((title, favs.iter().filter(|f| f.kind == kind).map(|f| item(f.icon.clone(), f.title.clone(), f.sub.clone(), f.route.clone(), format!("unfav:{}", f.route))).collect()));
     }
     sections

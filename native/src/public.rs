@@ -94,8 +94,8 @@ pub fn use_id(a: &mut App, game: &str, id: &str) {
 
 pub fn ask_text(game: &str) -> String {
     match saved(game) {
-        Some((n, t)) => format!("Kairo ne trouve pas {n}#{t}. Vérifie le pseudo, le tag et ta connexion."),
-        None => "Écris ton Riot ID, avec le tag. Pas besoin d'ouvrir le jeu.".into(),
+        Some((n, t)) => tf!("Kairo ne trouve pas {n}#{t}. Vérifie le pseudo, le tag et ta connexion.", "Kairo can't find {n}#{t}. Check the name, the tag and your connection."),
+        None => tr!("Écris ton Riot ID, avec le tag. Pas besoin d'ouvrir le jeu.", "Type your Riot ID, with the tag. No need to open the game.").into(),
     }
 }
 
@@ -339,7 +339,7 @@ pub async fn lol(path: &str) -> Option<Value> {
         return Some(out);
     }
     if path == "/lol-game-queues/v1/queues" {
-        return net::json_url("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/fr_fr/v1/queues.json").await.ok();
+        return net::json_url(&format!("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/{}/v1/queues.json", crate::lang::cdragon())).await.ok();
     }
     None
 }

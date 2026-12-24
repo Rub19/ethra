@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::cs2::{mode as cs_mode, place, pretty, Played};
 use crate::text::{ago, d1, d2, fr, now_ms, pct0, pct1};
 use crate::{good, ms, on_ui, opt, spawn, ss, stat, store, App, GsData, GsGame, GsLine, GsList, GsMode};
@@ -33,44 +34,44 @@ struct Account {
 }
 
 struct Guide {
-    title: &'static str,
-    text: &'static str,
-    steps: [&'static str; 3],
+    title: Tr,
+    text: Tr,
+    steps: [Tr; 3],
     link: &'static str,
-    name: &'static str,
+    name: Tr,
     plats: &'static [(&'static str, &'static str)],
 }
 
 const STEAM: Guide = Guide {
-    title: "Tes vraies stats Counter-Strike",
-    text: "Kairo lit déjà ces stats pour toi. Tu peux aussi utiliser ta propre clé Steam : il lit tes kills, ta précision, tes armes et tes cartes depuis tes débuts.",
-    steps: ["Ouvre la page des clés Steam et connecte-toi.", "Dans « Nom de domaine », écris kairo, puis valide.", "Copie la clé et colle-la ici. Ne la donne à personne."],
+    title: Tr("Tes vraies stats Counter-Strike", "Your real Counter-Strike stats"),
+    text: Tr("Kairo lit déjà ces stats pour toi. Tu peux aussi utiliser ta propre clé Steam : il lit tes kills, ta précision, tes armes et tes cartes depuis tes débuts.", "Kairo already reads these stats for you. You can also use your own Steam key: it reads your kills, accuracy, weapons and maps since you started."),
+    steps: [Tr("Ouvre la page des clés Steam et connecte-toi.", "Open the Steam key page and sign in."), Tr("Dans « Nom de domaine », écris kairo, puis valide.", "Under \"Domain Name\", type kairo, then confirm."), Tr("Copie la clé et colle-la ici. Ne la donne à personne.", "Copy the key and paste it here. Don't give it to anyone.")],
     link: "https://steamcommunity.com/dev/apikey",
-    name: "",
+    name: Tr("", ""),
     plats: &[],
 };
 const FORTNITE: Guide = Guide {
-    title: "Voir tes stats Fortnite",
-    text: "Écris ton pseudo Epic, c'est tout. Tes stats doivent être publiques dans Fortnite.",
-    steps: ["Dans Fortnite, ouvre les paramètres de confidentialité du compte.", "Rends tes stats de carrière publiques.", "Écris ton pseudo Epic ici. La clé n'est pas obligatoire."],
+    title: Tr("Voir tes stats Fortnite", "See your Fortnite stats"),
+    text: Tr("Écris ton pseudo Epic, c'est tout. Tes stats doivent être publiques dans Fortnite.", "Type your Epic name, that's all. Your stats must be public in Fortnite."),
+    steps: [Tr("Dans Fortnite, ouvre les paramètres de confidentialité du compte.", "In Fortnite, open the account privacy settings."), Tr("Rends tes stats de carrière publiques.", "Make your career stats public."), Tr("Écris ton pseudo Epic ici. La clé n'est pas obligatoire.", "Type your Epic name here. The key is optional.")],
     link: "https://dash.fortnite-api.com/account",
-    name: "Ton pseudo Epic",
+    name: Tr("Ton pseudo Epic", "Your Epic name"),
     plats: &[("epic", "Epic"), ("psn", "PlayStation"), ("xbl", "Xbox")],
 };
 const APEX: Guide = Guide {
-    title: "Voir ton rang et tes légendes",
-    text: "Écris ton pseudo EA, c'est tout. Les stats viennent d'Apex Legends Status.",
-    steps: ["Écris ton pseudo EA, même si tu joues sur Steam.", "Choisis ta plateforme.", "La clé n'est pas obligatoire."],
+    title: Tr("Voir ton rang et tes légendes", "See your rank and legends"),
+    text: Tr("Écris ton pseudo EA, c'est tout. Les stats viennent d'Apex Legends Status.", "Type your EA name, that's all. The stats come from Apex Legends Status."),
+    steps: [Tr("Écris ton pseudo EA, même si tu joues sur Steam.", "Type your EA name, even if you play on Steam."), Tr("Choisis ta plateforme.", "Pick your platform."), Tr("La clé n'est pas obligatoire.", "The key is optional.")],
     link: "https://apexlegendsapi.com/auth",
-    name: "Ton pseudo EA",
+    name: Tr("Ton pseudo EA", "Your EA name"),
     plats: &[("PC", "PC"), ("PS4", "PlayStation"), ("X1", "Xbox")],
 };
 const RIVALS: Guide = Guide {
-    title: "Voir ton rang et tes héros",
-    text: "Écris ton pseudo, c'est tout. Les stats viennent de rivalstracker.com.",
-    steps: ["Écris ton pseudo ou ton numéro de joueur.", "Ton profil doit être public dans le jeu.", "Kairo montre ton rang, tes héros et tes dernières parties."],
+    title: Tr("Voir ton rang et tes héros", "See your rank and heroes"),
+    text: Tr("Écris ton pseudo, c'est tout. Les stats viennent de rivalstracker.com.", "Type your name, that's all. The stats come from rivalstracker.com."),
+    steps: [Tr("Écris ton pseudo ou ton numéro de joueur.", "Type your name or your player number."), Tr("Ton profil doit être public dans le jeu.", "Your profile must be public in the game."), Tr("Kairo montre ton rang, tes héros et tes dernières parties.", "Kairo shows your rank, your heroes and your latest games.")],
     link: "",
-    name: "Ton pseudo ou ton numéro de joueur",
+    name: Tr("Ton pseudo ou ton numéro de joueur", "Your name or player number"),
     plats: &[],
 };
 
@@ -157,8 +158,8 @@ fn sources(st: &StatsState) -> Vec<Source> {
             json("rang", format!("stats:dl:rang:{id}"), address(&format!("{DL}/players/{id}/rank"), &[]), None, false);
             json("parties", format!("stats:dl:parties:{id}"), address(&format!("{DL}/players/{id}/match-history"), &[]), None, true);
             json("precision", format!("stats:dl:heros:{id}"), address(&format!("{DL}/players/hero-stats"), &[("account_ids", who.as_str())]), None, false);
-            out.push(keep("heros", format!("{DL}/assets/heroes?language=french&only_active=true")));
-            out.push(keep("rangs", format!("{DL}/assets/ranks?language=french")));
+            out.push(keep("heros", format!("{DL}/assets/heroes?language={}&only_active=true", crate::lang::full())));
+            out.push(keep("rangs", format!("{DL}/assets/ranks?language={}", crate::lang::full())));
         }
         ("fortnite", _, Some(k)) => {
             let span = if st.recent { "season" } else { "lifetime" };
@@ -239,17 +240,17 @@ async fn run(job: Job) -> Result<Value, String> {
 
 fn explain(game: &str, e: &str) -> String {
     match e.split(' ').next().unwrap_or_default() {
-        "401" => "La clé est refusée. Vérifie que tu l'as copiée en entier.".into(),
-        "403" if game == "fortnite" => "Tes stats Fortnite sont privées. Dans le jeu, ouvre les paramètres de confidentialité du compte et rends tes stats de carrière publiques.".into(),
-        "403" if game == "cs2" => "Steam refuse. Vérifie ta clé, et mets « Détails des jeux » en public dans la confidentialité de ton profil Steam.".into(),
-        "403" => "Le site refuse ta clé. Vérifie-la, ou relie ton compte Discord au site s'il le demande.".into(),
-        "404" => "Joueur introuvable. Vérifie ton pseudo et ta plateforme.".into(),
-        "501" => "Ces stats ne sont pas encore ouvertes sur le site Kairo. Tu peux mettre ta propre clé avec le bouton Modifier.".into(),
-        "429" => "Trop de demandes d'un coup. Attends une minute, puis réessaie.".into(),
-        "format" => "Le site a répondu quelque chose d'inattendu. Réessaie plus tard.".into(),
-        c if c.len() == 3 && c.starts_with('5') => "Le site des stats est en panne. Réessaie plus tard.".into(),
-        "réseau" => "Pas de réseau, ou le site ne répond pas.".into(),
-        _ => "Le chargement a échoué. Réessaie plus tard.".into(),
+        "401" => tr!("La clé est refusée. Vérifie que tu l'as copiée en entier.", "The key was refused. Check that you copied all of it.").into(),
+        "403" if game == "fortnite" => tr!("Tes stats Fortnite sont privées. Dans le jeu, ouvre les paramètres de confidentialité du compte et rends tes stats de carrière publiques.", "Your Fortnite stats are private. In the game, open the account privacy settings and make your career stats public.").into(),
+        "403" if game == "cs2" => tr!("Steam refuse. Vérifie ta clé, et mets « Détails des jeux » en public dans la confidentialité de ton profil Steam.", "Steam refused. Check your key, and set \"Game details\" to public in your Steam profile privacy settings.").into(),
+        "403" => tr!("Le site refuse ta clé. Vérifie-la, ou relie ton compte Discord au site s'il le demande.", "The site refused your key. Check it, or link your Discord account to the site if it asks for it.").into(),
+        "404" => tr!("Joueur introuvable. Vérifie ton pseudo et ta plateforme.", "Player not found. Check your name and platform.").into(),
+        "501" => tr!("Ces stats ne sont pas encore ouvertes sur le site Kairo. Tu peux mettre ta propre clé avec le bouton Modifier.", "These stats aren't available on the Kairo site yet. You can use your own key with the Edit button.").into(),
+        "429" => tr!("Trop de demandes d'un coup. Attends une minute, puis réessaie.", "Too many requests at once. Wait a minute, then try again.").into(),
+        "format" => tr!("Le site a répondu quelque chose d'inattendu. Réessaie plus tard.", "The site returned something unexpected. Try again later.").into(),
+        c if c.len() == 3 && c.starts_with('5') => tr!("Le site des stats est en panne. Réessaie plus tard.", "The stats site is down. Try again later.").into(),
+        "réseau" => tr!("Pas de réseau, ou le site ne répond pas.", "No network, or the site isn't responding.").into(),
+        _ => tr!("Le chargement a échoué. Réessaie plus tard.", "Loading failed. Try again later.").into(),
     }
 }
 
@@ -387,12 +388,12 @@ impl Sum {
     }
 
     fn mode(&self, title: &str) -> GsMode {
-        GsMode { title: ss(title), sub: ss(count(self.n, "partie")), value: ss(pct0(self.wr())), label: ss("de victoires"), tone: good(self.wr() >= 0.5), bar: self.wr() as f32, stats: ms(vec![stat(d2(self.kda()), "KDA", 0), stat(d1(self.k / self.n.max(1.0)), "Kills", 0), stat(d1(self.d / self.n.max(1.0)), "Morts", 0)]) }
+        GsMode { title: ss(title), sub: ss(count(self.n, tr!("partie", "game"))), value: ss(pct0(self.wr())), label: ss(tr!("de victoires", "win rate")), tone: good(self.wr() >= 0.5), bar: self.wr() as f32, stats: ms(vec![stat(d2(self.kda()), "KDA", 0), stat(d1(self.k / self.n.max(1.0)), "Kills", 0), stat(d1(self.d / self.n.max(1.0)), tr!("Morts", "Deaths"), 0)]) }
     }
 }
 
 fn count(n: f64, word: &str) -> String {
-    format!("{} {word}{}", fr(n as i64), if n >= 2.0 { "s" } else { "" })
+    format!("{} {word}{}", fr(n as i64), crate::lang::s(n as usize))
 }
 
 fn sorted(all: Vec<(String, Sum)>) -> Vec<(String, Sum)> {
@@ -411,8 +412,8 @@ fn group<T>(items: &[T], name: impl Fn(&T) -> String, add: impl Fn(&T, &mut Sum)
 
 fn dl_mode(m: &Value) -> &'static str {
     match (m["game_mode"].as_i64(), m["match_mode"].as_i64()) {
-        (Some(4), _) => "Bagarre de rue",
-        (_, Some(4)) => "Classé",
+        (Some(4), _) => tr!("Bagarre de rue", "Street Brawl"),
+        (_, Some(4)) => tr!("Classé", "Ranked"),
         _ => "Normal",
     }
 }
@@ -431,19 +432,19 @@ fn heroes(v: &Value) -> HashMap<String, (String, String)> {
 
 fn deadlock(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, recent: bool, now: i64) {
     let (me, history, names, rank, ranks) = (get("moi"), get("parties"), heroes(&get("heros")), get("rang"), get("rangs"));
-    out.name = ss(me[0]["personaname"].as_str().unwrap_or("Ton compte Steam"));
+    out.name = ss(me[0]["personaname"].as_str().unwrap_or(tr!("Ton compte Steam", "Your Steam account")));
     out.avatar = ss(text(&me[0]["avatarfull"]));
     let badge = rank["badge"].as_i64().unwrap_or(0);
     if let Some(r) = list(&ranks).find(|r| badge > 0 && r["tier"].as_i64() == Some(badge / 10)) {
         out.rank = ss(format!("{} {}", text(&r["name"]), badge % 10));
-        out.rank_sub = ss("Rang actuel");
+        out.rank_sub = ss(tr!("Rang actuel", "Current rank"));
         out.badge = ss(text(&r["images"]["large"]));
     }
-    out.periods = ms(vec![opt("gs-span:", "Depuis tes débuts", !recent), opt("gs-span:30", "30 derniers jours", recent)]);
+    out.periods = ms(vec![opt("gs-span:", tr!("Depuis tes débuts", "All time"), !recent), opt("gs-span:30", tr!("30 derniers jours", "Last 30 days"), recent)]);
     let games: Vec<&Value> = list(&history).filter(|m| dl_counts(m) && (!recent || num(&m["start_time"]) as i64 * 1000 > now - 30 * DAY)).collect();
     if games.is_empty() {
         if history.is_array() {
-            (out.tip_title, out.tip_text) = (ss("Aucune partie trouvée"), ss(if recent { "Rien sur les 30 derniers jours. Regarde depuis tes débuts." } else { "deadlock-api.com ne connaît pas encore de partie pour ton compte Steam. Joue une partie, puis reviens." }));
+            (out.tip_title, out.tip_text) = (ss(tr!("Aucune partie trouvée", "No games found")), ss(if recent { tr!("Rien sur les 30 derniers jours. Regarde depuis tes débuts.", "Nothing in the last 30 days. Try all time.") } else { tr!("deadlock-api.com ne connaît pas encore de partie pour ton compte Steam. Joue une partie, puis reviens.", "deadlock-api.com has no games for your Steam account yet. Play a game, then come back.") }));
         }
         return;
     }
@@ -451,13 +452,13 @@ fn deadlock(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, recent: bool, no
     games.iter().for_each(|m| dl_add(m, &mut all));
     let total = |k: &str| games.iter().map(|m| num(&m[k])).sum::<f64>();
     let minutes = (total("match_duration_s") / 60.0).max(1.0);
-    out.sub = ss(format!("{}, {} heures en partie", count(all.n, "partie"), fr((minutes / 60.0) as i64)));
-    out.big = stat(pct1(all.wr()), "de victoires", good(all.wr() >= 0.5));
-    let mut stats = vec![stat(d2(all.kda()), "KDA", 0), stat(format!("{} / {} / {}", d1(all.k / all.n), d1(all.d / all.n), d1(all.a / all.n)), "Par partie", 0), stat(fr((total("net_worth") / minutes) as i64), "Âmes par minute", 0)];
+    out.sub = ss(tf!("{}, {} heures en partie", "{}, {} hours in game", count(all.n, tr!("partie", "game")), fr((minutes / 60.0) as i64)));
+    out.big = stat(pct1(all.wr()), tr!("de victoires", "win rate"), good(all.wr() >= 0.5));
+    let mut stats = vec![stat(d2(all.kda()), "KDA", 0), stat(format!("{} / {} / {}", d1(all.k / all.n), d1(all.d / all.n), d1(all.a / all.n)), tr!("Par partie", "Per game"), 0), stat(fr((total("net_worth") / minutes) as i64), tr!("Âmes par minute", "Souls per minute"), 0)];
     let shots = get("precision");
     let weight: f64 = list(&shots).map(|h| num(&h["matches_played"])).sum();
     if weight > 0.0 && !recent {
-        stats.push(stat(pct0(list(&shots).map(|h| num(&h["accuracy"]) * num(&h["matches_played"])).sum::<f64>() / weight), "Précision", 0));
+        stats.push(stat(pct0(list(&shots).map(|h| num(&h["accuracy"]) * num(&h["matches_played"])).sum::<f64>() / weight), tr!("Précision", "Accuracy"), 0));
     }
     out.stats = ms(stats);
     out.strip = ms(games.iter().take(20).map(|m| m["match_result"] == m["player_team"]).collect());
@@ -465,66 +466,66 @@ fn deadlock(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, recent: bool, no
     let by = group(&games, |m| m["hero_id"].to_string(), |m, s| dl_add(m, s));
     let top = by.first().map(|x| x.1.n).unwrap_or(1.0);
     out.right = ms(vec![GsList {
-        title: ss("Tes héros"),
-        note: ss("Les plus joués d'abord."),
+        title: ss(tr!("Tes héros", "Your heroes")),
+        note: ss(tr!("Les plus joués d'abord.", "Most played first.")),
         lines: ms(by.iter().take(12).filter_map(|(id, s)| {
             let (name, icon) = names.get(id)?;
-            Some(GsLine { icon: ss(icon), title: ss(name), sub: ss(format!("{}, KDA {}", count(s.n, "partie"), d2(s.kda()))), value: ss(pct0(s.wr())), note: ss("victoires"), tone: good(s.wr() >= 0.5), bar: (s.n / top) as f32, route: ss(format!("d-heros-fiche/{id}")), ..Default::default() })
+            Some(GsLine { icon: ss(icon), title: ss(name), sub: ss(format!("{}, KDA {}", count(s.n, tr!("partie", "game")), d2(s.kda()))), value: ss(pct0(s.wr())), note: ss(tr!("victoires", "wins")), tone: good(s.wr() >= 0.5), bar: (s.n / top) as f32, route: ss(format!("d-heros-fiche/{id}")), ..Default::default() })
         }).collect()),
     }]);
-    let none = (String::from("Héros"), String::new());
+    let none = (String::from(tr!("Héros", "Hero")), String::new());
     out.games = ms(games.iter().take(20).map(|m| {
         let (id, won) = (m["hero_id"].to_string(), m["match_result"] == m["player_team"]);
         let (name, icon) = names.get(&id).unwrap_or(&none);
         let mut one = Sum::default();
         dl_add(m, &mut one);
-        GsGame { icon: ss(icon), title: ss(name), sub: ss(format!("{}, {}", dl_mode(m), ago(num(&m["start_time"]) as i64 * 1000))), kda: ss(format!("{} / {} / {}", one.k, one.d, one.a)), kd: ss(format!("KDA {}", d2(one.kda()))), score: ss(if won { "Victoire" } else { "Défaite" }), result: good(won), result_text: ss(crate::text::mmss(num(&m["match_duration_s"]))), route: ss(format!("d-heros-fiche/{id}")), ..Default::default() }
+        GsGame { icon: ss(icon), title: ss(name), sub: ss(format!("{}, {}", dl_mode(m), ago(num(&m["start_time"]) as i64 * 1000))), kda: ss(format!("{} / {} / {}", one.k, one.d, one.a)), kd: ss(format!("KDA {}", d2(one.kda()))), score: ss(if won { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") }), result: good(won), result_text: ss(crate::text::mmss(num(&m["match_duration_s"]))), route: ss(format!("d-heros-fiche/{id}")), ..Default::default() }
     }).collect());
-    out.note = ss("Données de deadlock-api.com, trouvées avec ton numéro Steam. Les parties privées et contre l'ordinateur ne comptent pas.");
+    out.note = ss(tr!("Données de deadlock-api.com, trouvées avec ton numéro Steam. Les parties privées et contre l'ordinateur ne comptent pas.", "Data from deadlock-api.com, found with your Steam number. Private games and games against bots don't count."));
 }
 
 fn fn_line(title: &str, v: &Value) -> Option<GsLine> {
     let (n, wins) = (num(&v["matches"]), num(&v["wins"]));
-    (n > 0.0).then(|| GsLine { title: ss(title), sub: ss(format!("{}, {}", count(n, "partie"), count(wins, "victoire"))), value: ss(d2(num(&v["kd"]))), note: ss("K/D"), tone: good(num(&v["kd"]) >= 1.0), ..Default::default() })
+    (n > 0.0).then(|| GsLine { title: ss(title), sub: ss(format!("{}, {}", count(n, tr!("partie", "game")), count(wins, tr!("victoire", "win")))), value: ss(d2(num(&v["kd"]))), note: ss("K/D"), tone: good(num(&v["kd"]) >= 1.0), ..Default::default() })
 }
 
 fn fortnite(out: &mut GsData, v: &Value, recent: bool) {
     let d = &v["data"];
-    out.periods = ms(vec![opt("gs-span:", "Depuis tes débuts", !recent), opt("gs-span:30", "Cette saison", recent)]);
+    out.periods = ms(vec![opt("gs-span:", tr!("Depuis tes débuts", "All time"), !recent), opt("gs-span:30", tr!("Cette saison", "This season"), recent)]);
     if !d.is_object() {
         return;
     }
     out.name = ss(text(&d["account"]["name"]));
     let level = num(&d["battlePass"]["level"]);
     if level > 0.0 {
-        out.rank = ss(format!("Niveau {}", fr(level as i64)));
-        out.rank_sub = ss("Passe de combat");
+        out.rank = ss(tf!("Niveau {}", "Level {}", fr(level as i64)));
+        out.rank_sub = ss(tr!("Passe de combat", "Battle pass"));
     }
     let all = &d["stats"]["all"];
     let o = &all["overall"];
     let n = num(&o["matches"]);
     if n < 1.0 {
-        (out.tip_title, out.tip_text) = (ss("Aucune partie trouvée"), ss(if recent { "Rien pour cette saison. Regarde depuis tes débuts." } else { "Ce compte n'a pas encore de stats en Battle Royale." }));
+        (out.tip_title, out.tip_text) = (ss(tr!("Aucune partie trouvée", "No games found")), ss(if recent { tr!("Rien pour cette saison. Regarde depuis tes débuts.", "Nothing this season. Try all time.") } else { tr!("Ce compte n'a pas encore de stats en Battle Royale.", "This account has no Battle Royale stats yet.") }));
         return;
     }
-    out.sub = ss(format!("{}, {} heures de jeu", count(n, "partie"), fr((num(&o["minutesPlayed"]) / 60.0) as i64)));
-    out.big = stat(fr(num(&o["wins"]) as i64), if num(&o["wins"]) >= 2.0 { "Tops 1" } else { "Top 1" }, 0);
-    out.stats = ms(vec![stat(pct1(num(&o["winRate"]) / 100.0), "de victoires", 0), stat(d2(num(&o["kd"])), "K/D", good(num(&o["kd"]) >= 1.0)), stat(fr(num(&o["kills"]) as i64), "Kills", 0), stat(d1(num(&o["killsPerMatch"])), "Kills par partie", 0), stat(fr(num(&o["playersOutlived"]) as i64), "Joueurs battus", 0)]);
-    let mut modes: Vec<(f64, GsMode)> = [("solo", "Solo", "top10", "Top 10"), ("duo", "Duo", "top5", "Top 5"), ("squad", "Section", "top3", "Top 3")]
+    out.sub = ss(tf!("{}, {} heures de jeu", "{}, {} hours played", count(n, tr!("partie", "game")), fr((num(&o["minutesPlayed"]) / 60.0) as i64)));
+    out.big = stat(fr(num(&o["wins"]) as i64), if num(&o["wins"]) >= 2.0 { tr!("Tops 1", "Top 1s") } else { "Top 1" }, 0);
+    out.stats = ms(vec![stat(pct1(num(&o["winRate"]) / 100.0), tr!("de victoires", "win rate"), 0), stat(d2(num(&o["kd"])), "K/D", good(num(&o["kd"]) >= 1.0)), stat(fr(num(&o["kills"]) as i64), "Kills", 0), stat(d1(num(&o["killsPerMatch"])), tr!("Kills par partie", "Kills per game"), 0), stat(fr(num(&o["playersOutlived"]) as i64), tr!("Joueurs battus", "Players beaten"), 0)]);
+    let mut modes: Vec<(f64, GsMode)> = [("solo", "Solo", "top10", "Top 10"), ("duo", "Duo", "top5", "Top 5"), ("squad", tr!("Section", "Squad"), "top3", "Top 3")]
         .iter()
         .filter_map(|(k, title, top, label)| {
             let m = &all[*k];
             let (n, wr) = (num(&m["matches"]), num(&m["winRate"]) / 100.0);
-            (n > 0.0).then(|| (n, GsMode { title: ss(title), sub: ss(count(n, "partie")), value: ss(fr(num(&m["wins"]) as i64)), label: ss(format!("tops 1, soit {}", pct1(wr))), tone: 0, bar: (num(&m[*top]) / n) as f32, stats: ms(vec![stat(fr(num(&m[*top]) as i64), label, 0), stat(d2(num(&m["kd"])), "K/D", 0), stat(fr(num(&m["kills"]) as i64), "Kills", 0)]) }))
+            (n > 0.0).then(|| (n, GsMode { title: ss(title), sub: ss(count(n, tr!("partie", "game"))), value: ss(fr(num(&m["wins"]) as i64)), label: ss(tf!("tops 1, soit {}", "top 1s, or {}", pct1(wr))), tone: 0, bar: (num(&m[*top]) / n) as f32, stats: ms(vec![stat(fr(num(&m[*top]) as i64), label, 0), stat(d2(num(&m["kd"])), "K/D", 0), stat(fr(num(&m["kills"]) as i64), "Kills", 0)]) }))
         })
         .collect();
     modes.sort_by(|x, y| y.0.total_cmp(&x.0));
     out.modes = ms(modes.into_iter().map(|m| m.1).collect());
-    let pads: Vec<GsLine> = [("keyboardMouse", "Clavier et souris"), ("gamepad", "Manette"), ("touch", "Écran tactile")].iter().filter_map(|(k, t)| fn_line(t, &d["stats"][*k]["overall"])).collect();
+    let pads: Vec<GsLine> = [("keyboardMouse", tr!("Clavier et souris", "Keyboard and mouse")), ("gamepad", tr!("Manette", "Controller")), ("touch", tr!("Écran tactile", "Touchscreen"))].iter().filter_map(|(k, t)| fn_line(t, &d["stats"][*k]["overall"])).collect();
     if !pads.is_empty() {
-        out.left = ms(vec![GsList { title: ss("Selon ta façon de jouer"), note: ss(""), lines: ms(pads) }]);
+        out.left = ms(vec![GsList { title: ss(tr!("Selon ta façon de jouer", "By input device")), note: ss(""), lines: ms(pads) }]);
     }
-    out.note = ss("Données de fortnite-api.com. La barre d'un mode montre tes bons classements. Epic ne donne ni les armes ni les parties une par une.");
+    out.note = ss(tr!("Données de fortnite-api.com. La barre d'un mode montre tes bons classements. Epic ne donne ni les armes ni les parties une par une.", "Data from fortnite-api.com. Each mode's bar shows your good placements. Epic shares neither weapons nor individual games."));
 }
 
 fn fields(v: &Value) -> Vec<(String, f64)> {
@@ -543,7 +544,7 @@ fn fields(v: &Value) -> Vec<(String, f64)> {
     out
 }
 
-const APEX_WORDS: [(&str, &str); 14] = [("BR Kills", "Kills"), ("Kills", "Kills"), ("BR Damage", "Dégâts"), ("Damage", "Dégâts"), ("BR Wins", "Victoires"), ("Wins", "Victoires"), ("Games played", "Parties"), ("Headshots", "Tirs à la tête"), ("Top 3", "Top 3"), ("Revives", "Réanimations"), ("Executions", "Exécutions"), ("KD", "K/D"), ("Arenas Kills", "Kills en arène"), ("Winning Kills", "Kills gagnants")];
+const APEX_WORDS: [(&str, Tr); 14] = [("BR Kills", Tr("Kills", "Kills")), ("Kills", Tr("Kills", "Kills")), ("BR Damage", Tr("Dégâts", "Damage")), ("Damage", Tr("Dégâts", "Damage")), ("BR Wins", Tr("Victoires", "Wins")), ("Wins", Tr("Victoires", "Wins")), ("Games played", Tr("Parties", "Games")), ("Headshots", Tr("Tirs à la tête", "Headshots")), ("Top 3", Tr("Top 3", "Top 3")), ("Revives", Tr("Réanimations", "Revives")), ("Executions", Tr("Exécutions", "Executions")), ("KD", Tr("K/D", "K/D")), ("Arenas Kills", Tr("Kills en arène", "Arena kills")), ("Winning Kills", Tr("Kills gagnants", "Winning kills"))];
 
 fn apex_word(name: &str) -> String {
     APEX_WORDS.iter().find(|w| w.0.eq_ignore_ascii_case(name)).map(|w| w.1.to_string()).unwrap_or_else(|| name.to_string())
@@ -562,19 +563,19 @@ fn apex(out: &mut GsData, v: &Value) {
     let r = &g["rank"];
     let name = text(&r["rankName"]);
     if !name.is_empty() {
-        let fr_name = [("Rookie", "Débutant"), ("Bronze", "Bronze"), ("Silver", "Argent"), ("Gold", "Or"), ("Platinum", "Platine"), ("Diamond", "Diamant"), ("Master", "Maître"), ("Apex Predator", "Prédateur"), ("Unranked", "Non classé")].iter().find(|x| x.0 == name).map_or(name, |x| x.1);
+        let fr_name = [("Rookie", tr!("Débutant", "Rookie")), ("Bronze", "Bronze"), ("Silver", tr!("Argent", "Silver")), ("Gold", tr!("Or", "Gold")), ("Platinum", tr!("Platine", "Platinum")), ("Diamond", tr!("Diamant", "Diamond")), ("Master", tr!("Maître", "Master")), ("Apex Predator", tr!("Prédateur", "Predator")), ("Unranked", tr!("Non classé", "Unranked"))].iter().find(|x| x.0 == name).map_or(name, |x| x.1);
         let div = num(&r["rankDiv"]) as i64;
         out.rank = ss(if div > 0 { format!("{fr_name} {div}") } else { fr_name.into() });
         out.rank_sub = ss(format!("{} points", fr(num(&r["rankScore"]) as i64)));
         out.badge = ss(https(text(&r["rankImg"])));
     }
     let selected = v["realtime"]["selectedLegend"].as_str().unwrap_or(text(&v["legends"]["selected"]["LegendName"]));
-    out.sub = ss(if selected.is_empty() { String::new() } else { format!("Légende choisie : {selected}") });
-    out.big = stat(fr(num(&g["level"]) as i64), "Niveau", 0);
+    out.sub = ss(if selected.is_empty() { String::new() } else { tf!("Légende choisie : {selected}", "Selected legend: {selected}") });
+    out.big = stat(fr(num(&g["level"]) as i64), tr!("Niveau", "Level"), 0);
     let total = fields(&v["total"]);
     let mut seen: Vec<String> = vec![];
     out.stats = ms(total.iter().filter_map(|(n, x)| {
-        let word = APEX_WORDS.iter().find(|w| w.0.eq_ignore_ascii_case(n))?.1;
+        let word = APEX_WORDS.iter().find(|w| w.0.eq_ignore_ascii_case(n))?.1.get();
         if seen.iter().any(|s| s == word) {
             return None;
         }
@@ -589,7 +590,7 @@ fn apex(out: &mut GsData, v: &Value) {
     }).collect();
     legends.sort_by(|x, y| y.0.total_cmp(&x.0));
     if !legends.is_empty() {
-        out.left = ms(vec![GsList { title: ss("Tes légendes"), note: ss("Apex montre seulement les compteurs affichés sur ta bannière. Change-les dans le jeu pour en voir plus."), lines: ms(legends.into_iter().take(16).map(|l| l.1).collect()) }]);
+        out.left = ms(vec![GsList { title: ss(tr!("Tes légendes", "Your legends")), note: ss(tr!("Apex montre seulement les compteurs affichés sur ta bannière. Change-les dans le jeu pour en voir plus.", "Apex only exposes the trackers shown on your banner. Change them in game to see more.")), lines: ms(legends.into_iter().take(16).map(|l| l.1).collect()) }]);
     }
 }
 
@@ -600,12 +601,12 @@ fn rivals(out: &mut GsData, v: &Value, faces: &Value) {
     }
     out.name = ss(p["name"].as_str().unwrap_or(text(&v["name"])));
     if truth(&v["isPrivate"]) || truth(&p["isPrivate"]) {
-        (out.tip_title, out.tip_text) = (ss("Profil privé"), ss("Rends ton profil public dans les réglages de Marvel Rivals, puis réessaie."));
+        (out.tip_title, out.tip_text) = (ss(tr!("Profil privé", "Private profile")), ss(tr!("Rends ton profil public dans les réglages de Marvel Rivals, puis réessaie.", "Make your profile public in the Marvel Rivals settings, then try again.")));
     }
     let rank = text(&p["rank"]["rank"]);
     if !rank.is_empty() && !rank.starts_with("Invalid") {
         out.rank = ss(rank);
-        out.rank_sub = ss("Rang actuel");
+        out.rank_sub = ss(tr!("Rang actuel", "Current rank"));
     }
     let o = &v["overall_stats"];
     let one = |k: &str| {
@@ -615,12 +616,12 @@ fn rivals(out: &mut GsData, v: &Value, faces: &Value) {
     let (ranked, quick) = (one("ranked"), one("unranked"));
     let all = Sum { n: ranked.n + quick.n, w: ranked.w + quick.w, k: ranked.k + quick.k, d: ranked.d + quick.d, a: ranked.a + quick.a };
     let level = num(&p["level"]) as i64;
-    out.sub = ss(if level > 0 { format!("Niveau {level}, {}", count(all.n, "partie")) } else { count(all.n, "partie") });
+    out.sub = ss(if level > 0 { tf!("Niveau {level}, {}", "Level {level}, {}", count(all.n, tr!("partie", "game"))) } else { count(all.n, tr!("partie", "game")) });
     if all.n > 0.0 {
-        out.big = stat(pct1(all.wr()), "de victoires", good(all.wr() >= 0.5));
-        out.stats = ms(vec![stat(d2(all.kda()), "KDA", 0), stat(fr(all.k as i64), "Kills", 0), stat(fr(all.a as i64), "Aides", 0), stat(fr((num(&o["ranked"]["total_mvp"]) + num(&o["unranked"]["total_mvp"])) as i64), "MVP", 0)]);
+        out.big = stat(pct1(all.wr()), tr!("de victoires", "win rate"), good(all.wr() >= 0.5));
+        out.stats = ms(vec![stat(d2(all.kda()), "KDA", 0), stat(fr(all.k as i64), "Kills", 0), stat(fr(all.a as i64), tr!("Aides", "Assists"), 0), stat(fr((num(&o["ranked"]["total_mvp"]) + num(&o["unranked"]["total_mvp"])) as i64), "MVP", 0)]);
     }
-    out.modes = ms(sorted(vec![("Classé".into(), ranked), ("Partie rapide".into(), quick)]).iter().filter(|m| m.1.n > 0.0).map(|(k, s)| s.mode(k)).collect());
+    out.modes = ms(sorted(vec![(tr!("Classé", "Ranked").into(), ranked), (tr!("Partie rapide", "Quick Match").into(), quick)]).iter().filter(|m| m.1.n > 0.0).map(|(k, s)| s.mode(k)).collect());
     let face = |h: &Value| {
         let known = &faces["heroes"][h["hero_id"].as_i64().map(|i| i.to_string()).unwrap_or_else(|| text(&h["hero_id"]).to_string())];
         (known["name"].as_str().map(String::from).unwrap_or_else(|| crate::jeux_plus::title_case(text(&h["hero_name"]))), text(&known["image"]).to_string())
@@ -638,7 +639,7 @@ fn rivals(out: &mut GsData, v: &Value, faces: &Value) {
     let icons: HashMap<String, String> = by.iter().map(|(k, x)| (k.clone(), x.1.clone())).collect();
     let by = sorted(by.into_iter().map(|(k, x)| (k, x.0)).filter(|x| x.1.n > 0.0).collect());
     let top = by.first().map(|x| x.1.n).unwrap_or(1.0);
-    let lines: Vec<GsLine> = by.iter().take(12).map(|(name, s)| GsLine { icon: ss(&icons[name]), title: ss(name), sub: ss(format!("{}, KDA {}", count(s.n, "partie"), d2(s.kda()))), value: ss(pct0(s.wr())), note: ss("victoires"), tone: good(s.wr() >= 0.5), bar: (s.n / top) as f32, ..Default::default() }).collect();
+    let lines: Vec<GsLine> = by.iter().take(12).map(|(name, s)| GsLine { icon: ss(&icons[name]), title: ss(name), sub: ss(format!("{}, KDA {}", count(s.n, tr!("partie", "game")), d2(s.kda()))), value: ss(pct0(s.wr())), note: ss(tr!("victoires", "wins")), tone: good(s.wr() >= 0.5), bar: (s.n / top) as f32, ..Default::default() }).collect();
     let games: Vec<&Value> = list(&v["match_history"]).filter(|m| m.is_object()).collect();
     out.strip = ms(games.iter().take(20).map(|m| truth(&m["player_performance"]["is_win"])).collect());
     out.games = ms(games.iter().take(20).map(|m| {
@@ -649,14 +650,14 @@ fn rivals(out: &mut GsData, v: &Value, faces: &Value) {
         s.add(won, num(&x["kills"]), num(&x["deaths"]), num(&x["assists"]));
         let long = num(&m["match_duration"]).max(num(&m["duration"]));
         let kind = match m["game_mode_id"].as_i64() {
-            Some(1) => "Partie rapide",
-            Some(2) => "Classé",
-            _ => "Partie",
+            Some(1) => tr!("Partie rapide", "Quick Match"),
+            Some(2) => tr!("Classé", "Ranked"),
+            _ => tr!("Partie", "Game"),
         };
-        GsGame { icon: ss(icon), title: ss(name), sub: ss(format!("{kind}, {}", ago(num(&m["match_time_stamp"]) as i64 * 1000))), kda: ss(format!("{} / {} / {}", s.k, s.d, s.a)), kd: ss(format!("KDA {}", d2(s.kda()))), score: ss(if won { "Victoire" } else { "Défaite" }), result: good(won), result_text: ss(if long > 0.0 { crate::text::mmss(long) } else { String::new() }), ..Default::default() }
+        GsGame { icon: ss(icon), title: ss(name), sub: ss(format!("{kind}, {}", ago(num(&m["match_time_stamp"]) as i64 * 1000))), kda: ss(format!("{} / {} / {}", s.k, s.d, s.a)), kd: ss(format!("KDA {}", d2(s.kda()))), score: ss(if won { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") }), result: good(won), result_text: ss(if long > 0.0 { crate::text::mmss(long) } else { String::new() }), ..Default::default() }
     }).collect());
     if !lines.is_empty() {
-        let card = vec![GsList { title: ss("Tes héros"), note: ss("Les plus joués d'abord."), lines: ms(lines) }];
+        let card = vec![GsList { title: ss(tr!("Tes héros", "Your heroes")), note: ss(tr!("Les plus joués d'abord.", "Most played first.")), lines: ms(lines) }];
         if games.is_empty() {
             out.left = ms(card);
         } else {
@@ -674,8 +675,8 @@ fn badges(v: &Value) -> Option<GsList> {
     done.sort_by_key(|x| std::cmp::Reverse(x["at"].as_i64().unwrap_or(0)));
     let lines = done.iter().take(10).map(|x| GsLine { icon: ss(text(&x["icon"])), title: ss(text(&x["name"])), sub: ss(text(&x["text"])), note: ss(x["at"].as_i64().map(|t| ago(t * 1000)).unwrap_or_default()), ..Default::default() }).collect();
     let played = num(&v["hours"]);
-    let lately = if played > 0.0 { format!(" {} heures de jeu ces 2 semaines.", d1(played)) } else { String::new() };
-    Some(GsList { title: ss(format!("Succès Steam : {} sur {}", done.len(), all.len())), note: ss(format!("Les derniers débloqués. Les textes sont en anglais.{lately}")), lines: ms(lines) })
+    let lately = if played > 0.0 { tf!(" {} heures de jeu ces 2 semaines.", " {} hours played these 2 weeks.", d1(played)) } else { String::new() };
+    Some(GsList { title: ss(tf!("Succès Steam : {} sur {}", "Steam achievements: {} of {}", done.len(), all.len())), note: ss(tf!("Les derniers débloqués. Les textes sont en anglais.{lately}", "The latest unlocked.{lately}")), lines: ms(lines) })
 }
 
 fn hours(v: &Value, app: i64) -> Option<(f64, f64)> {
@@ -737,49 +738,49 @@ fn counter_strike(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, games: &[P
     if n.is_empty() {
         if own.n > 0.0 {
             let decided = games.iter().filter(|p| outcome(p) != 0).count() as f64;
-            out.sub = ss(format!("{} suivie{} par Kairo", count(own.n, "partie"), if own.n >= 2.0 { "s" } else { "" }));
+            out.sub = ss(tf!("{} suivie{} par Kairo", "{} tracked{:.0} by Kairo", count(own.n, tr!("partie", "game")), crate::lang::s(own.n as usize)));
             out.big = stat(d2(own.kd()), "K/D", good(own.kd() >= 1.0));
-            let mut stats = vec![stat(d1(own.k / own.n), "Kills par partie", 0), stat(d1(own.a / own.n), "Aides par partie", 0)];
+            let mut stats = vec![stat(d1(own.k / own.n), tr!("Kills par partie", "Kills per game"), 0), stat(d1(own.a / own.n), tr!("Aides par partie", "Assists per game"), 0)];
             if decided > 0.0 {
-                stats.insert(0, stat(pct0(own.w / decided), "de victoires", good(own.w / decided >= 0.5)));
+                stats.insert(0, stat(pct0(own.w / decided), tr!("de victoires", "win rate"), good(own.w / decided >= 0.5)));
             }
             let known: Vec<&Played> = games.iter().filter(|p| p.heads.is_some() && p.kills > 0).collect();
             if !known.is_empty() {
                 let (heads, kills) = (known.iter().filter_map(|p| p.heads).sum::<i64>() as f64, known.iter().map(|p| p.kills).sum::<i64>() as f64);
-                stats.push(stat(pct0((heads / kills).min(1.0)), "Tirs à la tête", 0));
+                stats.push(stat(pct0((heads / kills).min(1.0)), tr!("Tirs à la tête", "Headshots"), 0));
             }
             out.stats = ms(stats);
         }
     } else {
         let (kills, deaths) = (at("total_kills"), at("total_deaths").max(1.0));
         out.sub = ss(match time {
-            Some((all, two)) => format!("{} heures de jeu, dont {} ces 2 semaines", fr(all as i64), d1(two)),
-            None => format!("{} manches jouées", fr(at("total_rounds_played") as i64)),
+            Some((all, two)) => tf!("{} heures de jeu, dont {} ces 2 semaines", "{} hours played, including {} these 2 weeks", fr(all as i64), d1(two)),
+            None => tf!("{} manches jouées", "{} rounds played", fr(at("total_rounds_played") as i64)),
         });
         let sane = cs_sane(&n);
-        let mut stats = vec![stat(pct0(at("total_kills_headshot") / kills.max(1.0)), "Tirs à la tête", 0), stat(pct0(at("total_shots_hit") / at("total_shots_fired").max(1.0)), "Précision", 0), stat(fr(at("total_mvps") as i64), "MVP", 0)];
+        let mut stats = vec![stat(pct0(at("total_kills_headshot") / kills.max(1.0)), tr!("Tirs à la tête", "Headshots"), 0), stat(pct0(at("total_shots_hit") / at("total_shots_fired").max(1.0)), tr!("Précision", "Accuracy"), 0), stat(fr(at("total_mvps") as i64), "MVP", 0)];
         if sane {
             out.big = stat(d2(kills / deaths), "K/D", good(kills >= deaths));
             stats.insert(0, stat(fr(kills as i64), "Kills", 0));
-            stats.push(stat(pct0(at("total_wins") / at("total_rounds_played").max(1.0)), "Manches gagnées", 0));
+            stats.push(stat(pct0(at("total_wins") / at("total_rounds_played").max(1.0)), tr!("Manches gagnées", "Rounds won"), 0));
         } else {
             out.big = stat(fr(kills as i64), "Kills", 0);
         }
         out.stats = ms(stats);
         if at("last_match_rounds") > 0.0 {
             let (k, d) = (at("last_match_kills"), at("last_match_deaths"));
-            right.push(GsList { title: ss("Ta dernière partie"), note: ss("D'après Steam."), lines: ms(vec![
-                GsLine { title: ss("Kills et morts"), sub: ss(format!("K/D {}", d2(k / d.max(1.0)))), value: ss(format!("{k} / {d}")), tone: good(k >= d), ..Default::default() },
-                GsLine { title: ss("Dégâts par manche"), sub: ss(count(at("last_match_rounds"), "manche")), value: ss(fr((at("last_match_damage") / at("last_match_rounds")) as i64)), ..Default::default() },
+            right.push(GsList { title: ss(tr!("Ta dernière partie", "Your last game")), note: ss(tr!("D'après Steam.", "From Steam.")), lines: ms(vec![
+                GsLine { title: ss(tr!("Kills et morts", "Kills and deaths")), sub: ss(format!("K/D {}", d2(k / d.max(1.0)))), value: ss(format!("{k} / {d}")), tone: good(k >= d), ..Default::default() },
+                GsLine { title: ss(tr!("Dégâts par manche", "Damage per round")), sub: ss(count(at("last_match_rounds"), tr!("manche", "round"))), value: ss(fr((at("last_match_damage") / at("last_match_rounds")) as i64)), ..Default::default() },
                 GsLine { title: ss("MVP"), value: ss(at("last_match_mvps").to_string()), ..Default::default() },
             ]) });
         }
         let guns = cs_guns(&n);
         let top = guns.first().map(|g| g.1).unwrap_or(1.0);
-        left.push(GsList { title: ss("Tes armes"), note: ss("Depuis tes débuts, d'après Steam."), lines: ms(guns.iter().take(12).map(|(g, k, hit)| gun_line(g, *k, top, hit.map(|h| format!("Précision {}", pct0(h))).unwrap_or_default())).collect()) });
+        left.push(GsList { title: ss(tr!("Tes armes", "Your weapons")), note: ss(tr!("Depuis tes débuts, d'après Steam.", "All time, from Steam.")), lines: ms(guns.iter().take(12).map(|(g, k, hit)| gun_line(g, *k, top, hit.map(|h| tf!("Précision {}", "Accuracy {}", pct0(h))).unwrap_or_default())).collect()) });
         let maps = cs_maps(&n);
         if !maps.is_empty() {
-            right.push(GsList { title: ss("Tes cartes"), note: ss("Part des manches gagnées."), lines: ms(maps.iter().take(10).map(|(m, rounds, wins)| GsLine { title: ss(place(m)), sub: ss(count(*rounds, "manche")), value: ss(pct0(wins / rounds)), tone: good(wins / rounds >= 0.5), bar: (wins / rounds) as f32, ..Default::default() }).collect()) });
+            right.push(GsList { title: ss(tr!("Tes cartes", "Your maps")), note: ss(tr!("Part des manches gagnées.", "Share of rounds won.")), lines: ms(maps.iter().take(10).map(|(m, rounds, wins)| GsLine { title: ss(place(m)), sub: ss(count(*rounds, tr!("manche", "round"))), value: ss(pct0(wins / rounds)), tone: good(wins / rounds >= 0.5), bar: (wins / rounds) as f32, ..Default::default() }).collect()) });
         }
     }
     if !games.is_empty() {
@@ -794,21 +795,21 @@ fn counter_strike(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, games: &[P
         }).collect());
         out.games = ms(games.iter().rev().take(20).map(|p| {
             let (kd, end) = (p.kills as f64 / p.deaths.max(1) as f64, outcome(p));
-            GsGame { title: ss(place(&p.map)), sub: ss(format!("{}, {}", cs_mode(&p.mode), ago(p.end))), kda: ss(format!("{} / {} / {}", p.kills, p.deaths, p.assists)), kd: ss(format!("K/D {}", d2(kd))), kd_tone: good(kd >= 1.0), score: ss(if p.us + p.them > 0 { format!("{} à {}", p.us, p.them) } else { String::new() }), result: end, result_text: ss(match end { 1 => "Victoire", 2 => "Défaite", _ if p.mode == "deathmatch" => "", _ => "Égalité" }), ..Default::default() }
+            GsGame { title: ss(place(&p.map)), sub: ss(format!("{}, {}", cs_mode(&p.mode), ago(p.end))), kda: ss(format!("{} / {} / {}", p.kills, p.deaths, p.assists)), kd: ss(format!("K/D {}", d2(kd))), kd_tone: good(kd >= 1.0), score: ss(if p.us + p.them > 0 { tf!("{} à {}", "{} to {}", p.us, p.them) } else { String::new() }), result: end, result_text: ss(match end { 1 => tr!("Victoire", "Victory"), 2 => tr!("Défaite", "Defeat"), _ if p.mode == "deathmatch" => "", _ => tr!("Égalité", "Tie") }), ..Default::default() }
         }).collect());
         let mut held: HashMap<&str, i64> = HashMap::new();
         games.iter().flat_map(|p| &p.weapons).for_each(|(w, k)| *held.entry(w).or_default() += k);
         let mut held: Vec<(&str, i64)> = held.into_iter().collect();
         held.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(y.0)));
         if let Some(top) = held.first().map(|h| h.1 as f64).filter(|_| n.is_empty()) {
-            right.push(GsList { title: ss("Tes armes"), note: ss("L'arme en main au moment du kill, dans les parties suivies par Kairo."), lines: ms(held.iter().take(10).map(|(w, k)| gun_line(w, *k as f64, top, String::new())).collect()) });
+            right.push(GsList { title: ss(tr!("Tes armes", "Your weapons")), note: ss(tr!("L'arme en main au moment du kill, dans les parties suivies par Kairo.", "The weapon in hand at the time of the kill, in games tracked by Kairo.")), lines: ms(held.iter().take(10).map(|(w, k)| gun_line(w, *k as f64, top, String::new())).collect()) });
         }
     }
     (out.left, out.right) = (ms(left), ms(right));
     out.note = ss(if n.is_empty() || cs_sane(&n) {
-        "Le jeu ne donne pas ton rang ni ta note Premier. Les parties récentes sont celles jouées avec Kairo ouvert."
+        tr!("Le jeu ne donne pas ton rang ni ta note Premier. Les parties récentes sont celles jouées avec Kairo ouvert.", "The game doesn't share your rank or Premier rating. Recent games are the ones played with Kairo open.")
     } else {
-        "Certains compteurs Steam de ce compte se contredisent : Kairo cache le K/D et les victoires calculés avec. Le jeu ne donne pas ton rang ni ta note Premier."
+        tr!("Certains compteurs Steam de ce compte se contredisent : Kairo cache le K/D et les victoires calculés avec. Le jeu ne donne pas ton rang ni ta note Premier.", "Some Steam counters of this account contradict each other: Kairo hides the K/D and wins computed from them. The game doesn't share your rank or Premier rating.")
     });
 }
 
@@ -836,7 +837,7 @@ fn banner(game: &str) -> String {
 fn build(st: &StatsState) -> GsData {
     let get = |k: &str| st.data.get(k).cloned().unwrap_or_default();
     let game = st.game.as_str();
-    let mut out = GsData { title: ss("Mes stats"), banner: ss(banner(game)), error: ss(&st.err), ..Default::default() };
+    let mut out = GsData { title: ss(tr!("Mes stats", "My stats")), banner: ss(banner(game)), error: ss(&st.err), ..Default::default() };
     let steam = get("steam");
     out.name = ss(steam["name"].as_str().unwrap_or(match game {
         "fortnite" => "Fortnite",
@@ -856,9 +857,9 @@ fn build(st: &StatsState) -> GsData {
             let games: Vec<Played> = crate::cs2::games().into_iter().filter(|p| me.is_empty() || p.who == me).collect();
             counter_strike(&mut out, &get, &games);
             if crate::cs2::installed() && !crate::cs2::is_linked() {
-                (out.tip_title, out.tip_text, out.tip_button, out.tip_key) = (ss("Suis tes parties une par une"), ss("Relie le jeu : Kairo garde alors ton score, tes kills et tes tirs à la tête après chaque partie. C'est la méthode officielle de Valve. Redémarre le jeu ensuite."), ss("Relier le jeu"), ss("cs2-link"));
+                (out.tip_title, out.tip_text, out.tip_button, out.tip_key) = (ss(tr!("Suis tes parties une par une", "Track your games one by one")), ss(tr!("Relie le jeu : Kairo garde alors ton score, tes kills et tes tirs à la tête après chaque partie. C'est la méthode officielle de Valve. Redémarre le jeu ensuite.", "Link the game: Kairo then keeps your score, kills and headshots after each game. This is Valve's official method. Restart the game afterwards.")), ss(tr!("Relier le jeu", "Link the game")), ss("cs2-link"));
             } else if games.is_empty() && crate::cs2::is_linked() {
-                (out.tip_title, out.tip_text) = (ss("Le jeu est relié"), ss("Joue avec Kairo ouvert : ta partie s'ajoute ici dès qu'elle se termine."));
+                (out.tip_title, out.tip_text) = (ss(tr!("Le jeu est relié", "The game is linked")), ss(tr!("Joue avec Kairo ouvert : ta partie s'ajoute ici dès qu'elle se termine.", "Play with Kairo open: your game is added here as soon as it ends.")));
             }
         }
     }
@@ -873,15 +874,15 @@ fn build(st: &StatsState) -> GsData {
     if ["apex", "rivals"].contains(&game) {
         let steam_closed = steam["public"] == false;
         out.note = ss(match (game, steam_closed) {
-            (_, true) => "Ton profil Steam est privé : Kairo ne peut pas lire tes succès.",
-            ("apex", _) => "Données d'Apex Legends Status et de Steam. Les parties une par une ne sont pas ouvertes au public.",
-            _ => "Données de rivalstracker.com et de Steam.",
+            (_, true) => tr!("Ton profil Steam est privé : Kairo ne peut pas lire tes succès.", "Your Steam profile is private: Kairo can't read your achievements."),
+            ("apex", _) => tr!("Données d'Apex Legends Status et de Steam. Les parties une par une ne sont pas ouvertes au public.", "Data from Apex Legends Status and Steam. Individual games aren't publicly available."),
+            _ => tr!("Données de rivalstracker.com et de Steam.", "Data from rivalstracker.com and Steam."),
         });
     }
     if let Some(g) = guide(game) {
         setup(&mut out, st, g);
     } else if crate::page_jeux::steam_id().is_none() {
-        out.error = ss("Ouvre Steam une première fois sur ce PC pour que Kairo trouve ton compte.");
+        out.error = ss(tr!("Ouvre Steam une première fois sur ce PC pour que Kairo trouve ton compte.", "Open Steam once on this PC so Kairo can find your account."));
     }
     let main = if game == "deadlock" { "parties" } else { "joueur" };
     out.loading = st.busy && !st.data.contains_key(main);
@@ -899,9 +900,9 @@ fn save(a: &mut App) {
     let key = a.data().get_gs_key().trim().to_string();
     let name = a.data().get_gs_name().trim().to_string();
     a.gs.msg = if !g.name.is_empty() && (name.is_empty() || name.chars().count() > 64) {
-        "Écris ton pseudo.".into()
+        tr!("Écris ton pseudo.", "Type your name.").into()
     } else if !key.is_empty() && !valid_key(&key) {
-        "Cette clé n'a pas la bonne forme. Copie-la en entier, sans espace.".into()
+        tr!("Cette clé n'a pas la bonne forme. Copie-la en entier, sans espace.", "This key doesn't have the right format. Copy all of it, without spaces.").into()
     } else {
         String::new()
     };
@@ -928,7 +929,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         "gs-cancel" => open(a, &game),
         "gs-forget" => {
             store::remove(&[key_slot(&game)]);
-            a.toast("Clé effacée de ce PC");
+            a.toast(tr!("Clé effacée de ce PC", "Key deleted from this PC"));
             open(a, &game);
         }
         _ => {

@@ -1,3 +1,4 @@
+use crate::lang::Tr;
 use crate::history::{is_remake, n, win, Game};
 use crate::lol::*;
 use crate::meta_tabs::{board_key, icons, parse_tricks, trick_table, Trick, REGIONS};
@@ -10,7 +11,7 @@ use slint::Model;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-const TABS: [(&str, &str); 6] = [("build", "Build"), ("mine", "Mes builds"), ("tricks", "One-tricks"), ("skills", "Compétences"), ("aram", "ARAM"), ("skins", "Skins")];
+const TABS: [(&str, Tr); 6] = [("build", Tr("Build", "Build")), ("mine", Tr("Mes builds", "My builds")), ("tricks", Tr("One-tricks", "One-tricks")), ("skills", Tr("Compétences", "Abilities")), ("aram", Tr("ARAM", "ARAM")), ("skins", Tr("Skins", "Skins"))];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MyBuild {
@@ -77,6 +78,10 @@ impl Cache {
 
 static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 
+pub fn forget() {
+    *CACHE.lock().unwrap() = None;
+}
+
 fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
     f(CACHE.lock().unwrap().get_or_insert_with(Default::default))
 }
@@ -114,11 +119,11 @@ fn fetch(d: &std::sync::Arc<DD>, key: String) {
                 with(|c| c.skins.insert(champ, v));
             }
             "skills" => {
-                let v = crate::net::json_url(&format!("https://ddragon.leagueoflegends.com/cdn/{}/data/fr_FR/champion/{id}.json", d.v)).await.unwrap_or(Value::Null);
+                let v = crate::net::json_url(&format!("https://ddragon.leagueoflegends.com/cdn/{}/data/{}/champion/{id}.json", d.v, crate::lang::riot())).await.unwrap_or(Value::Null);
                 with(|c| c.skills.insert(champ, v["data"][&id].clone()));
             }
             _ => {
-                let v = call("lol_list_aram_augments", json!({"champion_id": champ, "lang": "fr_FR", "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]})).await.unwrap_or(Value::Null);
+                let v = call("lol_list_aram_augments", json!({"champion_id": champ, "lang": crate::lang::riot(), "desired_output_fields": ["data.augments[].{desc,id,name,performance,popular,tier}"]})).await.unwrap_or(Value::Null);
                 crate::ov_extra::aug_art().await;
                 with(|c| c.augs.insert(champ, v["data"]["augments"].clone()));
             }
@@ -156,34 +161,34 @@ fn spell_meta(s: &Value, partype: &str) -> String {
     let mut parts = vec![];
     let cd = g("cooldownBurn");
     if !cd.is_empty() && cd != "0" {
-        parts.push(format!("Délai {} s", cd.replace('.', ",")));
+        parts.push(tf!("Délai {} s", "Cooldown {} s", crate::lang::dec(cd.to_string())));
     }
     let cost = g("costBurn");
     let res = g("resource").replace("{{ cost }}", &cost).replace("{{ abilityresourcename }}", partype);
     if cost == "0" || res.trim().is_empty() {
-        parts.push("Sans coût".into());
+        parts.push(tr!("Sans coût", "No cost").into());
     } else if !res.contains("{{") {
-        parts.push(format!("Coût {}", res.trim()));
+        parts.push(tf!("Coût {}", "Cost {}", res.trim()));
     }
     let range = g("rangeBurn");
     if !range.is_empty() && range != "25000" && range != "0" {
-        parts.push(format!("Portée {range}"));
+        parts.push(tf!("Portée {range}", "Range {range}"));
     }
     parts.join(" · ")
 }
 
 fn base_stats(s: &Value, partype: &str) -> Vec<crate::Stat> {
     let f = |k: &str| s[k].as_f64().unwrap_or(0.0);
-    let num = |x: f64| if x.fract() == 0.0 { format!("{x}") } else { format!("{x:.3}").trim_end_matches('0').replace('.', ",") };
+    let num = |x: f64| if x.fract() == 0.0 { format!("{x}") } else { crate::lang::dec(format!("{x:.3}").trim_end_matches('0').to_string()) };
     let per = |k: &str, l: &str| stat(format!("{} (+{})", num(f(k)), num(f(&format!("{k}perlevel")))), l, 0);
-    let mut v = vec![per("hp", "PV")];
+    let mut v = vec![per("hp", tr!("PV", "HP"))];
     if f("mp") > 0.0 {
         v.push(per("mp", partype));
     }
-    v.extend([per("armor", "Armure"), per("spellblock", "Résistance magique"), per("attackdamage", "Dégâts d'attaque")]);
-    v.push(stat(format!("{} (+{} %)", num(f("attackspeed")), num(f("attackspeedperlevel"))), "Vitesse d'attaque", 0));
-    v.push(stat(num(f("attackrange")), "Portée", 0));
-    v.push(stat(num(f("movespeed")), "Vitesse", 0));
+    v.extend([per("armor", tr!("Armure", "Armor")), per("spellblock", tr!("Résistance magique", "Magic resist")), per("attackdamage", tr!("Dégâts d'attaque", "Attack damage"))]);
+    v.push(stat(tf!("{} (+{} %)", "{} (+{}%)", num(f("attackspeed")), num(f("attackspeedperlevel"))), tr!("Vitesse d'attaque", "Attack speed"), 0));
+    v.push(stat(num(f("attackrange")), tr!("Portée", "Range"), 0));
+    v.push(stat(num(f("movespeed")), tr!("Vitesse", "Speed"), 0));
     v
 }
 
@@ -216,11 +221,11 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                 return fetch(d, format!("mine:{champ}"));
             };
             if list.is_empty() {
-                data.cempty = ss(format!("Aucune partie gardée avec {name}. Ouvre ton profil pour charger ton historique."));
+                data.cempty = ss(tf!("Aucune partie gardée avec {name}. Ouvre ton profil pour charger ton historique.", "No saved games with {name}. Open your profile to load your history."));
                 return;
             }
             let total: usize = list.iter().map(|b| b.games).sum();
-            data.cols = ms(vec![col("#", 44.0), col("Runes", 110.0), col("Sorts", 100.0), col("Objets principaux", 0.0), col("Parties", 90.0), col("Victoire", 90.0), col("KDA", 80.0)]);
+            data.cols = ms(vec![col("#", 44.0), col("Runes", 110.0), col(tr!("Sorts", "Spells"), 100.0), col(tr!("Objets principaux", "Main items"), 0.0), col(tr!("Parties", "Games"), 90.0), col(tr!("Victoire", "Victory"), 90.0), col("KDA", 80.0)]);
             data.rows = ms(list
                 .iter()
                 .take(30)
@@ -229,12 +234,12 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                     let rate = b.wins as f64 / b.games.max(1) as f64;
                     let mut items = icons(b.items.iter().map(|id| img_item(d, *id)).collect());
                     if b.items.is_empty() {
-                        items = txt("Aucun objet fini");
+                        items = txt(tr!("Aucun objet fini", "No finished item"));
                     }
                     row(vec![toned((i + 1).to_string(), 4), icons([b.keystone, b.sub].iter().filter(|x| **x != 0).map(|x| img_rune(d, *x)).collect()), icons(b.spells.iter().map(|x| img_spell(d, *x)).collect()), items, txt(b.games.to_string()), toned(pct1(rate), good(rate >= 0.5)), txt(format!("{:.2}", b.kda).replace('.', ","))], "")
                 })
                 .collect());
-            data.cnote = ss(format!("{} sur {} parties gardées avec {name}, regroupés par rune clé, arbre secondaire, sorts et 3 objets les plus chers.", if list.len() == 1 { "1 build".into() } else { format!("{} builds différents", list.len()) }, total));
+            data.cnote = ss(tf!("{} sur {} parties gardées avec {name}, regroupés par rune clé, arbre secondaire, sorts et 3 objets les plus chers.", "{} of {} saved games with {name}, grouped by keystone, secondary tree, spells and the 3 most expensive items.", if list.len() == 1 { "1 build".into() } else { tf!("{} builds différents", "{} different builds", list.len()) }, total));
         }
         "tricks" => {
             let region = if st.region.is_empty() { "euw" } else { st.region.as_str() };
@@ -244,13 +249,13 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                 return fetch(d, format!("tricks:{champ}:{region}"));
             };
             if list.is_empty() {
-                data.cempty = ss("OP.GG n'a renvoyé aucun joueur pour cette région. Clique de nouveau sur One-tricks pour réessayer.");
+                data.cempty = ss(tr!("OP.GG n'a renvoyé aucun joueur pour cette région. Clique de nouveau sur One-tricks pour réessayer.", "OP.GG returned no players for this region. Click One-tricks again to retry."));
                 return;
             }
             let (cols, rows) = trick_table(d, champ, &list);
             data.cols = ms(cols);
             data.rows = ms(rows);
-            data.cnote = ss(format!("Les meilleurs joueurs {} de {name}, d'après OP.GG.", REGIONS.iter().find(|r| r.0 == region).map(|r| r.1).unwrap_or("")));
+            data.cnote = ss(tf!("Les meilleurs joueurs {} de {name}, d'après OP.GG.", "The best {} players of {name}, according to OP.GG.", REGIONS.iter().find(|r| r.0 == region).map(|r| r.1).unwrap_or("")));
         }
         "skins" => {
             let Some((list, have, known)) = with(|c| c.skins.get(&champ).cloned()) else {
@@ -258,20 +263,20 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                 return fetch(d, format!("skins:{champ}"));
             };
             if list.is_empty() {
-                data.cempty = ss("La liste des skins ne répond pas. Clique de nouveau sur Skins pour réessayer.");
+                data.cempty = ss(tr!("La liste des skins ne répond pas. Clique de nouveau sur Skins pour réessayer.", "The skin list isn't responding. Click Skins again to retry."));
                 return;
             }
             let filter = with(|c| if c.skin_filter.is_empty() { "all".to_string() } else { c.skin_filter.clone() });
             let mine = list.iter().filter(|s| have.contains_key(&s.id)).count();
             if known {
-                data.skin_opts = ms([("all", format!("Tous ({})", list.len())), ("yes", format!("Possédés ({mine})")), ("no", format!("Non possédés ({})", list.len() - mine))].iter().map(|(k, l)| opt(format!("cskin:{k}"), l, *k == filter)).collect());
+                data.skin_opts = ms([("all", tf!("Tous ({})", "All ({})", list.len())), ("yes", tf!("Possédés ({mine})", "Owned ({mine})")), ("no", tf!("Non possédés ({})", "Not owned ({})", list.len() - mine))].iter().map(|(k, l)| opt(format!("cskin:{k}"), l, *k == filter)).collect());
             }
             let cards = crate::collection::skin_cards(&list, &have, if known { &filter } else { "all" });
             if cards.is_empty() {
-                data.cempty = ss("Aucun skin dans ce tri.");
+                data.cempty = ss(tr!("Aucun skin dans ce tri.", "No skins in this filter."));
             }
             data.skins = ms(cards);
-            data.cnote = ss(if known { format!("{mine} skins possédés sur {} pour {name}. Les nouveaux arrivent tout seuls à chaque patch.", list.len()) } else { format!("{} skins pour {name}. Ouvre League une fois pour voir ceux que tu possèdes.", list.len()) });
+            data.cnote = ss(if known { tf!("{mine} skins possédés sur {} pour {name}. Les nouveaux arrivent tout seuls à chaque patch.", "{mine} skins owned out of {} for {name}. New ones show up on their own every patch.", list.len()) } else { tf!("{} skins pour {name}. Ouvre League une fois pour voir ceux que tu possèdes.", "{} skins for {name}. Open League once to see the ones you own.", list.len()) });
         }
         "skills" => {
             let Some(v) = with(|c| c.skills.get(&champ).cloned()) else {
@@ -279,19 +284,19 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                 return fetch(d, format!("skills:{champ}"));
             };
             if v.is_null() {
-                data.cempty = ss("Data Dragon ne répond pas. Clique de nouveau sur Compétences pour réessayer.");
+                data.cempty = ss(tr!("Data Dragon ne répond pas. Clique de nouveau sur Compétences pour réessayer.", "Data Dragon isn't responding. Click Abilities again to retry."));
                 return;
             }
             let id = v["id"].as_str().unwrap_or_default();
             let partype = v["partype"].as_str().unwrap_or("Mana");
-            let mut list = vec![ability(img_ability(id, "P"), "Passif", v["passive"]["name"].as_str().unwrap_or_default(), String::new(), v["passive"]["description"].as_str().unwrap_or_default())];
+            let mut list = vec![ability(img_ability(id, "P"), tr!("Passif", "Passive"), v["passive"]["name"].as_str().unwrap_or_default(), String::new(), v["passive"]["description"].as_str().unwrap_or_default())];
             for (s, k) in v["spells"].as_array().into_iter().flatten().zip(["Q", "W", "E", "R"]) {
                 list.push(ability(img_ability(id, k), k, s["name"].as_str().unwrap_or_default(), spell_meta(s, partype), s["description"].as_str().unwrap_or_default()));
             }
             data.abilities = ms(list);
             data.base_stats = ms(base_stats(&v["stats"], partype));
             data.tips = ms(v["allytips"].as_array().into_iter().flatten().filter_map(|t| t.as_str()).map(|t| ss(clean(t))).collect());
-            data.cnote = ss("Valeurs de Data Dragon pour le patch en cours, du rang 1 au rang max. Entre parenthèses : le gain par niveau.");
+            data.cnote = ss(tr!("Valeurs de Data Dragon pour le patch en cours, du rang 1 au rang max. Entre parenthèses : le gain par niveau.", "Data Dragon values for the current patch, from rank 1 to max rank. In brackets: gain per level."));
         }
         "aram" => {
             let Some(v) = with(|c| c.augs.get(&champ).cloned()) else {
@@ -309,7 +314,7 @@ pub fn fill(a: &App, d: &std::sync::Arc<DD>, data: &mut BuildsData) {
                     Ability { tier: tone, ..ability(art.get(&x["id"].as_i64().unwrap_or(0)).map(|r| r.0.clone()).unwrap_or_default(), letter, x["name"].as_str().unwrap_or_default(), rarity.to_string(), x["desc"].as_str().unwrap_or_default()) }
                 })
                 .collect());
-            data.cnote = ss(if data.abilities.row_count() == 0 { "OP.GG n'a renvoyé aucun augment pour ce champion. Clique de nouveau sur ARAM pour réessayer.".to_string() } else { format!("Les meilleurs augments sur {name}, classés S, A ou B d'après OP.GG pour ce champion, sans ceux trop peu joués.") });
+            data.cnote = ss(if data.abilities.row_count() == 0 { tr!("OP.GG n'a renvoyé aucun augment pour ce champion. Clique de nouveau sur ARAM pour réessayer.", "OP.GG returned no augments for this champion. Click ARAM again to retry.").to_string() } else { tf!("Les meilleurs augments sur {name}, classés S, A ou B d'après OP.GG pour ce champion, sans ceux trop peu joués.", "The best augments on {name}, ranked S, A or B from OP.GG data for this champion, leaving out the rarely played ones.") });
         }
         _ => {}
     }

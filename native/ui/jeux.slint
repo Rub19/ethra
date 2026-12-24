@@ -137,7 +137,7 @@ component GunCard inherits Rectangle {
             height: parent.height - 30px;
             fit: contain;
         }
-        if g.image == "": Small { text: "Pas d'image"; font-size: 13px; horizontal-alignment: center; }
+        if g.image == "": Small { text: @tr("Pas d'image"); font-size: 13px; horizontal-alignment: center; }
     }
     Text { x: 14px; y: 10px; text: g.ammo; font-size: 12px; font-weight: 600; color: Theme.legible(g.color); }
     VerticalLayout {
@@ -314,7 +314,7 @@ component Group inherits Rectangle {
                 horizontal-stretch: 0;
                 min-width: 76px;
                 height: 28px;
-                Text { text: "Tout voir"; font-size: 13.5px; font-weight: 600; color: Theme.accent; vertical-alignment: center; horizontal-alignment: right; }
+                Text { text: @tr("Tout voir"); font-size: 13.5px; font-weight: 600; color: Theme.accent; vertical-alignment: center; horizontal-alignment: right; }
                 Press { ring-radius: 6px; clicked => { Act.act(g.route); } }
             }
         }
@@ -379,9 +379,9 @@ export component JeuxView inherits Rectangle {
         }
         if Data.jeux.loading: Skeleton { rows: 8; row-height: 56px; }
         if !Data.jeux.loading && Data.jeux.error != "": Empty {
-            title: Data.jeux.empty != "" ? Data.jeux.empty : "Rien à afficher";
+            title: Data.jeux.empty != "" ? Data.jeux.empty : @tr("Rien à afficher");
             text: Data.jeux.error;
-            button: Data.jeux.button != "" ? Data.jeux.button : "Réessayer";
+            button: Data.jeux.button != "" ? Data.jeux.button : @tr("Réessayer");
             key: Data.jeux.key != "" ? Data.jeux.key : "retry";
         }
         if !Data.jeux.loading && Data.jeux.error == "": VerticalLayout {
@@ -399,18 +399,18 @@ export component JeuxView inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 10px;
-                    Text { text: "Face à la meilleure arme du jeu"; font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; }
+                    Text { text: @tr("Face à la meilleure arme du jeu"); font-family: Theme.num; font-size: 20px; font-weight: 700; color: Theme.text; }
                     for b in Data.jeux.bars: Gauge { b: b; fill: Data.jeux.color; label-w: 150px; value-w: 90px; thick: 9px; }
                 }
             }
-            if Data.jeux.spells.length > 0: Title { text: "Sorts et capacités"; }
+            if Data.jeux.spells.length > 0: Title { text: @tr("Sorts et capacités"); }
             for r in ceil(Data.jeux.spells.length / 2): HorizontalLayout {
                 spacing: 12px;
                 SpellCard { s: Data.jeux.spells[r * 2]; horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; }
                 if r * 2 + 1 < Data.jeux.spells.length: SpellCard { s: Data.jeux.spells[r * 2 + 1]; horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; }
                 if r * 2 + 1 >= Data.jeux.spells.length: Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
             }
-            if Data.jeux.lore != "": Title { text: "À propos"; }
+            if Data.jeux.lore != "": Title { text: @tr("À propos"); }
             if Data.jeux.lore != "": Card {
                 VerticalLayout {
                     padding: 20px;
@@ -421,7 +421,7 @@ export component JeuxView inherits Rectangle {
             if Data.jeux.search: HorizontalLayout {
                 spacing: 10px;
                 alignment: start;
-                SearchBox { width: 240px; placeholder: "Rechercher"; key: "jq:"; value <=> Data.jeux-q; }
+                SearchBox { width: 240px; placeholder: @tr("Rechercher"); key: "jq:"; value <=> Data.jeux-q; }
                 if Data.jeux.cats.length > 0: Seg { options: Data.jeux.cats; }
                 if Data.jeux.pick.length > 0 && Data.jeux.guns.length == 0: Select { options: Data.jeux.pick; label: Data.jeux.pick-label; list-width: 300px; }
             }
@@ -429,7 +429,7 @@ export component JeuxView inherits Rectangle {
                 alignment: start;
                 Select { options: Data.jeux.pick; label: Data.jeux.pick-label; list-width: 240px; min-width: 210px; }
             }
-            if Data.jeux.guns.length > 0 && Data.jeux.bars.length > 0: Title { text: "Les autres armes de la même catégorie"; }
+            if Data.jeux.guns.length > 0 && Data.jeux.bars.length > 0: Title { text: @tr("Les autres armes de la même catégorie"); }
             if Data.jeux.guns.length > 0: GunGrid { }
             if Data.jeux.rows.length > 0: Table { cols: Data.jeux.cols; rows: Data.jeux.rows; }
             if Data.jeux.cards.length > 0: g := Rectangle {
@@ -446,7 +446,7 @@ export component JeuxView inherits Rectangle {
                     if near: Lift { route: c.route; if Data.jeux.tall: Portrait { c: c; } if !Data.jeux.flat && !Data.jeux.tall: Tile { c: c; near: true; } if Data.jeux.flat: Plate { c: c; } }
                 }
             }
-            if Data.jeux.search && Data.jeux.rows.length == 0 && Data.jeux.cards.length == 0 && Data.jeux.guns.length == 0: Small { text: "Aucun résultat. Essaie un autre mot ou une autre catégorie."; font-size: 14px; }
+            if Data.jeux.search && Data.jeux.rows.length == 0 && Data.jeux.cards.length == 0 && Data.jeux.guns.length == 0: Small { text: @tr("Aucun résultat. Essaie un autre mot ou une autre catégorie."); font-size: 14px; }
             if Data.jeux.picture != "": Rectangle {
                 height: min(self.width, 860px);
                 Pic { url: Data.jeux.picture; width: parent.height; height: parent.height; radius: 16px; fit: contain; }

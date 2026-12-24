@@ -108,11 +108,11 @@ export component OnboardView inherits Rectangle {
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                if root.d.step < root.d.steps - 1: LinkBtn { label: "Passer"; clicked => { Act.act("ob-skip"); } }
+                if root.d.step < root.d.steps - 1: LinkBtn { label: @tr("Passer"); clicked => { Act.act("ob-skip"); } }
             }
             if root.d.step == 0: Step {
-                title: "Bienvenue sur Kairo";
-                text: "À quoi joues-tu le plus ? Kairo s'ouvrira sur ce jeu. Les autres restent à un clic.";
+                title: @tr("Bienvenue sur Kairo");
+                text: @tr("À quoi joues-tu le plus ? Kairo s'ouvrira sur ce jeu. Les autres restent à un clic.");
                 for r in 2: HorizontalLayout {
                     spacing: 12px;
                     padding-bottom: 4px;
@@ -125,8 +125,8 @@ export component OnboardView inherits Rectangle {
                 }
             }
             if root.d.step == 1: Step {
-                title: "Ton compte Riot";
-                text: root.d.detected ? "Le client League est ouvert : Kairo a trouvé ton compte tout seul." : "Écris ton pseudo et ton tag. Kairo affiche ton profil League et VALORANT même quand les jeux sont fermés. Aucun mot de passe n'est demandé.";
+                title: @tr("Ton compte Riot");
+                text: root.d.detected ? @tr("Le client League est ouvert : Kairo a trouvé ton compte tout seul.") : @tr("Écris ton pseudo et ton tag. Kairo affiche ton profil League et VALORANT même quand les jeux sont fermés. Aucun mot de passe n'est demandé.");
                 if root.d.detected: Rectangle {
                     height: 88px;
                     border-radius: 16px;
@@ -141,43 +141,43 @@ export component OnboardView inherits Rectangle {
                             alignment: center;
                             spacing: 3px;
                             HorizontalLayout { alignment: start; T { text: root.d.name; font-size: 20px; font-weight: 800; } Small { text: " " + root.d.tag; font-size: 16px; } }
-                            Small { text: "Compte connecté"; font-size: 13px; color: Theme.teal; }
+                            Small { text: @tr("Compte connecté"); font-size: 13px; color: Theme.teal; }
                         }
                     }
                 }
                 if !root.d.detected: VerticalLayout {
                     spacing: 8px;
-                    SearchBox { placeholder: "Pseudo#TAG, par exemple Nom#EUW"; key: "ob-riot:"; value: root.d.riot; entered => { Act.act("ob-next"); } }
-                    Small { text: root.d.riot == "" ? "Tu peux aussi le faire plus tard." : root.d.riot-ok ? "C'est bon." : "Il faut le pseudo, un #, puis le tag."; color: root.d.riot-ok ? Theme.teal : Theme.muted; font-size: 13px; }
+                    SearchBox { placeholder: @tr("Pseudo#TAG, par exemple Nom#EUW"); key: "ob-riot:"; value: root.d.riot; entered => { Act.act("ob-next"); } }
+                    Small { text: root.d.riot == "" ? @tr("Tu peux aussi le faire plus tard.") : root.d.riot-ok ? @tr("C'est bon.") : @tr("Il faut le pseudo, un #, puis le tag."); color: root.d.riot-ok ? Theme.teal : Theme.muted; font-size: 13px; }
                 }
             }
             if root.d.step == 2: Step {
-                title: "Kairo s'en occupe";
-                text: "Choisis ce que Kairo fait à ta place dans le client League. Tout se change plus tard dans les Paramètres.";
+                title: @tr("Kairo s'en occupe");
+                text: @tr("Choisis ce que Kairo fait à ta place dans le client League. Tout se change plus tard dans les Paramètres.");
                 for o[i] in root.d.runes: Toggle { title: o.label; help: o.sub; key: o.key; on: o.on; sep: i < root.d.runes.length - 1; }
             }
             if root.d.step == 3: Step {
-                title: "Les infos en jeu";
-                text: "Des blocs posés par-dessus le jeu. Mets le jeu en fenêtré plein écran pour les voir.";
+                title: @tr("Les infos en jeu");
+                text: @tr("Des blocs posés par-dessus le jeu. Mets le jeu en fenêtré plein écran pour les voir.");
                 for o[i] in root.d.overlays: Toggle { title: o.label; help: o.sub; key: o.key; on: o.on; sep: i < root.d.overlays.length - 1; }
             }
             if root.d.step == 4: Step {
-                title: "Tout est prêt";
-                text: "Lance une partie, Kairo s'ouvre au bon endroit. Trois raccourcis à retenir :";
-                Tip { key: "Ctrl K"; text: "Chercher un joueur ou un champion."; }
+                title: @tr("Tout est prêt");
+                text: @tr("Lance une partie, Kairo s'ouvre au bon endroit. Trois raccourcis à retenir :");
+                Tip { key: "Ctrl K"; text: @tr("Chercher un joueur ou un champion."); }
                 Rectangle { height: 4px; }
-                Tip { key: "Ctrl Maj O"; text: "Montrer ou cacher les overlays, même en jeu."; }
+                Tip { key: @tr("Ctrl Maj O"); text: @tr("Montrer ou cacher les overlays, même en jeu."); }
                 Rectangle { height: 4px; }
-                Tip { key: "Ctrl 1 à 8"; text: "Changer de jeu."; }
+                Tip { key: @tr("Ctrl 1 à 8"); text: @tr("Changer de jeu."); }
                 Rectangle { height: 14px; }
                 Small { text: root.d.clip-state; font-size: 13px; wrap: word-wrap; }
             }
             HorizontalLayout {
                 spacing: 10px;
-                if root.d.step > 0: Ghost { label: "Précédent"; clicked => { Act.act("ob-prev"); } }
+                if root.d.step > 0: Ghost { label: @tr("Précédent"); clicked => { Act.act("ob-prev"); } }
                 Rectangle { horizontal-stretch: 1; }
                 Primary {
-                    label: root.d.step == root.d.steps - 1 ? "Commencer" : root.d.step == 1 && !root.d.detected && root.d.riot == "" ? "Plus tard" : "Continuer";
+                    label: root.d.step == root.d.steps - 1 ? @tr("Commencer") : root.d.step == 1 && !root.d.detected && root.d.riot == "" ? @tr("Plus tard") : @tr("Continuer");
                     enabled: !(root.d.step == 1 && !root.d.detected && root.d.riot != "" && !root.d.riot-ok);
                     clicked => { Act.act(root.d.step == root.d.steps - 1 ? "ob-done" : "ob-next"); }
                 }

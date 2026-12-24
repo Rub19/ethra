@@ -83,11 +83,11 @@ pub fn valo(a: &App, agent: &str) {
         tag: ss(format!("#{}", p.tag)),
         ranked: !p.rank_icon.is_empty(),
         emblem: p.rank_icon.clone(),
-        rank: if ranked { p.rank_name.clone() } else { ss("Non classé") },
+        rank: if ranked { p.rank_name.clone() } else { ss(tr!("Non classé", "Unranked")) },
         lp: p.rank_rr.clone(),
         color: if ranked { p.rank_color } else { light() },
         champ: ss(agent),
-        points: ss(if agent.is_empty() { "" } else { "ton agent le plus joué" }),
+        points: ss(if agent.is_empty() { "" } else { tr!("ton agent le plus joué", "your most played agent") }),
     });
 }
 
@@ -109,7 +109,7 @@ pub fn tft(a: &App) {
         rank: p.rank.value.clone(),
         color: p.rank.color,
         champ: top.as_ref().map(|t| t.title.clone()).unwrap_or_default(),
-        points: ss(if top.is_some() { "ton unité la plus jouée" } else { "" }),
+        points: ss(if top.is_some() { tr!("ton unité la plus jouée", "your most played unit") } else { "" }),
         ..Default::default()
     });
 }
@@ -133,7 +133,7 @@ fn other(a: &App) {
 
 pub fn points(p: i64) -> String {
     if p >= 1_000_000 {
-        format!("{:.1}M points", p as f64 / 1e6).replace('.', ",")
+        crate::lang::dec(format!("{:.1}M points", p as f64 / 1e6))
     } else if p >= 1000 {
         format!("{}k points", p / 1000)
     } else {
@@ -174,11 +174,11 @@ pub fn start(a: &App, force: bool) {
             tag: ss(format!("#{}", s.tag_line)),
             ranked: true,
             emblem: ss(img_emblem(q.map_or("unranked", |q| q.tier.as_str()))),
-            rank: ss(q.map(|q| format!("{} {}", title_tier(&q.tier), if tier_index(&q.tier) >= 7 { "" } else { q.division.as_str() }).trim().to_string()).unwrap_or_else(|| "Non classé".into())),
+            rank: ss(q.map(|q| format!("{} {}", title_tier(&q.tier), if tier_index(&q.tier) >= 7 { "" } else { q.division.as_str() }).trim().to_string()).unwrap_or_else(|| tr!("Non classé", "Unranked").into())),
             lp: ss(q.map(|q| format!("{} LP", q.league_points)).unwrap_or_default()),
             color: q.map(|q| tier_color(&q.tier)).unwrap_or(light()),
             champ: ss(champ.as_ref().map(|(c, _)| c.name.clone()).unwrap_or_default()),
-            points: ss(champ.as_ref().map(|(_, p)| if *p > 0 { points(*p) } else { "le plus joué".into() }).unwrap_or_default()),
+            points: ss(champ.as_ref().map(|(_, p)| if *p > 0 { points(*p) } else { tr!("le plus joué", "most played").into() }).unwrap_or_default()),
         };
         on_ui(move |a| {
             if a.game == "lol" && !busy(a) {
@@ -199,7 +199,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             let on = !xmas_on();
             crate::store::set("rw-xmas", if on { "on".into() } else { "off".into() });
             a.data().set_xmas(xmas_on());
-            a.toast(if xmas_on() { "Thème de Noël activé" } else if on { "Le thème de Noël ne s'affiche qu'en décembre" } else { "Thème de Noël désactivé" });
+            a.toast(if xmas_on() { tr!("Thème de Noël activé", "Christmas theme on") } else if on { tr!("Le thème de Noël ne s'affiche qu'en décembre", "The Christmas theme only shows in December") } else { tr!("Thème de Noël désactivé", "Christmas theme off") });
         }
         "welcome" => {
             open(a);
