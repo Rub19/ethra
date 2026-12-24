@@ -187,6 +187,9 @@ msgstr "No results. Try another word or another category."
 msgid "Aucun skin ne correspond."
 msgstr "No matching skins."
 
+msgid "Aucun viseur gardé pour l'instant."
+msgstr "No crosshair saved yet."
+
 msgid "Aucun élément ne correspond à ces filtres."
 msgstr "No item matches these filters."
 
@@ -255,6 +258,9 @@ msgstr "All good."
 
 msgid "C'est qui ?"
 msgstr "Who is it?"
+
+msgid "Calcul fait pour la visée normale, sans lunette. L'eDPI ne se compare qu'à l'intérieur d'un même jeu ; d'un jeu à l'autre, regarde la distance."
+msgstr "Worked out for normal aiming, without a scope. eDPI only compares within one game; between games, look at the distance."
 
 msgid "Carnet de duel"
 msgstr "Matchup notebook"
@@ -388,6 +394,9 @@ msgstr "A friend's code"
 msgid "Code de ton groupe"
 msgstr "Your party code"
 
+msgid "Code du viseur"
+msgstr "Crosshair code"
+
 msgid "Code source"
 msgstr "Source code"
 
@@ -427,6 +436,12 @@ msgstr "Account connected"
 msgid "Compétition"
 msgstr "Competitive"
 
+msgid "Confirmer"
+msgstr "Confirm"
+
+msgid "Confirmer la suppression, "
+msgstr "Confirm deletion, "
+
 msgid "Conseil"
 msgstr "Advice"
 
@@ -439,14 +454,23 @@ msgstr "Continue"
 msgid "Contre "
 msgstr "Against "
 
+msgid "Convertir ta sensibilité"
+msgstr "Convert your sensitivity"
+
 msgid "Copier"
 msgstr "Copy"
 
 msgid "Copier l'image"
 msgstr "Copy image"
 
+msgid "Copier la sensibilité, "
+msgstr "Copy sensitivity, "
+
 msgid "Copier le code"
 msgstr "Copy the code"
+
+msgid "Copier le code, "
+msgstr "Copy code, "
 
 msgid "Couleurs"
 msgstr "Colors"
@@ -465,6 +489,9 @@ msgstr "Ctrl 1 to 8"
 
 msgid "Ctrl Maj O"
 msgstr "Ctrl Shift O"
+
+msgid "DPI de ta souris"
+msgstr "Your mouse DPI"
 
 msgid "Decks méta"
 msgstr "Meta comps"
@@ -588,6 +615,12 @@ msgstr "Recent form"
 
 msgid "Fort contre, faible contre"
 msgstr "Strong against, weak against"
+
+msgid "Garde le même geste d'un jeu à l'autre, et tes codes de viseur au même endroit."
+msgstr "Keep the same mouse movement from one game to the next, and your crosshair codes in one place."
+
+msgid "Garder"
+msgstr "Save"
 
 msgid "Glisse pour déplacer"
 msgstr "Drag to move"
@@ -901,6 +934,9 @@ msgstr "My account"
 msgid "Mon profil"
 msgstr "My profile"
 
+msgid "Mon viseur"
+msgstr "My crosshair"
+
 msgid "Montrer ou cacher les overlays, même en jeu."
 msgstr "Show or hide the overlays, even in game."
 
@@ -915,6 +951,9 @@ msgstr "Snow, lights and a poro in December."
 
 msgid "Niveau "
 msgstr "Level "
+
+msgid "Nom"
+msgstr "Name"
 
 msgid "Non classé"
 msgstr "Unranked"
@@ -984,6 +1023,9 @@ msgstr "Open my clips"
 
 msgid "Overlay dans VALORANT"
 msgstr "Overlay in VALORANT"
+
+msgid "Où tu as touché"
+msgstr "Where you hit"
 
 msgid "Où tu touches"
 msgstr "Where you hit"
@@ -1222,6 +1264,9 @@ msgstr "Saved Riot ID"
 msgid "Riot ID valide."
 msgstr "Valid Riot ID."
 
+msgid "Riot donne l'arme de chaque élimination, mais pas celle de chaque touche. Tête, corps et jambes sont donc comptés toutes armes confondues."
+msgstr "Riot gives the weapon for each kill, but not for each hit. Head, body and legs are therefore counted across all weapons."
+
 msgid "Roue d'expression"
 msgstr "Expression wheel"
 
@@ -1279,6 +1324,9 @@ msgstr "Sign out"
 msgid "Secondes avant et après"
 msgstr "Seconds before and after"
 
+msgid "Sensi et viseur"
+msgstr "Sens and crosshair"
+
 msgid "Ses champions"
 msgstr "Their champions"
 
@@ -1317,6 +1365,9 @@ msgstr "Spells and abilities"
 
 msgid "Source des builds"
 msgstr "Build source"
+
+msgid "Souris pour un tour complet"
+msgstr "Mouse travel for a full turn"
 
 msgid "Spike désamorcé"
 msgstr "Spike defused"
@@ -1363,6 +1414,9 @@ msgstr "Delete "
 msgid "Supprimer le code"
 msgstr "Delete the code"
 
+msgid "Supprimer, "
+msgstr "Delete, "
+
 msgid "Sur ce PC"
 msgstr "On this PC"
 
@@ -1392,6 +1446,9 @@ msgstr "Your last game"
 
 msgid "Ta place parmi les joueurs de la partie"
 msgstr "Where you rank among the players in the game"
+
+msgid "Ta sensibilité"
+msgstr "Your sensitivity"
 
 msgid "Tableau des scores du jeu"
 msgstr "In-game scoreboard"
@@ -1444,6 +1501,9 @@ msgstr "Your records"
 msgid "Tes succès"
 msgstr "Your achievements"
 
+msgid "Tes tirs à la tête, partie par partie"
+msgstr "Your headshots, game by game"
+
 msgid "Tes traits les plus joués"
 msgstr "Your most played traits"
 
@@ -1452,6 +1512,12 @@ msgstr "Your most played units"
 
 msgid "Tes victoires"
 msgstr "Your wins"
+
+msgid "Tes viseurs VALORANT"
+msgstr "Your VALORANT crosshairs"
+
+msgid "Tes éliminations par arme"
+msgstr "Your kills by weapon"
 
 msgid "Thème"
 msgstr "Theme"
@@ -1546,6 +1612,9 @@ msgstr "You have no recent games on this map."
 msgid "Tu peux aussi le faire plus tard."
 msgstr "You can also do it later."
 
+msgid "Tu viens de"
+msgstr "You come from"
+
 msgid "Un de tes souhaits est là"
 msgstr "One of your wishes is here"
 
@@ -1614,6 +1683,12 @@ msgstr "win rate together"
 
 msgid "jambes"
 msgstr "legs"
+
+msgid "par exemple 0,35"
+msgstr "for example 0.35"
+
+msgid "par exemple 800"
+msgstr "for example 800"
 
 msgid "partie"
 msgstr "game"

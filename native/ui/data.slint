@@ -141,7 +141,14 @@ export struct VKillV { time: string, killer: string, killer-icon: string, killer
 export struct VHalf { label: string, rounds: [VRoundBtn] }
 export struct VDot { x: float, y: float, tone: int }
 export struct VRd { n: string, won: bool, a: [string], b: [string], value: string, me: float, avg: float }
+export struct VAimPart { label: string, value: string, count: string, sub: string, tone: int }
+export struct VAimGame { route: string, value: string, part: float, here: bool }
+export struct VAimData { parts: [VAimPart], games: [VAimGame], mean: float, text: string, busy: bool }
+export struct SensiGame { name: string, value: string, sub: string, key: string, on: bool }
+export struct SensiAim { name: string, code: string, copy: string, drop: string, armed: bool }
+export struct SensiData { from: [Opt], games: [SensiGame], cm: string, inch: string, note: string, aims: [SensiAim], how: string }
 export struct VMatchData {
+    aim: VAimData,
     rds: [VRd], rd-text: string, m-cols: [Col], m-rows: [TRow],
     note: string,
     tabs: [Opt], tab: string, scores: [Score], x-good: [string], x-work: [string], x-stats: [Stat], x-cols: [Col], x-rows: [TRow], mini: string, dots: [VDot], dot-opts: [Opt],
@@ -318,6 +325,11 @@ export global Data {
     in property <VMapsData> vmaps;
     in property <VMapPage> vmap;
     in property <VArms> varms;
+    in property <SensiData> sensi;
+    in-out property <string> sensi-sens;
+    in-out property <string> sensi-dpi;
+    in-out property <string> viseur-name;
+    in-out property <string> viseur-code;
     in property <VcData> vc;
     in-out property <string> vc-q;
     in-out property <string> vc-wq;

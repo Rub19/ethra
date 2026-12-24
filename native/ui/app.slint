@@ -9,6 +9,7 @@ export { BandeShareWindow }
 import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePage, MatchPageView, TierListView, ChampionsView, BuildsView, LiveView, ShareCard } from "pages_lol.slint";
 import { VProfileView, VMatchView, VLiveView } from "pages_valo.slint";
 import { VHomeView, VAgentsView, VAgentView, VMapsView, VMapView, VArmsView, VCollView } from "valo_meta.slint";
+import { SensiView } from "sensi.slint";
 import { VShopView, VLookView, VPartyView, VMasteryView, VQuestView, VPassView, VAimView } from "valo_compte.slint";
 import { OvG, OvScene, OverlaysView } from "overlay.slint";
 import { JeuxView } from "jeux.slint";
@@ -1670,6 +1671,7 @@ export component AppWindow inherits Window {
                     if Data.view == "v-cartes": VMapsView { width: 100%; height: 100%; }
                     if Data.view == "v-carte": VMapView { width: 100%; height: 100%; }
                     if Data.view == "v-armes": VArmsView { width: 100%; height: 100%; }
+                    if Data.view == "v-sensi": SensiView { width: 100%; height: 100%; }
                     if Data.view == "v-boutique": VShopView { width: 100%; height: 100%; }
                     if Data.view == "v-equipement": VLookView { width: 100%; height: 100%; }
                     if Data.view == "v-groupe": VPartyView { width: 100%; height: 100%; }

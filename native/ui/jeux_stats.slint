@@ -69,12 +69,13 @@ component Head inherits Rectangle {
     }
 }
 
-component Field inherits Rectangle {
+export component Field inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <bool> secret;
     in-out property <string> value;
     callback done;
+    callback typed(string);
     height: 62px;
     VerticalLayout {
         spacing: 6px;
@@ -97,6 +98,7 @@ component Field inherits Rectangle {
                 single-line: true;
                 text <=> root.value;
                 accessible-label: root.label;
+                edited => { root.typed(self.text); }
                 accepted => { root.done(); }
             }
             if ti.text == "": Text { x: 12px; width: parent.width - 24px; text: root.hint; color: Theme.muted; vertical-alignment: center; overflow: elide; }

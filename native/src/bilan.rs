@@ -462,8 +462,8 @@ mod tests {
 
     #[test]
     fn profile_follows_the_strong_side() {
-        assert_eq!(profile(&[Some(50.0), Some(50.0), Some(50.0), Some(80.0), Some(50.0), Some(50.0)]).0.name, "Le Survivant");
-        assert_eq!(profile(&[Some(80.0), Some(50.0), Some(40.0), Some(20.0), Some(50.0), Some(60.0)]).0.name, "Le Casse-cou");
+        assert_eq!(profile(&[Some(50.0), Some(50.0), Some(50.0), Some(80.0), Some(50.0), Some(50.0)]).0.name.get(), "Le Survivant");
+        assert_eq!(profile(&[Some(80.0), Some(50.0), Some(40.0), Some(20.0), Some(50.0), Some(60.0)]).0.name.get(), "Le Casse-cou");
         assert_eq!((letter(80), letter(66), letter(46), letter(30), letter(0)), ("S", "A", "B", "C", "D"));
     }
 }

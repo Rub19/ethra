@@ -52,6 +52,7 @@ mod page_valo;
 mod public;
 mod riot_web;
 mod screen;
+mod sensi;
 mod store;
 mod text;
 mod tft_api;
@@ -60,6 +61,7 @@ mod update;
 mod valo_api;
 mod valo_compte;
 mod video;
+mod visee;
 mod valo_meta;
 
 slint::include_modules!();
@@ -143,6 +145,7 @@ pub const LAYERS: &str = "M8 2 14 5.5 8 9 2 5.5zM2 9.5l6 3.5 6-3.5";
 pub const DECKS: &str = "M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5H9z";
 pub const MAP: &str = "M2 4l4-1.5 4 1.5 4-1.5v9.5l-4 1.5-4-1.5-4 1.5zM6 2.5V12M10 4v9.5";
 pub const AIM: &str = "M8 2.8a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 1 0 0-10.4M8 1v3.2M8 11.8V15M1 8h3.2M11.8 8H15";
+pub const MOUSE: &str = "M8 1.6a4 4 0 0 1 4 4v4.8a4 4 0 0 1-8 0V5.6a4 4 0 0 1 4-4M8 4.4v2.4";
 pub const SHOP: &str = "M3 5h10l-.7 8.5H3.7zM5.5 5V4.2a2.5 2.5 0 0 1 5 0V5";
 pub const GROUP: &str = "M6 7.5a2.4 2.4 0 1 0 0-4.8a2.4 2.4 0 1 0 0 4.8M1.8 13.2c.4-2.4 2-3.6 4.2-3.6s3.8 1.2 4.2 3.6M10.5 3a2.2 2.2 0 0 1 0 4.2M12 9.9c1.3.5 2 1.6 2.2 3.3";
 pub const CHART: &str = "M2.5 13.5h11M4 11V8M8 11V3.5M12 11V6";
@@ -151,7 +154,7 @@ pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8
 pub fn nav(game: &str) -> &'static [(&'static str, Tr, &'static str)] {
     match game {
         "tft" => &[("t-profil", Tr("Profil", "Profile"), PROFIL), ("", Tr("", ""), ""), ("t-decks", Tr("Decks méta", "Meta comps"), DECKS), ("t-objets", Tr("Objets", "Items"), CROWN), ("t-augments", Tr("Augments", "Augments"), STAR)],
-        "valo" => &[("v-accueil", Tr("Accueil", "Home"), HOME), ("v-profil", Tr("Profil", "Profile"), PROFIL), ("v-partie", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("v-boutique", Tr("Mon compte", "My account"), SHOP), ("v-collection", Tr("Collection", "Collection"), CROWN), ("", Tr("", ""), ""), ("v-agents", Tr("Méta", "Meta"), META), ("v-cartes", Tr("Cartes", "Maps"), MAP), ("v-armes", Tr("Armes", "Weapons"), AIM), ("", Tr("", ""), ""), ("v-overlays", Tr("Overlays", "Overlays"), LAYERS)],
+        "valo" => &[("v-accueil", Tr("Accueil", "Home"), HOME), ("v-profil", Tr("Profil", "Profile"), PROFIL), ("v-partie", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("v-boutique", Tr("Mon compte", "My account"), SHOP), ("v-collection", Tr("Collection", "Collection"), CROWN), ("", Tr("", ""), ""), ("v-agents", Tr("Méta", "Meta"), META), ("v-cartes", Tr("Cartes", "Maps"), MAP), ("v-armes", Tr("Armes", "Weapons"), AIM), ("v-sensi", Tr("Sensi et viseur", "Sens and crosshair"), MOUSE), ("", Tr("", ""), ""), ("v-overlays", Tr("Overlays", "Overlays"), LAYERS)],
         "deadlock" => &[("d-accueil", Tr("Accueil", "Home"), HOME), ("d-profil", Tr("Profil", "Profile"), PROFIL), ("d-stats", Tr("Mes stats", "My stats"), CHART),("d-direct", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("d-heros", Tr("Héros", "Heroes"), CHAMPS), ("d-objets", Tr("Objets", "Items"), DECKS), ("d-classement", Tr("Classement", "Leaderboard"), CROWN)],
         "fortnite" => &[("f-accueil", Tr("Accueil", "Home"), HOME), ("f-stats", Tr("Mes stats", "My stats"), CHART),("f-boutique", Tr("Boutique", "Shop"), STAR), ("f-nouveautes", Tr("Nouveautés", "What's new"), DECKS), ("f-carte", Tr("Carte", "Map"), MAP)],
         "cs2" => &[("c-accueil", Tr("Accueil", "Home"), HOME), ("c-stats", Tr("Mes stats", "My stats"), CHART),("c-direct", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("c-skins", Tr("Skins", "Skins"), AIM), ("c-caisses", Tr("Caisses", "Cases"), DECKS)],
@@ -213,6 +216,7 @@ pub struct App {
     pub tab: usize,
     pub closed: Vec<tabs::Slot>,
     pub scroll: std::collections::HashMap<String, f32>,
+    pub sensi_drop: Option<usize>,
 }
 
 impl App {
@@ -352,6 +356,7 @@ impl App {
             "v-cartes" => valo_meta::open_maps(self),
             "v-carte" => valo_meta::open_map(self, arg(1).unwrap_or_default()),
             "v-armes" => valo_meta::open_arms(self),
+            "v-sensi" => sensi::open(self),
             "v-collection" => valo_meta::open_coll(self),
             "v-boutique" | "v-equipement" | "v-groupe" | "v-missions" | "v-passe" | "v-objectifs" | "v-maitrise" => valo_compte::open(self),
             _ => {}
@@ -707,7 +712,7 @@ fn dispatch(a: &mut App, key: &str) {
                 page_matchups::refresh(a);
                 return;
             }
-            let _ = tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
+            let _ = tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || sensi::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
@@ -959,6 +964,7 @@ fn main() {
         tab,
         closed: vec![],
         scroll: Default::default(),
+        sensi_drop: None,
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
     let dd_ui = ui.as_weak();

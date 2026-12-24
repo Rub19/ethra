@@ -1,0 +1,114 @@
+import { Theme, Act, T, Small, Num, Primary, Ghost, Seg, Card, CardTitle, PageHead, Page } from "theme.slint";
+import { Data } from "data.slint";
+import { Field } from "jeux_stats.slint";
+
+export component SensiView inherits Rectangle {
+    Page {
+        width: 100%;
+        height: 100%;
+        PageHead { title: @tr("Sensi et viseur"); text: @tr("Garde le même geste d'un jeu à l'autre, et tes codes de viseur au même endroit."); }
+        VerticalLayout {
+            spacing: 16px;
+            Card {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 16px;
+                    CardTitle { text: @tr("Convertir ta sensibilité"); }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: start;
+                        VerticalLayout {
+                            spacing: 6px;
+                            Small { text: @tr("Tu viens de"); font-size: 13px; height: 18px; }
+                            Seg { options: Data.sensi.from; }
+                        }
+                        Field { width: 170px; label: @tr("Ta sensibilité"); hint: @tr("par exemple 0,35"); value <=> Data.sensi-sens; typed(t) => { Act.act("sensi-sens:" + t); } }
+                        Field { width: 150px; label: @tr("DPI de ta souris"); hint: @tr("par exemple 800"); value <=> Data.sensi-dpi; typed(t) => { Act.act("sensi-dpi:" + t); } }
+                    }
+                    if Data.sensi.note != "": Small { text: Data.sensi.note; font-size: 13.5px; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        for g in Data.sensi.games: Rectangle {
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            min-width: 0px;
+                            background: g.on ? Theme.accent.with-alpha(0.12) : Theme.panel2;
+                            border-radius: 12px;
+                            border-width: 1px;
+                            border-color: g.on ? Theme.accent.with-alpha(0.5) : Theme.line;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 4px;
+                                Small { text: g.name; font-size: 13.5px; font-weight: 600; }
+                                Num { text: g.value; font-size: 30px; }
+                                HorizontalLayout {
+                                    Small { text: g.sub; font-size: 13.5px; horizontal-stretch: 1; vertical-alignment: center; }
+                                    Ghost { label: @tr("Copier"); a11y: @tr("Copier la sensibilité, ") + g.name; enabled: g.key != ""; clicked => { Act.act(g.key); } }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            min-width: 0px;
+                            background: Theme.panel2;
+                            border-radius: 12px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 4px;
+                                Small { text: @tr("Souris pour un tour complet"); font-size: 13.5px; font-weight: 600; }
+                                Num { text: Data.sensi.cm; font-size: 30px; }
+                                HorizontalLayout {
+                                    height: 36px;
+                                    Small { text: Data.sensi.inch; font-size: 13.5px; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+                    Small { text: @tr("Calcul fait pour la visée normale, sans lunette. L'eDPI ne se compare qu'à l'intérieur d'un même jeu ; d'un jeu à l'autre, regarde la distance."); wrap: word-wrap; font-size: 13.5px; }
+                }
+            }
+            Card {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 14px;
+                    CardTitle { text: @tr("Tes viseurs VALORANT"); }
+                    Small { text: Data.sensi.how; wrap: word-wrap; font-size: 13.5px; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Field { width: 220px; label: @tr("Nom"); hint: @tr("Mon viseur"); value <=> Data.viseur-name; done => { Act.act("viseur-add"); } }
+                        Field { horizontal-stretch: 1; label: @tr("Code du viseur"); hint: "0;P;…"; value <=> Data.viseur-code; done => { Act.act("viseur-add"); } }
+                        VerticalLayout {
+                            alignment: end;
+                            horizontal-stretch: 0;
+                            padding-bottom: 1px;
+                            Primary { label: @tr("Garder"); enabled: Data.viseur-code != ""; clicked => { Act.act("viseur-add"); } }
+                        }
+                    }
+                    if Data.sensi.aims.length == 0: Small { text: @tr("Aucun viseur gardé pour l'instant."); font-size: 14px; }
+                    if Data.sensi.aims.length > 0: VerticalLayout {
+                        spacing: 8px;
+                        for x in Data.sensi.aims: Rectangle {
+                            height: 54px;
+                            border-radius: 11px;
+                            background: Theme.panel2;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 10px;
+                                padding-top: 9px;
+                                padding-bottom: 9px;
+                                spacing: 12px;
+                                T { width: 200px; text: x.name; font-weight: 600; font-size: 14.5px; }
+                                Small { horizontal-stretch: 1; min-width: 0px; text: x.code; font-size: 13.5px; vertical-alignment: center; }
+                                Ghost { label: @tr("Copier"); a11y: @tr("Copier le code, ") + x.name; clicked => { Act.act(x.copy); } }
+                                Ghost { label: x.armed ? @tr("Confirmer") : @tr("Supprimer"); a11y: (x.armed ? @tr("Confirmer la suppression, ") : @tr("Supprimer, ")) + x.name; armed: x.armed; clicked => { Act.act(x.drop); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

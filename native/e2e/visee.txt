@@ -1,0 +1,74 @@
+# VALORANT : visée d'une partie, sensibilité et codes de viseur, dans les deux langues
+wait 3000
+key Ctrl+2
+waitfor TesteurV|20000
+go v-match/m2/vme
+waitfor Manches|20000
+click Visée
+waitfor Où tu as touché|5000
+waitfor d'habitude|30000
+expect Tes éliminations par arme
+expect toutes armes confondues
+wait 2500
+snap 01-visee
+scrollto toutes armes confondues|900,600
+wait 1500
+snap 02-visee-bas
+go v-sensi
+waitfor Convertir ta sensibilité|5000
+expect Écris ta sensibilité
+type Ta sensibilité|0,4
+type DPI de ta souris|800
+wait 400
+expect 1,273
+expect 40,8 cm
+expect eDPI 320
+type Nom|Point
+type Code du viseur|bonjour
+click Garder
+wait 400
+expect Il commence par 0;
+type Code du viseur|0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0
+click Garder
+wait 400
+expect Point gardé
+type Code du viseur|0;P;o;1;d;1;0b;0;1b;0
+click Garder
+wait 400
+expect Viseur 1
+snap 03-sensi
+click Supprimer, Viseur 1
+wait 300
+expect Confirmer
+snap 04-confirmer
+click Confirmer la suppression, Viseur 1
+wait 400
+absent Copier le code, Viseur 1
+expect Copier le code, Point
+go v-armes
+wait 800
+go v-sensi
+wait 800
+expect 1,273
+expect Copier le code, Point
+click CS2
+wait 400
+expect 0,126
+snap 05-depuis-cs2
+click VALORANT
+type Ta sensibilité|abc
+wait 400
+expect plus grand que zéro
+type Ta sensibilité|0.4
+click Passer en anglais
+wait 2500
+anglais
+expect 1.273
+snap 06-sensi-anglais
+go v-match/m2/vme
+waitfor Aim|20000
+click Aim
+waitfor usually|30000
+wait 2500
+anglais
+snap 07-visee-anglais
