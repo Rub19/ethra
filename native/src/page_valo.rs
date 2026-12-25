@@ -1641,6 +1641,10 @@ fn worn_skin<'a>(d: &'a VD, skin: &str, chroma: &str) -> Option<(&'a Skin, &'a s
     }
 }
 
+fn veiled(p: &LiveP, me: &str) -> bool {
+    p.incognito && p.puuid != me
+}
+
 fn live_menu(id: &str, hidden: bool, me: bool, near: bool) -> Vec<Opt> {
     let all = [("go:v-profil/", tr!("Voir le profil", "View profile"), !hidden), ("vlive-gear:", tr!("Voir tout l'équipement", "View full loadout"), true), ("vlive-inv:", tr!("Inviter dans le groupe", "Invite to party"), !hidden && !me && !near), ("vlive-ami:", tr!("Ajouter en ami", "Add friend"), !hidden && !me), ("vlive-copy:", tr!("Copier le Riot ID", "Copy Riot ID"), !hidden)];
     all.iter().filter(|x| x.2).map(|x| opt(format!("{}{id}", x.0), x.1, false)).collect()
@@ -1735,7 +1739,7 @@ fn find_groups(a: &App, me: String, key: String) {
     let Some(game) = &a.valo.live else { return };
     let ranked = game.queue == "competitive";
     let now = game.id.clone();
-    let teams: Vec<(String, String)> = game.players.iter().map(|p| (p.puuid.clone(), p.team.clone())).collect();
+    let teams: Vec<(String, String)> = game.players.iter().filter(|p| !veiled(p, &me)).map(|p| (p.puuid.clone(), p.team.clone())).collect();
     let known = a.valo.parties.clone();
     spawn(async move {
         tokio::time::sleep(Duration::from_secs(8)).await;
@@ -1852,6 +1856,7 @@ pub fn load_live(a: &mut App) {
             }
             let key = format!("{id}:{}", ids.len());
             let shown: Vec<String> = game.players.iter().filter(|p| !p.incognito || p.puuid == me).map(|p| p.puuid.clone()).collect();
+            let rated: Vec<String> = game.players.iter().filter(|p| !veiled(p, &me)).map(|p| p.puuid.clone()).collect();
             let teams = game.queue != "deathmatch";
             if !pre {
                 a.valo.last = id;
@@ -1866,7 +1871,7 @@ pub fn load_live(a: &mut App) {
             if a.valo.gear.is_some() && a.data().get_vgear().arms.row_count() == 0 {
                 render_gear(a);
             }
-            let need: Vec<String> = ids.iter().filter(|p| !a.valo.ranks.contains_key(*p) && a.valo.asked.insert(format!("rang:{p}"))).cloned().collect();
+            let need: Vec<String> = rated.iter().filter(|p| !a.valo.ranks.contains_key(*p) && a.valo.asked.insert(format!("rang:{p}"))).cloned().collect();
             for p in need {
                 spawn(async move {
                     let (r, u) = tokio::join!(try_rank(&p), v_rr_updates(&p));
@@ -1921,7 +1926,7 @@ pub fn render_live(a: &mut App) {
         .filter(|t| !t.is_empty() || teams.len() == 1)
         .map(|t| {
             let list: Vec<&LiveP> = game.players.iter().filter(|p| &p.team == t).collect();
-            let tiers: Vec<i64> = list.iter().filter_map(|p| st.ranks.get(&p.puuid).map(|r| r.tier)).filter(|x| *x > 2).collect();
+            let tiers: Vec<i64> = list.iter().filter(|p| !veiled(p, &self_)).filter_map(|p| st.ranks.get(&p.puuid).map(|r| r.tier)).filter(|x| *x > 2).collect();
             let avg = if tiers.is_empty() { 0 } else { (tiers.iter().sum::<i64>() as f64 / tiers.len() as f64).round() as i64 };
             let at = d.tiers.get(&avg).filter(|_| avg > 0);
             let mut seen = vec![];
@@ -1940,9 +1945,10 @@ pub fn render_live(a: &mut App) {
                     let ag = d.agents.get(&p.agent.to_lowercase());
                     let hidden = p.incognito && p.puuid != self_;
                     let name = st.names.get(&p.puuid);
-                    let r = st.ranks.get(&p.puuid);
+                    let veil = veiled(p, &self_);
+                    let r = st.ranks.get(&p.puuid).filter(|_| !veil);
                     let tier = r.and_then(|r| d.tiers.get(&r.tier).filter(|_| r.tier > 2));
-                    let form = st.forms.get(&p.puuid);
+                    let form = st.forms.get(&p.puuid).filter(|_| !veil);
                     let net: i64 = form.map(|f| f.iter().sum()).unwrap_or(0);
                     let pinfo = party.get(&p.puuid);
                     let gear = game.gear.get(&p.puuid);
@@ -1965,16 +1971,17 @@ pub fn render_live(a: &mut App) {
                         party_color: crate::history::mark_color(pinfo),
                         in_party: pinfo.is_some(),
                         locked: p.locked == Some(true),
-                        level: ss(if p.level > 0 { tf!("niv. {}", "lv. {}", p.level) } else { String::new() }),
-                        loaded: r.is_some(),
-                        rank_icon: ss(tier.or_else(|| d.tiers.get(&0)).map(|x| x.icon.clone()).unwrap_or_default()),
+                        level: ss(if p.level > 0 && !veil { tf!("niv. {}", "lv. {}", p.level) } else { String::new() }),
+                        loaded: veil || r.is_some(),
+                        rank_icon: ss(tier.or_else(|| d.tiers.get(&0).filter(|_| !veil)).map(|x| x.icon.clone()).unwrap_or_default()),
                         rank: ss(match (tier, r) {
                             (Some(t), Some(r)) if r.rr < 0 => t.name.clone(),
                             (Some(t), Some(r)) => format!("{}, {} RR", t.name, r.rr),
+                            _ if veil => tr!("Stats masquées", "Hidden stats").to_string(),
                             _ => tr!("Non classé", "Unrated").to_string(),
                         }),
                         rank_color: tier.map(|t| hex_color(&t.color)).unwrap_or(crate::lol::plain_color()),
-                        peak: ss(r.filter(|r| r.peak > 2).and_then(|r| d.tiers.get(&r.peak)).map(|t| format!("Max {}", t.name)).unwrap_or_else(|| tr!("Pas de rang max", "No peak rank").into())),
+                        peak: ss(r.filter(|r| r.peak > 2).and_then(|r| d.tiers.get(&r.peak)).map(|t| format!("Max {}", t.name)).unwrap_or_else(|| if veil { "" } else { tr!("Pas de rang max", "No peak rank") }.into())),
                         wr: ss(r.filter(|r| r.games > 0).map(|r| pct(r.wins as f64 / r.games as f64)).unwrap_or_else(|| "–".into())),
                         wr_tone: r.map(|r| good(r.games > 0 && r.wins as f64 / r.games.max(1) as f64 >= 0.5)).unwrap_or(4),
                         games: ss(r.filter(|r| r.games > 0).map(|r| tf!("{} parties", "{} games", r.games)).unwrap_or_default()),
@@ -2203,6 +2210,13 @@ mod tests {
         assert_eq!(worn_skin(&d, "skin", "tone").map(|x| (x.1, x.2)), Some(("q", "Rouge")));
         assert_eq!(worn_skin(&d, "skin", "base").map(|x| (x.1, x.2)), Some(("p", "")));
         assert!(worn_skin(&d, "autre", "tone").is_none());
+    }
+
+    #[test]
+    fn masked_players_keep_their_stats_hidden() {
+        let p = LiveP { puuid: "x".into(), incognito: true, ..Default::default() };
+        assert!(veiled(&p, "me") && !veiled(&p, "x"));
+        assert!(!veiled(&LiveP { incognito: false, ..p }, "me"));
     }
 
     #[test]

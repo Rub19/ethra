@@ -30,6 +30,7 @@ absent Valo7
 scrollto Valo9|700,500
 wait 600
 scrollto Valo9|700,500
+expect Stats masquées
 rclick Joueur masqué
 wait 500
 expect Voir tout l'équipement

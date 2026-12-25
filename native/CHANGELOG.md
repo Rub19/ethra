@@ -42,6 +42,9 @@ Deux nouveaux blocs pour League, coupés au départ : l'objectif choisi sur l'ac
 ### Picks conseillés plus justes
 Quand le client donne le rôle des adversaires, Kairo l'utilise pour trouver ton vrai face-à-face.
 
+### Joueurs VALORANT masqués
+Kairo ne montre plus le rang, le niveau, la forme ni les stats d'un joueur qui se cache. Son nom l'était déjà.
+
 ## 0.7.1, 24 décembre 2026
 
 ### Overlay VALORANT refait

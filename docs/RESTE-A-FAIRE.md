@@ -1,54 +1,74 @@
-# Ce qui manque
+# Reprise de Kairo
 
-État du 25 décembre 2026. Tout est sur GitHub dans `refonte-lol`. Aucune version n'est publiée et le site n'est pas à jour en ligne.
+État du 25 décembre 2026. Tout le code est sur GitHub, branche `refonte-lol`. Aucune version n'est publiée et le site en ligne n'est pas à jour.
 
-## À faire avant le 6 janvier 2027
+Pour Rub19 : une fois sur l'autre PC, dis à Claude « ouvre `docs/RESTE-A-FAIRE.md` du dépôt Rub19/kairo, branche `refonte-lol`, et branche tout ».
 
-La saison 2026 de League finit le 6 janvier 2027 à 23 h 59. Pour garder le rang 2026 d'un joueur, il faut que la nouvelle version soit publiée avant, et qu'il ouvre Kairo avec League lancé avant cette date.
+## Consignes pour Claude
 
-1. Copier la clé de signature `kairo-updater.key` depuis l'autre PC vers `C:\Users\storm\.tauri\`. Ne jamais la mettre sur GitHub.
-2. Publier la version.
+- Lire d'abord `HANDOFF-RUST.md` : aucun commentaire dans le code, français simple, commits au nom de Rub19, sans coauteur.
+- Demander à Rub19 avant de publier la version et avant de mettre le site en ligne.
+- Ne jamais afficher ni envoyer sur GitHub la clé de signature, la clé d'admin ou `site/.dev.vars`.
+- Dans les essais, ne rien écrire dans les vrais clients de jeu : `KAIRO_READONLY=1` et `KAIRO_OFFSCREEN=1`.
+- Ne jamais recréer un dépôt nommé `ethra` : les anciennes versions de Kairo passent par sa redirection.
 
-## L'app
+## 1. Publier la version, avant le 6 janvier 2027
 
-Tout est réuni dans `refonte-lol` : saison 2027, Dota 2, tier list par rang, builds personnels, sensibilité et viseurs, visée VALORANT, rôles ennemis, objectif et carnet de duel en overlay. Les tests passent et chaque page a été regardée à l'écran avec de fausses données.
+La saison 2026 de League finit le 6 janvier 2027 à 23 h 59. Le rang 2026 d'un joueur n'est gardé que s'il ouvre la nouvelle version avec League lancé avant cette date.
 
-Pas encore fait :
+1. Vérifier que `kairo-updater.key` est dans le dossier `.tauri` du compte Windows. Elle n'est pas sur le PC où ce travail a été fait.
+2. `git fetch`, puis `git switch refonte-lol` et `git pull`.
+3. À la racine : `npm install`, pour l'outil de signature.
+4. Dans `native` : `cargo test`.
+5. Dans `native` : `powershell -NoProfile -ExecutionPolicy Bypass -File release.ps1 -Notes "…"`. Les textes sont dans `native/CHANGELOG.md`, version 0.7.2. Changer la date en haut du bloc.
+6. Essayer l'installeur sur ce PC.
+7. Avec l'accord de Rub19, créer la version `v0.7.2` sur GitHub avec les mêmes fichiers que la 0.7.1 : l'installeur, sa signature, `latest.json` et une copie de l'installeur nommée `Kairo-Setup.exe`. Le bouton de téléchargement du site et du README a besoin de cette copie.
+8. Vérifier que `releases/latest/download/latest.json` donne bien 0.7.2, puis qu'une 0.7.1 installée se met à jour.
 
-- Essayer les nouveaux overlays et les rôles ennemis dans une vraie partie de League.
-- Vérifier l'heure exacte du début de la saison 2027. Le code prend le 7 janvier 2027 à minuit.
-- Comparer la mémoire avec la 0.7.1 : les grandes images sont gardées plus nettes. Maximum vu pendant les essais : 245 Mo.
-- Tier list par rang : les chiffres sont demandés à OP.GG champion par champion. Vérifier que ces demandes sont acceptées par OP.GG.
+## 2. Mettre le site en ligne
 
-## Mettre le site en ligne
-
-Le site avec la page admin et les pages légales n'est pas encore sur kairo.ethone.dev.
+À faire dans le dossier `site`.
 
 1. `wrangler login`
-2. Dans `site` : `wrangler d1 create kairo-stats`, puis mettre l'identifiant reçu à la place de `A_REMPLACER` dans `wrangler.jsonc`.
+2. `wrangler d1 create kairo-stats`, puis mettre l'identifiant reçu à la place de `A_REMPLACER` dans `wrangler.jsonc`.
 3. `wrangler d1 migrations apply kairo-stats --remote`
-4. `wrangler secret put ADMIN_KEY`, avec une clé d'au moins 16 caractères choisie par toi.
-5. `wrangler deploy`
+4. `wrangler secret put ADMIN_KEY` : Rub19 tape lui-même une clé d'au moins 16 caractères.
+5. `node tools/test.mjs`
+6. Avec l'accord de Rub19 : `wrangler deploy`
+7. Vérifier `/admin`, `/confidentialite`, `/cookies` et `/mentions-legales` sur kairo.ethone.dev.
 
-À compléter dans les pages légales :
+À compléter dans `site/public/legal.js` :
 
-- Une adresse e-mail de contact. Pour l'instant, la page renvoie vers GitHub, qui est public.
+- Une adresse e-mail de contact, à demander à Rub19. Pour l'instant la page renvoie vers GitHub, qui est public.
 - Le téléphone de l'hébergeur Cloudflare, non trouvé.
-- Ton identité, si Kairo rapporte de l'argent un jour.
-- Une relecture par une personne du métier. Ces pages réduisent les risques, elles ne garantissent pas l'absence de problème.
+- L'identité de l'éditeur, si Kairo rapporte de l'argent un jour.
+- Si possible, une relecture par une personne du métier : ces pages réduisent les risques, elles ne les suppriment pas.
 
-## À décider : règles de Riot
+## 3. Joueurs VALORANT masqués
 
-L'étude `docs/OVERLAYS.md` signale des points déjà présents dans Kairo. Rien n'a été changé.
+Fait : le rang, le niveau, la forme, les stats et les groupes devinés d'un joueur masqué ne s'affichent plus, et Kairo ne les demande plus. Le nom reste caché.
 
-1. VALORANT : le rang et les stats des 10 joueurs sont affichés sans leur accord, alors que Riot le demande.
-2. VALORANT : le nom d'un joueur masqué est caché, mais ses stats restent visibles.
-3. League : un nom caché par le mode streamer pourrait être retrouvé et affiché. À vérifier avec le vrai client.
-4. Vérifier si Kairo est enregistré sur le portail développeur de Riot.
+La version personnelle de Rub19 se prépare avec le dépôt privé `Rub19/kairo-prive` : lire son `README.md`. Elle ne se publie pas.
 
-## Idées pas commencées
+## 4. Autres points à décider, règles de Riot
 
-- Lineups VALORANT et fiche joueur Counter-Strike 2 : aucun code.
+Détail dans `docs/OVERLAYS.md`. Rien n'a été changé sur ces points.
+
+1. VALORANT : le rang et les stats des autres joueurs de la partie s'affichent sans leur accord, alors que Riot le demande.
+2. League : un nom caché par le mode streamer pourrait être retrouvé et affiché. À vérifier avec le vrai client.
+3. Vérifier si Kairo est enregistré sur le portail développeur de Riot.
+
+## 5. À vérifier
+
+- Les nouveaux overlays et les rôles ennemis dans une vraie partie de League.
+- Les joueurs masqués dans une vraie partie de VALORANT.
+- L'heure exacte du début de la saison 2027. Le code prend le 7 janvier 2027 à minuit.
+- La mémoire, comparée à la 0.7.1. Maximum vu pendant les essais : 245 Mo, en version de développement.
+- La tier list par rang : elle demande les chiffres à OP.GG champion par champion. Vérifier que c'est accepté.
+
+## 6. Idées pas commencées
+
+- Lineups VALORANT et fiche joueur Counter-Strike 2.
 - Overlay TFT : fiche de composition choisie avant la partie, recettes d'objets.
-- Rocket League en direct, puis PUBG (clé gratuite à créer).
+- Rocket League en direct, puis PUBG (clé gratuite à créer). Étude dans `docs/JEUX.md`.
 - Suivre la refonte de League annoncée pour 2027 : elle change le client dont Kairo dépend.

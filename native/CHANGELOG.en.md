@@ -42,6 +42,9 @@ Two new blocks for League, off by default: the goal you picked on the home page,
 ### Fairer suggested picks
 When the client gives the enemies' roles, Kairo uses them to find your real lane opponent.
 
+### Hidden VALORANT players
+Kairo no longer shows the rank, level, form or stats of a player who hides. Their name already was.
+
 ## 0.7.1, December 24, 2026
 
 ### VALORANT overlay redone
