@@ -4,7 +4,7 @@ go v-profil
 wait 6000
 act vtab:cartes
 wait 1500
-expect Ton meilleur agent
+expect Meilleur agent
 snap 1-cartes
 act vtab:economie
 wait 1000

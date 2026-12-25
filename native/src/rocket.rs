@@ -17,6 +17,7 @@ const OWN: &str = "TAStatsAPI.ini";
 const BASE: &str = "DefaultStatsAPI.ini";
 const SAVED: &str = "rw-rocket-parties";
 const ME: &str = "rw-rocket-moi";
+const RANK: &str = "rw-rocket-rang";
 const MAX: usize = 1 << 20;
 const BLUE: u32 = 0x3f8fe0;
 const ORANGE: u32 = 0xe0823c;
@@ -423,8 +424,52 @@ fn sum(all: &[(&Match, &Player)], f: impl Fn(&Player) -> i64) -> f64 {
     all.iter().map(|x| f(x.1)).sum::<i64>() as f64
 }
 
+fn rank_name(r: usize) -> String {
+    let tiers = [tr!("Bronze", "Bronze"), tr!("Argent", "Silver"), tr!("Or", "Gold"), tr!("Platine", "Platinum"), tr!("Diamant", "Diamond"), "Champion", tr!("Grand champion", "Grand Champion")];
+    match tiers.get(r / 3) {
+        Some(t) => format!("{t} {}", ["I", "II", "III"][r % 3]),
+        None => "Supersonic Legend".into(),
+    }
+}
+
+fn noted(list: &mut Vec<(i64, usize)>, r: usize, at: i64) {
+    if r < 22 && list.last().is_none_or(|x| x.1 != r) {
+        if list.last().is_some_and(|x| at - x.0 < 300_000) {
+            list.pop();
+        }
+        list.push((at, r));
+    }
+}
+
+fn ranks(out: &mut GsData, list: &[(i64, usize)]) {
+    use slint::Model;
+    let now = list.last().map(|x| x.1);
+    out.rank_label = ss(now.map(|r| tf!("Ton rang : {}", "Your rank: {}", rank_name(r))).unwrap_or_else(|| tr!("Noter ton rang", "Log your rank").into()));
+    out.ranks = ms((0..22).map(|r| crate::opt(format!("rl-rang:{r}"), rank_name(r), now == Some(r))).collect());
+    if list.is_empty() {
+        return;
+    }
+    let lines = (0..list.len())
+        .rev()
+        .take(10)
+        .map(|i| {
+            let (at, r) = list[i];
+            let before = i.checked_sub(1).map(|b| list[b].1);
+            let (tone, note) = match before {
+                Some(b) if r > b => (1, tr!("monte", "up")),
+                Some(b) if r < b => (2, tr!("descend", "down")),
+                _ => (0, tr!("départ", "start")),
+            };
+            GsLine { title: ss(rank_name(r)), sub: ss(ago(at)), value: ss(before.map(|b| format!("{:+}", r as i64 - b as i64)).unwrap_or_default()), note: ss(note), tone, bar: (r + 1) as f32 / 22.0, ..Default::default() }
+        })
+        .collect();
+    let list = GsList { title: ss(tr!("Ton rang", "Your rank")), note: ss(tr!("Noté par toi : le jeu ne le donne pas.", "Logged by you: the game doesn't share it.")), lines: ms(lines) };
+    out.right = ms(std::iter::once(list).chain(out.right.iter()).collect());
+}
+
 pub fn stats(out: &mut GsData) {
     collect(out, &games(), &me(None));
+    ranks(out, &store::load::<Vec<(i64, usize)>>(RANK).unwrap_or_default());
     if !installed() {
         (out.tip_title, out.tip_text) = (ss(tr!("Rocket League n'est pas installé", "Rocket League isn't installed")), ss(tr!("Installe le jeu avec Epic Games ou Steam, puis reviens ici.", "Install the game with Epic Games or Steam, then come back here.")));
     } else if !is_linked() {
@@ -519,6 +564,13 @@ pub fn action(a: &mut App, key: &str) -> bool {
         refresh(a);
         return true;
     }
+    if let Some(r) = key.strip_prefix("rl-rang:").and_then(|r| r.parse().ok()) {
+        let mut list: Vec<(i64, usize)> = store::load(RANK).unwrap_or_default();
+        noted(&mut list, r, now_ms());
+        store::save(RANK, &list);
+        refresh(a);
+        return true;
+    }
     if key != "rl-link" {
         return false;
     }
@@ -558,6 +610,20 @@ mod tests {
         }
         let mut bad = b"GET / {".to_vec();
         assert!(split(&mut bad).is_empty() && bad.is_empty());
+    }
+
+    #[test]
+    fn ranks_are_logged_when_they_change() {
+        let mut list = vec![];
+        for (r, at) in [(6, 0), (7, 1000), (7, 900_000), (8, 1_800_000), (40, 9_000_000)] {
+            noted(&mut list, r, at);
+        }
+        assert_eq!(list, [(1000, 7), (1_800_000, 8)]);
+        assert_eq!((rank_name(0).as_str(), rank_name(20).as_str(), rank_name(21).as_str()), ("Bronze I", "Grand champion III", "Supersonic Legend"));
+        let mut out = GsData::default();
+        ranks(&mut out, &list);
+        let first = out.right.row_data(0).unwrap().lines.row_data(0).unwrap();
+        assert_eq!((out.ranks.row_count(), first.tone, first.value.as_str()), (22, 1, "+1"));
     }
 
     #[test]

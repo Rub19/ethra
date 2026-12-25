@@ -179,7 +179,7 @@ pub fn adapt(d: &DD, base: &[i64], pool: &[i64], owned: &[i64], t: &Threat) -> P
         notes.push(if Some(id) == anchor {
             tr!("Le cœur de ton build", "The core of your build").into()
         } else if !reason.is_empty() {
-            reason[..1].to_uppercase() + &reason[1..]
+            crate::text::upper(&reason)
         } else if base.contains(&id) {
             tr!("Dans le build le plus joué", "In the most played build").into()
         } else {

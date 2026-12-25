@@ -110,13 +110,14 @@ export struct SetRow { title: string, help: string, btn: string, key: string, en
 export struct SettingsData {
     general: [Opt], lol: [Opt], source-label: string, source-opts: [Opt], rank-label: string, rank-opts: [Opt],
     seen: SetRow, keys: [KeyLine], data-rows: [SetRow], version: string, update-note: string, update-tone: int, update-url: string, update-label: string, migrated: string,
-    sub: string, onboard: SetRow, theme-opts: [Opt], lang-opts: [Opt], scale-opts: [Opt], look: [Opt],
+    sub: string, onboard: SetRow, home: [Opt], accent-label: string, accent-opts: [Opt], logo-label: string, logo-opts: [Opt], theme-opts: [Opt], lang-opts: [Opt], scale-opts: [Opt], look: [Opt],
     acc-on: bool, acc-name: string, acc-tag: string, acc-sub: string, acc-avatar: string, riot: string, riot-ok: bool, riot-saved: string,
     ai: SetRow, discord: [Opt],
 }
 export struct TftUnitV { icon: string, name: string, stars: string, color: color, core: bool, items: [string] }
 export struct TftTraitV { icon: string, n: string, name: string, style: int }
 export struct TftDeckV { tier: string, tier-tone: int, name: string, tags: [string], stats: [Stat], units: [[TftUnitV]], traits: [[TftTraitV]] }
+export struct HomeHide { news: bool, goal: bool, time: bool, perf: bool, champs: bool }
 export struct TftDecksData { held: [Opt], held-label: string, none: bool, loading: bool, error: string, sub: string, text: string, decks: [TftDeckV] }
 export struct TftRow { place: string, top: bool, queue: string, when: string, level: string, units: [TftUnitV], traits: [TftTraitV] }
 export struct TftProfileData { loading: bool, error: string, avatar: string, level: string, name: string, tag: string, quick: [Stat], rank: RankRow, top-traits: [Perf], top-units: [Perf], games: [TftRow], empty: bool, more: string, more-enabled: bool }
@@ -150,6 +151,8 @@ export struct VAimGame { route: string, value: string, part: float, here: bool }
 export struct VAimData { parts: [VAimPart], games: [VAimGame], mean: float, text: string, busy: bool }
 export struct SensiGame { name: string, value: string, sub: string, key: string, on: bool }
 export struct SensiAim { name: string, code: string, copy: string, drop: string, armed: bool }
+export struct ChessCell { id: int, piece: string, name: string, white: bool, dark: bool, sel: bool, goal: bool, last: bool, tip: bool, row: string, col: string }
+export struct ChessData { verdict: string, verdict-tone: int, cells: [ChessCell], title: string, text: string, tip: string, tip-text: string, score: string, moves: string, camp: [Opt], level: [Opt], help: bool, can-back: bool, over: bool, bot: bool }
 export struct SensiData { from: [Opt], games: [SensiGame], cm: string, inch: string, note: string, aims: [SensiAim], how: string }
 export struct VMatchData {
     aim: VAimData,
@@ -200,13 +203,13 @@ export struct JeuxGroup { title: string, route: string, cards: [JeuxCard], cols:
 export struct JeuxBar { label: string, value: string, part: float }
 export struct JeuxSpell { icon: string, mono: bool, kind: string, name: string, text: string, color: color, stats: [Stat] }
 export struct JeuxGun { image: string, name: string, kind: string, ammo: string, color: color, bars: [JeuxBar], route: string }
-export struct JeuxData { loading: bool, error: string, empty: string, button: string, key: string, title: string, text: string, badge: string, search: bool, cats: [Opt], pick-label: string, pick: [Opt], stats: [Stat], cols: [Col], rows: [TRow], cards: [JeuxCard], news: [JeuxCard], news-title: string, picture: string, banner: string, portrait: string, tags: [string], home: bool, flat: bool, wide: bool, longest: int, groups: [JeuxGroup], tall: bool, news-long: bool, color: color, figure: string, lore: string, foot: string, spells: [JeuxSpell], guns: [JeuxGun], bars: [JeuxBar], tiles: bool }
+export struct JeuxData { advice: bool, actions: [Opt], rename: bool, loading: bool, error: string, empty: string, button: string, key: string, title: string, text: string, badge: string, search: bool, cats: [Opt], pick-label: string, pick: [Opt], stats: [Stat], cols: [Col], rows: [TRow], cards: [JeuxCard], news: [JeuxCard], news-title: string, picture: string, banner: string, portrait: string, tags: [string], home: bool, flat: bool, wide: bool, longest: int, groups: [JeuxGroup], tall: bool, news-long: bool, color: color, figure: string, lore: string, foot: string, spells: [JeuxSpell], guns: [JeuxGun], bars: [JeuxBar], tiles: bool }
 export struct GsLine { icon: string, title: string, sub: string, value: string, note: string, tone: int, bar: float, wide: bool, route: string }
 export struct GsList { title: string, note: string, lines: [GsLine] }
 export struct GsMode { title: string, sub: string, value: string, label: string, tone: int, bar: float, stats: [Stat] }
-export struct GsGame { icon: string, title: string, sub: string, kda: string, kd: string, kd-tone: int, score: string, result: int, result-text: string, route: string }
+export struct GsGame { items: [string], icon: string, title: string, sub: string, kda: string, kd: string, kd-tone: int, score: string, result: int, result-text: string, route: string }
 export struct GsData {
-    loading: bool, error: string, title: string, banner: string, avatar: string, name: string, sub: string, rank: string, rank-sub: string, badge: string, big: Stat, stats: [Stat], strip: [bool],
+    ranks: [Opt], rank-label: string,    loading: bool, error: string, title: string, banner: string, avatar: string, name: string, sub: string, rank: string, rank-sub: string, badge: string, big: Stat, stats: [Stat], strip: [bool],
     periods: [Opt], modes: [GsMode], games: [GsGame], left: [GsList], right: [GsList], note: string, tip-title: string, tip-text: string, tip-button: string, tip-key: string,
     setup: bool, setup-title: string, setup-text: string, steps: [string], link: string, link-text: string, ask-name: bool, name-hint: string, platforms: [Opt], key-saved: string, setup-error: string, setup-foot: string, can-cancel: bool, can-edit: bool,
 }
@@ -262,6 +265,7 @@ export global Data {
     in property <[Opt]> tabs;
     in property <[TopTab]> top-tabs;
     in property <bool> xmas;
+    in property <image> logo: @image-url("../assets/logo-256.png");
     in property <bool> en;
     in property <bool> can-back;
     in property <bool> can-fwd;
@@ -294,6 +298,8 @@ export global Data {
     in property <HomePlus> plus;
     in property <MatchupsData> matchups;
     in-out property <string> duel-note;
+    in-out property <string> hist-q;
+    in property <HomeHide> home-hide;
     in property <FavData> favs;
     in property <[FavItem]> home-favs;
     in property <ClipsData> clips;
@@ -330,6 +336,7 @@ export global Data {
     in property <VMapPage> vmap;
     in property <VArms> varms;
     in property <SensiData> sensi;
+    in property <ChessData> chess;
     in-out property <string> sensi-sens;
     in-out property <string> sensi-dpi;
     in-out property <string> viseur-name;

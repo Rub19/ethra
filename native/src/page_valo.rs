@@ -1138,7 +1138,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
     } else if tab == "economie" {
         (vec![col(tr!("Type de manche", "Round type"), 0.0), col(tr!("Manches", "Rounds"), 110.0), col(tr!("Gagnées", "Won"), 110.0), col(tr!("Réussite", "Success"), 110.0), col(tr!("Équipement moyen", "Average loadout"), 170.0)], eco_total(&mine))
     } else if tab == "cartes" {
-        (vec![col(tr!("Carte", "Map"), 0.0), col(tr!("Parties", "Games"), 80.0), col(tr!("Winrate", "Win rate"), 80.0), col("K/D", 70.0), col("ACS", 70.0), col(tr!("Attaque", "Attack"), 90.0), col(tr!("Défense", "Defense"), 90.0), col("RR", 70.0), col(tr!("Ton meilleur agent", "Your best agent"), 210.0)], table)
+        (vec![col(tr!("Carte", "Map"), 0.0), col(tr!("Parties", "Games"), 62.0), col(tr!("Winrate", "Win rate"), 70.0), col("K/D", 54.0), col("ACS", 54.0), col(tr!("Attaque", "Attack"), 66.0), col(tr!("Défense", "Defense"), 70.0), col("RR", 56.0), col(tr!("Meilleur agent", "Best agent"), 150.0)], table)
     } else {
         (vec![col(match tab.as_str() { "agents" => "Agent", "roles" => tr!("Rôle", "Role"), _ => tr!("Carte", "Map") }, 0.0), col(tr!("Parties", "Games"), 80.0), col(tr!("Winrate", "Win rate"), 80.0), col("K/D", 70.0), col("ACS", 70.0), col("ADR", 70.0), col("HS", 70.0), col(tr!("Manches", "Rounds"), 90.0), col("RR", 70.0)], table)
     };
@@ -1519,7 +1519,8 @@ pub fn render_match(a: &mut App) {
             let n = kept.len().max(1) as f64;
             data.rd_text = ss(tf!("Ta moyenne : {}. Moyenne de la partie : {}.", "Your average: {}. Game average: {}.", (kept.iter().map(|x| x.0).sum::<f64>() / n).round(), (kept.iter().map(|x| x.1).sum::<f64>() / n).round()));
             let all: Vec<&VStat> = st.values().collect();
-            let mine = &st[&puuid];
+            let none = VStat::default();
+            let mine = st.get(&puuid).unwrap_or(&none);
             let (mut scores, mut up, mut down) = (vec![], vec![], vec![]);
             for (label, f, dec, _) in METRICS {
                 let vals: Vec<f64> = all.iter().map(|s| f(s)).collect();

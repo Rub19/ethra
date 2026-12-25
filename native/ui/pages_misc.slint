@@ -282,13 +282,27 @@ export component SettingsView inherits Rectangle {
                     for o[i] in Data.settings.theme-opts: ThemeCard { o: o; i: i; }
                 }
                 Field {
+                    title: @tr("Couleur principale");
+                    help: @tr("Remplace la couleur des boutons, dans tous les jeux.");
+                    Select { label: Data.settings.accent-label; options: Data.settings.accent-opts; }
+                }
+                Field {
+                    title: @tr("Logo de Kairo");
+                    help: @tr("Change la fenêtre, la barre des tâches et l'icône près de l'heure. Le raccourci et l'icône épinglée gardent le logo d'origine.");
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; Image { width: 36px; height: 36px; source: Data.logo; } }
+                        Select { label: Data.settings.logo-label; options: Data.settings.logo-opts; }
+                    }
+                }
+                Field {
                     title: @tr("Langue");
                     help: @tr("Change tout Kairo, sans redémarrer.");
                     Seg { options: Data.settings.lang-opts; }
                 }
                 Toggle {
                     title: @tr("Thème de saison");
-                    help: @tr("Neige, guirlande et poro en décembre.");
+                    help: @tr("Neige, guirlande et poro, du 1er décembre au 6 janvier.");
                     key: "xmas-toggle";
                     on: Data.xmas;
                     sep: false;
@@ -305,6 +319,17 @@ export component SettingsView inherits Rectangle {
             }
             Sec {
                 index: 2;
+                title: @tr("Accueil League");
+                for o in Data.settings.home: Toggle {
+                    title: o.label;
+                    help: o.sub;
+                    key: o.key;
+                    on: o.on;
+                    sep: false;
+                }
+            }
+            Sec {
+                index: 3;
                 title: "Animations";
                 for o in Data.settings.look: Toggle {
                     title: o.label;

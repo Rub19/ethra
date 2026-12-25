@@ -730,6 +730,14 @@ fn fill_plus(a: &mut App, dd: &Arc<DD>) {
     });
 }
 
+fn said(g: &Game, q: &str, d: &DD, mode: &str) -> bool {
+    let mut all = vec![mode.to_string(), date_long(g.game_creation), crate::store::get(&format!("rw-note-{}", g.game_id)).unwrap_or_default()];
+    all.extend(g.participants.iter().filter_map(|x| d.champs.get(&x.champion_id)).map(|c| c.name.clone()));
+    all.extend(g.participants.iter().filter_map(|x| g.who(x.participant_id)).map(|w| w.game_name.clone()));
+    let all = crate::text::fold(&all.join(" "));
+    crate::text::fold(q).split_whitespace().all(|w| all.contains(w))
+}
+
 pub fn render(a: &mut App, rebuild_rows: bool) {
     let Some(dd) = a.d.clone() else { return };
     let dark = crate::lol::plain_color();
@@ -739,7 +747,10 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     let shown: &[Game] = if st.filter == HistoryFilter::default() {
         games
     } else {
-        picked = filter_games(games, &st.filter);
+        picked = match st.filter.text.trim() {
+            "" => filter_games(games, &st.filter),
+            q => filter_games(games, &st.filter).into_iter().filter(|g| said(g, q, &dd, st.queues.get(&g.queue_id).map(String::as_str).unwrap_or_default())).collect(),
+        };
         &picked
     };
     let played = counted(shown);
@@ -1389,6 +1400,7 @@ fn render_match(a: &mut App) {
         "macro" => crate::match_tabs::macro_(&g, p, opp, frames, &d),
         "support" => crate::otp::report(&g, p, frames, &d),
         "chrono" => crate::match_tabs::chrono(&g, p, frames, &d, &a.match_.filter),
+        "comparer" => crate::match_tabs::compare(&g, p, a.match_.recent.as_deref(), &puuid, &d, &a.match_.filter),
         "apres" => crate::match_tabs::apres(&g, p, a.match_.recent.as_deref(), &puuid),
         _ => Default::default(),
     };
@@ -1504,6 +1516,7 @@ fn share_image(a: &mut App) {
     win.global::<crate::Theme>().set_skin(crate::skin(&crate::store::settings().theme));
     win.global::<crate::Theme>().set_color_safe(crate::store::settings().color_safe);
     win.global::<crate::Theme>().set_compact(crate::store::settings().compact);
+    crate::tint(&win.global::<crate::Theme>(), &crate::store::settings().accent);
     win.set_share(share);
     crate::OVERLAY_NEXT.store(true, std::sync::atomic::Ordering::SeqCst);
     win.window().set_position(slint::PhysicalPosition::new(-20000, -20000));
@@ -1553,6 +1566,10 @@ pub fn action(a: &mut App, key: &str) -> bool {
         a.profile.pool_desc = if same { !(a.profile.pool_sort.is_empty() || a.profile.pool_desc) } else { true };
         a.profile.pool_sort = k.into();
         render(a, false);
+    } else if let Some(k) = key.strip_prefix("hist-q:") {
+        a.profile.filter.text = k.into();
+        a.profile.visible = PAGE;
+        render(a, true);
     } else if let Some(k) = key.strip_prefix("q:") {
         a.profile.filter.queue = k.parse().unwrap_or(0);
         a.profile.visible = PAGE;
@@ -1577,7 +1594,8 @@ pub fn action(a: &mut App, key: &str) -> bool {
         render(a, true);
     } else if let Some(k) = key.strip_prefix("mtab:") {
         a.match_.tab = k.into();
-        if k == "apres" && a.match_.recent.is_none() {
+        a.match_.filter = "all".into();
+        if ["apres", "comparer"].contains(&k) && a.match_.recent.is_none() {
             let puuid = a.match_.puuid.clone();
             let gen = a.gen;
             spawn(async move {
@@ -1606,6 +1624,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
         match key {
             "clear-filters" => {
                 a.profile.filter = HistoryFilter::default();
+                a.data().set_hist_q(ss(""));
                 render(a, true);
             }
             "more" => {

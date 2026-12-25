@@ -28,6 +28,14 @@ pub struct JeuxState {
 }
 
 impl JeuxState {
+    pub fn id(&self) -> i64 {
+        self.id
+    }
+
+    pub fn arm(&mut self) -> bool {
+        std::mem::replace(&mut self.wait, true)
+    }
+
     pub fn fail(&mut self, e: String) {
         self.err = e;
     }
@@ -42,6 +50,9 @@ pub struct Line {
 }
 
 pub fn game_of(page: &str) -> Option<&'static str> {
+    if ["v-fiches", "v-fiches-fiche"].contains(&page) {
+        return Some("valo");
+    }
     if ["t-accueil", "t-objets", "t-augments"].contains(&page) {
         return Some("tft");
     }
@@ -53,6 +64,8 @@ pub fn game_of(page: &str) -> Option<&'static str> {
         "r-" => Some("rivals"),
         "o-" => Some("dota"),
         "g-" => Some("rocket"),
+        "e-" => Some("echecs"),
+        "z-" => Some("tetrio"),
         _ => None,
     }
 }
@@ -66,6 +79,8 @@ pub fn home(game: &str) -> Option<&'static str> {
         "rivals" => Some("r-accueil"),
         "dota" => Some("o-accueil"),
         "rocket" => Some("g-accueil"),
+        "echecs" => Some("e-stats"),
+        "tetrio" => Some("z-stats"),
         "tft" => Some("t-accueil"),
         _ => None,
     }
@@ -113,7 +128,12 @@ fn home_sources(view: &str) -> Vec<(&'static str, String, bool)> {
 fn sources(view: &str, id: i64, slug: &str) -> Vec<(&'static str, String, bool)> {
     let heroes = ("heros", format!("{DL}/assets/heroes?language={}&only_active=true", crate::lang::full()), true);
     match view {
-        "d-heros" => vec![heroes, ("stats", format!("{DL}/analytics/hero-stats"), true)],
+        v if v.ends_with("-offerts") => vec![("offerts", format!("https://www.gamerpower.com/api/giveaways?platform=pc&type=game&sort-by=popularity&jour={}", chrono::Utc::now().format("%Y-%m-%d")), true)],
+        "d-heros" => {
+            let day = chrono::Utc::now().timestamp() / 86_400 * 86_400;
+            let week = 7 * 86_400;
+            vec![heroes, ("stats", format!("{DL}/analytics/hero-stats"), true), ("semaine", format!("{DL}/analytics/hero-stats?min_unix_timestamp={}", day - week), true), ("avant", format!("{DL}/analytics/hero-stats?min_unix_timestamp={}&max_unix_timestamp={}", day - 2 * week, day - week), true)]
+        }
         "d-accueil" => [home_sources(view), sources("d-heros", 0, "")].concat(),
         "r-accueil" => [home_sources(view), sources("r-heros", 0, "")].concat(),
         "c-accueil" => [home_sources(view), sources("c-caisses", 0, "")].concat(),
@@ -168,6 +188,9 @@ pub fn open(a: &mut App, view: &str, id: Option<String>) {
     }, rank: "all".into(), id, slug, ..Default::default() };
     a.ui.global::<Data>().set_jeux_q(ss(""));
     a.ui.global::<Data>().set_jeux(JeuxData { loading: true, tiles: view.ends_with("-accueil") || ["c-skins", "c-caisses", "f-boutique", "f-nouveautes", "a-legendes", "a-armes"].contains(&view), title: ss(title(view)), ..Default::default() });
+    if crate::fiches::is(view) || view == "e-conseils" {
+        return render(a);
+    }
     if view == "c-direct" {
         crate::cs2::listen();
         render(a);
@@ -250,6 +273,8 @@ fn load(a: &mut App, view: String, id: i64) {
 
 fn title(view: &str) -> &'static str {
     match view {
+        v if v.ends_with("-offerts") => tr!("Jeux offerts", "Free games"),
+        "e-conseils" => tr!("Conseils d'échecs", "Chess tips"),
         "d-heros" => tr!("Héros", "Hero"),
         "d-objets" | "t-objets" => tr!("Objets", "Items"),
         "t-augments" => "Augments",
@@ -311,6 +336,36 @@ const KINDS: [(&str, Tr, u32); 5] = [("mystic", Tr("Mystique", "Mystic"), 0x8e6b
 
 fn hero_kind(key: &str) -> (&'static str, u32) {
     KINDS.iter().find(|k| k.0 == key).map(|k| (k.1.get(), k.2)).unwrap_or((tr!("Autre", "Other"), 0x8f97a8))
+}
+
+fn offers(v: &Value, now: &str) -> Vec<JeuxCard> {
+    list(v)
+        .filter(|g| g["status"] == "Active" && g["type"] == "Game")
+        .filter(|g| !text(&g["end_date"]).starts_with("20") || text(&g["end_date"]) > now)
+        .take(24)
+        .map(|g| {
+            let name = text(&g["title"]).trim_end_matches(" Giveaway");
+            let (name, shop) = name.rsplit_once(" (").map(|(n, s)| (n, s.trim_end_matches(')'))).unwrap_or((name, "PC"));
+            let end = chrono::NaiveDateTime::parse_from_str(text(&g["end_date"]), "%Y-%m-%d %H:%M:%S").ok().map(|d| tf!("Jusqu'au {}", "Until {}", crate::text::date_long(d.and_utc().timestamp_millis())));
+            let worth = Some(text(&g["worth"])).filter(|w| w.starts_with('$')).map(|w| tf!(", au lieu de {w}", ", instead of {w}")).unwrap_or_default();
+            JeuxCard { image: ss(text(&g["image"])), title: ss(name), sub: ss(format!("{shop}{worth}")), value: ss(end.unwrap_or_else(|| tr!("Date de fin inconnue", "Unknown end date").into())), route: ss(format!("open:{}", text(&g["gamerpower_url"]))), ..Default::default() }
+        })
+        .collect()
+}
+
+fn moving(mut lines: Vec<Line>, now: &Value, before: &Value) -> Vec<Line> {
+    let rates = |v: &Value| -> HashMap<String, f64> { list(v).filter(|s| num(&s["matches"]) >= 500.0).map(|s| (format!("d-heros-fiche/{}", s["hero_id"]), num(&s["wins"]) / num(&s["matches"]))).collect() };
+    let (now, before) = (rates(now), rates(before));
+    for l in &mut lines {
+        let gap = now.get(&l.route).zip(before.get(&l.route)).map(|(n, b)| (n - b) * 100.0);
+        l.nums.push(gap.unwrap_or(0.0));
+        l.cells.push(match gap {
+            Some(g) if g.abs() >= 0.3 => toned(crate::lang::dec(format!("{g:+.1} pt")), good(g > 0.0)),
+            Some(_) => txt(tr!("stable", "steady")),
+            None => txt("–"),
+        });
+    }
+    lines
 }
 
 fn hero_lines(names: &Value, stats: &Value) -> Vec<Line> {
@@ -751,6 +806,11 @@ fn same_groups(old: &[JeuxGroup], new: &[JeuxGroup]) -> bool {
 
 pub fn render(a: &mut App) {
     let st = &a.jeux;
+    if crate::fiches::is(&st.view) {
+        let out = crate::fiches::page(&st.view, st.id, &st.q, st.wait);
+        a.data().set_jeux(out);
+        return;
+    }
     let get = |k: &str| st.data.get(k).cloned().unwrap_or_default();
     let mut out = JeuxData { title: ss(title(&st.view)), error: ss(&st.err), search: true, ..Default::default() };
     let table = |heads: &[(&str, f32)], lines: Vec<Line>, out: &mut JeuxData| {
@@ -772,12 +832,29 @@ pub fn render(a: &mut App) {
             .collect());
     };
     match st.view.as_str() {
+        "e-conseils" => {
+            let (cats, tips) = crate::echecs::tips(&st.cat);
+            out.search = false;
+            out.advice = true;
+            out.text = ss(tr!("Des règles simples à appliquer dès ta prochaine partie. Pendant une partie contre un joueur, joue seul : l'aide est interdite.", "Simple rules to use from your next game. When you play a person, play alone: outside help is forbidden."));
+            out.cats = ms(select(&cats, &st.cat));
+            out.spells = ms(tips);
+        }
+        v if v.ends_with("-offerts") => {
+            out.search = false;
+            out.text = ss(tr!("Des jeux PC à récupérer gratuitement, pour un temps limité. Liste de GamerPower.com.", "PC games you can claim for free, for a limited time. List from GamerPower.com."));
+            out.actions = ms(vec![opt("open:https://www.gamerpower.com/", "GamerPower.com", false)]);
+            out.news = ms(offers(&get("offerts"), &chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()));
+            if out.news.row_count() == 0 {
+                out.error = ss(tr!("Aucun jeu offert en ce moment. Reviens demain.", "No free games right now. Come back tomorrow."));
+            }
+        }
         "d-heros" => {
             out.text = ss(tr!("Toutes les parties des 30 derniers jours, d'après deadlock-api.com. Les 15 % de héros qui gagnent le plus sont en S. Clique sur un héros pour voir ses sorts.", "All games from the last 30 days, from deadlock-api.com. The top 15% of heroes by win rate are S. Click a hero to see their abilities."));
             let mut tabs = vec![("", tr!("Tous", "All"))];
             tabs.extend(KINDS.map(|k| (k.0, k.1.get())));
             out.cats = ms(select(&tabs, &st.cat));
-            table(&[(tr!("Héros", "Hero"), 0.0), ("-Tier", 70.0), (tr!("-Rôle", "-Role"), 110.0), (tr!("Winrate", "Win rate"), 100.0), (tr!("Présence", "Pick rate"), 100.0), ("KDA", 80.0), (tr!("Âmes", "Souls"), 100.0), (tr!("Parties", "Games"), 120.0)], hero_lines(&get("heros"), &get("stats")), &mut out);
+            table(&[(tr!("Héros", "Hero"), 0.0), ("-Tier", 70.0), (tr!("-Rôle", "-Role"), 110.0), (tr!("Winrate", "Win rate"), 100.0), (tr!("Présence", "Pick rate"), 100.0), ("KDA", 80.0), (tr!("Âmes", "Souls"), 100.0), (tr!("Parties", "Games"), 100.0), (tr!("Sur 7 jours", "Over 7 days"), 110.0)], moving(hero_lines(&get("heros"), &get("stats")), &get("semaine"), &get("avant")), &mut out);
         }
         "d-objets" => {
             out.text = ss(tr!("Winrate de chaque objet quand il est acheté, d'après deadlock-api.com.", "Win rate of each item when bought, from deadlock-api.com."));
@@ -1247,6 +1324,14 @@ mod tests {
     }
 
     #[test]
+    fn only_open_offers_are_shown() {
+        let g = |title: &str, status: &str, end: &str| json!({"title": title, "status": status, "type": "Game", "end_date": end, "worth": "$5.99", "image": "i", "gamerpower_url": "https://www.gamerpower.com/x"});
+        let v = json!([g("Lune (Steam) Giveaway", "Active", "2026-12-30 23:59:00"), g("Vieux (Epic) Giveaway", "Active", "2026-12-01 10:00:00"), g("Fini", "Expired", "N/A"), g("Libre Giveaway", "Active", "N/A")]);
+        let l = offers(&v, "2026-12-25 12:00:00");
+        assert_eq!((l.len(), l[0].title.as_str(), l[0].sub.as_str(), l[1].title.as_str()), (2, "Lune", "Steam, au lieu de $5.99", "Libre"));
+    }
+
+    #[test]
     fn heroes_are_ranked_and_sorted() {
         let h = json!([{"id": 1, "name": "Abrams", "images": {}}, {"id": 2, "name": "Vindicta", "images": {}}]);
         let s = json!([{"hero_id": 1, "wins": 40, "matches": 100, "total_deaths": 1}, {"hero_id": 2, "wins": 60, "matches": 100, "total_deaths": 1}, {"hero_id": 9, "wins": 9, "matches": 9}]);
@@ -1254,6 +1339,10 @@ mod tests {
         assert_eq!((l.len(), l[0].name.as_str(), l[0].cells[1].text.as_str()), (2, "Vindicta", "S"));
         let st = JeuxState { sort: 1, asc: true, ..Default::default() };
         assert_eq!(shown(&st, l)[0].name, "Abrams");
+        let week = |w: i64| json!([{"hero_id": 1, "wins": w, "matches": 1000}, {"hero_id": 2, "wins": 1, "matches": 2}]);
+        let m = moving(hero_lines(&h, &s), &week(520), &week(500));
+        let last = |i: usize| m[i].cells.last().unwrap().text.to_string();
+        assert_eq!((last(0).as_str(), last(1).as_str(), m[1].nums.len()), ("–", "+2,0 pt", 6));
         assert!(won(&json!({"match_result": 1, "player_team": 1})));
     }
 

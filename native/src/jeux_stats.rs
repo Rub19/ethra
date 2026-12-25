@@ -89,8 +89,28 @@ fn dota_target(who: Option<i64>, acc: &Account, me: Option<i64>) -> Option<i64> 
     who.or_else(|| crate::dota::number_of(&acc.name)).or_else(|| crate::dota::number_of(&acc.plat)).or(me.filter(|_| acc.name.is_empty()))
 }
 
+const TETRIO: Guide = Guide {
+    title: Tr("Voir ton rang TETR.IO", "See your TETR.IO rank"),
+    text: Tr("Écris ton pseudo TETR.IO, c'est tout. Ces données sont publiques.", "Type your TETR.IO name, that's all. This data is public."),
+    steps: [Tr("Écris ton pseudo exact.", "Type your exact name."), Tr("Joue en Tetra League pour avoir un rang.", "Play Tetra League to get a rank."), Tr("Kairo montre ton rang, tes records et tes derniers duels.", "Kairo shows your rank, your records and your latest duels.")],
+    link: "",
+    name: Tr("Ton pseudo TETR.IO", "Your TETR.IO name"),
+    plats: &[],
+};
+
+const CHESS: Guide = Guide {
+    title: Tr("Voir ton classement d'échecs", "See your chess rating"),
+    text: Tr("Écris ton pseudo Chess.com ou Lichess, c'est tout. Ces données sont publiques.", "Type your Chess.com or Lichess name, that's all. This data is public."),
+    steps: [Tr("Choisis ton site.", "Pick your site."), Tr("Écris ton pseudo.", "Type your name."), Tr("Kairo montre ton classement, tes cadences et tes dernières parties.", "Kairo shows your rating, your time controls and your latest games.")],
+    link: "",
+    name: Tr("Ton pseudo", "Your name"),
+    plats: &[("chesscom", "Chess.com"), ("lichess", "Lichess")],
+};
+
 fn guide(game: &str) -> Option<&'static Guide> {
     match game {
+        "echecs" => Some(&CHESS),
+        "tetrio" => Some(&TETRIO),
         "dota" => Some(&DOTA),
         "cs2" => Some(&STEAM),
         "fortnite" => Some(&FORTNITE),
@@ -144,6 +164,7 @@ enum Job {
     Profile(i64),
     Badges(i64, &'static str),
     Heroes,
+    Chess(String, String),
 }
 
 struct Source {
@@ -170,6 +191,7 @@ fn sources(st: &StatsState) -> Vec<Source> {
     let key = key_of(game).filter(|_| ready(game));
     let acc = account(game);
     match (game, me, &key) {
+        ("echecs", _, _) if ready(game) => out.push(Source { key: "joueur", disk: format!("stats:echecs:{}:{}", acc.plat, acc.name), job: Job::Chess(acc.plat.clone(), acc.name.trim().to_string()), must: true }),
         ("deadlock", Some(id), _) => {
             let who = id.to_string();
             json("moi", format!("stats:dl:moi:{id}"), address(&format!("{DL}/players/steam"), &[("account_ids", who.as_str())]), None, false);
@@ -179,17 +201,27 @@ fn sources(st: &StatsState) -> Vec<Source> {
             out.push(keep("heros", format!("{DL}/assets/heroes?language={}&only_active=true", crate::lang::full())));
             out.push(keep("rangs", format!("{DL}/assets/ranks?language={}", crate::lang::full())));
         }
+        ("tetrio", _, _) if ready(game) => {
+            let name = acc.name.trim().to_lowercase();
+            let base = if crate::tetrio::valid(&name) { format!("{}/{name}", crate::tetrio::API) } else { format!("{}/-", crate::tetrio::API) };
+            for (key, path, must) in [("joueur", "", true), ("ligue", "/summaries/league", true), ("sprint", "/summaries/40l", false), ("blitz", "/summaries/blitz", false), ("zenith", "/summaries/zenith", false), ("parties", "/records/league/recent?limit=20", false)] {
+                json(key, format!("stats:tetrio:{key}:{name}"), address(&format!("{base}{path}"), &[]), None, must);
+            }
+        }
         ("dota", _, _) => {
             use crate::dota::API;
             if let Some(id) = dota_target(st.who, &acc, me) {
                 let base = format!("{API}/players/{id}");
                 let (span, query): (&str, Vec<(&str, &str)>) = if st.recent { ("30", vec![("significant", "0"), ("date", "30")]) } else { ("", vec![("significant", "0")]) };
                 json("joueur", format!("stats:dota:joueur:{id}"), address(&base, &[]), None, true);
-                json("parties", format!("stats:dota:parties:{id}"), address(&format!("{base}/recentMatches"), &[]), None, false);
+                let mut fields = vec![("limit", "20"), ("significant", "0")];
+                fields.extend(["hero_id", "player_slot", "radiant_win", "game_mode", "kills", "deaths", "assists", "duration", "start_time", "item_0", "item_1", "item_2", "item_3", "item_4", "item_5"].map(|f| ("project", f)));
+                json("parties", format!("stats:dota:liste:{id}"), address(&format!("{base}/matches"), &fields), None, false);
                 for (key, path) in [("bilan", "wl"), ("miens", "heroes"), ("totaux", "totals"), ("modes", "counts")] {
                     json(key, format!("stats:dota:{key}:{id}:{span}"), address(&format!("{base}/{path}"), &query), None, key == "bilan");
                 }
                 out.push(keep("heros", format!("{API}/heroStats")));
+                out.push(keep("objets", format!("{API}/constants/items")));
             } else if !acc.name.is_empty() {
                 json("recherche", format!("stats:dota:recherche:{}", acc.name), address(&format!("{API}/search"), &[("q", acc.name.as_str())]), None, true);
             }
@@ -255,6 +287,36 @@ async fn run(job: Job) -> Result<Value, String> {
     let bad = || "format".to_string();
     match job {
         Job::Keep(url) => crate::net::json_url(&url).await,
+        Job::Chess(site, name) => {
+            use crate::echecs;
+            if !echecs::valid(&name) {
+                return Err("404".into());
+            }
+            let page = |url: String, head| async move { ask(address(&url, &[]).ok_or_else(bad)?, head).await };
+            let read = |t: String| serde_json::from_str::<Value>(&t).map_err(|_| bad());
+            if site == "lichess" {
+                let user = read(page(format!("https://lichess.org/api/user/{name}"), None).await?)?;
+                let games = match address(&format!("https://lichess.org/api/games/user/{name}"), &[("max", "20"), ("moves", "false"), ("opening", "true")]) {
+                    Some(u) => ask(u, Some(("accept", "application/x-ndjson".into()))).await.unwrap_or_default(),
+                    None => String::new(),
+                };
+                return Ok(echecs::lichess(&user, &games));
+            }
+            let base = format!("https://api.chess.com/pub/player/{}", name.to_lowercase());
+            let player = read(page(base.clone(), None).await?)?;
+            let stats = read(page(format!("{base}/stats"), None).await?)?;
+            let list = page(format!("{base}/games/archives"), None).await.ok().and_then(|t| read(t).ok()).unwrap_or_default();
+            let mut months = vec![];
+            for url in list["archives"].as_array().into_iter().flatten().rev().filter_map(Value::as_str).filter(|u| u.starts_with("https://api.chess.com/pub/player/")).take(2) {
+                if let Some(m) = page(url.to_string(), None).await.ok().and_then(|t| read(t).ok()) {
+                    months.push(m);
+                }
+                if months.iter().map(|m| m["games"].as_array().map_or(0, Vec::len)).sum::<usize>() >= 20 {
+                    break;
+                }
+            }
+            Ok(echecs::chesscom(&player, &stats, &months))
+        }
         Job::Heroes => crate::jeux_plus::load("rivals").await,
         Job::Json(url, head) => {
             let v: Value = serde_json::from_str(&ask(url, head).await?).map_err(|_| bad())?;
@@ -614,13 +676,15 @@ fn dota(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, recent: bool, now: i
     }
     let all = get("parties");
     let games: Vec<&Value> = list(&all).filter(|m| !recent || num(&m["start_time"]) as i64 * 1000 > now - 30 * DAY).take(20).collect();
+    let items = crate::dota::items(&get("objets"));
     out.strip = ms(games.iter().map(|m| dota_won(m)).collect());
     let none = (String::from(tr!("Héros", "Hero")), String::new());
     out.games = ms(games.iter().map(|m| {
         let (id, won) = (m["hero_id"].to_string(), dota_won(m));
         let (name, icon) = names.get(&id).unwrap_or(&none);
         let (k, d, s) = (num(&m["kills"]), num(&m["deaths"]), num(&m["assists"]));
-        GsGame { icon: ss(icon), title: ss(name), sub: ss(format!("{}, {}", crate::dota::mode(&m["game_mode"].to_string()), ago(num(&m["start_time"]) as i64 * 1000))), kda: ss(format!("{k} / {d} / {s}")), kd: ss(format!("KDA {}", crate::dota::ratio(k, d, s))), score: ss(if won { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") }), result: good(won), result_text: ss(crate::text::mmss(num(&m["duration"]))), route: ss(format!("o-heros-fiche/{id}")), ..Default::default() }
+        let bag = (0..6).filter_map(|i| items.get(&m[format!("item_{i}")].as_i64()?)).map(ss).collect();
+        GsGame { items: ms(bag), icon: ss(icon), title: ss(name), sub: ss(format!("{}, {} min, {}", crate::dota::mode(&m["game_mode"].to_string()), (num(&m["duration"]) / 60.0).round(), ago(num(&m["start_time"]) as i64 * 1000))), kda: ss(format!("{k} / {d} / {s}")), kd: ss(format!("KDA {}", crate::dota::ratio(k, d, s))), score: ss(if won { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") }), result: good(won), result_text: ss(crate::text::mmss(num(&m["duration"]))), route: ss(format!("o-heros-fiche/{id}")), ..Default::default() }
     }).collect());
 }
 
@@ -968,10 +1032,13 @@ fn setup(out: &mut GsData, st: &StatsState, g: &Guide) {
     out.platforms = ms(g.plats.iter().map(|(k, l)| opt(format!("gs-plat:{k}"), l, *k == st.plat)).collect());
     out.key_saved = ss(key.map(|k| masked(&k)).unwrap_or_default());
     out.setup_error = ss(&st.msg);
-    out.setup_foot = ss(if st.game == "dota" { tr!("Le pseudo ou le numéro va seulement à OpenDota.", "The name or number only goes to OpenDota.") } else { "" });
+    out.setup_foot = ss(if st.game == "tetrio" { tr!("Ton pseudo va seulement à TETR.IO.", "Your name only goes to TETR.IO.") } else if st.game == "echecs" { tr!("Ton pseudo va seulement au site choisi.", "Your name only goes to the site you pick.") } else if st.game == "dota" { tr!("Le pseudo ou le numéro va seulement à OpenDota.", "The name or number only goes to OpenDota.") } else { "" });
 }
 
 fn banner(game: &str) -> String {
+    if game == "echecs" || game == "tetrio" {
+        return format!("hd:500:70:50:cover:{game}-fond");
+    }
     crate::jeux_plus::steam_app(game).map(|app| format!("hd:500:50:30:{}", crate::jeux_plus::banner(app))).unwrap_or_else(|| format!("hd:500:50:42:{}", crate::welcome::FORTNITE))
 }
 
@@ -987,6 +1054,8 @@ fn build(st: &StatsState) -> GsData {
         "rivals" => "Marvel Rivals",
         "dota" => "Dota 2",
         "rocket" => "Rocket League",
+        "echecs" => tr!("Échecs", "Chess"),
+        "tetrio" => "TETR.IO",
         _ => "Deadlock",
     }));
     out.avatar = ss(text(&steam["avatar"]));
@@ -996,6 +1065,8 @@ fn build(st: &StatsState) -> GsData {
         "dota" if st.data.contains_key("recherche") => dota_search(&mut out, &get("recherche")),
         "dota" => dota(&mut out, &get, st.recent, now_ms()),
         "rocket" => crate::rocket::stats(&mut out),
+        "tetrio" => crate::tetrio::stats(&mut out, &get),
+        "echecs" => crate::echecs::stats(&mut out, &get("joueur"), &account(game).plat),
         "apex" => apex(&mut out, &get("joueur")),
         "rivals" => rivals(&mut out, &get("joueur"), &get("heros")),
         _ => {
@@ -1147,7 +1218,7 @@ mod tests {
 
     #[test]
     fn dota_player() {
-        let game = |slot: i64, radiant: bool, at: i64| json!({"hero_id": 1, "player_slot": slot, "radiant_win": radiant, "game_mode": 22, "kills": 6, "deaths": 2, "assists": 4, "duration": 1800, "start_time": at});
+        let game = |slot: i64, radiant: bool, at: i64| json!({"item_0": 1, "item_1": 0, "item_2": 77, "hero_id": 1, "player_slot": slot, "radiant_win": radiant, "game_mode": 22, "kills": 6, "deaths": 2, "assists": 4, "duration": 1800, "start_time": at});
         let data = HashMap::from([
             ("joueur", json!({"profile": {"personaname": "J", "avatarfull": "a"}, "rank_tier": 42, "leaderboard_rank": null})),
             ("bilan", json!({"win": 3, "lose": 1})),
@@ -1155,6 +1226,7 @@ mod tests {
             ("totaux", json!([{"field": "kills", "n": 4, "sum": 20}, {"field": "deaths", "n": 4, "sum": 10}, {"field": "assists", "n": 4, "sum": 30}, {"field": "duration", "n": 4, "sum": 7200}])),
             ("modes", json!({"game_mode": {"1": {"games": 1, "win": 1}, "22": {"games": 2, "win": 1}, "23": {"games": 1, "win": 1}}})),
             ("parties", json!([game(0, true, 100), game(130, true, 100), game(130, false, 100)])),
+            ("objets", json!({"blink": {"id": 1, "img": "/apps/dota2/images/dota_react/items/blink.png?t=1"}, "x": {"id": 5}})),
             ("heros", json!([{"id": 1, "name": "npc_dota_hero_axe", "localized_name": "Axe"}, {"id": 2, "name": "npc_dota_hero_lina", "localized_name": "Lina"}])),
         ]);
         let get = |k: &str| Arc::new(data.get(k).cloned().unwrap_or_default());
@@ -1164,6 +1236,7 @@ mod tests {
         assert_eq!((out.modes.row_count(), out.modes.row_data(0).unwrap().sub.as_str()), (2, "3 parties"));
         assert_eq!(out.right.row_data(0).unwrap().lines.row_data(0).unwrap().title, "Axe");
         assert_eq!(out.strip.iter().collect::<Vec<_>>(), [true, false, true]);
+        assert!(out.games.row_data(0).unwrap().items.iter().eq([slint::SharedString::from("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/blink.png")]));
         let mut late = GsData::default();
         dota(&mut late, &get, true, 100 * DAY);
         assert_eq!(late.games.row_count(), 0);

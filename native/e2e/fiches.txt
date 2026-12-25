@@ -1,0 +1,39 @@
+wait 3000
+act game:cs2
+go c-fiches
+waitfor Aucune fiche pour l'instant|8000
+snap 1-vide
+click Ajouter une capture
+waitfor Supprimer|8000
+act fiche-nom:Mirage, fumée fenêtre : collé au mur, saut puis lancer
+wait 1500
+expect Mirage, fumée fenêtre
+snap 2-fiche
+go c-fiches
+wait 1500
+expect Mirage, fumée fenêtre
+snap 3-liste
+act jq:dust
+wait 600
+absent Mirage, fumée fenêtre
+act jq:
+wait 600
+click Mirage, fumée fenêtre
+waitfor Supprimer|5000
+click Supprimer
+wait 500
+expect Confirmer : supprimer la fiche
+click Confirmer : supprimer la fiche
+waitfor Aucune fiche pour l'instant|5000
+act game:valo
+go v-fiches
+waitfor Aucune fiche pour l'instant|8000
+snap 4-valo
+act game:deadlock
+go d-heros
+waitfor Sur 7 jours|15000
+snap 5-deadlock
+act game:dota
+go o-stats
+wait 6000
+snap 6-dota

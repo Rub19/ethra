@@ -7,7 +7,7 @@ click Paramètres
 wait 800
 click Apparence
 wait 600
-expect Couleurs pour daltoniens
+scrollto Couleurs pour daltoniens|700,600
 act set:colorSafe
 wait 400
 snap 2-reglage

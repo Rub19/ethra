@@ -398,7 +398,7 @@ pub fn game_icon(game: &str) -> Option<Vec<u8>> {
 }
 
 fn allowed(url: &str) -> bool {
-    ["https://github.com/Rub19/kairo", "https://store.steampowered.com/news/", "https://steamcommunity.com/dev/apikey", "https://dash.fortnite-api.com/account", "https://apexlegendsapi.com/auth"].iter().any(|p| url.starts_with(p)) && url.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~:/?=#".contains(&b)) && !url.contains("..")
+    ["https://github.com/Rub19/kairo", "https://www.gamerpower.com/", "https://store.steampowered.com/news/", "https://steamcommunity.com/dev/apikey", "https://dash.fortnite-api.com/account", "https://apexlegendsapi.com/auth"].iter().any(|p| url.starts_with(p)) && url.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~:/?=#".contains(&b)) && !url.contains("..")
 }
 
 pub fn open_url(url: &str) -> Result<(), String> {

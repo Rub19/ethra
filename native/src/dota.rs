@@ -51,6 +51,11 @@ fn face(slug: &str) -> String {
     format!("{ART}/images/dota_react/heroes/{slug}.png")
 }
 
+pub fn items(v: &Value) -> HashMap<i64, String> {
+    let art = |i: &Value| Some((i["id"].as_i64()?, format!("{ART}{}", i["img"].as_str()?.split('?').next()?.strip_prefix("/apps/dota2")?)));
+    v.as_object().into_iter().flat_map(|o| o.values()).filter_map(art).collect()
+}
+
 pub fn heroes(stats: &Value) -> HashMap<String, (String, String)> {
     list(stats).map(|h| (h["id"].to_string(), (text(&h["localized_name"]).to_string(), face(slug(h))))).collect()
 }

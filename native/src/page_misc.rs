@@ -82,6 +82,8 @@ pub fn render_games(a: &App) {
         ("fortnite", "Fortnite", tr!("Boutique, carte", "Shop, map")),
         ("dota", "Dota 2", tr!("Héros et joueurs", "Heroes and players")),
         ("rocket", "Rocket League", tr!("Parties en direct", "Live games")),
+        ("tetrio", "TETR.IO", tr!("Rang et records", "Rank and records")),
+        ("echecs", tr!("Échecs", "Chess"), tr!("Chess.com et Lichess", "Chess.com and Lichess")),
     ];
     let d = a.data();
     d.set_games(ms(list.iter().map(|(k, n, s)| GameCard { key: ss(k), name: ss(n), sub: ss(s), art: ss(format!("cover:{k}")), on: a.game == *k }).collect::<Vec<_>>()));
@@ -620,6 +622,11 @@ fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
         "reducedMotion" => &mut s.reduced_motion,
         "colorSafe" => &mut s.color_safe,
         "compact" => &mut s.compact,
+        "homeNews" => &mut s.home_news,
+        "homeGoal" => &mut s.home_goal,
+        "homeTime" => &mut s.home_time,
+        "homePerf" => &mut s.home_perf,
+        "homeChamps" => &mut s.home_champs,
         "voice" => &mut s.voice,
         "discordRpc" => &mut s.discord_rpc,
         _ => return None,
@@ -755,6 +762,17 @@ pub fn render_settings(a: &mut App) {
         sub: ss(&a.settings.sub),
         onboard: setrow(tr!("Écran de bienvenue", "Welcome screen").into(), tr!("Revoir le premier lancement : compte, runes, overlays et clips.", "Go through the first launch again: account, runes, overlays and clips.").into(), tr!("Revoir", "Replay"), "onboard", true),
         theme_opts: ms(crate::THEMES.iter().map(|(k, l)| opt(format!("settheme:{k}"), l, s.theme == *k)).collect()),
+        home: ms(vec![
+            gopt("homeNews", tr!("Nouveautés", "What's new"), "", s.home_news),
+            gopt("homeGoal", tr!("Un seul objectif", "One goal"), "", s.home_goal),
+            gopt("homeTime", tr!("J'ai le temps ?", "Do I have time?"), "", s.home_time),
+            gopt("homePerf", "Performance", "", s.home_perf),
+            gopt("homeChamps", "Champions", "", s.home_champs),
+        ]),
+        logo_label: ss(crate::logo::label()),
+        logo_opts: ms(crate::logo::options()),
+        accent_label: ss(crate::ACCENTS.iter().find(|x| x.0 == s.accent).unwrap_or(&crate::ACCENTS[0]).1),
+        accent_opts: ms(crate::ACCENTS.iter().map(|(k, l)| opt(format!("setaccent:{k}"), l, s.accent == *k)).collect()),
         lang_opts: ms([("fr", "Français"), ("en", "English")].iter().map(|(k, l)| opt(format!("setlang:{k}"), l, crate::lang::code() == *k)).collect()),
         scale_opts: ms(SCALES.iter().map(|k| opt(format!("setscale:{k}"), tf!("{k} %", "{k}%"), s.ui_scale == *k)).collect()),
         look: ms(vec![gopt("reducedMotion", tr!("Animations réduites", "Reduced motion"), tr!("Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", "Turns off fades and slides. Kairo also follows the Windows setting."), s.reduced_motion), gopt("colorSafe", tr!("Couleurs pour daltoniens", "Colorblind-friendly colors"), tr!("Les victoires et les bons chiffres passent du vert au bleu.", "Wins and good numbers turn from green to blue."), s.color_safe), gopt("compact", tr!("Tableaux serrés", "Compact tables"), tr!("Des lignes moins hautes, pour en voir plus d'un coup.", "Shorter rows, to see more at once."), s.compact)]),
@@ -985,7 +1003,7 @@ fn render_decks(a: &mut App) {
     let held = &a.tft.held;
     let name = |k: &str| t.items.get(k).map(|i| i.name.clone()).filter(|n| !n.is_empty());
     let mut items: Vec<(String, &str)> = r.decks.iter().flat_map(deck_items).filter_map(|k| Some((name(k)?, k))).collect();
-    items.sort();
+    items.sort_by_cached_key(|x| (crate::text::fold(&x.0), x.1));
     items.dedup();
     let mut opts = vec![opt("tft-objet:", tr!("Tous les decks", "All comps"), held.is_empty())];
     opts.extend(items.iter().map(|(n, k)| opt(format!("tft-objet:{k}"), n, held.iter().any(|h| h == k))));
@@ -1323,6 +1341,15 @@ pub fn action(a: &mut App, key: &str) -> bool {
             render_settings(a);
         }
         a.toast(tf!("Taille de l'interface : {next} %", "Interface size: {next}%"));
+    } else if let Some(k) = key.strip_prefix("setaccent:") {
+        let mut s = settings();
+        s.accent = k.into();
+        save_settings(&s);
+        crate::apply_look(&a.ui);
+        render_settings(a);
+    } else if let Some(k) = key.strip_prefix("setlogo:") {
+        crate::logo::choose(a, k);
+        render_settings(a);
     } else if let Some(k) = key.strip_prefix("setscale:") {
         let mut s = settings();
         s.ui_scale = k.parse().unwrap_or(100);

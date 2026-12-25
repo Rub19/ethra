@@ -1,12 +1,12 @@
 use crate::lang::Tr;
-use crate::history::{cs, is_remake, kda, n, Game, Participant};
+use crate::history::{cs, is_remake, kda, n, win, Game, Participant};
 use crate::lol::*;
 use crate::page_profile::{col, row, toned, txt};
 use crate::text::fr;
 use crate::{ms, opt, ss, Cell, Col, Opt, TRow};
 use serde_json::Value;
 
-pub const TABS: [(&str, Tr); 9] = [("resume", Tr("Résumé", "Summary")), ("analyse", Tr("Analyse", "Analysis")), ("lane", Tr("Phase de lane", "Laning phase")), ("morts", Tr("Morts", "Deaths")), ("combats", Tr("Combats", "Fights")), ("macro", Tr("Macro", "Macro")), ("support", Tr("Objet de support", "Support item")), ("chrono", Tr("Chronologie", "Timeline")), ("apres", Tr("Après-partie", "Post-game"))];
+pub const TABS: [(&str, Tr); 10] = [("resume", Tr("Résumé", "Summary")), ("analyse", Tr("Analyse", "Analysis")), ("lane", Tr("Phase de lane", "Laning phase")), ("morts", Tr("Morts", "Deaths")), ("combats", Tr("Combats", "Fights")), ("macro", Tr("Macro", "Macro")), ("support", Tr("Objet de support", "Support item")), ("chrono", Tr("Chronologie", "Timeline")), ("apres", Tr("Après-partie", "Post-game")), ("comparer", Tr("Comparer", "Compare"))];
 const FILTERS: [(&str, Tr); 4] = [("all", Tr("Tout", "All")), ("kills", Tr("Kills", "Kills")), ("objs", Tr("Objectifs", "Objectives")), ("items", Tr("Mes achats", "My purchases"))];
 
 #[derive(Default)]
@@ -410,6 +410,45 @@ fn dragon(s: &str) -> &'static str {
     }
 }
 
+fn same_mode<'a>(g: &Game, recent: &'a [Game], puuid: &str) -> Vec<(&'a Game, &'a Participant)> {
+    recent.iter().filter(|x| x.game_id != g.game_id && !is_remake(x) && (x.map_id == 12) == (g.map_id == 12)).filter_map(|x| x.find(puuid).or_else(|| (x.participants.len() == 1).then(|| x.me())).map(|p| (x, p))).collect()
+}
+
+fn solo(m: &Metric) -> bool {
+    !matches!(m.label, "Participation aux kills" | "Kill participation" | "Part des dégâts de l'équipe" | "Share of team damage")
+}
+
+pub fn compare(g: &Game, p: &Participant, recent: Option<&[Game]>, puuid: &str, d: &DD, pick: &str) -> Out {
+    let mut out = Out::default();
+    let Some(recent) = recent else {
+        out.note = tr!("Chargement de tes parties récentes…", "Loading your recent games…").into();
+        return out;
+    };
+    let mut list = same_mode(g, recent, puuid);
+    list.sort_by_key(|(x, q)| (q.champion_id != p.champion_id, std::cmp::Reverse(x.game_creation)));
+    list.truncate(4);
+    let Some(&(other, q)) = list.iter().find(|(x, _)| x.game_id.to_string() == pick).or(list.first()) else {
+        out.note = tr!("Pas d'autre partie de ce mode dans tes parties récentes.", "No other game of this mode in your recent games.").into();
+        return out;
+    };
+    let name = |q: &Participant| d.champs.get(&q.champion_id).map(|c| c.name.clone()).unwrap_or_default();
+    let result = |q: &Participant| if win(q) { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") };
+    out.filters = list.iter().map(|(x, y)| opt(format!("mfilter:{}", x.game_id), format!("{}, {}", name(y), crate::text::ago(x.game_creation)), x.game_id == other.game_id)).collect();
+    out.cols = vec![col(tr!("Statistique", "Stat"), 0.0), col(tr!("Cette partie", "This game"), 140.0), col(tr!("L'autre partie", "The other game"), 140.0), col(tr!("Écart", "Gap"), 100.0)];
+    out.rows.push(row(vec![txt(tr!("Résultat", "Result")), toned(result(p), if win(p) { 1 } else { 2 }), toned(result(q), if win(q) { 1 } else { 2 }), txt("")], ""));
+    let mut scored = vec![];
+    for m in metrics(g.map_id == 12).iter().filter(|m| (g.participants.len() > 1 && other.participants.len() > 1) || solo(m)) {
+        let (me, then) = ((m.val)(g, p), (m.val)(other, q));
+        let r = ratio(me, then, m.low_good);
+        scored.push((m.label, r));
+        out.rows.push(row(vec![txt(m.label), toned((m.fmt)(me), tone(r)), txt((m.fmt)(then)), toned(gap(r), tone(r))], ""));
+    }
+    scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out.good = scored.iter().take(3).filter(|x| x.1 >= 1.05).map(|x| tf!("{} : mieux cette fois ({})", "{}: better this time ({})", x.0, gap(x.1))).collect();
+    out.work = scored.iter().rev().take(3).filter(|x| x.1 <= 0.95).map(|x| tf!("{} : moins bien cette fois ({})", "{}: worse this time ({})", x.0, gap(x.1))).collect();
+    out
+}
+
 pub fn apres(g: &Game, p: &Participant, recent: Option<&[Game]>, puuid: &str) -> Out {
     let aram = g.map_id == 12;
     let mut out = Out { cols: vec![col(tr!("Statistique", "Stat"), 0.0), col(tr!("Cette partie", "This game"), 140.0), col(tr!("Ta moyenne", "Your average"), 140.0), col(tr!("Écart", "Gap"), 100.0)], ..Default::default() };
@@ -417,12 +456,11 @@ pub fn apres(g: &Game, p: &Participant, recent: Option<&[Game]>, puuid: &str) ->
         out.note = tr!("Chargement de tes parties récentes…", "Loading your recent games…").into();
         return out;
     };
-    let mine: Vec<(&Game, &Participant)> = recent.iter().filter(|x| x.game_id != g.game_id && !is_remake(x) && (x.map_id == 12) == aram).filter_map(|x| x.find(puuid).or_else(|| (x.participants.len() == 1).then(|| x.me())).map(|p| (x, p))).collect();
+    let mine = same_mode(g, recent, puuid);
     if mine.is_empty() {
         out.note = tr!("Pas d'autre partie de ce mode dans tes parties récentes.", "No other game of this mode in your recent games.").into();
         return out;
     }
-    let solo = |m: &Metric| !matches!(m.label, "Participation aux kills" | "Kill participation" | "Part des dégâts de l'équipe" | "Share of team damage");
     let mut scored = vec![];
     for m in metrics(aram).iter().filter(|m| mine.iter().all(|(x, _)| x.participants.len() > 1) || solo(m)) {
         let me = (m.val)(g, p);

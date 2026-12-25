@@ -64,10 +64,32 @@ pub fn rename() {
     });
 }
 
-pub fn start() -> Option<TrayIcon> {
-    let im = image::load_from_memory(include_bytes!("../assets/logo-32.png")).ok()?.to_rgba8();
-    let (w, h) = im.dimensions();
-    let icon = Icon::from_rgba(im.into_raw(), w, h).ok()?;
+thread_local! {
+    static TRAY: std::cell::RefCell<Option<TrayIcon>> = const { std::cell::RefCell::new(None) };
+}
+
+fn painted() -> Option<Icon> {
+    Icon::from_rgba(crate::logo::small(32).into_raw(), 32, 32).ok()
+}
+
+pub fn repaint() {
+    TRAY.with_borrow(|t| {
+        if let Some(t) = t {
+            let _ = t.set_icon(painted());
+        }
+    });
+}
+
+pub fn close() {
+    TRAY.take();
+}
+
+pub fn start() {
+    TRAY.set(build());
+}
+
+fn build() -> Option<TrayIcon> {
+    let icon = painted()?;
     let open = MenuItem::new(tr!("Ouvrir Kairo", "Open Kairo"), true, None);
     let quit = MenuItem::new(tr!("Quitter", "Quit"), true, None);
     let menu = Menu::new();

@@ -10,6 +10,7 @@ import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePag
 import { VProfileView, VMatchView, VLiveView } from "pages_valo.slint";
 import { VHomeView, VAgentsView, VAgentView, VMapsView, VMapView, VArmsView, VCollView } from "valo_meta.slint";
 import { SensiView } from "sensi.slint";
+import { ChessView } from "echiquier.slint";
 import { VShopView, VLookView, VPartyView, VMasteryView, VQuestView, VPassView, VAimView } from "valo_compte.slint";
 import { OvG, OvScene, OverlaysView } from "overlay.slint";
 import { JeuxView } from "jeux.slint";
@@ -186,6 +187,22 @@ component GameMark {
             viewbox-height: 24;
             fill: #e0503a;
             commands: "M4 3 9 3 21 15 21 21 15 21 3 9 3 4zM16 3 21 3 21 9 20 9 15 4zM3 15 4 15 9 20 8 21 3 21z";
+        }
+        if root.game == "tetrio": Path {
+            width: root.size * 0.66;
+            height: root.size * 0.66;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: #a58bff;
+            commands: "M8.5 5h7v7h-7zM1 12.5h7v7H1zM8.5 12.5h7v7h-7zM16 12.5h7v7h-7z";
+        }
+        if root.game == "echecs": Path {
+            width: root.size * 0.68;
+            height: root.size * 0.68;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: #b9d18b;
+            commands: "M12 2.5a4 4 0 0 1 2.6 7H16v2h-1.6c.2 2.8 1 5 2.4 6.5H18V21H6v-3h1.2c1.4-1.5 2.2-3.7 2.4-6.5H8v-2h1.4A4 4 0 0 1 12 2.5Z";
         }
         if root.game == "rocket": Path {
             width: root.size * 0.7;
@@ -1077,7 +1094,7 @@ component Sidebar inherits Rectangle {
             Image {
                 width: 28px;
                 height: 28px;
-                source: @image-url("../assets/logo-128.png");
+                source: Data.logo;
                 image-fit: contain;
             }
             if !root.slim: Text {
@@ -1516,7 +1533,7 @@ component Welcome inherits Rectangle {
 
 export component AppWindow inherits Window {
     title: "Kairo";
-    icon: @image-url("../assets/logo-256.png");
+    icon: Data.logo;
     no-frame: true;
     background: Theme.bg;
     min-width: 1000px;
@@ -1676,7 +1693,7 @@ export component AppWindow inherits Window {
                     if Data.view == "partie": LiveView { width: 100%; height: 100%; }
                     if Data.view == "overlays" || Data.view == "v-overlays": OverlaysView { width: 100%; height: 100%; }
                     if Data.jeu-view: JeuxView { width: 100%; height: 100%; }
-                    if Data.view == "d-stats" || Data.view == "f-stats" || Data.view == "c-stats" || Data.view == "a-stats" || Data.view == "r-stats" || Data.view == "o-stats" || Data.view == "g-stats": GameStatsView { width: 100%; height: 100%; }
+                    if Data.view == "d-stats" || Data.view == "f-stats" || Data.view == "c-stats" || Data.view == "a-stats" || Data.view == "r-stats" || Data.view == "o-stats" || Data.view == "g-stats" || Data.view == "e-stats" || Data.view == "z-stats": GameStatsView { width: 100%; height: 100%; }
                     if Data.view == "nouveautes": NewsView { width: 100%; height: 100%; }
                     if Data.view == "reglages": SettingsView { width: 100%; height: 100%; }
                     if Data.view == "v-profil": VProfileView { width: 100%; height: 100%; }
@@ -1689,6 +1706,7 @@ export component AppWindow inherits Window {
                     if Data.view == "v-carte": VMapView { width: 100%; height: 100%; }
                     if Data.view == "v-armes": VArmsView { width: 100%; height: 100%; }
                     if Data.view == "v-sensi": SensiView { width: 100%; height: 100%; }
+                    if Data.view == "e-echiquier": ChessView { width: 100%; height: 100%; }
                     if Data.view == "v-boutique": VShopView { width: 100%; height: 100%; }
                     if Data.view == "v-equipement": VLookView { width: 100%; height: 100%; }
                     if Data.view == "v-groupe": VPartyView { width: 100%; height: 100%; }

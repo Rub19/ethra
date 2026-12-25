@@ -1,4 +1,4 @@
-import { Theme, Act, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Bar, Card, Skeleton, Empty, Page } from "theme.slint";
+import { Theme, Act, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Select, Bar, Card, Skeleton, Empty, Page } from "theme.slint";
 import { Data, GsLine, GsList, GsMode, GsGame } from "data.slint";
 
 component DarkStat inherits VerticalLayout {
@@ -224,7 +224,8 @@ component ModeCard inherits Rectangle {
 
 component Line inherits Rectangle {
     in property <GsLine> l;
-    height: 56px;
+    property <bool> advice: l.value == "" && l.note == "";
+    height: root.advice ? 78px : 56px;
     border-radius: 10px;
     background: p.hover && l.route != "" ? Theme.panel2 : transparent;
     p := Press { enabled: l.route != ""; ring-radius: 10px; clicked => { Act.act("go:" + l.route); } }
@@ -241,7 +242,7 @@ component Line inherits Rectangle {
             spacing: 3px;
             horizontal-stretch: 1;
             T { text: l.title; font-size: 14.5px; font-weight: 600; }
-            if l.sub != "": Small { text: l.sub; font-size: 12.5px; }
+            if l.sub != "": Small { text: l.sub; font-size: 12.5px; wrap: root.advice ? word-wrap : no-wrap; }
             if l.bar > 0: Bar { value: l.bar; thick: 4px; }
         }
         VerticalLayout {
@@ -288,6 +289,23 @@ component GameLine inherits Rectangle {
             T { text: g.title; font-size: 14.5px; font-weight: 600; }
             Small { text: g.sub; font-size: 12.5px; }
         }
+        if g.items.length > 0 && root.width > 640px: HorizontalLayout {
+            alignment: end;
+            spacing: 4px;
+            for i in g.items: VerticalLayout {
+                alignment: center;
+                Pic { url: i; width: 34px; height: 25px; radius: 5px; back: Theme.panel2; }
+            }
+        }
+        if g.items.length > 0 && root.width > 520px && root.width <= 640px: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 90px;
+                height: 45px;
+                for i[n] in g.items: Pic { url: i; x: mod(n, 3) * 31px; y: floor(n / 3) * 24px; width: 28px; height: 21px; radius: 4px; back: Theme.panel2; }
+            }
+        }
         VerticalLayout {
             alignment: center;
             width: 104px;
@@ -318,6 +336,10 @@ export component GameStatsView inherits Rectangle {
                 if Data.gs.periods.length > 0: Seg { options: Data.gs.periods; }
                 Rectangle { horizontal-stretch: 1; }
                 if Data.gs.can-edit: Ghost { label: @tr("Modifier"); clicked => { Act.act("gs-edit"); } }
+            }
+            if Data.gs.ranks.length > 0: HorizontalLayout {
+                alignment: start;
+                Select { options: Data.gs.ranks; label: Data.gs.rank-label; list-width: 280px; min-width: 260px; }
             }
             if Data.gs.error != "": Empty { title: @tr("Stats indisponibles"); text: Data.gs.error; button: @tr("Réessayer"); key: "retry"; }
             if Data.gs.tip-title != "": Tip { }

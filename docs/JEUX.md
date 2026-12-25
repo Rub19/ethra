@@ -42,6 +42,23 @@ Chiffres officiels de Valve, relevés le 24 décembre 2026 à 16 h 41 UTC ([adre
 | **osu!** | [API officielle](https://osu.ppy.sh/docs/index.html) | Oui, compte et application à créer | 60 demandes par minute. La page demande aux agents IA de ne pas utiliser l'API | Rang, scores, cartes | Moyenne, à faire par une personne |
 | **Minecraft** | Adresses publiques de Mojang ([limites](https://minecraft.wiki/w/Mojang_API)) | Non | 200 demandes en 2 minutes | Skin et versions du jeu, aucune stat | Facile, mais peu utile |
 
+## Vu dans la liste public-apis
+
+[public-apis](https://github.com/public-apis/public-apis), rubrique « Games & Comics », relue le 25 décembre 2026. Seules les sources utiles à Kairo sont notées.
+
+| Source | Clé | Décision |
+|---|---|---|
+| [Chess.com](https://www.chess.com/news/view/published-data-api) et [Lichess](https://lichess.org/api) | Non | **Ajoutés** : classement, cadences, dernières parties (`native/src/echecs.rs`) |
+| [GamerPower](https://www.gamerpower.com/api-read) | Non | **Ajouté** : jeux offerts. Gratuit même pour un usage commercial, avec un lien vers le site |
+| [DotaSense](https://dotasense.com/cheat-sheet) | Non | À étudier : temps des objectifs de Dota 2, avec les sources de Valve. Conditions pas encore lues |
+| [CheapShark](https://www.cheapshark.com/api) | Non | Possible : prix des jeux PC. Loin du suivi de stats |
+| [Unicum](https://unicum.gg/docs) | Non | À étudier : joueurs de World of Tanks. Le site bloque la lecture automatique de sa page |
+| [TETR.IO](https://tetr.io/about/api/) | Non | **Ajouté** : rang, records et derniers duels (`native/src/tetrio.rs`) |
+| [Brawl Stars](https://developer.brawlstars.com), [Clash of Clans](https://developer.clashofclans.com) | Oui | Comme Clash Royale : il faut un serveur à adresse fixe |
+| [PandaScore](https://developers.pandascore.co/) | Oui | Possible plus tard : calendrier e-sport |
+| [Battle.net](https://develop.battle.net/documentation/guides/getting-started) | Oui | Diablo III, Hearthstone, StarCraft II, WoW. Pas Overwatch |
+| API Skins, WOK (CS2) | Oui | Prix de skins, sources non officielles : à éviter sans lire leurs conditions |
+
 ## À surveiller
 
 | Jeu | Pourquoi attendre |

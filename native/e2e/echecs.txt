@@ -1,0 +1,26 @@
+wait 3000
+act game:echecs
+waitfor Voir ton classement d'échecs|8000
+snap 1-pseudo
+go e-echiquier
+waitfor Position égale|15000
+snap 4-echiquier
+act ec-case:52
+act ec-case:36
+waitfor Aux blancs de jouer|15000
+wait 2500
+snap 5-reponse
+act ec-camp:2
+expect Joue ici les coups
+go e-conseils
+waitfor Contre les bots|5000
+wait 800
+snap 3-bots
+act jcat:finales
+wait 600
+expect Sors ton roi
+act game:rocket
+go g-offerts
+waitfor GamerPower.com|12000
+wait 3000
+snap 2-offerts

@@ -234,10 +234,16 @@ async fn fetch(asked: String) -> Option<Decoded> {
             "apex" => include_bytes!("../assets/games/apex.webp").to_vec(),
             "rivals" => include_bytes!("../assets/games/rivals.webp").to_vec(),
             "dota" => include_bytes!("../assets/games/dota.webp").to_vec(),
+            "tetrio" => include_bytes!("../assets/games/tetrio.webp").to_vec(),
+            "tetrio-fond" => include_bytes!("../assets/games/tetrio-fond.webp").to_vec(),
+            "echecs" => include_bytes!("../assets/games/echecs.webp").to_vec(),
+            "echecs-fond" => include_bytes!("../assets/games/echecs-fond.webp").to_vec(),
             "rocket" => include_bytes!("../assets/games/rocket.webp").to_vec(),
             "cs2" => include_bytes!("../assets/games/cs2.webp").to_vec(),
             _ => include_bytes!("../assets/games/tft.webp").to_vec(),
         }
+    } else if let Some(id) = url.strip_prefix("fiche:") {
+        std::fs::read(crate::fiches::file(id)?).ok()?
     } else if let Some(game) = url.strip_prefix("local:") {
         crate::net::game_icon(game)?
     } else {

@@ -51,6 +51,36 @@ La voix de Windows peut prévenir avant dragon et Nashor. Coupé au départ, à 
 ### Tableaux serrés
 Dans Apparence : des lignes moins hautes, pour en voir plus d'un coup.
 
+### Retrouver et comparer tes parties
+Une recherche au-dessus de ton historique League : champion, joueur, date ou mot de tes notes. Dans une partie, l'onglet Comparer la met face à une autre partie récente, sur le même champion en priorité.
+
+### Rocket League : ton rang
+Le jeu ne donne pas le rang : note-le dans Mes stats, Kairo garde tes montées et tes descentes.
+
+### Kairo à ta façon
+Dans Apparence : choisis la couleur des boutons, et cache les cartes de l'accueil League qui ne te servent pas.
+
+### Mes fiches : lineups et grenades
+Dans VALORANT et CS2, ajoute tes captures d'écran et écris comment lancer. Kairo les garde sur ton PC et les retrouve par mot.
+
+### Deadlock et Dota 2
+La liste des héros Deadlock montre qui monte et qui descend sur 7 jours. Tes parties Dota 2 affichent leur durée.
+
+### Nouveau : les échecs
+Écris ton pseudo Chess.com ou Lichess : Kairo montre ton classement, tes cadences, tes dernières parties et si tu gagnes plus avec les blancs ou les noirs. Une page Conseils aide contre les bots, dans l'ouverture et en finale, et Kairo repère ce qui te fait perdre. Un échiquier te laisse jouer contre un bot ou recopier ta partie contre un bot en ligne : la case à jouer s'allume, avec la raison, et Kairo dit si ton coup était bon.
+
+### Nouveau : TETR.IO
+Ton rang, tes records en 40 lignes et en Blitz, et tes derniers duels.
+
+### Dota 2
+Tes parties récentes montrent maintenant tes objets de fin de partie.
+
+### Ton logo
+Dans Paramètres, choisis le logo de Kairo ou mets ta propre image.
+
+### Jeux offerts
+Une page montre les jeux PC à récupérer gratuitement en ce moment, d'après GamerPower.com.
+
 ### Couleurs pour daltoniens
 Dans Paramètres, Apparence : les victoires et les bons chiffres passent du vert au bleu.
 

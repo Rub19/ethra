@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Press, Pic, Bar, Card, T, Small, Num, Seg, Select, SearchBox, StatBox, Table, Skeleton, TileSkeleton, Waiting, Empty, PageHead, Page } from "theme.slint";
+import { Theme, Motion, Act, Press, Pic, Bar, Card, T, Small, Num, Seg, Select, Ghost, SearchBox, StatBox, Table, Skeleton, TileSkeleton, Waiting, Empty, PageHead, Page } from "theme.slint";
 import { Data, JeuxBar, JeuxCard, JeuxGroup, JeuxGun, JeuxSpell } from "data.slint";
 
 component Lift inherits Rectangle {
@@ -411,7 +411,8 @@ export component JeuxView inherits Rectangle {
                     for b in Data.jeux.bars: Gauge { b: b; fill: Data.jeux.color; label-w: 150px; value-w: 90px; thick: 9px; }
                 }
             }
-            if Data.jeux.spells.length > 0: Title { text: @tr("Sorts et capacités"); }
+            if Data.jeux.spells.length > 0 && !Data.jeux.advice: Title { text: @tr("Sorts et capacités"); }
+            if Data.jeux.advice: HorizontalLayout { alignment: start; Seg { options: Data.jeux.cats; } }
             for r in ceil(Data.jeux.spells.length / 2): HorizontalLayout {
                 spacing: 12px;
                 SpellCard { s: Data.jeux.spells[r * 2]; horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; }
@@ -426,6 +427,12 @@ export component JeuxView inherits Rectangle {
                 }
             }
             for g in Data.jeux.groups: Group { g: g; }
+            if Data.jeux.actions.length > 0: HorizontalLayout {
+                spacing: 10px;
+                if Data.jeux.rename: SearchBox { horizontal-stretch: 1; placeholder: @tr("Carte, endroit et consigne"); key: "fiche-nom:"; value: Data.jeux.title; }
+                for o in Data.jeux.actions: Ghost { label: o.label; armed: o.on; clicked => { Act.act(o.key); } }
+                if !Data.jeux.rename: Rectangle { horizontal-stretch: 1; }
+            }
             if Data.jeux.search: HorizontalLayout {
                 spacing: 10px;
                 alignment: start;
@@ -456,14 +463,14 @@ export component JeuxView inherits Rectangle {
             }
             if Data.jeux.search && Data.jeux.rows.length == 0 && Data.jeux.cards.length == 0 && Data.jeux.guns.length == 0: Small { text: @tr("Aucun résultat. Essaie un autre mot ou une autre catégorie."); font-size: 14px; }
             if Data.jeux.picture != "": Rectangle {
-                height: min(self.width, 860px);
-                Pic { url: Data.jeux.picture; width: parent.height; height: parent.height; radius: 16px; fit: contain; }
+                height: Data.jeux.rename ? self.width * 0.5625 : min(self.width, 860px);
+                Pic { url: Data.jeux.picture; width: Data.jeux.rename ? parent.width : parent.height; height: parent.height; radius: 16px; fit: contain; }
             }
             if Data.jeux.news-title != "" && Data.jeux.news.length > 0: Title { text: Data.jeux.news-title; }
             if Data.jeux.news.length > 0: ng := Rectangle {
                 property <int> cols: max(1, min(Data.jeux.news.length, floor(self.width / (Data.jeux.news-long ? 340px : 300px))));
                 property <length> cw: (self.width - (cols - 1) * 14px) / cols;
-                property <length> ch: cw * 0.5 + (Data.jeux.news-long ? 218px : 156px);
+                property <length> ch: cw * 0.5 + (Data.jeux.news-long ? 218px : Data.jeux.actions.length > 0 ? 96px : 156px);
                 height: ceil(Data.jeux.news.length / cols) * (ch + 14px);
                 for n[i] in Data.jeux.news: Lift {
                     x: mod(i, ng.cols) * (ng.cw + 14px);

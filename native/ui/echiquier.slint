@@ -1,0 +1,103 @@
+import { Theme, Act, T, Small, Num, Primary, Ghost, Seg, Switch, Card, CardTitle, PageHead, Page } from "theme.slint";
+import { Data } from "data.slint";
+
+export component ChessView inherits Rectangle {
+    property <length> side: max(320px, min(root.width - 420px, root.height - 130px));
+    property <length> cell: root.side / 8;
+    Page {
+        width: 100%;
+        height: 100%;
+        PageHead { title: @tr("Échiquier"); text: @tr("Joue contre le bot de Kairo, ou recopie ta partie contre un bot en ligne. La case à jouer s'allume."); }
+        HorizontalLayout {
+            spacing: 20px;
+            alignment: start;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: root.side;
+                    height: root.side;
+                    border-radius: 12px;
+                    clip: true;
+                    for c[i] in Data.chess.cells: Rectangle {
+                        x: mod(i, 8) * root.cell;
+                        y: floor(i / 8) * root.cell;
+                        width: root.cell;
+                        height: root.cell;
+                        background: c.dark ? #4a6b52 : #a9b996;
+                        accessible-role: button;
+                        accessible-label: c.name;
+                        accessible-action-default => { Act.act("ec-case:" + c.id); }
+                        if c.last: Rectangle { background: #e2c25a.with-alpha(0.4); }
+                        if c.sel: Rectangle { background: #ffffff.with-alpha(0.35); }
+                        if c.tip: Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px; border-width: 4px; border-color: Theme.accent; background: Theme.accent.with-alpha(0.28); }
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: c.piece;
+                            font-family: "Segoe UI Symbol";
+                            font-size: root.cell * 0.72;
+                            color: c.white ? #fffaf0 : #14171a;
+                            stroke: c.white ? #14171a : #a9b996;
+                            stroke-width: 1px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        if c.goal: Rectangle { width: root.cell * 0.28; height: self.width; border-radius: self.width / 2; background: #14171a.with-alpha(0.45); }
+                        if c.row != "": Text { x: 4px; y: 2px; text: c.row; font-size: 12px; font-weight: 700; color: c.dark ? #dfe8d2 : #2f4a37; }
+                        if c.col != "": Text { x: parent.width - self.width - 4px; y: parent.height - self.height - 2px; text: c.col; font-size: 12px; font-weight: 700; color: c.dark ? #dfe8d2 : #2f4a37; }
+                        TouchArea { mouse-cursor: pointer; clicked => { Act.act("ec-case:" + c.id); } }
+                    }
+                }
+            }
+            VerticalLayout {
+                width: 320px;
+                spacing: 14px;
+                alignment: start;
+                Card {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        CardTitle { text: Data.chess.title; }
+                        if Data.chess.text != "": Small { text: Data.chess.text; font-size: 13.5px; }
+                        if Data.chess.tip != "": Num { text: Data.chess.tip; font-size: 34px; color: Theme.accent; }
+                        if Data.chess.tip-text != "": T { text: Data.chess.tip-text; font-size: 14px; wrap: word-wrap; }
+                        if Data.chess.verdict != "": T { text: Data.chess.verdict; font-size: 14px; color: Data.chess.verdict-tone == 0 ? Theme.muted : Theme.tone(Data.chess.verdict-tone); wrap: word-wrap; }
+                        if Data.chess.score != "": Small { text: Data.chess.score; font-size: 13.5px; }
+                        HorizontalLayout {
+                            padding-top: 4px;
+                            spacing: 10px;
+                            T { text: @tr("Montrer la case à jouer"); font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+                            Switch { on: Data.chess.help; key: "ec-aide"; }
+                        }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+                        Small { text: @tr("Tu joues"); font-size: 13px; }
+                        HorizontalLayout { alignment: start; Seg { options: Data.chess.camp; } }
+                        if Data.chess.bot: Small { text: @tr("Niveau du bot"); font-size: 13px; }
+                        if Data.chess.bot: HorizontalLayout { alignment: start; Seg { options: Data.chess.level; } }
+                        if !Data.chess.bot: Small { text: @tr("Joue ici les coups des deux côtés, comme dans ta partie contre le bot."); font-size: 13.5px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Primary { label: @tr("Nouvelle partie"); clicked => { Act.act("ec-nouvelle"); } }
+                            Ghost { label: @tr("Annuler le coup"); enabled: Data.chess.can-back; clicked => { Act.act("ec-retour"); } }
+                        }
+                    }
+                }
+                if Data.chess.moves != "": Card {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 6px;
+                        Small { text: @tr("Coups joués"); font-size: 13px; }
+                        T { text: Data.chess.moves; font-size: 13.5px; wrap: word-wrap; }
+                    }
+                }
+                Small { text: @tr("Pour les bots et l'entraînement seulement. Contre un joueur, l'aide est de la triche et ton compte peut être banni."); font-size: 13px; wrap: word-wrap; }
+            }
+        }
+    }
+}

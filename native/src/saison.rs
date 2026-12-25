@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn climb_goes_to_last_rank() {
         let c = climb_card(&q("GOLD", "IV", 0), Some(&q("DIAMOND", "IV", 0)), Some(42));
-        assert_eq!((c.title.as_str(), c.bar, c.proof.as_str()), ("1 200 LP gagnés", 0.5, "+42 LP par victoire en moyenne"));
+        assert_eq!((c.title.as_str(), c.bar, c.proof.as_str()), ("1\u{202f}200 LP gagnés", 0.5, "+42 LP par victoire en moyenne"));
     }
 
     #[test]

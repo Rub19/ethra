@@ -126,6 +126,8 @@ fn scene(game: &str) -> WelcomeData {
         "deadlock" => ("Deadlock", steam(1_422_450, 39), logo(1_422_450), String::new()),
         "apex" => ("Apex Legends", steam(1_172_470, 100), String::new(), logo(1_172_470)),
         "dota" => ("Dota 2", steam(570, 50), String::new(), logo(570)),
+        "tetrio" => ("TETR.IO", "hd:178:72:0:cover:tetrio-fond".into(), String::new(), String::new()),
+        "echecs" => (tr!("Échecs", "Chess"), "hd:178:72:0:cover:echecs-fond".into(), String::new(), String::new()),
         "rocket" => ("Rocket League", steam(252_950, 60), String::new(), logo(252_950)),
         "rivals" => ("Marvel Rivals", steam(2_767_030, 62), String::new(), logo(2_767_030)),
         _ => ("Fortnite", format!("hd:0:0:0:{FORTNITE}"), String::new(), String::new()),
@@ -194,9 +196,14 @@ pub fn start(a: &App, force: bool) {
     });
 }
 
+fn festive(month: u32, day: u32) -> bool {
+    month == 12 || (month == 1 && day < 7)
+}
+
 pub fn xmas_on() -> bool {
     use chrono::Datelike;
-    chrono::Local::now().month() == 12 && crate::store::get("rw-xmas").as_deref() != Some("off")
+    let now = chrono::Local::now();
+    festive(now.month(), now.day()) && crate::store::get("rw-xmas").as_deref() != Some("off")
 }
 
 pub fn action(a: &mut App, key: &str) -> bool {
@@ -205,7 +212,7 @@ pub fn action(a: &mut App, key: &str) -> bool {
             let on = !xmas_on();
             crate::store::set("rw-xmas", if on { "on".into() } else { "off".into() });
             a.data().set_xmas(xmas_on());
-            a.toast(if xmas_on() { tr!("Thème de Noël activé", "Christmas theme on") } else if on { tr!("Le thème de Noël ne s'affiche qu'en décembre", "The Christmas theme only shows in December") } else { tr!("Thème de Noël désactivé", "Christmas theme off") });
+            a.toast(if xmas_on() { tr!("Thème de Noël activé", "Christmas theme on") } else if on { tr!("Le thème de Noël s'affiche du 1er décembre au 6 janvier", "The Christmas theme shows from December 1 to January 6") } else { tr!("Thème de Noël désactivé", "Christmas theme off") });
         }
         "welcome" => {
             open(a);
@@ -222,6 +229,11 @@ mod tests {
     use super::*;
 
     #[test]
+    fn christmas_ends_on_january_7() {
+        assert_eq!([(11, 30), (12, 1), (1, 6), (1, 7), (2, 1)].map(|(m, d)| festive(m, d)), [false, true, true, false, false]);
+    }
+
+    #[test]
     fn mastery_points() {
         assert_eq!(points(147_320), "147k points");
         assert_eq!(points(950), "950 points");
@@ -230,7 +242,7 @@ mod tests {
 
     #[test]
     fn scenes_are_large() {
-        for g in ["cs2", "deadlock", "apex", "rivals", "fortnite", "dota", "rocket"] {
+        for g in ["cs2", "deadlock", "apex", "rivals", "fortnite", "dota", "rocket", "echecs", "tetrio"] {
             let w = scene(g);
             assert!(w.splash.starts_with("hd:") && !w.icon.starts_with("cover:") && !w.name.is_empty());
         }

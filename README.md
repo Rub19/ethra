@@ -1,6 +1,6 @@
 # Kairo
 
-Tracker de jeux gratuit et open source, inspiré de Blitz / tracker.gg. App desktop Windows (Tauri). Jeux supportés : League of Legends, VALORANT, Teamfight Tactics, Counter-Strike 2, Deadlock, Fortnite, Apex Legends, Marvel Rivals, Dota 2 et Rocket League.
+Tracker de jeux gratuit et open source, inspiré de Blitz / tracker.gg. App desktop Windows (Tauri). Jeux supportés : League of Legends, VALORANT, Teamfight Tactics, Counter-Strike 2, Deadlock, Fortnite, Apex Legends, Marvel Rivals, Dota 2, Rocket League, les échecs (Chess.com, Lichess) et TETR.IO.
 
 ## Télécharger
 

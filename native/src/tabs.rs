@@ -210,13 +210,14 @@ fn label(a: &App, route: &str) -> (String, String, String) {
         "r-heros-fiche" => (tr!("Héros", "Hero").into(), String::new(), crate::CHAMPS.into()),
         "a-legendes-fiche" => (tr!("Légende", "Legend").into(), String::new(), crate::CHAMPS.into()),
         "a-armes-fiche" => (tr!("Arme", "Weapon").into(), String::new(), crate::AIM.into()),
+        "v-fiches-fiche" | "c-fiches-fiche" => (tr!("Fiche", "Sheet").into(), String::new(), crate::MAP.into()),
         "nouveautes" => (tr!("Nouveautés", "What's new").into(), String::new(), crate::STAR.into()),
         "match" | "v-match" => (tr!("Partie", "Game").into(), String::new(), crate::LIVE.into()),
         "reglages" => {
             let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
             (sub.map(|x| x.1.get()).unwrap_or(tr!("Paramètres", "Settings")).into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
         }
-        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals", "dota", "rocket"]
+        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals", "dota", "rocket", "echecs", "tetrio"]
             .iter()
             .flat_map(|g| nav(g).iter())
             .find(|x| x.0 == page)

@@ -1,0 +1,46 @@
+wait 3000
+act game:lol
+go profil
+waitfor Cherche un champion, un joueur, une date ou un mot de tes notes|12000
+snap 1-historique
+act hist-q:ahri
+wait 800
+expect Ahri
+snap 2-ahri
+act hist-q:zzzz
+wait 800
+expect Tout afficher
+act clear-filters
+wait 800
+absent Tout afficher
+go match/1000/me
+waitfor Comparer|10000
+act mtab:comparer
+waitfor L'autre partie|10000
+expect Résultat
+snap 3-comparer
+act set:homeGoal
+act set:homeTime
+act setaccent:4f9dff
+go accueil
+wait 2500
+absent Un seul objectif
+absent J'ai le temps ?
+snap 4-accueil
+act set:homeGoal
+go reglages/apparence
+wait 1500
+expect Couleur principale
+snap 5-apparence
+act setaccent:
+act game:rocket
+go g-stats
+wait 1500
+click Noter ton rang
+wait 600
+snap 6-rangs
+act rl-rang:9
+wait 800
+expect Ton rang : Platine I
+expect Noté par toi : le jeu ne le donne pas.
+snap 7-rang

@@ -98,6 +98,7 @@ pub struct HistoryFilter {
     pub queue: i64,
     pub champ: i64,
     pub since: i64,
+    pub text: String,
 }
 
 pub fn filter_games(games: &[Game], f: &HistoryFilter) -> Vec<Game> {
@@ -752,7 +753,7 @@ mod tests {
     fn filters() {
         let g = games();
         assert_eq!(counted(&g).iter().map(|x| x.game_id).collect::<Vec<_>>(), vec![1, 2, 3]);
-        let f = |result: &str, queue, champ| ids(&filter_games(&g, &HistoryFilter { result: result.into(), queue, champ, since: 0 }));
+        let f = |result: &str, queue, champ| ids(&filter_games(&g, &HistoryFilter { result: result.into(), queue, champ, ..Default::default() }));
         assert_eq!(f("", 0, 0), vec![1, 2, 3, 4]);
         assert_eq!(f("win", 0, 0), vec![1]);
         assert_eq!(f("loss", 0, 0), vec![2, 3]);

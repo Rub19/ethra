@@ -34,12 +34,12 @@ Les numéros 1, 2, 3, 6 et 11 : la saison 2027 commence le 7 janvier, et les rè
 | N° | Idée | Pourquoi | Effort |
 |---|---|---|---|
 | 12 | Historique propre à l'ARAM du chaos, avec les augments pris | [OP.GG l'a ajouté en juin](https://op.gg/desktop/en/patch-notes). Sans taux de victoire des augments, interdit par Riot | M |
-| 13 | Comparer deux de tes parties côte à côte | Voir ce qui a changé entre une victoire et une défaite sur le même champion | M |
+| 13 | Comparer deux de tes parties côte à côte : **fait** | Voir ce qui a changé entre une victoire et une défaite sur le même champion | M |
 | 14 | Mode entraînement : objectif de CS à 5, 10 et 15 minutes en outil d'entraînement | Un exercice simple, avec une courbe de progrès | M |
 | 15 | Fiche imprimable d'un champion : combos, pics de puissance, face-à-face | À garder sur un second écran | S |
 | 16 | Alerte « tu joues moins bien depuis trois parties » avec pause proposée : **fait** | Le conseil existe après les défaites, pas quand la note baisse | S |
-| 17 | Recherche dans l'historique : champion, adversaire, ami, date | 1000 parties gardées, difficiles à retrouver | M |
-| 18 | Noter une partie avec tes mots, puis chercher dans tes notes | Le carnet de duel existe, pas celui des parties | S |
+| 17 | Recherche dans l'historique : champion, adversaire, ami, date : **fait** | 1000 parties gardées, difficiles à retrouver | M |
+| 18 | Noter une partie avec tes mots, puis chercher dans tes notes : **fait** | Le carnet de duel existe, pas celui des parties | S |
 
 ## TFT
 
@@ -59,26 +59,26 @@ Les numéros 1, 2, 3, 6 et 11 : la saison 2027 commence le 7 janvier, et les rè
 | 25 | Ton meilleur agent pour la carte en cours, d'après tes parties : **fait** | [L'app de Tracker.gg le propose](https://www.overwolf.com/oneapp/Tracker_Network-Valorant_Tracker) | S |
 | 26 | Attaque contre défense, carte par carte : **fait** | Existe au total, pas encore par carte | S |
 | 27 | Bilan d'économie : manches gagnées en achat complet, moyen ou éco : **fait** | Existe dans chaque partie, pas encore en total sur toutes tes parties | M |
-| 28 | Fiches de tes propres lineups, avec tes captures d'écran | Remplace le numéro 24 sans demander de source | M |
+| 28 | Fiches de tes propres lineups, avec tes captures d'écran : **fait** | Remplace le numéro 24 sans demander de source | M |
 
 ## Counter-Strike 2 et Rocket League
 
 | N° | Idée | Pourquoi | Effort |
 |---|---|---|---|
 | 29 | CS2 : garder chaque partie jouée avec Kairo ouvert : **existait déjà** | Vérifié dans `cs2.rs` : les parties finies sont gardées et comptées dans « Mes stats » | M |
-| 30 | CS2 : fiches des grenades, avec tes captures | [Leetify mise sur l'entraînement aux grenades](https://distillintelligence.com/news/leetify) | M |
+| 30 | CS2 : fiches des grenades, avec tes captures : **fait** | [Leetify mise sur l'entraînement aux grenades](https://distillintelligence.com/news/leetify) | M |
 | 31 | CS2 : prix des skins de ton inventaire public | Demande une source de prix autorisée | L |
 | 32 | Rocket League : essai avec le vrai jeu | Écrit et testé avec un faux jeu | S |
 | 33 | Rocket League : petit overlay du score et de tes stats | Les données du direct sont déjà là. Lire d'abord les conditions officielles | M |
-| 34 | Rocket League : noter son rang à la main et suivre sa courbe | Le jeu ne donne pas le rang | S |
+| 34 | Rocket League : noter son rang à la main et suivre sa courbe : **fait** | Le jeu ne donne pas le rang | S |
 
 ## Autres jeux
 
 | N° | Idée | Pourquoi | Effort |
 |---|---|---|---|
 | 35 | PUBG | Source officielle, avec une clé gratuite à créer. Voir `JEUX.md` | L |
-| 36 | Deadlock : tendance des héros patch après patch | [deadlock-api.com publie ce genre d'analyse](https://deadlock-api.com/blog/2026-patches-meta-shift) | M |
-| 37 | Dota 2 : dernières parties avec objets et durée | La fiche du joueur est encore courte | M |
+| 36 | Deadlock : tendance des héros patch après patch : **fait** sur 7 jours | [deadlock-api.com publie ce genre d'analyse](https://deadlock-api.com/blog/2026-patches-meta-shift) | M |
+| 37 | Dota 2 : dernières parties avec objets et durée : **fait** | La fiche du joueur est encore courte | M |
 | 38 | Fortnite : prévenir quand un objet voulu revient en boutique : **fait** | La boutique est déjà lue chaque jour | S |
 | 39 | Marvel Rivals : tableau des team-ups | Aucun overlay pour ce jeu : [NetEase a interdit Blitz et menace les comptes](https://dotesports.com/marvel/news/marvel-rivals-bans-top-stats-tool-warning-players-against-using-cheating-software) | S |
 
@@ -88,11 +88,11 @@ Les numéros 1, 2, 3, 6 et 11 : la saison 2027 commence le 7 janvier, et les rè
 |---|---|---|---|
 | 40 | Couleurs pour daltoniens : **fait** dans l'app, reste les overlays | [Ne jamais compter sur la couleur seule](https://gameaccessibilityguidelines.com/ensure-no-essential-information-is-conveyed-by-a-fixed-colour-alone/) | S |
 | 41 | Formes en plus des couleurs dans les séries de victoires : **fait** | Même règle : un rond plein et un rond vide se lisent sans couleur | S |
-| 42 | Accueil à composer soi-même : cacher et ranger les cartes | L'accueil League est devenu long | M |
+| 42 | Accueil à composer soi-même : cacher et ranger les cartes : **fait** cacher, pas encore ranger | L'accueil League est devenu long | M |
 | 43 | Mode compact pour les tableaux et l'historique : **fait** pour les tableaux, reste l'historique | Plus de parties visibles sur un petit écran | S |
 | 44 | Pages vides utiles : un exemple de ce qui s'affichera, et un bouton | Favoris et « Mes stats » sont presque vides au début | S |
 | 45 | Bulles d'explication sur les mots techniques | KP, CS, RR, ACS : tout le monde ne les connaît pas | S |
-| 46 | Thème créé soi-même : une couleur, et Kairo règle le reste | Six thèmes fixes aujourd'hui | M |
+| 46 | Thème créé soi-même : une couleur, et Kairo règle le reste : **fait** huit couleurs au choix | Six thèmes fixes aujourd'hui | M |
 
 ## Partage et confort
 
@@ -102,6 +102,23 @@ Les numéros 1, 2, 3, 6 et 11 : la saison 2027 commence le 7 janvier, et les rè
 | 48 | Sauvegarde et transfert vers un autre PC en un fichier : **fait** | L'historique ne vit que sur un PC | M |
 | 49 | Temps de jeu par jour et limite choisie : **fait** | Une vue par jeu, avec un rappel discret | S |
 | 50 | Voix qui annonce dragon et Nashor, coupée au départ : **fait** | [OP.GG a lancé la sienne en avril](https://op.gg/desktop/en/patch-notes). Avec la voix de Windows, sans IA ni frais | M |
+
+## Deuxième liste, 25 décembre 2026
+
+Tirée des dernières notes d'[OP.GG](https://op.gg/desktop/en/patch-notes) et du [blog de Leetify](https://leetify.com/blog/). Rien n'est copié : ce sont des besoins, à refaire à la manière de Kairo.
+
+| N° | Idée | Pourquoi | Effort |
+|---|---|---|---|
+| 51 | League : build de ceux qui jouent beaucoup ce champion, à côté du build le plus joué | [Ajouté par OP.GG en novembre](https://op.gg/desktop/en/patch-notes/2026.11.23-v3.4.0). Il faut une source qui sépare ces joueurs | M |
+| 52 | League : prévenir quand il ne reste plus de page de runes libre, sans jamais en effacer une | [OP.GG a corrigé des pages effacées par erreur](https://op.gg/desktop/en/patch-notes/2026.11.23-v3.4.0). **Existait déjà** : Kairo ne remplace que sa propre page et prévient quand tout est pris | S |
+| 53 | League et TFT : le patch rangé en améliorés, affaiblis et ajustés | [Vu chez OP.GG en septembre](https://op.gg/desktop/en/patch-notes/2026.09.14-v3.1.4_A) | M |
+| 54 | TFT : faire sa propre tier list et la partager avec un code | [Vu chez OP.GG en novembre](https://op.gg/desktop/en/patch-notes/2026.11.23-v3.4.0). Marche sans serveur | M |
+| 55 | TFT : choisir un champion et voir ses meilleurs trios d'objets | Suite naturelle de l'idée 22, déjà faite | M |
+| 56 | Écran de diagnostic quand Kairo ne démarre pas | [OP.GG en a un depuis septembre](https://op.gg/desktop/en/patch-notes/2026.09.14-v3.1.4_A). Utile pour aider un joueur à distance | S |
+| 57 | Slay the Spire 2 : cartes, reliques et parties | [Ajouté par OP.GG en octobre](https://op.gg/desktop/en/patch-notes/2026.10.28-v3.2.0). Chercher si les parties sont gardées sur le PC | L |
+| 58 | CS2 : victoires carte par carte pour choisir quoi bannir | [Le choix des cartes de Premier a changé](https://leetify.com/blog/) : chaque carte compte plus | S |
+| 59 | Échecs : dire après chaque coup s'il était bon, moyen ou mauvais | **Fait** sur l'échiquier de Kairo | S |
+| 60 | Échecs : revoir une partie finie coup par coup avec les meilleures cases | Chess.com et Lichess donnent les coups des parties publiques | M |
 
 ## Écarté
 

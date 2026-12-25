@@ -3,13 +3,13 @@ act game:lol
 go accueil
 waitfor Rush Classé|12000
 expect Rush Classé
-scrollto Rush Classé
+scrollto Rush Classé|900,600
 wait 800
 snap 1-rush
 click Voir ce qui change
 wait 800
 expect Kleptomancie revient
-scrollto Kleptomancie revient
+scrollto Kleptomancie revient|900,600
 wait 500
 snap 2-changements
 click Paramètres

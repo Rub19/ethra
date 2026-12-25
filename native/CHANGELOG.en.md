@@ -51,6 +51,36 @@ The Windows voice can warn you before Dragon and Baron. Off by default, turn it 
 ### Compact tables
 In Appearance: shorter rows, to see more at once.
 
+### Find and compare your games
+A search above your League history: champion, player, date or a word from your notes. Inside a game, the Compare tab puts it next to another recent one, same champion first.
+
+### Rocket League: your rank
+The game doesn't share your rank: log it in My stats and Kairo keeps track of your climbs and drops.
+
+### Kairo, your way
+In Appearance: pick the button color, and hide the League home cards you don't use.
+
+### My sheets: lineups and grenades
+In VALORANT and CS2, add your screenshots and write how to throw. Kairo keeps them on your PC and finds them by word.
+
+### Deadlock and Dota 2
+The Deadlock hero list shows who's rising and falling over 7 days. Your Dota 2 games show how long they lasted.
+
+### New: chess
+Type your Chess.com or Lichess name: Kairo shows your rating, your time controls, your latest games and whether you win more as White or Black. A Tips page helps against bots, in the opening and in endgames, and Kairo spots what makes you lose. A board lets you play a bot or copy your game against an online bot: the square to play lights up, with the reason, and Kairo tells you if your move was good.
+
+### New: TETR.IO
+Your rank, your 40 Lines and Blitz records, and your latest duels.
+
+### Dota 2
+Your recent games now show your final items.
+
+### Your logo
+In Settings, pick the Kairo logo you like or use your own picture.
+
+### Free games
+A page lists the PC games you can claim for free right now, from GamerPower.com.
+
 ### Colorblind-friendly colors
 In Settings, Appearance: wins and good numbers turn from green to blue.
 

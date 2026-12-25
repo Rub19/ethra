@@ -333,7 +333,7 @@ export component ScoreRing inherits Rectangle {
         viewbox-width: 80;
         viewbox-height: 80;
         commands: root.arc;
-        stroke: @linear-gradient(135deg, Theme.skin > 1 ? Theme.accent.brighter(0.4) : #ffc061 0%, Theme.skin > 1 ? Theme.accent : #ff6a3d 100%);
+        stroke: @linear-gradient(135deg, (Theme.skin > 1 || Theme.tinted) ? Theme.accent.brighter(0.4) : #ffc061 0%, (Theme.skin > 1 || Theme.tinted) ? Theme.accent : #ff6a3d 100%);
         stroke-width: 7px;
         stroke-line-cap: round;
         fill: transparent;
@@ -704,6 +704,7 @@ export component ProfilePage inherits Rectangle {
                     spacing: 8px;
                     alignment: start;
                     horizontal-stretch: 1;
+                    if Data.profile.show-filters && Data.profile.sub == "apercu": SearchBox { placeholder: @tr("Cherche un champion, un joueur, une date ou un mot de tes notes"); key: "hist-q:"; value <=> Data.hist-q; }
                     if Data.profile.games-loading: Skeleton { rows: 8; }
                     if !Data.profile.games-loading && Data.profile.empty-title != "": Empty {
                         title: Data.profile.empty-title;
@@ -1334,7 +1335,7 @@ export component HomeView inherits Rectangle {
                 height: 96px;
                 border-radius: 16px;
                 clip: true;
-                background: @linear-gradient(100deg, Theme.accent 0%, Theme.skin > 1 ? Theme.accent.darker(0.7) : #c2410c 60%, Theme.skin > 1 ? Theme.accent.darker(4) : #2a1206 100%);
+                background: @linear-gradient(100deg, Theme.accent 0%, (Theme.skin > 1 || Theme.tinted) ? Theme.accent.darker(0.7) : #c2410c 60%, (Theme.skin > 1 || Theme.tinted) ? Theme.accent.darker(4) : #2a1206 100%);
                 wp := Press { ring-radius: 16px; clicked => { Act.act("wrapped"); } }
                 Text {
                     x: parent.width - 420px;
@@ -1352,8 +1353,8 @@ export component HomeView inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         spacing: 2px;
-                        Text { text: "Kairo Wrapped"; color: Theme.skin > 1 ? Theme.on-accent : #1a0d06; font-size: 12.5px; font-weight: 700; }
-                        Text { text: @tr("Ton Wrapped ") + Data.wrap-year + @tr(" est prêt"); color: Theme.skin > 1 ? Theme.on-accent : #fff; font-size: 22px; font-weight: 800; }
+                        Text { text: "Kairo Wrapped"; color: (Theme.skin > 1 || Theme.tinted) ? Theme.on-accent : #1a0d06; font-size: 12.5px; font-weight: 700; }
+                        Text { text: @tr("Ton Wrapped ") + Data.wrap-year + @tr(" est prêt"); color: (Theme.skin > 1 || Theme.tinted) ? Theme.on-accent : #fff; font-size: 22px; font-weight: 800; }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     VerticalLayout {
@@ -1376,9 +1377,9 @@ export component HomeView inherits Rectangle {
                     CardTitle { text: Data.plus.rush-title; }
                     Small { text: Data.plus.rush-text; wrap: word-wrap; }
                 }
-                CardGrid { cards: Data.plus.rush; per: Theme.win-w < 1180px ? 2 : 3; }
+                CardGrid { cards: Data.plus.rush; per: Theme.win-w < 1180px && Data.plus.rush.length != 3 ? 2 : 3; }
             }
-            if Data.plus.news-title != "": VerticalLayout {
+            if Data.plus.news-title != "" && !Data.home-hide.news: VerticalLayout {
                 spacing: 10px;
                 VerticalLayout {
                     spacing: 2px;
@@ -1498,7 +1499,7 @@ export component HomeView inherits Rectangle {
                             Toggle { title: @tr("Accepter les parties"); help: @tr("Kairo accepte pour toi. Tu as 2 secondes pour refuser."); key: "set:autoAccept"; on: Data.auto-accept; sep: false; }
                         }
                     }
-                    Card {
+                    if !Data.home-hide.goal: Card {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 8px;
@@ -1512,7 +1513,7 @@ export component HomeView inherits Rectangle {
                             Select { label: Data.plus.goal.key != "" ? @tr("Changer d'objectif") : @tr("Choisir un objectif"); options: Data.plus.goal-opts; }
                         }
                     }
-                    Card {
+                    if !Data.home-hide.time: Card {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 10px;
@@ -1530,7 +1531,7 @@ export component HomeView inherits Rectangle {
                             if Data.plus.times-note != "": Small { text: Data.plus.times-note; wrap: word-wrap; }
                         }
                     }
-                    Card {
+                    if !Data.home-hide.perf: Card {
                         VerticalLayout {
                             padding: 18px;
                             spacing: 10px;
@@ -1563,7 +1564,7 @@ export component HomeView inherits Rectangle {
                             }
                         }
                     }
-                    if Data.profile.perfs.length > 0: Card {
+                    if Data.profile.perfs.length > 0 && !Data.home-hide.champs: Card {
                         VerticalLayout {
                             padding: 16px;
                             spacing: 6px;

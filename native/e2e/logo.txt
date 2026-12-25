@@ -1,0 +1,15 @@
+wait 3000
+go reglages/apparence
+waitfor Logo de Kairo|8000
+act setlogo:violet
+wait 800
+scrollto Logo de Kairo|700,600
+wait 500
+snap 1-violet
+act setlogo:perso
+waitfor Ton image|5000
+wait 500
+snap 2-image
+act setlogo:
+wait 500
+snap 3-normal

@@ -957,8 +957,8 @@ msgstr "Skill order"
 msgid "Méta"
 msgstr "Meta"
 
-msgid "Neige, guirlande et poro en décembre."
-msgstr "Snow, lights and a poro in December."
+msgid "Neige, guirlande et poro, du 1er décembre au 6 janvier."
+msgstr "Snow, garland and poro, from December 1 to January 6."
 
 msgid "Niveau "
 msgstr "Level "
@@ -1793,3 +1793,54 @@ msgstr "No meta comp with these items"
 
 msgid "Retire un objet pour élargir la recherche."
 msgstr "Remove an item to widen the search."
+
+msgid "Cherche un champion, un joueur, une date ou un mot de tes notes"
+msgstr "Search a champion, a player, a date or a word from your notes"
+
+msgid "Couleur principale"
+msgstr "Main color"
+
+msgid "Remplace la couleur des boutons, dans tous les jeux."
+msgstr "Replaces the button color, in every game."
+
+msgid "Accueil League"
+msgstr "League home page"
+
+msgid "Carte, endroit et consigne"
+msgstr "Map, spot and how to throw"
+
+msgid "Échiquier"
+msgstr "Board"
+
+msgid "Joue contre le bot de Kairo, ou recopie ta partie contre un bot en ligne. La case à jouer s'allume."
+msgstr "Play Kairo's bot, or copy your game against an online bot. The square to play lights up."
+
+msgid "Montrer la case à jouer"
+msgstr "Show the square to play"
+
+msgid "Tu joues"
+msgstr "You play"
+
+msgid "Niveau du bot"
+msgstr "Bot level"
+
+msgid "Joue ici les coups des deux côtés, comme dans ta partie contre le bot."
+msgstr "Play both sides here, just like in your game against the bot."
+
+msgid "Nouvelle partie"
+msgstr "New game"
+
+msgid "Annuler le coup"
+msgstr "Undo move"
+
+msgid "Coups joués"
+msgstr "Moves played"
+
+msgid "Pour les bots et l'entraînement seulement. Contre un joueur, l'aide est de la triche et ton compte peut être banni."
+msgstr "For bots and practice only. Against a person, outside help is cheating and your account can be banned."
+
+msgid "Logo de Kairo"
+msgstr "Kairo logo"
+
+msgid "Change la fenêtre, la barre des tâches et l'icône près de l'heure. Le raccourci et l'icône épinglée gardent le logo d'origine."
+msgstr "Changes the window, the taskbar and the icon near the clock. The shortcut and the pinned icon keep the original logo."

@@ -61,11 +61,14 @@ export global Theme {
     out property <color> muted: muteds[skin];
     in property <bool> color-safe;
     in property <bool> compact;
+    in property <bool> tinted;
+    in property <color> tint;
+    in property <color> on-tint;
     out property <color> teal: color-safe ? (light ? #1667c7 : #5aa9ff) : light ? #12996a : #5fd4a8;
     out property <color> loss: light ? #e0294a : #ff5470;
     out property <color> bad-soft: light ? #d0435a : #ff7a8e;
-    out property <color> accent: skin > 1 ? accents[skin] : game == "valo" ? #ff4655 : game == "tft" ? (light ? #8a5cf0 : #b48cff) : accents[skin];
-    out property <color> on-accent: skin > 1 ? on-accents[skin] : game == "valo" ? #ffffff : game == "tft" ? #170c2b : #2a1000;
+    out property <color> accent: tinted ? tint : skin > 1 ? accents[skin] : game == "valo" ? #ff4655 : game == "tft" ? (light ? #8a5cf0 : #b48cff) : accents[skin];
+    out property <color> on-accent: tinted ? on-tint : skin > 1 ? on-accents[skin] : game == "valo" ? #ffffff : game == "tft" ? #170c2b : #2a1000;
     out property <string> num: "Barlow Semi Condensed";
     pure public function legible(c: color) -> color {
         if (c.alpha == 0) { return text; }
