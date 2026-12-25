@@ -94,6 +94,8 @@ export struct OvStat { label: string, value: string, goal: string, tone: int }
 export struct OvObj { icon: string, name: string, time: string, state: int, bar: float }
 export struct OvPart { icon: string, text: string, state: int }
 export struct OvBuy { icon: string, name: string, note: string, why: string, ready: bool, bar: float, total: string, parts: [OvPart], path: [OvPart] }
+export struct OvGoal { head: string, title: string, value: string, bar: float, tone: int }
+export struct OvDuel { art: string, title: string, facts: string, note: string }
 export struct OvPos { x: float, y: float, size: float, show: int }
 export struct OvScout { show: bool, name: string, champ: string, art: string, sub: string, role: string, runes: [string], spells: [string], items: [string], emblem: string, rank: string, color: color, stats: [OvStat], tags: [string], tops: [OvPart] }
 export struct OvRunes { champ: string, art: string, role: string, main: [string], second: [string], shards: [string], spells: [string], skills: [string], items: [string], note: string }

@@ -29,7 +29,7 @@ pub struct Lobby {
     pub rev: u64,
 }
 
-pub const BOXES: [(&str, f32, f32); 8] = [("valo", 0.988, 0.84), ("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.575), ("jungle", 0.045, 0.33), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
+pub const BOXES: [(&str, f32, f32); 10] = [("valo", 0.988, 0.84), ("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.575), ("jungle", 0.045, 0.33), ("goal", 0.045, 0.12), ("duel", 0.045, 0.56), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
 
 pub const LOAD_STATS: [(&str, Tr); 8] = [("wr", Tr("Winrate classé", "Ranked win rate")), ("form", Tr("20 dernières", "Last 20")), ("champ", Tr("Sur ce champion", "On this champion")), ("mastery", Tr("Maîtrise", "Mastery")), ("kda", Tr("KDA", "KDA")), ("csm", Tr("CS/min", "CS/min")), ("dpm", Tr("Dégâts/min", "Damage/min")), ("vis", Tr("Vision/min", "Vision/min"))];
 pub const LOAD_MAX: usize = 4;
