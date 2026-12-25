@@ -4,7 +4,7 @@ use std::time::Duration;
 
 pub static PLAYING: AtomicBool = AtomicBool::new(false);
 
-const PROGRAMS: [(&str, &str); 9] = [
+const PROGRAMS: [(&str, &str); 10] = [
     ("LeagueClientUx.exe", "lol"),
     ("VALORANT-Win64-Shipping.exe", "valo"),
     ("cs2.exe", "cs2"),
@@ -14,6 +14,7 @@ const PROGRAMS: [(&str, &str); 9] = [
     ("r5apex.exe", "apex"),
     ("r5apex_dx12.exe", "apex"),
     ("Marvel-Win64-Shipping.exe", "rivals"),
+    ("dota2.exe", "dota"),
 ];
 
 pub fn opened(before: &[&'static str], now: &[&'static str]) -> Option<&'static str> {
@@ -60,7 +61,7 @@ pub fn start() {
             if user.is_some() && user != steam {
                 if steam.is_some() {
                     on_ui(|a| {
-                        if ["deadlock", "cs2"].contains(&a.game.as_str()) {
+                        if ["deadlock", "cs2", "dota"].contains(&a.game.as_str()) {
                             a.toast(tr!("Nouveau compte Steam détecté", "New Steam account detected"));
                             a.reload();
                         }

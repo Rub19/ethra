@@ -34,6 +34,7 @@ mod build_data;
 mod history;
 mod hotkey;
 mod discord;
+mod dota;
 mod images;
 mod jungle;
 mod live_draft;
@@ -161,6 +162,7 @@ pub fn nav(game: &str) -> &'static [(&'static str, Tr, &'static str)] {
         "fortnite" => &[("f-accueil", Tr("Accueil", "Home"), HOME), ("f-stats", Tr("Mes stats", "My stats"), CHART),("f-boutique", Tr("Boutique", "Shop"), STAR), ("f-nouveautes", Tr("Nouveautés", "What's new"), DECKS), ("f-carte", Tr("Carte", "Map"), MAP)],
         "cs2" => &[("c-accueil", Tr("Accueil", "Home"), HOME), ("c-stats", Tr("Mes stats", "My stats"), CHART),("c-direct", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("c-skins", Tr("Skins", "Skins"), AIM), ("c-caisses", Tr("Caisses", "Cases"), DECKS)],
         "apex" => &[("a-accueil", Tr("Accueil", "Home"), HOME), ("a-stats", Tr("Mes stats", "My stats"), CHART),("", Tr("", ""), ""), ("a-legendes", Tr("Légendes", "Legends"), CHAMPS), ("a-armes", Tr("Armes", "Weapons"), AIM)],
+        "dota" => &[("o-accueil", Tr("Accueil", "Home"), HOME), ("o-stats", Tr("Mes stats", "My stats"), CHART), ("", Tr("", ""), ""), ("o-heros", Tr("Héros", "Heroes"), CHAMPS)],
         "rivals" => &[("r-accueil", Tr("Accueil", "Home"), HOME), ("r-stats", Tr("Mes stats", "My stats"), CHART),("", Tr("", ""), ""), ("r-heros", Tr("Héros", "Heroes"), CHAMPS)],
         _ => &[("accueil", Tr("Accueil", "Home"), HOME), ("profil", Tr("Profil", "Profile"), PROFIL), ("analyses", Tr("Analyses", "Analysis"), CHART), ("partie", Tr("Partie en direct", "Live game"), LIVE), ("collection", Tr("Collection", "Collection"), CROWN), ("", Tr("", ""), ""), ("tierlist", Tr("Méta", "Meta"), META), ("champions", Tr("Champions", "Champions"), CHAMPS), ("matchups", Tr("Matchups", "Matchups"), VERSUS), ("favoris", Tr("Favoris", "Favorites"), STAR), ("clips", Tr("Clips", "Clips"), CLIP), ("", Tr("", ""), ""), ("overlays", Tr("Overlays", "Overlays"), LAYERS)],
     }
@@ -347,7 +349,7 @@ impl App {
             "reglages" => page_misc::open_settings(self, arg(1)),
             "t-profil" => page_misc::open_tft_profile(self),
             "t-decks" => page_misc::open_tft_decks(self),
-            v if v.ends_with("-stats") => jeux_stats::open(self, page_jeux::game_of(v).unwrap_or_default()),
+            v if v.ends_with("-stats") => jeux_stats::open(self, page_jeux::game_of(v).unwrap_or_default(), arg(1).and_then(|x| x.parse().ok())),
             v if page_jeux::game_of(v).is_some() => page_jeux::open(self, v, arg(1)),
             "v-profil" => page_valo::open_profile(self, arg(1)),
             "v-match" => page_valo::open_match(self, arg(1).unwrap_or_default(), arg(2).unwrap_or_default()),

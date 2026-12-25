@@ -24,6 +24,7 @@ pub struct StatsState {
     plat: String,
     msg: String,
     seq: u64,
+    who: Option<i64>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -75,8 +76,22 @@ const RIVALS: Guide = Guide {
     plats: &[],
 };
 
+const DOTA: Guide = Guide {
+    title: Tr("Voir les stats d'un joueur Dota 2", "See a Dota 2 player's stats"),
+    text: Tr("Sans rien écrire, Kairo prend le compte Steam de ce PC. Écris un pseudo pour chercher un autre joueur. Les stats viennent d'OpenDota.", "If you leave this empty, Kairo uses this PC's Steam account. Type a name to look for another player. The stats come from OpenDota."),
+    steps: [Tr("Écris un pseudo Steam, un numéro d'ami Dota ou le lien d'un profil Steam.", "Type a Steam name, a Dota friend ID or a Steam profile link."), Tr("Si plusieurs joueurs ont ce pseudo, choisis le bon dans la liste.", "If several players share that name, pick the right one from the list."), Tr("Dans Dota 2, coche « Rendre disponibles les données des matchs publics » : sinon tes parties restent cachées.", "In Dota 2, turn on \"Expose Public Match Data\": otherwise your games stay hidden.")],
+    link: "",
+    name: Tr("Pseudo, numéro d'ami ou lien Steam", "Name, friend ID or Steam link"),
+    plats: &[],
+};
+
+fn dota_target(who: Option<i64>, acc: &Account, me: Option<i64>) -> Option<i64> {
+    who.or_else(|| crate::dota::number_of(&acc.name)).or_else(|| crate::dota::number_of(&acc.plat)).or(me.filter(|_| acc.name.is_empty()))
+}
+
 fn guide(game: &str) -> Option<&'static Guide> {
     match game {
+        "dota" => Some(&DOTA),
         "cs2" => Some(&STEAM),
         "fortnite" => Some(&FORTNITE),
         "apex" => Some(&APEX),
@@ -102,6 +117,9 @@ fn account(game: &str) -> Account {
 }
 
 fn ready(game: &str) -> bool {
+    if game == "dota" && crate::page_jeux::steam_id().is_some() {
+        return true;
+    }
     match guide(game) {
         Some(g) => g.name.is_empty() || !account(game).name.is_empty(),
         None => true,
@@ -160,6 +178,21 @@ fn sources(st: &StatsState) -> Vec<Source> {
             json("precision", format!("stats:dl:heros:{id}"), address(&format!("{DL}/players/hero-stats"), &[("account_ids", who.as_str())]), None, false);
             out.push(keep("heros", format!("{DL}/assets/heroes?language={}&only_active=true", crate::lang::full())));
             out.push(keep("rangs", format!("{DL}/assets/ranks?language={}", crate::lang::full())));
+        }
+        ("dota", _, _) => {
+            use crate::dota::API;
+            if let Some(id) = dota_target(st.who, &acc, me) {
+                let base = format!("{API}/players/{id}");
+                let (span, query): (&str, Vec<(&str, &str)>) = if st.recent { ("30", vec![("significant", "0"), ("date", "30")]) } else { ("", vec![("significant", "0")]) };
+                json("joueur", format!("stats:dota:joueur:{id}"), address(&base, &[]), None, true);
+                json("parties", format!("stats:dota:parties:{id}"), address(&format!("{base}/recentMatches"), &[]), None, false);
+                for (key, path) in [("bilan", "wl"), ("miens", "heroes"), ("totaux", "totals"), ("modes", "counts")] {
+                    json(key, format!("stats:dota:{key}:{id}:{span}"), address(&format!("{base}/{path}"), &query), None, key == "bilan");
+                }
+                out.push(keep("heros", format!("{API}/heroStats")));
+            } else if !acc.name.is_empty() {
+                json("recherche", format!("stats:dota:recherche:{}", acc.name), address(&format!("{API}/search"), &[("q", acc.name.as_str())]), None, true);
+            }
         }
         ("fortnite", _, Some(k)) => {
             let span = if st.recent { "season" } else { "lifetime" };
@@ -254,11 +287,23 @@ fn explain(game: &str, e: &str) -> String {
     }
 }
 
-pub fn open(a: &mut App, game: &str) {
+fn choose(who: Option<i64>) {
+    let acc = account("dota");
+    if let (Some(id), false) = (who, acc.name.is_empty()) {
+        if dota_target(None, &acc, None).is_none() {
+            store::save(&account_slot("dota"), &Account { plat: id.to_string(), ..acc });
+        }
+    }
+}
+
+pub fn open(a: &mut App, game: &str, who: Option<i64>) {
+    if game == "dota" {
+        choose(who);
+    }
     let recent = a.gs.recent && a.gs.game == game;
     let acc = account(game);
     let plat = if acc.plat.is_empty() { guide(game).and_then(|g| g.plats.first()).map(|p| p.0.to_string()).unwrap_or_default() } else { acc.plat };
-    a.gs = StatsState { game: game.into(), seq: a.gs.seq + 1, recent, plat, ..Default::default() };
+    a.gs = StatsState { game: game.into(), seq: a.gs.seq + 1, recent, plat, who, ..Default::default() };
     a.data().set_gs_key(ss(""));
     a.data().set_gs_name(ss(acc.name));
     load(a);
@@ -482,6 +527,101 @@ fn deadlock(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, recent: bool, no
         GsGame { icon: ss(icon), title: ss(name), sub: ss(format!("{}, {}", dl_mode(m), ago(num(&m["start_time"]) as i64 * 1000))), kda: ss(format!("{} / {} / {}", one.k, one.d, one.a)), kd: ss(format!("KDA {}", d2(one.kda()))), score: ss(if won { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") }), result: good(won), result_text: ss(crate::text::mmss(num(&m["match_duration_s"]))), route: ss(format!("d-heros-fiche/{id}")), ..Default::default() }
     }).collect());
     out.note = ss(tr!("Données de deadlock-api.com, trouvées avec ton numéro Steam. Les parties privées et contre l'ordinateur ne comptent pas.", "Data from deadlock-api.com, found with your Steam number. Private games and games against bots don't count."));
+}
+
+fn dota_search(out: &mut GsData, found: &Value) {
+    let lines: Vec<GsLine> = list(found)
+        .filter_map(|p| Some((p["account_id"].as_i64()?, p)))
+        .take(12)
+        .map(|(id, p)| GsLine {
+            icon: ss(text(&p["avatarfull"])),
+            title: ss(p["personaname"].as_str().unwrap_or(tr!("Joueur", "Player"))),
+            sub: ss(since(&p["last_match_time"]).map(|t| tf!("Dernière partie : {}", "Last game: {}", ago(t))).unwrap_or_else(|| tr!("Aucune partie connue", "No known games").into())),
+            note: ss(format!("n° {id}")),
+            route: ss(format!("o-stats/{id}")),
+            ..Default::default()
+        })
+        .collect();
+    if lines.is_empty() {
+        (out.tip_title, out.tip_text) = (ss(tr!("Aucun joueur trouvé", "No player found")), ss(tr!("Vérifie le pseudo Steam, ou écris le numéro d'ami affiché dans le profil Dota 2.", "Check the Steam name, or type the friend ID shown on the Dota 2 profile.")));
+    } else {
+        out.left = ms(vec![GsList { title: ss(tr!("Quel joueur cherches-tu ?", "Which player are you looking for?")), note: ss(tr!("Clique sur le bon compte.", "Click the right account.")), lines: ms(lines) }]);
+    }
+}
+
+fn since(v: &Value) -> Option<i64> {
+    chrono::DateTime::parse_from_rfc3339(v.as_str()?).ok().map(|t| t.timestamp_millis())
+}
+
+fn dota_won(m: &Value) -> bool {
+    (num(&m["player_slot"]) < 128.0) == (m["radiant_win"] == true)
+}
+
+fn dota(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, recent: bool, now: i64) {
+    let (me, record, own, names) = (get("joueur"), get("bilan"), get("miens"), crate::dota::heroes(&get("heros")));
+    if me.is_null() {
+        return;
+    }
+    out.name = ss(me["profile"]["personaname"].as_str().unwrap_or(tr!("Joueur Dota 2", "Dota 2 player")));
+    out.avatar = ss(text(&me["profile"]["avatarfull"]));
+    let rank = me["rank_tier"].as_i64().unwrap_or(0);
+    if let Some((name, sub)) = crate::dota::medal(rank, me["leaderboard_rank"].as_i64()) {
+        (out.rank, out.rank_sub, out.badge) = (ss(name), ss(sub), ss(crate::dota::medal_image(rank)));
+    }
+    out.periods = ms(vec![opt("gs-span:", tr!("Depuis les débuts", "All time"), !recent), opt("gs-span:30", tr!("30 derniers jours", "Last 30 days"), recent)]);
+    out.note = ss(tr!("Données d'OpenDota, trouvées avec le numéro Steam du joueur. Les parties jouées avec l'option de partage coupée n'y sont pas.", "Data from OpenDota, found with the player's Steam number. Games played with match sharing turned off aren't included."));
+    let (wins, losses) = (num(&record["win"]), num(&record["lose"]));
+    let n = wins + losses;
+    if n < 1.0 {
+        if record.is_object() {
+            (out.tip_title, out.tip_text) = (ss(tr!("Aucune partie publique", "No public games")), ss(if recent { tr!("Rien sur les 30 derniers jours. Regarde depuis les débuts.", "Nothing in the last 30 days. Try all time.") } else { tr!("Dans les options de Dota 2, coche « Rendre disponibles les données des matchs publics ». Les prochaines parties apparaîtront ici.", "In the Dota 2 options, turn on \"Expose Public Match Data\". The next games will show up here.") }));
+        }
+        return;
+    }
+    let totals = get("totaux");
+    let total = |k: &str| list(&totals).find(|t| t["field"] == k).map(|t| (num(&t["sum"]), num(&t["n"]))).unwrap_or_default();
+    let mean = |k: &str| total(k).0 / total(k).1.max(1.0);
+    let hours = total("duration").0 / 3600.0;
+    out.sub = ss(if hours >= 1.0 { tf!("{}, {} heures en partie", "{}, {} hours in game", count(n, tr!("partie", "game")), fr(hours as i64)) } else { count(n, tr!("partie", "game")) });
+    out.big = stat(pct1(wins / n), tr!("de victoires", "win rate"), good(wins / n >= 0.5));
+    if total("kills").1 > 0.0 {
+        let (k, d, a) = (total("kills").0, total("deaths").0, total("assists").0);
+        out.stats = ms(vec![stat(crate::dota::ratio(k, d, a), "KDA", 0), stat(format!("{} / {} / {}", d1(mean("kills")), d1(mean("deaths")), d1(mean("assists"))), tr!("Par partie", "Per game"), 0), stat(fr(mean("gold_per_min") as i64), tr!("Or par minute", "Gold per minute"), 0), stat(fr(mean("last_hits") as i64), tr!("Derniers coups", "Last hits"), 0)]);
+    }
+    let kinds = get("modes");
+    let mut modes: HashMap<&'static str, (f64, f64)> = HashMap::new();
+    for (id, m) in kinds["game_mode"].as_object().into_iter().flatten() {
+        let e = modes.entry(crate::dota::mode(id)).or_default();
+        *e = (e.0 + num(&m["games"]), e.1 + num(&m["win"]));
+    }
+    let mut modes: Vec<(&str, f64, f64)> = modes.into_iter().map(|(k, (g, w))| (k, g, w)).filter(|m| m.1 > 0.0).collect();
+    modes.sort_by(|x, y| y.1.total_cmp(&x.1).then(x.0.cmp(y.0)));
+    out.modes = ms(modes.iter().take(4).map(|(name, g, w)| GsMode { title: ss(name), sub: ss(count(*g, tr!("partie", "game"))), value: ss(pct0(w / g)), label: ss(tr!("de victoires", "win rate")), tone: good(w / g >= 0.5), bar: (w / g) as f32, stats: ms(vec![stat(fr(*w as i64), tr!("Victoires", "Wins"), 0), stat(fr((g - w) as i64), tr!("Défaites", "Losses"), 0)]) }).collect());
+    let mut best: Vec<&Value> = list(&own).filter(|h| num(&h["games"]) > 0.0).collect();
+    best.sort_by(|x, y| num(&y["games"]).total_cmp(&num(&x["games"])));
+    let top = best.first().map(|h| num(&h["games"])).unwrap_or(1.0);
+    let lines: Vec<GsLine> = best
+        .iter()
+        .filter_map(|h| {
+            let (g, w) = (num(&h["games"]), num(&h["win"]));
+            let (name, icon) = names.get(&h["hero_id"].to_string())?;
+            Some(GsLine { icon: ss(icon), wide: true, title: ss(name), sub: ss(count(g, tr!("partie", "game"))), value: ss(pct0(w / g)), note: ss(tr!("victoires", "wins")), tone: good(w / g >= 0.5), bar: (g / top) as f32, route: ss(format!("o-heros-fiche/{}", h["hero_id"])), ..Default::default() })
+        })
+        .take(12)
+        .collect();
+    if !lines.is_empty() {
+        out.right = ms(vec![GsList { title: ss(tr!("Héros les plus joués", "Most played heroes")), note: ss(tr!("Clique sur un héros pour voir sa fiche.", "Click a hero to see their page.")), lines: ms(lines) }]);
+    }
+    let all = get("parties");
+    let games: Vec<&Value> = list(&all).filter(|m| !recent || num(&m["start_time"]) as i64 * 1000 > now - 30 * DAY).take(20).collect();
+    out.strip = ms(games.iter().map(|m| dota_won(m)).collect());
+    let none = (String::from(tr!("Héros", "Hero")), String::new());
+    out.games = ms(games.iter().map(|m| {
+        let (id, won) = (m["hero_id"].to_string(), dota_won(m));
+        let (name, icon) = names.get(&id).unwrap_or(&none);
+        let (k, d, s) = (num(&m["kills"]), num(&m["deaths"]), num(&m["assists"]));
+        GsGame { icon: ss(icon), title: ss(name), sub: ss(format!("{}, {}", crate::dota::mode(&m["game_mode"].to_string()), ago(num(&m["start_time"]) as i64 * 1000))), kda: ss(format!("{k} / {d} / {s}")), kd: ss(format!("KDA {}", crate::dota::ratio(k, d, s))), score: ss(if won { tr!("Victoire", "Victory") } else { tr!("Défaite", "Defeat") }), result: good(won), result_text: ss(crate::text::mmss(num(&m["duration"]))), route: ss(format!("o-heros-fiche/{id}")), ..Default::default() }
+    }).collect());
 }
 
 fn fn_line(title: &str, v: &Value) -> Option<GsLine> {
@@ -828,6 +968,7 @@ fn setup(out: &mut GsData, st: &StatsState, g: &Guide) {
     out.platforms = ms(g.plats.iter().map(|(k, l)| opt(format!("gs-plat:{k}"), l, *k == st.plat)).collect());
     out.key_saved = ss(key.map(|k| masked(&k)).unwrap_or_default());
     out.setup_error = ss(&st.msg);
+    out.setup_foot = ss(if st.game == "dota" { tr!("Le pseudo ou le numéro va seulement à OpenDota.", "The name or number only goes to OpenDota.") } else { "" });
 }
 
 fn banner(game: &str) -> String {
@@ -844,12 +985,15 @@ fn build(st: &StatsState) -> GsData {
         "cs2" => "Counter-Strike 2",
         "apex" => "Apex Legends",
         "rivals" => "Marvel Rivals",
+        "dota" => "Dota 2",
         _ => "Deadlock",
     }));
     out.avatar = ss(text(&steam["avatar"]));
     match game {
         "deadlock" => deadlock(&mut out, &get, st.recent, now_ms()),
         "fortnite" => fortnite(&mut out, &get("joueur"), st.recent),
+        "dota" if st.data.contains_key("recherche") => dota_search(&mut out, &get("recherche")),
+        "dota" => dota(&mut out, &get, st.recent, now_ms()),
         "apex" => apex(&mut out, &get("joueur")),
         "rivals" => rivals(&mut out, &get("joueur"), &get("heros")),
         _ => {
@@ -885,7 +1029,7 @@ fn build(st: &StatsState) -> GsData {
         out.error = ss(tr!("Ouvre Steam une première fois sur ce PC pour que Kairo trouve ton compte.", "Open Steam once on this PC so Kairo can find your account."));
     }
     let main = if game == "deadlock" { "parties" } else { "joueur" };
-    out.loading = st.busy && !st.data.contains_key(main);
+    out.loading = st.busy && !st.data.contains_key(main) && !st.data.contains_key("recherche");
     out
 }
 
@@ -899,7 +1043,8 @@ fn save(a: &mut App) {
     let Some(g) = guide(&game) else { return };
     let key = a.data().get_gs_key().trim().to_string();
     let name = a.data().get_gs_name().trim().to_string();
-    a.gs.msg = if !g.name.is_empty() && (name.is_empty() || name.chars().count() > 64) {
+    let own = game == "dota" && name.is_empty() && crate::page_jeux::steam_id().is_some();
+    a.gs.msg = if !g.name.is_empty() && !own && (name.is_empty() || name.chars().count() > 64) {
         tr!("Écris ton pseudo.", "Type your name.").into()
     } else if !key.is_empty() && !valid_key(&key) {
         tr!("Cette clé n'a pas la bonne forme. Copie-la en entier, sans espace.", "This key doesn't have the right format. Copy all of it, without spaces.").into()
@@ -913,24 +1058,27 @@ fn save(a: &mut App) {
         store::set(&key_slot(&game), key);
     }
     if !g.name.is_empty() {
-        store::save(&account_slot(&game), &Account { name, plat: a.gs.plat.clone() });
+        store::save(&account_slot(&game), &Account { name, plat: if game == "dota" { String::new() } else { a.gs.plat.clone() } });
     }
-    open(a, &game);
+    if game == "dota" && a.route() != "o-stats" {
+        return a.go("o-stats");
+    }
+    open(a, &game, None);
 }
 
 pub fn action(a: &mut App, key: &str) -> bool {
-    let game = a.gs.game.clone();
+    let (game, who) = (a.gs.game.clone(), a.gs.who);
     match key {
         "gs-save" => save(a),
         "gs-edit" => {
             a.gs.edit = true;
             render(a);
         }
-        "gs-cancel" => open(a, &game),
+        "gs-cancel" => open(a, &game, who),
         "gs-forget" => {
             store::remove(&[key_slot(&game)]);
             a.toast(tr!("Clé effacée de ce PC", "Key deleted from this PC"));
-            open(a, &game);
+            open(a, &game, who);
         }
         _ => {
             if let Some(p) = key.strip_prefix("gs-plat:") {
@@ -938,8 +1086,8 @@ pub fn action(a: &mut App, key: &str) -> bool {
                 render(a);
             } else if let Some(s) = key.strip_prefix("gs-span:") {
                 a.gs.recent = !s.is_empty();
-                if game == "fortnite" {
-                    open(a, &game);
+                if ["fortnite", "dota"].contains(&game.as_str()) {
+                    open(a, &game, who);
                 } else {
                     render(a);
                 }
@@ -993,6 +1141,49 @@ mod tests {
         let mut late = GsData::default();
         deadlock(&mut late, &get, true, 100 * DAY);
         assert_eq!(late.games.row_count(), 0);
+    }
+
+    #[test]
+    fn dota_player() {
+        let game = |slot: i64, radiant: bool, at: i64| json!({"hero_id": 1, "player_slot": slot, "radiant_win": radiant, "game_mode": 22, "kills": 6, "deaths": 2, "assists": 4, "duration": 1800, "start_time": at});
+        let data = HashMap::from([
+            ("joueur", json!({"profile": {"personaname": "J", "avatarfull": "a"}, "rank_tier": 42, "leaderboard_rank": null})),
+            ("bilan", json!({"win": 3, "lose": 1})),
+            ("miens", json!([{"hero_id": 2, "games": 1, "win": 0}, {"hero_id": 1, "games": 3, "win": 3}, {"hero_id": 9, "games": 0, "win": 0}])),
+            ("totaux", json!([{"field": "kills", "n": 4, "sum": 20}, {"field": "deaths", "n": 4, "sum": 10}, {"field": "assists", "n": 4, "sum": 30}, {"field": "duration", "n": 4, "sum": 7200}])),
+            ("modes", json!({"game_mode": {"1": {"games": 1, "win": 1}, "22": {"games": 2, "win": 1}, "23": {"games": 1, "win": 1}}})),
+            ("parties", json!([game(0, true, 100), game(130, true, 100), game(130, false, 100)])),
+            ("heros", json!([{"id": 1, "name": "npc_dota_hero_axe", "localized_name": "Axe"}, {"id": 2, "name": "npc_dota_hero_lina", "localized_name": "Lina"}])),
+        ]);
+        let get = |k: &str| Arc::new(data.get(k).cloned().unwrap_or_default());
+        let mut out = GsData::default();
+        dota(&mut out, &get, false, 0);
+        assert_eq!((out.name.as_str(), out.rank.as_str(), out.big.value.as_str(), out.stats.row_data(0).unwrap().value.as_str()), ("J", "Archon 2", "75,0%", "5,00"));
+        assert_eq!((out.modes.row_count(), out.modes.row_data(0).unwrap().sub.as_str()), (2, "3 parties"));
+        assert_eq!(out.right.row_data(0).unwrap().lines.row_data(0).unwrap().title, "Axe");
+        assert_eq!(out.strip.iter().collect::<Vec<_>>(), [true, false, true]);
+        let mut late = GsData::default();
+        dota(&mut late, &get, true, 100 * DAY);
+        assert_eq!(late.games.row_count(), 0);
+        let mut hidden = GsData::default();
+        dota(&mut hidden, &|k: &str| Arc::new(match k { "joueur" => json!({"profile": {"personaname": null}, "rank_tier": null}), "bilan" => json!({"win": 0, "lose": 0}), _ => Value::Null }), false, 0);
+        assert!(!hidden.tip_title.is_empty() && hidden.rank.is_empty() && hidden.big.value.is_empty());
+    }
+
+    #[test]
+    fn dota_search_and_choice() {
+        let mut out = GsData::default();
+        dota_search(&mut out, &json!([{"account_id": 7, "personaname": "A", "last_match_time": "2026-12-24T12:47:41.000Z"}, {"personaname": "sans numéro"}, {"account_id": 8, "personaname": "A"}]));
+        let l = out.left.row_data(0).unwrap().lines;
+        assert_eq!((l.row_count(), l.row_data(0).unwrap().route.as_str(), l.row_data(1).unwrap().sub.as_str()), (2, "o-stats/7", "Aucune partie connue"));
+        let mut none = GsData::default();
+        dota_search(&mut none, &json!([]));
+        assert_eq!((none.left.row_count(), none.tip_title.is_empty()), (0, false));
+        let acc = |name: &str, plat: &str| Account { name: name.into(), plat: plat.into() };
+        assert_eq!(dota_target(None, &acc("", ""), Some(5)), Some(5));
+        assert_eq!(dota_target(None, &acc("Pseudo", ""), Some(5)), None);
+        assert_eq!(dota_target(None, &acc("Pseudo", "9"), Some(5)), Some(9));
+        assert_eq!(dota_target(Some(3), &acc("Pseudo", "9"), Some(5)), Some(3));
     }
 
     #[test]

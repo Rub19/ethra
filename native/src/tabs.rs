@@ -207,6 +207,7 @@ fn label(a: &App, route: &str) -> (String, String, String) {
         "v-passe" => (tr!("Passe de combat", "Battle pass").into(), String::new(), crate::CROWN.into()),
         "v-objectifs" => (tr!("Objectifs", "Objectives").into(), String::new(), crate::AIM.into()),
         "d-heros-fiche" => (tr!("Héros", "Hero").into(), String::new(), crate::CHAMPS.into()),
+        "o-heros-fiche" => (tr!("Héros", "Hero").into(), String::new(), crate::CHAMPS.into()),
         "r-heros-fiche" => (tr!("Héros", "Hero").into(), String::new(), crate::CHAMPS.into()),
         "a-legendes-fiche" => (tr!("Légende", "Legend").into(), String::new(), crate::CHAMPS.into()),
         "a-armes-fiche" => (tr!("Arme", "Weapon").into(), String::new(), crate::AIM.into()),
@@ -216,7 +217,7 @@ fn label(a: &App, route: &str) -> (String, String, String) {
             let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
             (sub.map(|x| x.1.get()).unwrap_or(tr!("Paramètres", "Settings")).into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
         }
-        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals"]
+        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals", "dota"]
             .iter()
             .flat_map(|g| nav(g).iter())
             .find(|x| x.0 == page)

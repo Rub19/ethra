@@ -113,13 +113,16 @@ export component OnboardView inherits Rectangle {
             if root.d.step == 0: Step {
                 title: @tr("Bienvenue sur Kairo");
                 text: @tr("À quoi joues-tu le plus ? Kairo s'ouvrira sur ce jeu. Les autres restent à un clic.");
-                for r in 2: HorizontalLayout {
+                for r in ceil(Data.games.length / 5): HorizontalLayout {
                     spacing: 12px;
                     padding-bottom: 4px;
-                    for i in 4: GameTile {
-                        key: Data.games[r * 4 + i].key;
-                        name: Data.games[r * 4 + i].name;
-                        art: Data.games[r * 4 + i].art;
+                    for i in 5: GameTile {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
+                        visible: self.key != "";
+                        key: Data.games[r * 5 + i].key;
+                        name: Data.games[r * 5 + i].name;
+                        art: Data.games[r * 5 + i].art;
                         on: self.key == root.d.game;
                     }
                 }
@@ -168,7 +171,7 @@ export component OnboardView inherits Rectangle {
                 Rectangle { height: 4px; }
                 Tip { key: @tr("Ctrl Maj O"); text: @tr("Montrer ou cacher les overlays, même en jeu."); }
                 Rectangle { height: 4px; }
-                Tip { key: @tr("Ctrl 1 à 8"); text: @tr("Changer de jeu."); }
+                Tip { key: @tr("Ctrl 1 à 9"); text: @tr("Changer de jeu."); }
                 Rectangle { height: 14px; }
                 Small { text: root.d.clip-state; font-size: 13px; wrap: word-wrap; }
             }
