@@ -3,7 +3,6 @@ wait 3000
 act game:lol
 go partie
 waitfor Picks conseillés|20000
-waitfor Malphite, Mid|10000
 wait 20000
 snap 01-roles
 dump

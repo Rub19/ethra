@@ -463,9 +463,9 @@ mod tests {
             im.write_to(&mut out, image::ImageFormat::Png).unwrap();
             out.into_inner()
         };
-        for (window, size) in [(1280, (1280, 413)), (1920, (1920, 620))] {
+        for (window, ratio, size) in [(1280, 0, (1920, 620)), (1280, 500, (1280, 256)), (1920, 500, (1920, 384))] {
             WIDE.store(window, Ordering::Relaxed);
-            let b = styled(&png(image::RgbaImage::new(1920, 620)), Look::Wide { ratio: 0, x: 0, y: 0 }).unwrap();
+            let b = styled(&png(image::RgbaImage::new(1920, 620)), Look::Wide { ratio, x: 0, y: 0 }).unwrap();
             assert_eq!((b.width(), b.height()), size);
         }
         let b = styled(&png(image::RgbaImage::from_pixel(400, 200, image::Rgba([200, 100, 0, 255]))), Look::Small(100)).unwrap();

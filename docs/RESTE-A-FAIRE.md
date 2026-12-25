@@ -1,41 +1,24 @@
 # Ce qui manque
 
-État du 24 décembre 2026. Le travail a été arrêté en cours de route. Tout est sur GitHub, rien n'est fusionné entre les branches, aucune version n'est publiée.
+État du 25 décembre 2026. Tout est sur GitHub dans `refonte-lol`. Aucune version n'est publiée et le site n'est pas à jour en ligne.
 
 ## À faire avant le 6 janvier 2027
 
 La saison 2026 de League finit le 6 janvier 2027 à 23 h 59. Pour garder le rang 2026 d'un joueur, il faut que la nouvelle version soit publiée avant, et qu'il ouvre Kairo avec League lancé avant cette date.
 
 1. Copier la clé de signature `kairo-updater.key` depuis l'autre PC vers `C:\Users\storm\.tauri\`. Ne jamais la mettre sur GitHub.
-2. Finir la branche `refonte-lol` (voir plus bas).
-3. Publier la version.
+2. Publier la version.
 
-## Les branches
+## L'app
 
-| Branche | Contenu | État |
-|---|---|---|
-| `refonte-lol` | Saison 2027, dépôt renommé, page admin, pages légales | Site testé sur ce PC. App : 210 tests sur 211, voir plus bas |
-| `idees-valorant` | Sensibilité et viseurs VALORANT, visée après la partie, rôles ennemis en sélection | Code écrit, jamais vu à l'écran |
-| `contenu-lol` | Tier list par rang, builds personnels, images plus nettes | Code écrit et compilé, retouché depuis, captures non relues |
-| `autres-jeux` | Dota 2, étude `docs/JEUX.md` | Code écrit, jamais vu à l'écran |
-| `overlays` | Objectif en direct, carnet de duel, build fixe, étude `docs/OVERLAYS.md` | Code écrit, jamais vu à l'écran |
+Tout est réuni dans `refonte-lol` : saison 2027, Dota 2, tier list par rang, builds personnels, sensibilité et viseurs, visée VALORANT, rôles ennemis, objectif et carnet de duel en overlay. Les tests passent et chaque page a été regardée à l'écran avec de fausses données.
 
-Une série de tests a fini avec 211 réussis et 0 échec dans une des quatre dernières branches, mais je n'ai pas pu retrouver laquelle. Il faut donc relancer les tests dans chacune.
+Pas encore fait :
 
-## `refonte-lol`
-
-- Relancer `cargo test`. Le seul échec était `wide_images_stay_sharp`, un vieux test d'image. Il est corrigé, mais pas relancé.
-- Regarder le profil à l'écran avec une fausse remise à zéro (`KAIRO_FAKE_SEASON`). Jamais fait.
-- Vérifier l'heure exacte du début de la saison 2027. Riot ne l'avait pas donnée : le code prend le 7 janvier 2027 à minuit.
-
-## Réunir les autres branches
-
-Pour chacune : relire le code, lancer les tests, regarder l'écran, ajouter les textes dans `CHANGELOG.md` et `CHANGELOG.en.md`, puis fusionner dans `refonte-lol`.
-
-- Conflits probables : `main.rs`, `images.rs`, `data.slint`, `page_builds.rs`, `page_misc.rs`, `ethra.po`.
-- `wide_images_stay_sharp` peut échouer dans les autres branches tant que la correction de `refonte-lol` n'y est pas.
-- Tier list par rang : elle demande les chiffres à OP.GG champion par champion. Vérifier que ça reste rapide et accepté par OP.GG.
-- Dota 2 : ajouter OpenDota et Valve à la page de confidentialité du site.
+- Essayer les nouveaux overlays et les rôles ennemis dans une vraie partie de League.
+- Vérifier l'heure exacte du début de la saison 2027. Le code prend le 7 janvier 2027 à minuit.
+- Comparer la mémoire avec la 0.7.1 : les grandes images sont gardées plus nettes. Maximum vu pendant les essais : 245 Mo.
+- Tier list par rang : les chiffres sont demandés à OP.GG champion par champion. Vérifier que ces demandes sont acceptées par OP.GG.
 
 ## Mettre le site en ligne
 
@@ -56,7 +39,7 @@ Le site avec la page admin et les pages légales n'est pas encore sur kairo.etho
 
 ## À décider : règles de Riot
 
-L'étude `docs/OVERLAYS.md` (branche `overlays`) signale des points déjà présents dans Kairo. Rien n'a été changé.
+L'étude `docs/OVERLAYS.md` signale des points déjà présents dans Kairo. Rien n'a été changé.
 
 1. VALORANT : le rang et les stats des 10 joueurs sont affichés sans leur accord, alors que Riot le demande.
 2. VALORANT : le nom d'un joueur masqué est caché, mais ses stats restent visibles.
@@ -65,7 +48,7 @@ L'étude `docs/OVERLAYS.md` (branche `overlays`) signale des points déjà prés
 
 ## Idées pas commencées
 
-- Lineups VALORANT et fiche joueur Counter-Strike 2 : aucun code trouvé dans `idees-valorant`.
+- Lineups VALORANT et fiche joueur Counter-Strike 2 : aucun code.
 - Overlay TFT : fiche de composition choisie avant la partie, recettes d'objets.
 - Rocket League en direct, puis PUBG (clé gratuite à créer).
 - Suivre la refonte de League annoncée pour 2027 : elle change le client dont Kairo dépend.

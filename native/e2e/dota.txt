@@ -1,4 +1,4 @@
-# Dota 2 : accueil, héros, fiche, stats par numéro, par pseudo et anglais (KAIRO_STEAM_ID rempli avec un joueur public)
+# Dota 2 : accueil, héros, fiche, stats par numéro, par pseudo et anglais (KAIRO_STEAM_ID rempli avec le numéro d'ami d'un joueur public)
 wait 2500
 act game:dota
 wait 5000
@@ -6,7 +6,7 @@ expect Dota 2
 snap o-accueil
 go o-heros
 wait 3000
-expect Anti-Mage
+expect Meepo
 snap o-heros
 click Force
 wait 800
