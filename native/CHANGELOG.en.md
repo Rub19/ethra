@@ -21,6 +21,27 @@ Pages open faster. Kairo frees up memory when it's minimized or while you're in 
 ### Ready for the 2027 League season
 Your 2026 rank stays on your profile after the reset, with the LP you need to get it back. The LP graph starts over with the new season instead of showing a crash.
 
+### Dota 2
+A new game: every hero with their abilities, their win rate by rank and the items pros buy. Type your name or friend ID to see your stats.
+
+### Tier list by rank
+Pick a rank above the League tier list to see which champions win there. The first read takes a few seconds.
+
+### My builds
+Save a build you like, give it a name and find it on the champion's page, ready to import.
+
+### Sensitivity and crosshairs
+Convert your sensitivity between VALORANT, CS2 and Apex, and keep your crosshair codes in one place.
+
+### VALORANT aim
+After a match, the Aim tab compares your head, body and leg shots with your earlier matches.
+
+### Overlays: your goal and your matchup notebook
+Two new blocks for League, off by default: the goal you picked on the home page, and your note against the champion you face. The build order can also stick to a fixed build.
+
+### Fairer suggested picks
+When the client gives the enemies' roles, Kairo uses them to find your real lane opponent.
+
 ## 0.7.1, December 24, 2026
 
 ### VALORANT overlay redone
