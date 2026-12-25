@@ -4,7 +4,7 @@ use std::time::Duration;
 
 pub static PLAYING: AtomicBool = AtomicBool::new(false);
 
-const PROGRAMS: [(&str, &str); 10] = [
+const PROGRAMS: [(&str, &str); 11] = [
     ("LeagueClientUx.exe", "lol"),
     ("VALORANT-Win64-Shipping.exe", "valo"),
     ("cs2.exe", "cs2"),
@@ -15,6 +15,7 @@ const PROGRAMS: [(&str, &str); 10] = [
     ("r5apex_dx12.exe", "apex"),
     ("Marvel-Win64-Shipping.exe", "rivals"),
     ("dota2.exe", "dota"),
+    ("RocketLeague.exe", "rocket"),
 ];
 
 pub fn opened(before: &[&'static str], now: &[&'static str]) -> Option<&'static str> {

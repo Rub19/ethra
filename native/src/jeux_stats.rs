@@ -986,6 +986,7 @@ fn build(st: &StatsState) -> GsData {
         "apex" => "Apex Legends",
         "rivals" => "Marvel Rivals",
         "dota" => "Dota 2",
+        "rocket" => "Rocket League",
         _ => "Deadlock",
     }));
     out.avatar = ss(text(&steam["avatar"]));
@@ -994,6 +995,7 @@ fn build(st: &StatsState) -> GsData {
         "fortnite" => fortnite(&mut out, &get("joueur"), st.recent),
         "dota" if st.data.contains_key("recherche") => dota_search(&mut out, &get("recherche")),
         "dota" => dota(&mut out, &get, st.recent, now_ms()),
+        "rocket" => crate::rocket::stats(&mut out),
         "apex" => apex(&mut out, &get("joueur")),
         "rivals" => rivals(&mut out, &get("joueur"), &get("heros")),
         _ => {
@@ -1025,7 +1027,7 @@ fn build(st: &StatsState) -> GsData {
     }
     if let Some(g) = guide(game) {
         setup(&mut out, st, g);
-    } else if crate::page_jeux::steam_id().is_none() {
+    } else if game != "rocket" && crate::page_jeux::steam_id().is_none() {
         out.error = ss(tr!("Ouvre Steam une première fois sur ce PC pour que Kairo trouve ton compte.", "Open Steam once on this PC so Kairo can find your account."));
     }
     let main = if game == "deadlock" { "parties" } else { "joueur" };

@@ -56,6 +56,7 @@ pub fn activity(game: &str, phase: &str, champ: Option<(&str, &str)>, score: &st
         ("tft", _) => ("Teamfight Tactics", tr!("Regarde ses parties", "Looking at their games")),
         ("deadlock", _) => ("Deadlock", tr!("Regarde les héros", "Looking at heroes")),
         ("dota", _) => ("Dota 2", tr!("Regarde les héros", "Looking at heroes")),
+        ("rocket", _) => ("Rocket League", tr!("Regarde ses parties", "Looking at their games")),
         ("rivals", _) => ("Marvel Rivals", tr!("Regarde les héros", "Looking at heroes")),
         ("apex", _) => ("Apex Legends", tr!("Regarde les légendes", "Looking at legends")),
         ("cs2", _) => ("Counter-Strike 2", tr!("Regarde les skins", "Looking at skins")),

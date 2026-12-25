@@ -17,6 +17,7 @@ pub fn steam_app(game: &str) -> Option<u32> {
         "apex" => Some(1_172_470),
         "rivals" => Some(2_767_030),
         "dota" => Some(570),
+        "rocket" => Some(252_950),
         _ => None,
     }
 }
@@ -40,6 +41,14 @@ pub async fn load(what: &str) -> Result<Value, String> {
             let (r, d) = (crate::opgg::call("tft_list_item_combinations", json!({"lang": crate::lang::riot()})).await?, crate::tft_api::tft_data().await?);
             Ok(r["data"].as_array().into_iter().flatten().map(|x| json!({"name": x["name"], "kind": x["category"], "desc": x["desc"], "parts": x["composition"], "image": x["apiName"].as_str().and_then(|k| d.items.get(k)).map(|i| i.icon.clone())})).collect())
         }
+        "tft-accueil" => {
+            let home = async {
+                let (r, d) = tokio::join!(crate::tft_api::tft_decks(), crate::tft_api::tft_data());
+                let d = d?;
+                Ok(tft_home(&r?.decks, &d))
+            };
+            cached(&key, home).await
+        }
         "tft-augments" => {
             let r = crate::opgg::call("tft_list_augments", json!({"lang": crate::lang::riot()})).await?;
             Ok(r["rows"].as_array().into_iter().flatten().map(|x| json!({"desc": x[1], "name": x[2], "kind": x[3], "image": x[4]})).collect())
@@ -47,6 +56,26 @@ pub async fn load(what: &str) -> Result<Value, String> {
         "legendes" => cached(&key, legends()).await,
         _ => cached(&key, weapons()).await,
     }
+}
+
+fn tft_home(decks: &[Value], d: &crate::tft_api::TftData) -> Value {
+    let n = |k: &Value, x: &str| k["stat"]["label"][x].as_f64().unwrap_or(0.0);
+    let mut best: Vec<&Value> = decks.iter().filter(|k| n(k, "pickRate") >= 0.005).collect();
+    best.sort_by(|x, y| n(y, "top4Rate").total_cmp(&n(x, "top4Rate")));
+    let carry = |k: &Value| k["units"].as_array().into_iter().flatten().filter(|u| u["isCore"] == true).max_by_key(|u| u["items"].as_array().map_or(0, Vec::len)).and_then(|u| d.units.get(u["key"].as_str()?)).map(|u| u.icon.clone());
+    let cards: Vec<Value> = best
+        .iter()
+        .take(12)
+        .map(|k| json!({"icon": carry(k), "name": k["name"][crate::lang::riot()].as_str().or(k["name"]["en_US"].as_str()), "sub": tf!("Moyenne {}", "Average {}", crate::text::d2(n(k, "avgPlacement"))), "value": crate::text::pct0(n(k, "top4Rate"))}))
+        .collect();
+    let mut seen: HashMap<&str, i64> = HashMap::new();
+    for i in decks.iter().flat_map(|k| k["units"].as_array().into_iter().flatten()).filter(|u| u["isCore"] == true).flat_map(|u| u["items"].as_array().into_iter().flatten()).filter_map(Value::as_str) {
+        *seen.entry(i).or_default() += 1;
+    }
+    let mut seen: Vec<_> = seen.into_iter().filter_map(|(k, c)| Some((d.items.get(k).filter(|i| !i.icon.is_empty())?, c))).collect();
+    seen.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.name.cmp(&y.0.name)));
+    let items: Vec<Value> = seen.iter().take(6).map(|(i, c)| json!({"icon": i.icon, "name": i.name, "sub": tr!("dans les decks méta", "in meta comps"), "value": format!("× {c}")})).collect();
+    json!({"set": d.set, "decks": cards, "items": items})
 }
 
 async fn page(url: String) -> Result<String, String> {
@@ -442,6 +471,17 @@ fn strip(body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tft_home_ranks_comps_and_items() {
+        let mut d = crate::tft_api::TftData { set: "19".into(), ..Default::default() };
+        d.units.insert("A".into(), crate::tft_api::Asset { name: "Ashe".into(), icon: "a.png".into(), cost: 2 });
+        d.items.insert("I".into(), crate::tft_api::Asset { name: "Lame".into(), icon: "i.png".into(), cost: 0 });
+        let deck = |name: &str, top: f64, pick: f64| json!({"name": {"fr_FR": name, "en_US": name}, "stat": {"label": {"top4Rate": top, "pickRate": pick, "avgPlacement": 4.1}}, "units": [{"key": "A", "isCore": true, "items": ["I", "?"]}]});
+        let v = tft_home(&[deck("x", 0.5, 0.02), deck("y", 0.6, 0.02), deck("rare", 0.9, 0.0)], &d);
+        assert_eq!((v["decks"].as_array().unwrap().len(), &v["decks"][0]["name"], &v["decks"][0]["icon"], &v["decks"][0]["value"]), (2, &json!("y"), &json!("a.png"), &json!("60%")));
+        assert_eq!((&v["items"][0]["name"], &v["items"][0]["value"]), (&json!("Lame"), &json!("× 3")));
+    }
 
     #[test]
     fn rivals_page() {

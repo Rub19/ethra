@@ -127,10 +127,14 @@ fn folder() -> Option<PathBuf> {
     if let Ok(d) = std::env::var("KAIRO_CS2_DIR") {
         return Some(d.into());
     }
-    let steam = crate::page_jeux::steam_dir()?;
+    steam_folders().iter().map(|d| d.join("steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg")).find(|p| p.is_dir())
+}
+
+pub fn steam_folders() -> Vec<PathBuf> {
+    let Some(steam) = crate::page_jeux::steam_dir() else { return vec![] };
     let mut all = libraries(&std::fs::read_to_string(format!("{steam}/steamapps/libraryfolders.vdf")).unwrap_or_default());
     all.push(steam);
-    all.iter().map(|d| PathBuf::from(d).join("steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg")).find(|p| p.is_dir())
+    all.into_iter().map(PathBuf::from).collect()
 }
 
 fn libraries(vdf: &str) -> Vec<String> {

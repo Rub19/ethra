@@ -48,6 +48,7 @@ mod page_builds;
 mod jeux_plus;
 mod jeux_stats;
 mod cs2;
+mod rocket;
 mod page_jeux;
 mod page_matchups;
 mod page_misc;
@@ -157,7 +158,8 @@ pub const GEAR: &str = "M8 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 1.5v2M8 12.5v2M1.5 8
 
 pub fn nav(game: &str) -> &'static [(&'static str, Tr, &'static str)] {
     match game {
-        "tft" => &[("t-profil", Tr("Profil", "Profile"), PROFIL), ("", Tr("", ""), ""), ("t-decks", Tr("Decks méta", "Meta comps"), DECKS), ("t-objets", Tr("Objets", "Items"), CROWN), ("t-augments", Tr("Augments", "Augments"), STAR)],
+        "rocket" => &[("g-accueil", Tr("Accueil", "Home"), HOME), ("g-stats", Tr("Mes stats", "My stats"), CHART), ("g-direct", Tr("Partie en direct", "Live game"), LIVE)],
+        "tft" => &[("t-accueil", Tr("Accueil", "Home"), HOME), ("t-profil", Tr("Profil", "Profile"), PROFIL), ("", Tr("", ""), ""), ("t-decks", Tr("Decks méta", "Meta comps"), DECKS), ("t-objets", Tr("Objets", "Items"), CROWN), ("t-augments", Tr("Augments", "Augments"), STAR)],
         "valo" => &[("v-accueil", Tr("Accueil", "Home"), HOME), ("v-profil", Tr("Profil", "Profile"), PROFIL), ("v-partie", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("v-boutique", Tr("Mon compte", "My account"), SHOP), ("v-collection", Tr("Collection", "Collection"), CROWN), ("", Tr("", ""), ""), ("v-agents", Tr("Méta", "Meta"), META), ("v-cartes", Tr("Cartes", "Maps"), MAP), ("v-armes", Tr("Armes", "Weapons"), AIM), ("v-sensi", Tr("Sensi et viseur", "Sens and crosshair"), MOUSE), ("", Tr("", ""), ""), ("v-overlays", Tr("Overlays", "Overlays"), LAYERS)],
         "deadlock" => &[("d-accueil", Tr("Accueil", "Home"), HOME), ("d-profil", Tr("Profil", "Profile"), PROFIL), ("d-stats", Tr("Mes stats", "My stats"), CHART),("d-direct", Tr("Partie en direct", "Live game"), LIVE), ("", Tr("", ""), ""), ("d-heros", Tr("Héros", "Heroes"), CHAMPS), ("d-objets", Tr("Objets", "Items"), DECKS), ("d-classement", Tr("Classement", "Leaderboard"), CROWN)],
         "fortnite" => &[("f-accueil", Tr("Accueil", "Home"), HOME), ("f-stats", Tr("Mes stats", "My stats"), CHART),("f-boutique", Tr("Boutique", "Shop"), STAR), ("f-nouveautes", Tr("Nouveautés", "What's new"), DECKS), ("f-carte", Tr("Carte", "Map"), MAP)],
@@ -282,7 +284,6 @@ impl App {
         let saved = store::get(&format!("rw-route-{g}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty());
         let home = match g {
             "valo" => "v-accueil",
-            "tft" => "t-profil",
             g => page_jeux::home(g).unwrap_or("accueil"),
         };
         let target = saved.unwrap_or_else(|| home.to_string());
@@ -350,6 +351,12 @@ impl App {
             "reglages" => page_misc::open_settings(self, arg(1)),
             "t-profil" => page_misc::open_tft_profile(self),
             "t-decks" => page_misc::open_tft_decks(self),
+            "g-stats" => {
+                if let Some(id) = arg(1) {
+                    rocket::choose(&id);
+                }
+                jeux_stats::open(self, "rocket", None)
+            }
             v if v.ends_with("-stats") => jeux_stats::open(self, page_jeux::game_of(v).unwrap_or_default(), arg(1).and_then(|x| x.parse().ok())),
             v if page_jeux::game_of(v).is_some() => page_jeux::open(self, v, arg(1)),
             "v-profil" => page_valo::open_profile(self, arg(1)),
@@ -506,6 +513,7 @@ pub fn apply_look(ui: &AppWindow) {
     let s = store::settings();
     ui.global::<Data>().set_auto_accept(s.auto_accept);
     ui.global::<Theme>().set_skin(skin(&s.theme));
+    ui.global::<Theme>().set_color_safe(s.color_safe);
     ui.global::<Motion>().set_reduced(s.reduced_motion || reduced_motion() || std::env::var("KAIRO_REDUCED").is_ok());
     let zoom = s.ui_scale.clamp(80, 150) as f32 / 100.0;
     let win = ui.window();
@@ -717,7 +725,7 @@ fn dispatch(a: &mut App, key: &str) {
                 page_matchups::refresh(a);
                 return;
             }
-            let _ = tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || mes_builds::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || sensi::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
+            let _ = rocket::action(a, key) || tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || mes_builds::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || sensi::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
@@ -922,7 +930,6 @@ fn main() {
     ui.global::<Data>().set_game(ss(&game));
     let home = match game.as_str() {
         "valo" => "v-accueil",
-        "tft" => "t-profil",
         g => page_jeux::home(g).unwrap_or("accueil"),
     };
     let first = store::get(&format!("rw-route-{game}")).map(|r| normalize_route(&r)).filter(|r| !r.is_empty()).unwrap_or_else(|| home.to_string());
@@ -998,6 +1005,7 @@ fn main() {
     if !offscreen() {
         hotkey::start();
         std::thread::spawn(cs2::listen);
+        std::thread::spawn(rocket::listen);
     }
     update::start();
     discord::start();

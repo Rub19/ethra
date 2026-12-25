@@ -99,7 +99,7 @@ pub fn tft(a: &App) {
     let top = p.top_units.row_data(0);
     show(a, WelcomeData {
         show: true,
-        splash: ss(format!("hd:0:0:0:{TFT}3b0ebb24308884cb9a4c05ab433ec804ee401081-3840x1458.png")),
+        splash: ss(format!("hd:0:0:0:{}", tft_splash())),
         figure: ss(format!("{TFT}12210015038f15148d157c5a4facdd8bd5cb5e78-1232x978.png")),
         icon: p.avatar.clone(),
         name: p.name.clone(),
@@ -114,6 +114,10 @@ pub fn tft(a: &App) {
     });
 }
 
+pub fn tft_splash() -> String {
+    format!("{TFT}3b0ebb24308884cb9a4c05ab433ec804ee401081-3840x1458.png")
+}
+
 fn scene(game: &str) -> WelcomeData {
     let steam = |app: u32, x: u32| format!("hd:178:{x}:0:{}", crate::jeux_plus::banner(app));
     let logo = |app: u32| format!("logo:https://cdn.cloudflare.steamstatic.com/steam/apps/{app}/logo_2x.png");
@@ -122,6 +126,7 @@ fn scene(game: &str) -> WelcomeData {
         "deadlock" => ("Deadlock", steam(1_422_450, 39), logo(1_422_450), String::new()),
         "apex" => ("Apex Legends", steam(1_172_470, 100), String::new(), logo(1_172_470)),
         "dota" => ("Dota 2", steam(570, 50), String::new(), logo(570)),
+        "rocket" => ("Rocket League", steam(252_950, 60), String::new(), logo(252_950)),
         "rivals" => ("Marvel Rivals", steam(2_767_030, 62), String::new(), logo(2_767_030)),
         _ => ("Fortnite", format!("hd:0:0:0:{FORTNITE}"), String::new(), String::new()),
     };
@@ -225,7 +230,7 @@ mod tests {
 
     #[test]
     fn scenes_are_large() {
-        for g in ["cs2", "deadlock", "apex", "rivals", "fortnite", "dota"] {
+        for g in ["cs2", "deadlock", "apex", "rivals", "fortnite", "dota", "rocket"] {
             let w = scene(g);
             assert!(w.splash.starts_with("hd:") && !w.icon.starts_with("cover:") && !w.name.is_empty());
         }

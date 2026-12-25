@@ -59,7 +59,8 @@ export global Theme {
     out property <color> text: light ? #1d1820 : #f3eee8;
     out property <color> on-dark: #f3eee8;
     out property <color> muted: muteds[skin];
-    out property <color> teal: light ? #12996a : #5fd4a8;
+    in property <bool> color-safe;
+    out property <color> teal: color-safe ? (light ? #1667c7 : #5aa9ff) : light ? #12996a : #5fd4a8;
     out property <color> loss: light ? #e0294a : #ff5470;
     out property <color> bad-soft: light ? #d0435a : #ff7a8e;
     out property <color> accent: skin > 1 ? accents[skin] : game == "valo" ? #ff4655 : game == "tft" ? (light ? #8a5cf0 : #b48cff) : accents[skin];
@@ -192,6 +193,7 @@ export component Pic inherits Rectangle {
     in property <float> dim: 1;
     in property <color> tint: transparent;
     in property <bool> crop-top;
+    out property <bool> ready: im.source.width > 0;
     property <bool> small: root.radius > 0px && root.fit == ImageFit.cover && root.width > 0px && root.width <= 96px && root.height > 0px && root.height <= 96px;
     property <string> source: root.small && root.url != "" ? "r:" + round(root.width / 1px) + ":" + round(root.height / 1px) + ":" + round(root.radius / 1px) + ":" + root.url : root.url;
     Rectangle {
@@ -1082,6 +1084,47 @@ export component Skeleton inherits Rectangle {
             border-color: Theme.line-soft;
             animate background { duration: Motion.reduced ? 0ms : 700ms; easing: ease-in-out; }
         }
+    }
+}
+
+export component Waiting inherits Rectangle {
+    in property <bool> on;
+    property <float> pulse;
+    Timer {
+        interval: 700ms;
+        running: root.on && !Motion.reduced && Motion.awake;
+        triggered => { root.pulse = root.pulse > 0.5 ? 0 : 1; }
+    }
+    if root.on: Rectangle {
+        background: Theme.ink.with-alpha(root.pulse > 0.5 ? 0.11 : 0.045);
+        animate background { duration: Motion.reduced ? 0ms : 700ms; easing: ease-in-out; }
+        Rectangle {
+            width: min(76px, parent.width * 0.4);
+            height: min(self.width, parent.height * 0.5);
+            border-radius: 18px;
+            background: Theme.ink.with-alpha(root.pulse > 0.5 ? 0.16 : 0.09);
+            animate background { duration: Motion.reduced ? 0ms : 700ms; easing: ease-in-out; }
+        }
+    }
+}
+
+export component TileSkeleton inherits Rectangle {
+    property <int> cols: max(1, floor(root.width / 210px));
+    property <length> cw: (root.width - (cols - 1) * 14px) / cols;
+    height: 474px;
+    accessible-role: groupbox;
+    accessible-label: @tr("Page en préparation");
+    for i in root.cols * 2: Rectangle {
+        x: mod(i, root.cols) * (root.cw + 14px);
+        y: floor(i / root.cols) * 244px;
+        width: root.cw;
+        height: 230px;
+        border-radius: 14px;
+        clip: true;
+        background: Theme.panel;
+        Waiting { on: true; y: 0; height: 156px; }
+        Rectangle { x: 12px; y: 176px; width: parent.width * 0.62; height: 12px; border-radius: 6px; background: Theme.panel2; }
+        Rectangle { x: 12px; y: 198px; width: parent.width * 0.38; height: 10px; border-radius: 5px; background: Theme.panel2; }
     }
 }
 

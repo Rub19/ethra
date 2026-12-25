@@ -1,0 +1,25 @@
+wait 2500
+act game:rocket
+wait 5000
+snap 1-accueil
+go g-stats
+waitfor Suis tes parties|8000
+snap 2-stats-avant
+go g-direct
+waitfor Relier Rocket League|8000
+snap 3-relier
+click Relier le jeu
+waitfor Bleu 2 à 1 Orange|15000
+expect Utopia Coliseum
+expect C'est toi ?
+snap 4-direct
+click C'est toi ?
+wait 1500
+absent C'est toi ?
+expect Alix (toi)
+snap 5-direct-moi
+go g-stats
+waitfor Tes records|8000
+expect 3 parties gardées
+expect Mannfield
+snap 6-stats

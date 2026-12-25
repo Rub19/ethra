@@ -64,7 +64,6 @@ pub fn open_new(a: &mut App, route: &str) {
 fn home(game: &str) -> &'static str {
     match game {
         "valo" => "v-accueil",
-        "tft" => "t-profil",
         g => crate::page_jeux::home(g).unwrap_or("accueil"),
     }
 }
@@ -217,7 +216,7 @@ fn label(a: &App, route: &str) -> (String, String, String) {
             let sub = crate::SETTINGS_NAV.iter().find(|x| Some(&x.0) == parts.get(1)).filter(|x| x.0 != "general");
             (sub.map(|x| x.1.get()).unwrap_or(tr!("Paramètres", "Settings")).into(), String::new(), sub.map(|x| x.2).unwrap_or(GEAR).into())
         }
-        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals", "dota"]
+        _ => ["lol", "valo", "tft", "deadlock", "fortnite", "cs2", "apex", "rivals", "dota", "rocket"]
             .iter()
             .flat_map(|g| nav(g).iter())
             .find(|x| x.0 == page)

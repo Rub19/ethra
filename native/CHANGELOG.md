@@ -21,6 +21,18 @@ Les pages s'ouvrent plus vite. Kairo libère de la mémoire quand il est réduit
 ### Prêt pour la saison 2027 de League
 Ton rang 2026 reste sur ton profil après la remise à zéro, avec les LP qu'il te manque pour le retrouver. La courbe de LP repart avec la nouvelle saison, au lieu de montrer une chute.
 
+### Rocket League
+Un nouveau jeu : le score en direct, puis tes buts, passes, arrêts, victoires et records, partie après partie. C'est le jeu lui-même qui envoie ces chiffres à ton PC, par sa méthode officielle. Clique sur « Relier le jeu » pour commencer.
+
+### Un accueil pour TFT
+Les decks les plus sûrs pour finir dans le top 4 et les objets les plus posés sur les carrys, dès l'ouverture.
+
+### Pages plus propres
+Les images qui chargent ont une forme qui les attend, au lieu d'un trou vide. Le classement Deadlock a un podium et le héros le plus joué de chacun. Les pages de stats encore vides prennent moins de place.
+
+### Couleurs pour daltoniens
+Dans Paramètres, Apparence : les victoires et les bons chiffres passent du vert au bleu.
+
 ### Dota 2
 Un nouveau jeu : tous les héros avec leurs sorts, leur winrate par rang et les objets achetés par les pros. Écris ton pseudo ou ton numéro d'ami pour voir tes stats.
 

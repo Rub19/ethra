@@ -21,6 +21,18 @@ Pages open faster. Kairo frees up memory when it's minimized or while you're in 
 ### Ready for the 2027 League season
 Your 2026 rank stays on your profile after the reset, with the LP you need to get it back. The LP graph starts over with the new season instead of showing a crash.
 
+### Rocket League
+A new game: the live score, then your goals, assists, saves, wins and records, game after game. The game itself sends these numbers to your PC, using its official method. Click "Link the game" to start.
+
+### A home page for TFT
+The safest comps for a top 4 and the items most often built on carries, as soon as you open it.
+
+### Cleaner pages
+Images that are still loading now have a placeholder instead of an empty hole. The Deadlock leaderboard has a podium and everyone's most played hero. Stats pages with nothing to show take up less room.
+
+### Colorblind-friendly colors
+In Settings, Appearance: wins and good numbers turn from green to blue.
+
 ### Dota 2
 A new game: every hero with their abilities, their win rate by rank and the items pros buy. Type your name or friend ID to see your stats.
 

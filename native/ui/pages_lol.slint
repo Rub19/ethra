@@ -3165,7 +3165,7 @@ component PCard inherits Rectangle {
                 text: root.c.wr;
                 font-size: 13px;
                 font-weight: 700;
-                color: root.c.wr-tone == 1 ? #5fd4a8 : root.c.wr-tone == 2 ? #ff7d8d : #b5adba;
+                color: root.c.wr-tone == 1 ? (Theme.color-safe ? #5aa9ff : #5fd4a8) : root.c.wr-tone == 2 ? #ff7d8d : #b5adba;
                 vertical-alignment: center;
             }
         }

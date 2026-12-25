@@ -1,0 +1,17 @@
+wait 3000
+act game:lol
+go accueil
+wait 2000
+snap 1-vert
+click Paramètres
+wait 800
+click Apparence
+wait 600
+expect Couleurs pour daltoniens
+act set:colorSafe
+wait 400
+snap 2-reglage
+go accueil
+wait 1500
+snap 3-bleu
+act set:colorSafe

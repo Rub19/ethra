@@ -42,7 +42,7 @@ pub struct Line {
 }
 
 pub fn game_of(page: &str) -> Option<&'static str> {
-    if ["t-objets", "t-augments"].contains(&page) {
+    if ["t-accueil", "t-objets", "t-augments"].contains(&page) {
         return Some("tft");
     }
     match page.get(..2)? {
@@ -52,6 +52,7 @@ pub fn game_of(page: &str) -> Option<&'static str> {
         "a-" => Some("apex"),
         "r-" => Some("rivals"),
         "o-" => Some("dota"),
+        "g-" => Some("rocket"),
         _ => None,
     }
 }
@@ -64,6 +65,8 @@ pub fn home(game: &str) -> Option<&'static str> {
         "apex" => Some("a-accueil"),
         "rivals" => Some("r-accueil"),
         "dota" => Some("o-accueil"),
+        "rocket" => Some("g-accueil"),
+        "tft" => Some("t-accueil"),
         _ => None,
     }
 }
@@ -129,6 +132,9 @@ fn sources(view: &str, id: i64, slug: &str) -> Vec<(&'static str, String, bool)>
             ("duels", format!("{DL}/analytics/hero-counter-stats"), true),
             ("sorts", format!("{DL}/assets/items/by-hero-id/{id}?language={}", crate::lang::full()), true),
         ],
+        "t-accueil" => vec![("tft", "plus:tft-accueil".into(), true)],
+        "g-accueil" => home_sources(view),
+        "g-stats" | "g-direct" => vec![],
         "t-objets" => vec![("tft", "plus:tft-objets".into(), true)],
         "t-augments" => vec![("tft", "plus:tft-augments".into(), true)],
         "r-heros" => vec![("rivals", "plus:rivals".into(), true)],
@@ -161,7 +167,7 @@ pub fn open(a: &mut App, view: &str, id: Option<String>) {
         _ => String::new(),
     }, rank: "all".into(), id, slug, ..Default::default() };
     a.ui.global::<Data>().set_jeux_q(ss(""));
-    a.ui.global::<Data>().set_jeux(JeuxData { loading: true, title: ss(title(view)), ..Default::default() });
+    a.ui.global::<Data>().set_jeux(JeuxData { loading: true, tiles: view.ends_with("-accueil") || ["c-skins", "c-caisses", "f-boutique", "f-nouveautes", "a-legendes", "a-armes"].contains(&view), title: ss(title(view)), ..Default::default() });
     if view == "c-direct" {
         crate::cs2::listen();
         render(a);
@@ -171,6 +177,10 @@ pub fn open(a: &mut App, view: &str, id: Option<String>) {
 
 fn load(a: &mut App, view: String, id: i64) {
     let list = sources(&view, id, &a.jeux.slug);
+    if list.is_empty() && view == "g-direct" {
+        crate::rocket::listen();
+        return render(a);
+    }
     if list.is_empty() {
         a.jeux.err = tr!("Ouvre Steam une première fois sur ce PC pour que Kairo trouve ton compte.", "Open Steam once on this PC so Kairo can find your account.").into();
         return render(a);
@@ -245,13 +255,15 @@ fn title(view: &str) -> &'static str {
         "t-augments" => "Augments",
         "d-classement" => tr!("Classement", "Leaderboard"),
         "d-profil" => tr!("Profil", "Profile"),
-        "d-direct" | "c-direct" => tr!("Partie en direct", "Live game"),
+        "d-direct" | "c-direct" | "g-direct" => tr!("Partie en direct", "Live game"),
         "d-accueil" => "Deadlock",
         "f-accueil" => "Fortnite",
         "c-accueil" => "Counter-Strike 2",
         "a-accueil" => "Apex Legends",
         "r-accueil" => "Marvel Rivals",
         "o-accueil" => "Dota 2",
+        "g-accueil" => "Rocket League",
+        "t-accueil" => "Teamfight Tactics",
         "o-heros" | "o-heros-fiche" | "r-heros" | "r-heros-fiche" | "d-heros-fiche" => tr!("Héros", "Hero"),
         "a-legendes-fiche" => tr!("Légende", "Legend"),
         "a-armes-fiche" => tr!("Arme", "Weapon"),
@@ -342,14 +354,34 @@ fn item_lines(items: &Value, stats: &Value) -> Vec<Line> {
         .collect()
 }
 
+fn podium(names: &Value, top: &Value) -> Vec<JeuxCard> {
+    list(&top["entries"])
+        .take(3)
+        .enumerate()
+        .map(|(i, e)| {
+            let hero = list(names).find(|h| h["id"] == e["top_hero_ids"][0]).unwrap_or(&Value::Null);
+            JeuxCard {
+                image: ss(hero["images"]["icon_hero_card_webp"].as_str().unwrap_or(text(&hero["images"]["icon_hero_card"]))),
+                title: ss(text(&e["account_name"])),
+                sub: ss(text(&hero["name"])),
+                value: ss(format!("n° {}", i + 1)),
+                color: tint([0xe0b23c, 0xb4bccb, 0xc07a45][i]),
+                route: ss(hero["id"].as_i64().map(|h| format!("go:d-heros-fiche/{h}")).unwrap_or_default()),
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
 fn top_lines(names: &Value, top: &Value) -> Vec<Line> {
     let names = heroes(names);
     list(&top["entries"])
         .take(200)
         .map(|e| {
             let icons: Vec<_> = list(&e["top_hero_ids"]).filter_map(|h| names.get(&h.as_i64()?)).map(|h| ss(&h.1)).collect();
+            let first = e["top_hero_ids"][0].as_i64().and_then(|h| names.get(&h));
             let name = text(&e["account_name"]);
-            Line { name: name.into(), group: String::new(), route: String::new(), nums: vec![num(&e["rank"])], cells: vec![txt(name), Cell { kind: 2, icons: ms(icons), ..txt("") }] }
+            Line { name: name.into(), group: String::new(), route: String::new(), nums: vec![num(&e["rank"])], cells: vec![txt(name), first.map(|h| iconed(&h.0, &h.1)).unwrap_or_else(|| txt("-")), Cell { kind: 2, icons: ms(icons), ..txt("") }] }
         })
         .collect()
 }
@@ -707,6 +739,11 @@ pub fn render(a: &mut App) {
                 crate::cs2::show(&mut out, &get("arsenal"));
             }
         }
+        "g-direct" => {
+            if st.err.is_empty() {
+                crate::rocket::show(&mut out);
+            }
+        }
         "d-direct" => {
             let (games, names, stats) = (get("direct"), get("heros"), get("stats"));
             let now = chrono::Utc::now().timestamp() as f64;
@@ -731,7 +768,11 @@ pub fn render(a: &mut App) {
         }
         "d-classement" => {
             out.text = ss(tr!("Les 200 meilleurs joueurs d'Europe et leurs héros favoris.", "The top 200 players in Europe and their favorite heroes."));
-            table(&[(tr!("Joueur", "Player"), 0.0), (tr!("-Héros favoris", "-Favorite heroes"), 220.0)], top_lines(&get("heros"), &get("top")), &mut out);
+            let (names, top) = (get("heros"), get("top"));
+            if st.q.trim().is_empty() {
+                out.groups = ms(vec![JeuxGroup { title: ss(tr!("Le podium", "The podium")), cards: ms(podium(&names, &top)), cols: 3, ..Default::default() }]);
+            }
+            table(&[(tr!("Joueur", "Player"), 0.0), (tr!("-Héros le plus joué", "-Most played hero"), 260.0), (tr!("-Héros favoris", "-Favorite heroes"), 180.0)], top_lines(&names, &top), &mut out);
         }
         "d-profil" => {
             out.search = false;
@@ -1004,6 +1045,20 @@ pub fn render(a: &mut App) {
                     let played = tall(&lines, 1, tr!("Présence", "Pick rate"), &pic, &color);
                     out.groups = ms([(tr!("Les héros qui gagnent le plus", "Heroes with the highest win rate"), best), (tr!("Les héros les plus joués", "Most played heroes"), played)].into_iter().map(|(t, c)| JeuxGroup { title: ss(t), route: ss("go:o-heros"), cards: ms(c), cols: 8, tall: true }).collect());
                 }
+                "rocket" => out.stats = ms(crate::rocket::summary()),
+                "tft" => {
+                    let v = get("tft");
+                    out.banner = cut(&crate::welcome::tft_splash(), 40);
+                    out.text = ss(match text(&v["set"]) {
+                        "" => String::new(),
+                        set => tf!("Set {set}, d'après les parties classées lues par OP.GG", "Set {set}, from ranked games read by OP.GG"),
+                    });
+                    let card = |x: &Value, color: u32, route: &str| JeuxCard { image: ss(text(&x["icon"])), title: ss(text(&x["name"])), sub: ss(text(&x["sub"])), value: ss(text(&x["value"])), color: tint(color), route: ss(route), ..Default::default() };
+                    out.groups = ms(vec![
+                        JeuxGroup { title: ss(tr!("Les decks les plus sûrs pour finir dans le top 4", "The safest comps for a top 4")), route: ss("go:t-decks"), cards: ms(list(&v["decks"]).map(|x| card(x, 0x8e6be6, "go:t-decks")).collect()), cols: 6, ..Default::default() },
+                        JeuxGroup { title: ss(tr!("Les objets les plus posés sur les carrys", "Items most often built on carries")), route: ss("go:t-objets"), cards: ms(list(&v["items"]).map(|x| card(x, 0xe0a63c, "go:t-objets")).collect()), cols: 6, ..Default::default() },
+                    ]);
+                }
                 "rivals" => {
                     let v = get("rivals");
                     let pic = |id: &str| v["heroes"][id]["card"].as_str().unwrap_or(text(&v["heroes"][id]["image"])).to_string();
@@ -1097,7 +1152,7 @@ mod tests {
 
     #[test]
     fn home_waits_for_its_main_source() {
-        for v in ["d-accueil", "f-accueil", "c-accueil", "a-accueil", "r-accueil", "o-accueil"] {
+        for v in ["d-accueil", "f-accueil", "c-accueil", "a-accueil", "r-accueil", "o-accueil", "t-accueil"] {
             assert!(sources(v, 0, "").iter().any(|s| !LATE.contains(&s.0)), "{v}");
         }
     }

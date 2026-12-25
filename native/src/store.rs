@@ -340,6 +340,7 @@ pub struct Settings {
     pub lang: String,
     pub ui_scale: i64,
     pub reduced_motion: bool,
+    pub color_safe: bool,
     pub discord_rpc: bool,
 }
 
@@ -413,6 +414,7 @@ impl Default for Settings {
             lang: "fr".into(),
             ui_scale: 100,
             reduced_motion: false,
+            color_safe: false,
             discord_rpc: false,
         }
     }

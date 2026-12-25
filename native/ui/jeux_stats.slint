@@ -13,7 +13,8 @@ component DarkStat inherits VerticalLayout {
 }
 
 component Head inherits Rectangle {
-    height: 286px;
+    property <bool> full: Data.gs.big.value != "" || Data.gs.stats.length > 0;
+    height: root.full ? 286px : 148px;
     border-radius: 18px;
     clip: true;
     background: #14121a;
@@ -52,15 +53,15 @@ component Head inherits Rectangle {
                 }
             }
         }
-        Rectangle { vertical-stretch: 1; }
-        HorizontalLayout {
+        if root.full: Rectangle { vertical-stretch: 1; }
+        if root.full: HorizontalLayout {
             height: 74px;
             spacing: 34px;
             alignment: start;
             if Data.gs.big.value != "": DarkStat { value: Data.gs.big.value; label: Data.gs.big.label; tone: Data.gs.big.tone; size: 52px; }
             for s in Data.gs.stats: DarkStat { value: s.value; label: s.label; tone: s.tone; }
         }
-        HorizontalLayout {
+        if root.full: HorizontalLayout {
             height: 8px;
             spacing: 3px;
             alignment: start;

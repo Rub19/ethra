@@ -62,13 +62,16 @@ Détail dans `docs/OVERLAYS.md`. Rien n'a été changé sur ces points.
 
 - Les nouveaux overlays et les rôles ennemis dans une vraie partie de League.
 - Les joueurs masqués dans une vraie partie de VALORANT.
+- Rocket League avec le vrai jeu. Le code a été essayé avec un faux jeu, `native/tools/faux_rocket.py`, et le scénario `native/e2e/rocket.txt` (`KAIRO_RL_DIR` indique le faux dossier de réglages). À confirmer : le fichier modifié (`TAStatsAPI.ini` s'il existe, sinon `DefaultStatsAPI.ini`), le port 49123, le fait qu'une mise à jour du jeu ne remette pas le réglage à zéro, et les noms des arènes. La [page officielle](https://www.rocketleague.com/en/developer/stats-api) refuse la lecture automatique : la relire dans un navigateur, conditions d'utilisation comprises, avant de publier.
 - L'heure exacte du début de la saison 2027. Le code prend le 7 janvier 2027 à minuit.
 - La mémoire, comparée à la 0.7.1. Maximum vu pendant les essais : 245 Mo, en version de développement.
 - La tier list par rang : elle demande les chiffres à OP.GG champion par champion. Vérifier que c'est accepté.
 
 ## 6. Idées pas commencées
 
+La liste complète, 50 idées triées avec leurs sources : `docs/IDEES.md`.
+
 - Lineups VALORANT et fiche joueur Counter-Strike 2.
 - Overlay TFT : fiche de composition choisie avant la partie, recettes d'objets.
-- Rocket League en direct, puis PUBG (clé gratuite à créer). Étude dans `docs/JEUX.md`.
+- PUBG (clé gratuite à créer). Étude dans `docs/JEUX.md`.
 - Suivre la refonte de League annoncée pour 2027 : elle change le client dont Kairo dépend.

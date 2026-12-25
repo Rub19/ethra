@@ -1,4 +1,4 @@
-import { Theme, Motion, Act, Press, Pic, Bar, Card, T, Small, Num, Seg, Select, SearchBox, StatBox, Table, Skeleton, Empty, PageHead, Page } from "theme.slint";
+import { Theme, Motion, Act, Press, Pic, Bar, Card, T, Small, Num, Seg, Select, SearchBox, StatBox, Table, Skeleton, TileSkeleton, Waiting, Empty, PageHead, Page } from "theme.slint";
 import { Data, JeuxBar, JeuxCard, JeuxGroup, JeuxGun, JeuxSpell } from "data.slint";
 
 component Lift inherits Rectangle {
@@ -28,11 +28,14 @@ component Tile inherits Rectangle {
         y: 0;
         height: root.height - 74px;
         background: c.color.alpha > 0 ? @linear-gradient(180deg, c.color.with-alpha(0.34) 0%, c.color.with-alpha(0.06) 100%) : @linear-gradient(180deg, Theme.panel2 0%, Theme.panel 100%);
-        if root.near && c.image != "": Pic {
-            url: "s:300:" + c.image;
-            width: parent.width - 20px;
-            height: parent.height - 14px;
-            fit: contain;
+        if root.near && c.image != "": Rectangle {
+            Waiting { on: !shot.ready; }
+            shot := Pic {
+                url: "s:300:" + c.image;
+                width: parent.width - 20px;
+                height: parent.height - 14px;
+                fit: contain;
+            }
         }
     }
     if c.color.alpha > 0: Rectangle { y: root.height - 75px; height: 2px; background: c.color; }
@@ -64,11 +67,14 @@ component Portrait inherits Rectangle {
         height: root.height - 60px;
         clip: true;
         background: @linear-gradient(180deg, c.color.with-alpha(0.55) 0%, c.color.with-alpha(0.12) 100%);
-        if c.image != "": Pic {
-            url: "s:600:" + c.image;
-            width: 100%;
-            height: 100%;
-            crop-top: true;
+        if c.image != "": Rectangle {
+            Waiting { on: !shot.ready; }
+            shot := Pic {
+                url: "s:600:" + c.image;
+                width: 100%;
+                height: 100%;
+                crop-top: true;
+            }
         }
     }
     Rectangle { y: root.height - 61px; height: 2px; background: c.color; }
@@ -277,7 +283,8 @@ component Banner inherits Rectangle {
     border-radius: 18px;
     clip: true;
     background: #14121a;
-    Pic { url: Data.jeux.banner; width: 100%; height: 100%; }
+    Waiting { on: !shot.ready; }
+    shot := Pic { url: Data.jeux.banner; width: 100%; height: 100%; }
     Rectangle { background: @linear-gradient(90deg, #0d0c10f2 0%, #0d0c10b0 38%, #0d0c1000 78%); }
     Rectangle { background: @linear-gradient(0deg, #0d0c10b0 0%, #0d0c1000 55%); }
     HorizontalLayout {
@@ -377,7 +384,8 @@ export component JeuxView inherits Rectangle {
             if Data.jeux.badge != "": Pic { url: Data.jeux.badge; width: 64px; height: 64px; fit: contain; }
             PageHead { title: Data.jeux.title; text: Data.jeux.text; horizontal-stretch: 1; }
         }
-        if Data.jeux.loading: Skeleton { rows: 8; row-height: 56px; }
+        if Data.jeux.loading && !Data.jeux.tiles: Skeleton { rows: 8; row-height: 56px; }
+        if Data.jeux.loading && Data.jeux.tiles: TileSkeleton { }
         if !Data.jeux.loading && Data.jeux.error != "": Empty {
             title: Data.jeux.empty != "" ? Data.jeux.empty : @tr("Rien à afficher");
             text: Data.jeux.error;

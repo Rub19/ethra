@@ -80,6 +80,7 @@ pub fn render_games(a: &App) {
         ("cs2", "Counter-Strike 2", tr!("Skins et caisses", "Skins and cases")),
         ("fortnite", "Fortnite", tr!("Boutique, carte", "Shop, map")),
         ("dota", "Dota 2", tr!("Héros et joueurs", "Heroes and players")),
+        ("rocket", "Rocket League", tr!("Parties en direct", "Live games")),
     ];
     let d = a.data();
     d.set_games(ms(list.iter().map(|(k, n, s)| GameCard { key: ss(k), name: ss(n), sub: ss(s), art: ss(format!("cover:{k}")), on: a.game == *k }).collect::<Vec<_>>()));
@@ -616,6 +617,7 @@ fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
         "closeToTray" => &mut s.close_to_tray,
         "tiltAdvice" => &mut s.tilt_advice,
         "reducedMotion" => &mut s.reduced_motion,
+        "colorSafe" => &mut s.color_safe,
         "discordRpc" => &mut s.discord_rpc,
         _ => return None,
     })
@@ -752,7 +754,7 @@ pub fn render_settings(a: &mut App) {
         theme_opts: ms(crate::THEMES.iter().map(|(k, l)| opt(format!("settheme:{k}"), l, s.theme == *k)).collect()),
         lang_opts: ms([("fr", "Français"), ("en", "English")].iter().map(|(k, l)| opt(format!("setlang:{k}"), l, crate::lang::code() == *k)).collect()),
         scale_opts: ms(SCALES.iter().map(|k| opt(format!("setscale:{k}"), tf!("{k} %", "{k}%"), s.ui_scale == *k)).collect()),
-        look: ms(vec![gopt("reducedMotion", tr!("Animations réduites", "Reduced motion"), tr!("Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", "Turns off fades and slides. Kairo also follows the Windows setting."), s.reduced_motion)]),
+        look: ms(vec![gopt("reducedMotion", tr!("Animations réduites", "Reduced motion"), tr!("Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", "Turns off fades and slides. Kairo also follows the Windows setting."), s.reduced_motion), gopt("colorSafe", tr!("Couleurs pour daltoniens", "Colorblind-friendly colors"), tr!("Les victoires et les bons chiffres passent du vert au bleu.", "Wins and good numbers turn from green to blue."), s.color_safe)]),
         acc_on: acc.is_some(),
         acc_name: ss(acc.map(|m| m.game_name.clone()).unwrap_or_default()),
         acc_tag: ss(acc.map(|m| format!("#{}", m.tag_line)).unwrap_or_default()),
