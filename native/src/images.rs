@@ -163,6 +163,12 @@ fn fit(im: image::RgbaImage, max_w: u32, max_h: u32) -> image::RgbaImage {
     if k >= 1.0 { im } else { scale(im, (w as f64 * k).round() as u32, (h as f64 * k).round() as u32) }
 }
 
+fn fill(im: image::RgbaImage, min_w: u32, min_h: u32) -> image::RgbaImage {
+    let (w, h) = im.dimensions();
+    let k = (min_w as f64 / w as f64).max(min_h as f64 / h as f64);
+    if k >= 1.0 { im } else { scale(im, (w as f64 * k).round() as u32, (h as f64 * k).round() as u32) }
+}
+
 fn wide_box(w: u32, h: u32, ratio: u32, x: u32, y: u32) -> [u32; 4] {
     if ratio == 0 {
         return [0, 0, w, h];
@@ -193,7 +199,8 @@ fn styled(bytes: &[u8], look: Look) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
             let area = wide_box(im.width(), im.height(), ratio, x, y);
             {
                 let max = WIDE.load(Ordering::Relaxed);
-                fit(crop(im, area), max, max)
+                let im = crop(im, area);
+                if ratio < 200 { fill(im, max, max * 16 / 25) } else { fit(im, max, max) }
             }
         }
         Look::Small(h) => fit(image::load_from_memory(bytes).ok()?.into_rgba8(), MAX_DIM, h),
@@ -462,6 +469,9 @@ mod tests {
         }
         let b = styled(&png(image::RgbaImage::from_pixel(400, 200, image::Rgba([200, 100, 0, 255]))), Look::Small(100)).unwrap();
         assert_eq!((b.width(), b.height(), b.as_slice()[0].r), (200, 100, 200));
+        assert_eq!(fill(image::RgbaImage::new(3840, 1458), 1360, 870).dimensions(), (2291, 870));
+        assert_eq!(fill(image::RgbaImage::new(2560, 1440), 1360, 700).dimensions(), (1360, 765));
+        assert_eq!(fill(image::RgbaImage::new(800, 400), 1360, 870).dimensions(), (800, 400));
         let mut logo = image::RgbaImage::new(40, 40);
         logo.put_pixel(10, 5, image::Rgba([255; 4]));
         logo.put_pixel(19, 9, image::Rgba([255; 4]));

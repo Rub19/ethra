@@ -1,0 +1,61 @@
+# Choix du rang dans la tier list, builds enregistrés (vrai réseau OP.GG)
+wait 3000
+key Ctrl+1
+waitfor Testeur|20000
+click Méta
+waitfor Émeraude+|30000
+wait 2500
+snap 01-emeraude
+click Master+
+wait 300
+snap 02-lecture
+waitfor Pour ce rang, OP.GG arrondit|60000
+wait 2500
+snap 03-master
+click Mid
+wait 1200
+snap 04-master-mid
+click Diamant+
+waitfor Pour ce rang, OP.GG arrondit|60000
+click Objets
+wait 1500
+absent Diamant+
+click Champions
+go champion/103/mid
+waitfor Enregistrer dans Mes builds|30000
+wait 2500
+click Enregistrer dans Mes builds
+expect Ahri Mid
+wait 600
+snap 05-enregistre
+click Enregistrer dans Mes builds
+expect Déjà dans Mes builds
+click Mes builds
+waitfor Builds enregistrés|10000
+wait 1500
+type Nom du build|Contre les assassins
+wait 800
+snap 06-mes-builds
+click Ouvrir Contre les assassins
+waitfor Kairo : Contre les assassins|10000
+wait 2500
+absent Enregistrer dans Mes builds
+snap 07-ouvert
+click Importer dans le client
+waitfor Erreur|10000
+snap 08-lecture-seule
+click ARAM
+waitfor Enregistrer dans Mes builds|20000
+wait 1500
+click Enregistrer dans Mes builds
+expect Ahri ARAM
+click Mes builds
+wait 1500
+snap 09-deux-builds
+click Supprimer Ahri ARAM
+wait 400
+expect Confirmer
+click Supprimer Ahri ARAM
+wait 600
+absent Supprimer Ahri ARAM
+expect Supprimer Contre les assassins

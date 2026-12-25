@@ -178,6 +178,9 @@ msgstr "No party"
 msgid "Aucun passe de combat trouvé pour cet acte."
 msgstr "No battle pass found for this act."
 
+msgid "Aucun pour l'instant. Ouvre l'onglet Build ou ARAM et clique sur Enregistrer : runes, sorts et objets sont gardés sur ce PC."
+msgstr "None yet. Open the Build or ARAM tab and click Save: runes, spells and items are kept on this PC."
+
 msgid "Aucun résultat."
 msgstr "No results."
 
@@ -252,6 +255,9 @@ msgstr "Past shops"
 
 msgid "Build pour ce duel"
 msgstr "Build for this matchup"
+
+msgid "Builds enregistrés"
+msgstr "Saved builds"
 
 msgid "C'est bon."
 msgstr "All good."
@@ -441,7 +447,6 @@ msgstr "Confirm"
 
 msgid "Confirmer la suppression, "
 msgstr "Confirm deletion, "
-
 msgid "Conseil"
 msgstr "Advice"
 
@@ -492,6 +497,9 @@ msgstr "Ctrl Shift O"
 
 msgid "DPI de ta souris"
 msgstr "Your mouse DPI"
+
+msgid "Dans tes parties"
+msgstr "In your games"
 
 msgid "Decks méta"
 msgstr "Meta comps"
@@ -567,6 +575,9 @@ msgstr "Save"
 
 msgid "Enregistrer cette tenue"
 msgstr "Save this outfit"
+
+msgid "Enregistrer dans Mes builds"
+msgstr "Save to My builds"
 
 msgid "Enregistrer l'image"
 msgstr "Save image"
@@ -955,6 +966,9 @@ msgstr "Level "
 msgid "Nom"
 msgstr "Name"
 
+msgid "Nom du build"
+msgstr "Build name"
+
 msgid "Non classé"
 msgstr "Unranked"
 
@@ -1011,6 +1025,9 @@ msgstr "Open VALORANT, or sign in on Riot's site in the window that opens. Kairo
 
 msgid "Ouvrir"
 msgstr "Open"
+
+msgid "Ouvrir "
+msgstr "Open "
 
 msgid "Ouvrir Ethone Clip"
 msgstr "Open Ethone Clip"

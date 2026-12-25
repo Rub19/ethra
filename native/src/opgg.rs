@@ -95,8 +95,71 @@ fn ints(x: &Value) -> Vec<i64> {
     x.as_array().into_iter().flatten().map(i).collect()
 }
 
+fn win_share(x: &Value) -> f64 {
+    let (win, play) = (f(&x["win"]), f(&x["play"]));
+    if win > 0.0 && play > 0.0 { win / play } else { f(&x["win_rate"]) }
+}
+
+pub const LIST_RANK: &str = "emerald_plus";
+const RANK_GAPS: usize = 3;
+
+pub fn rank_rows(champ: i64, name: &str, positions: &Value) -> Vec<MetaRow> {
+    positions
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            let s = &p["stats"];
+            let t = &s["tier_data"];
+            let position = p["name"].as_str()?.to_lowercase();
+            (!pos_label(&position).is_empty() && i(&s["play"]) > 0 && i(&t["rank"]) > 0).then(|| MetaRow { champ, name: name.into(), position, tier: i(&t["tier"]), rank: i(&t["rank"]), rank_prev: i(&t["rank_prev"]), win_rate: f(&s["win_rate"]), pick_rate: f(&s["pick_rate"]), ban_rate: f(&s["ban_rate"]), play: i(&s["play"]), kda: f(&s["kda"]) })
+        })
+        .collect()
+}
+
+async fn rank_table(ids: Vec<String>, rank: String) -> Result<Value, String> {
+    let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(8));
+    let mut out = serde_json::Map::new();
+    let mut left = ids;
+    let mut last = String::new();
+    for _ in 0..2 {
+        let mut set = tokio::task::JoinSet::new();
+        for id in std::mem::take(&mut left) {
+            let (gate, rank) = (gate.clone(), rank.clone());
+            set.spawn(async move {
+                let _turn = gate.acquire_owned().await;
+                let args = json!({"champion": id.to_uppercase(), "position": "mid", "game_mode": "ranked", "tier": rank, "desired_output_fields": ["data.summary.positions[].{name,stats}"]});
+                let r = net::opgg("lol_get_champion_analysis", &args).await.and_then(|t| parse_opgg(&t));
+                (id, r)
+            });
+        }
+        while let Some(done) = set.join_next().await {
+            match done.map_err(|e| e.to_string())? {
+                (id, Ok(mut v)) => {
+                    out.insert(id, v["data"]["summary"]["positions"].take());
+                }
+                (id, Err(e)) => {
+                    left.push(id);
+                    last = e;
+                }
+            }
+        }
+        if left.is_empty() {
+            break;
+        }
+    }
+    if left.len() > RANK_GAPS { Err(last) } else { Ok(Value::Object(out)) }
+}
+
+pub async fn meta_by_rank(d: &DD, rank: &str) -> Result<(Vec<MetaRow>, usize), String> {
+    let ids: Vec<String> = d.champs.values().map(|c| c.id.clone()).collect();
+    let table = net::cached(&format!("opgg:tierlist:{rank}"), rank_table(ids, rank.to_string())).await?;
+    let rows = d.champs.iter().flat_map(|(id, c)| rank_rows(*id, &c.name, &table[&c.id])).collect();
+    Ok((rows, d.champs.values().filter(|c| table.get(&c.id).is_none()).count()))
+}
+
 pub async fn meta(d: &DD) -> Result<Vec<MetaRow>, String> {
-    let fields: Vec<String> = ["top", "jungle", "mid", "adc", "support"].iter().map(|p| format!("data.positions.{p}[].{{ban_rate,champion,kda,pick_rate,play,rank,rank_prev,tier,win_rate}}")).collect();
+    let fields: Vec<String> = ["top", "jungle", "mid", "adc", "support"].iter().map(|p| format!("data.positions.{p}[].{{ban_rate,champion,kda,pick_rate,play,rank,rank_prev,tier,win,win_rate}}")).collect();
     let r = call("lol_list_lane_meta_champions", json!({"position": "all", "desired_output_fields": fields})).await?;
     let mut out = vec![];
     for (position, rows) in r["data"]["positions"].as_object().into_iter().flatten() {
@@ -109,7 +172,7 @@ pub async fn meta(d: &DD) -> Result<Vec<MetaRow>, String> {
                 tier: i(&x["tier"]),
                 rank: i(&x["rank"]),
                 rank_prev: i(&x["rank_prev"]),
-                win_rate: f(&x["win_rate"]),
+                win_rate: win_share(x),
                 pick_rate: f(&x["pick_rate"]),
                 ban_rate: f(&x["ban_rate"]),
                 play: i(&x["play"]),
@@ -176,6 +239,7 @@ pub struct OpggExtra {
 #[derive(Clone, Debug, Default)]
 pub struct Build {
     pub source: &'static str,
+    pub title: String,
     pub games: i64,
     pub wins: i64,
     pub primary: i64,
@@ -183,6 +247,7 @@ pub struct Build {
     pub perks: Vec<i64>,
     pub spells: Vec<i64>,
     pub start: Vec<i64>,
+    pub boots: Vec<i64>,
     pub order: Vec<i64>,
     pub core: Vec<i64>,
     pub skills: Vec<i64>,
@@ -257,6 +322,8 @@ pub fn parse_build(x: &Value, pos: &str) -> Option<Build> {
     let play = f(&avg["play"]);
     Some(Build {
         source: "opgg",
+        title: String::new(),
+        boots: vec![],
         games: play as i64,
         wins: (play * f(&avg["win_rate"])).round() as i64,
         primary: i(&r["primary_page_id"]),
@@ -349,6 +416,23 @@ mod tests {
         assert_eq!(champ_id(&d, "Kai'Sa"), 145);
         assert_eq!(champ_id(&d, "wukong"), 62);
         assert_eq!(champ_id(&d, "Inconnu"), 0);
+    }
+
+    #[test]
+    fn rows_of_one_rank() {
+        let text = "class LolGetChampionAnalysis: data\nclass Data: summary\nclass Summary: positions\nclass Position: name,stats\nclass Stats: play,win_rate,pick_rate,role_rate,ban_rate,kda,tier_data\nclass TierData: tier,rank,rank_prev,rank_prev_patch\n\nLolGetChampionAnalysis(Data(Summary([Position(\"TOP\",Stats(23424,0.49,0.06,0.8,0.06,1.85,TierData(2,5,6,null))),Position(\"NONE\",Stats(3,0.5,0,0,0,1,TierData(5,60,60,60)))])))";
+        let v = parse_opgg(text).unwrap();
+        let rows = rank_rows(266, "Aatrox", &v["data"]["summary"]["positions"]);
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].position.as_str(), rows[0].tier, rows[0].rank, rows[0].rank_prev, rows[0].play), ("top", 2, 5, 6, 23424));
+        assert_eq!((rows[0].win_rate, rows[0].pick_rate, rows[0].ban_rate), (0.49, 0.06, 0.06));
+        assert!(rank_rows(1, "x", &Value::Null).is_empty());
+    }
+
+    #[test]
+    fn exact_win_rate_when_wins_are_known() {
+        assert_eq!(win_share(&json!({"win": 513, "play": 1000, "win_rate": 0.51})), 0.513);
+        assert_eq!(win_share(&json!({"play": 1000, "win_rate": 0.51})), 0.51);
     }
 
     #[test]
