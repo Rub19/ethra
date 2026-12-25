@@ -41,6 +41,8 @@ pub struct ValoState {
     pub round: Option<usize>,
     pub mtab: String,
     pub dots: String,
+    pub aim: String,
+    pub aim_done: String,
     pub meta: crate::valo_meta::MetaState,
     pub live: Option<LiveGame>,
     pub ranks: HashMap<String, VRank>,
@@ -1078,8 +1080,7 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
     let mut kills: HashMap<String, i64> = HashMap::new();
     for (m, p) in &mine {
         for (w, c) in v_weapon_kills(m, &who) {
-            let key = if w == "ability" || w == "melee" || d.weapons.contains_key(&w) { w } else { format!("agent:{}", p.character_id.to_lowercase()) };
-            *kills.entry(key).or_default() += c;
+            *kills.entry(crate::visee::weapon_key(&d, w, &p.character_id)).or_default() += c;
         }
     }
     let total: i64 = kills.values().sum::<i64>().max(1);
@@ -1089,18 +1090,11 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
     let weapons = wrows
         .iter()
         .map(|(w, c)| {
-            let agent = w.strip_prefix("agent:");
+            let (icon, label) = crate::visee::weapon_face(&d, w);
             VWeapon {
-                icon: ss(agent.and_then(|x| d.agents.get(x)).map(|y| y.icon.clone()).or(d.weapons.get(w).map(|y| y.1.clone())).unwrap_or_default()),
-                agent: agent.is_some(),
-                label: ss(match w.as_str() {
-                    "ability" => tr!("Compétences", "Abilities").to_string(),
-                    "melee" => tr!("Couteau", "Knife").to_string(),
-                    _ => match agent {
-                        Some(x) => tf!("Arme de {}", "{} weapon", d.agents.get(x).map(|y| y.name.clone()).unwrap_or_else(|| tr!("l'agent", "agent").into())),
-                        None => d.weapons.get(w).map(|y| y.0.clone()).unwrap_or_else(|| tr!("Arme", "Weapon").into()),
-                    },
-                }),
+                icon: ss(icon),
+                agent: w.starts_with("agent:"),
+                label: ss(label),
                 kills: ss(format!("{c} {}", if *c > 1 { tr!("éliminations", "kills") } else { tr!("élimination", "kill") })),
                 part: ss(pct(*c as f64 / total as f64)),
                 value: *c as f32 / topk as f32,
@@ -1442,6 +1436,9 @@ pub fn render_match(a: &mut App) {
     if me.is_some() && !rounds.is_empty() {
         tabs.extend([("temps", tr!("Temps forts", "Highlights")), ("analyse", tr!("Analyse", "Analysis")), ("duels", "Duels"), ("carte", tr!("Carte des duels", "Duel map")), ("eco", tr!("Économie", "Economy"))]);
     }
+    if crate::visee::known(&m, &puuid) {
+        tabs.insert(tabs.len().min(3), ("visee", tr!("Visée", "Aim")));
+    }
     let tab = a.valo.mtab.clone();
     data.tabs = ms(tabs.iter().filter(|t| (t.0 != "carte" || place.is_some()) && (half.is_some() || !["temps", "eco"].contains(&t.0))).map(|(k, l)| opt(format!("vmtab:{k}"), l, tab == *k)).collect());
     data.tab = ss(&tab);
@@ -1523,6 +1520,7 @@ pub fn render_match(a: &mut App) {
                 .map(|x| row(vec![txt(&x.label), txt((x.round + 1).to_string()), crate::match_tabs::icons(x.victims.iter().map(|v| face(v)).collect()), toned(if x.won { tr!("Gagnée", "Won") } else { tr!("Perdue", "Lost") }, good(x.won))], format!("#vmoment:{}", x.round)))
                 .collect());
         }
+        "visee" => crate::visee::fill(a, &m, &d, &puuid, &mut data),
         "duels" => {
             let duels = v_duels(&m, &puuid);
             let mut list: Vec<(&VPlayer, (i64, i64))> = m.players.iter().filter(|x| x.team_id != my_team || (teams.len() == 1 && x.subject != puuid)).map(|x| (x, duels.get(&x.subject).copied().unwrap_or_default())).collect();
@@ -2130,6 +2128,9 @@ pub fn action(a: &mut App, key: &str) -> bool {
         render_match(a);
     } else if let Some(k) = key.strip_prefix("vmtab:") {
         a.valo.mtab = k.into();
+        if k == "visee" {
+            crate::visee::load(a);
+        }
         render_match(a);
     } else if let Some(k) = key.strip_prefix("vdots:") {
         a.valo.dots = k.into();

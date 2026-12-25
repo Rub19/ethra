@@ -132,7 +132,15 @@ fn main_pos(rows: &[MetaRow], champ: i64) -> Option<String> {
     rows.iter().filter(|r| r.champ == champ).max_by_key(|r| r.play).map(|r| r.position.clone())
 }
 
-pub async fn fetch(d: std::sync::Arc<DD>, pos: String, allies: Vec<(i64, String)>, enemies: Vec<i64>, taken: HashSet<i64>, mine: Vec<Game>) -> Result<Vec<Input>, String> {
+pub fn opponents(enemies: &[(i64, Option<&'static str>)], pos: &str, usual: impl Fn(i64) -> Option<String>) -> Vec<i64> {
+    let given: Vec<i64> = enemies.iter().filter(|e| e.1 == Some(pos)).map(|e| e.0).collect();
+    if !given.is_empty() {
+        return given;
+    }
+    enemies.iter().filter(|e| e.1.is_none() && usual(e.0).as_deref() == Some(pos)).map(|e| e.0).collect()
+}
+
+pub async fn fetch(d: std::sync::Arc<DD>, pos: String, allies: Vec<(i64, String)>, enemies: Vec<(i64, Option<&'static str>)>, taken: HashSet<i64>, mine: Vec<Game>) -> Result<Vec<Input>, String> {
     let rows = meta(&d).await?;
     let mut lane: Vec<&MetaRow> = rows.iter().filter(|r| r.position == pos && r.champ != 0 && !taken.contains(&r.champ)).collect();
     lane.sort_by(|a, b| a.tier.cmp(&b.tier).then(b.win_rate.total_cmp(&a.win_rate)));
@@ -150,7 +158,7 @@ pub async fn fetch(d: std::sync::Arc<DD>, pos: String, allies: Vec<(i64, String)
             cands.push(*c);
         }
     }
-    let opp: Vec<i64> = enemies.iter().copied().filter(|e| main_pos(&rows, *e).as_deref() == Some(pos.as_str())).collect();
+    let opp = opponents(&enemies, &pos, |e| main_pos(&rows, e));
     let mut set = tokio::task::JoinSet::new();
     for c in &cands {
         let (k, p, c) = (key(&d, *c), pos.clone(), *c);
@@ -179,7 +187,7 @@ pub async fn fetch(d: std::sync::Arc<DD>, pos: String, allies: Vec<(i64, String)
         .iter()
         .map(|c| {
             let r = rows.iter().find(|r| r.champ == *c && r.position == pos);
-            let mut vs: Vec<(i64, f64, bool)> = mine_vs.get(c).into_iter().flatten().filter(|(e, _)| enemies.contains(e)).map(|(e, w)| (*e, *w, opp.contains(e))).collect();
+            let mut vs: Vec<(i64, f64, bool)> = mine_vs.get(c).into_iter().flatten().filter(|(e, _)| enemies.iter().any(|x| x.0 == *e)).map(|(e, w)| (*e, *w, opp.contains(e))).collect();
             for (e, list) in &their_vs {
                 if let Some((_, w)) = list.iter().find(|(x, _)| x == c) {
                     if !vs.iter().any(|v| v.0 == *e) {
@@ -258,7 +266,7 @@ pub fn maybe_fetch(a: &mut App) {
     let pos = opgg_pos(position_key(&me_.position)).unwrap_or("mid").to_string();
     let mine: Vec<Game> = a.live.info.get(&me_.puuid).map(|i| i.games.clone()).unwrap_or_default();
     let allies: Vec<(i64, String)> = t[0].iter().filter(|s| !s.me && s.champion != 0).filter_map(|s| Some((s.champion, opgg_pos(position_key(&s.position))?.to_string()))).collect();
-    let enemies: Vec<i64> = t[1].iter().map(|s| s.champion).filter(|c| *c != 0).collect();
+    let enemies: Vec<(i64, Option<&'static str>)> = t[1].iter().filter(|s| s.champion != 0).map(|s| (s.champion, opgg_pos(position_key(&s.position)))).collect();
     let taken: HashSet<i64> = t.iter().flatten().filter(|s| !s.me).map(|s| s.champion).chain(a.live.bans.iter().copied()).collect();
     let sig = format!("{pos}|{allies:?}|{enemies:?}|{:?}|{}", a.live.bans, mine.len());
     if a.draft.sig == sig {
@@ -479,6 +487,22 @@ mod tests {
     fn bottom_lane_roles() {
         let role = |r: &str| role_of(&Participant { timeline: json!({"lane": "BOTTOM", "role": r}), ..Default::default() });
         assert_eq!(["SUPPORT", "DUO_SUPPORT", "CARRY", "DUO_CARRY"].map(role), ["utility", "utility", "bottom", "bottom"]);
+    }
+
+    #[test]
+    fn lane_opponent_follows_the_given_role() {
+        let usual = |c: i64| match c {
+            1 | 2 => Some("mid".to_string()),
+            3 => Some("top".to_string()),
+            _ => None,
+        };
+        assert_eq!(opponents(&[(1, None), (3, None), (9, None)], "mid", usual), [1]);
+        assert_eq!(opponents(&[(1, Some("top")), (3, Some("mid"))], "mid", usual), [3]);
+        assert_eq!(opponents(&[(1, None), (3, Some("mid"))], "mid", usual), [3]);
+        assert_eq!(opponents(&[(1, Some("support")), (2, None)], "mid", usual), [2]);
+        assert_eq!(opponents(&[(1, Some("support"))], "mid", usual), Vec::<i64>::new());
+        assert_eq!(opponents(&[], "mid", usual), Vec::<i64>::new());
+        assert_eq!(opgg_pos(position_key("")), None);
     }
 
     #[test]

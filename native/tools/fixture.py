@@ -43,6 +43,9 @@ for i in range(1, 10):
 d["lcu:/lol-summoner/v2/summoners/puuid/me"] = d["lcu:/lol-summoner/v1/current-summoner"]
 d["lcu:/lol-champ-select/v1/session"] = {"localPlayerCellId": 0, "myTeam": [{"cellId": i, "puuid": "me" if i == 0 else f"p{i}", "championId": ids[i], "assignedPosition": ["middle", "jungle", "top", "bottom", "utility"][i], "gameName": ""} for i in range(5)], "theirTeam": [{"cellId": 5 + i, "puuid": "", "championId": ids[5 + i], "assignedPosition": "", "gameName": ""} for i in range(5)]}
 d["lcu:/lol-champ-select/v1/current-champion"] = 103
+if variant == "roles":
+    for m, role in zip(d["lcu:/lol-champ-select/v1/session"]["theirTeam"], ["bottom", "jungle", "middle", "top", "utility"]):
+        m["assignedPosition"] = role
 d["lcu:/lol-gameflow/v1/session"] = {"map": {"id": 11}, "gameData": {"teamOne": [{"puuid": "me" if i == 0 else f"p{i}", "championId": ids[i]} for i in range(5)], "teamTwo": [{"puuid": f"p{i}", "championId": ids[i]} for i in range(5, 10)]}}
 if aram_select:
     s = d["lcu:/lol-champ-select/v1/session"]

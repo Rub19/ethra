@@ -799,7 +799,7 @@ fn load_live(a: &App) {
             let slot = |m: &serde_json::Value| Slot {
                 puuid: m["puuid"].as_str().unwrap_or_default().into(),
                 champion: m["championId"].as_i64().filter(|x| *x != 0).or(m["championPickIntent"].as_i64()).unwrap_or(0),
-                position: m["assignedPosition"].as_str().unwrap_or_default().into(),
+                position: m["assignedPosition"].as_str().unwrap_or_default().to_lowercase(),
                 name: m["gameName"].as_str().unwrap_or_default().into(),
                 me: m["cellId"].as_i64() == cell,
                 cell: m["cellId"].as_i64().unwrap_or(-1),

@@ -580,6 +580,70 @@ export component VProfileView inherits Rectangle {
     }
 }
 
+component VAimTab inherits VerticalLayout {
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 16px;
+        Card {
+            width: 380px;
+            horizontal-stretch: 0;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 14px;
+                alignment: start;
+                CardTitle { text: @tr("Où tu as touché"); }
+                HorizontalLayout {
+                    spacing: 26px;
+                    padding-left: 14px;
+                    VerticalLayout { alignment: center; VBody { } }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 12px;
+                        for p[i] in Data.vmatch.aim.parts: VerticalLayout {
+                            spacing: 1px;
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 8px;
+                                Num { text: p.value; font-size: 21px; color: i == 0 ? Theme.accent : Theme.text; }
+                                Small { text: p.label; font-size: 14px; vertical-alignment: center; }
+                                Small { text: p.count; font-size: 13px; vertical-alignment: center; }
+                            }
+                            if p.sub != "": Small { text: p.sub; font-size: 13px; color: p.tone == 0 ? Theme.muted : Theme.tone(p.tone); }
+                        }
+                    }
+                }
+            }
+        }
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                alignment: start;
+                CardTitle { text: @tr("Tes tirs à la tête, partie par partie"); }
+                Small { text: Data.vmatch.aim.text; wrap: word-wrap; font-size: 13.5px; }
+                if Data.vmatch.aim.games.length > 1: ag := Rectangle {
+                    height: 150px;
+                    property <length> w: min(64px, self.width / max(1, Data.vmatch.aim.games.length));
+                    for g[i] in Data.vmatch.aim.games: Rectangle {
+                        x: i * ag.w;
+                        width: ag.w - 4px;
+                        height: 100%;
+                        Rectangle { y: 122px - self.height; height: max(3px, 112px * g.part); border-radius: 4px; background: g.here ? Theme.accent : gp.hover ? Theme.accent.with-alpha(0.6) : Theme.accent.with-alpha(0.32); }
+                        Num { y: 128px; height: 20px; text: g.value; font-size: 12.5px; font-weight: g.here ? 700 : 500; color: g.here ? Theme.text : Theme.muted; horizontal-alignment: center; }
+                        gp := Press { enabled: g.route != ""; ring-radius: 4px; clicked => { Act.act("go:" + g.route); } }
+                    }
+                    if Data.vmatch.aim.mean > 0: Rectangle { x: 0px; y: 122px - 112px * Data.vmatch.aim.mean; width: ag.w * Data.vmatch.aim.games.length - 4px; height: 1px; background: Theme.text; }
+                }
+            }
+        }
+    }
+    if Data.vmatch.x-rows.length > 0: Table { cols: Data.vmatch.x-cols; rows: Data.vmatch.x-rows; row-height: 52px; }
+    if Data.vmatch.m-rows.length > 0: CardTitle { text: @tr("Tes éliminations par arme"); }
+    Small { text: @tr("Riot donne l'arme de chaque élimination, mais pas celle de chaque touche. Tête, corps et jambes sont donc comptés toutes armes confondues."); wrap: word-wrap; font-size: 13.5px; }
+    if Data.vmatch.m-rows.length > 0: Table { cols: Data.vmatch.m-cols; rows: Data.vmatch.m-rows; row-height: 52px; }
+}
+
 export component VMatchView inherits Rectangle {
     Page {
         width: 100%;
@@ -851,6 +915,7 @@ export component VMatchView inherits Rectangle {
                 if Data.vmatch.m-rows.length > 0: Small { text: @tr("Clique sur une manche pour voir ses éliminations."); font-size: 13.5px; }
                 if Data.vmatch.m-rows.length > 0: Table { cols: Data.vmatch.m-cols; rows: Data.vmatch.m-rows; row-height: 52px; }
             }
+            if Data.vmatch.tab == "visee": VAimTab { }
             if Data.vmatch.tab == "duels" || Data.vmatch.tab == "eco": Table { cols: Data.vmatch.x-cols; rows: Data.vmatch.x-rows; row-height: 52px; }
             if Data.vmatch.tab == "carte": Card {
                 VerticalLayout {
