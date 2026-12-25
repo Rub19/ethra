@@ -1,6 +1,7 @@
 import { Theme, Badge, Motion, Act, Api, Press, Pic, T, Small, Num, Reveal, Card, CardTitle, Ghost, Primary, LinkBtn, Seg, Select, AutoSwitch, Bar, Strip, StatBox, BadgeView, ChipView, RankView, PerfRow, Table, Skeleton, Empty, AskId, Notice, Toggle, PageHead, SearchBox, Page, Opt, Chip, PartyTag } from "theme.slint";
 import { Data, MatchRow, PlayerChip, LpData, ChartData, ShareData, RuneTree, ItemStep, IOptRow, CounterCell, JungleData, PlayerCard, DmgBar, MuChamp, FavItem, CollCard, Ability, LivePick, LiveTile, PickSheet, SavedCard } from "data.slint";
 import { CardGrid } from "analyses.slint";
+import { WrapBanner } from "wrapped.slint";
 
 component PlayerName {
     in property <PlayerChip> p;
@@ -1331,45 +1332,7 @@ export component HomeView inherits Rectangle {
                 }
                 if Data.home.queues.length > 5: Select { width: 200px; label: Data.home.queue; options: Data.home.queues; }
             }
-            if Data.wrap-year != "": Rectangle {
-                height: 96px;
-                border-radius: 16px;
-                clip: true;
-                background: @linear-gradient(100deg, Theme.accent 0%, (Theme.skin > 1 || Theme.tinted) ? Theme.accent.darker(0.7) : #c2410c 60%, (Theme.skin > 1 || Theme.tinted) ? Theme.accent.darker(4) : #2a1206 100%);
-                wp := Press { ring-radius: 16px; clicked => { Act.act("wrapped"); } }
-                Text {
-                    x: parent.width - 420px;
-                    y: -18px;
-                    text: Data.wrap-year;
-                    font-family: Theme.num;
-                    font-weight: 800;
-                    font-size: 118px;
-                    color: #1a0d0699;
-                }
-                HorizontalLayout {
-                    padding-left: 24px;
-                    padding-right: 22px;
-                    spacing: 12px;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 2px;
-                        Text { text: "Kairo Wrapped"; color: (Theme.skin > 1 || Theme.tinted) ? Theme.on-accent : #1a0d06; font-size: 12.5px; font-weight: 700; }
-                        Text { text: @tr("Ton Wrapped ") + Data.wrap-year + @tr(" est prêt"); color: (Theme.skin > 1 || Theme.tinted) ? Theme.on-accent : #fff; font-size: 22px; font-weight: 800; }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 116px;
-                            height: 38px;
-                            border-radius: 19px;
-                            background: wp.hover ? #000 : #1a0d06;
-                            animate background { duration: Motion.fast; }
-                            Text { text: @tr("Regarder"); color: #fff; font-weight: 700; font-size: 14px; }
-                        }
-                    }
-                }
-            }
+            if Data.wrap-year != "": WrapBanner { here: true; game: "lol"; }
             if Data.plus.rush-title != "": VerticalLayout {
                 spacing: 10px;
                 VerticalLayout {

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 const KEY: &str = "rw-temps";
+const YEAR: &str = "rw-temps-annee-";
 const STEP: i64 = 5;
 const LIMITS: [i64; 6] = [0, 1, 2, 3, 4, 6];
 const NAMES: [(&str, &str); 9] = [("lol", "League"), ("valo", "VALORANT"), ("cs2", "CS2"), ("deadlock", "Deadlock"), ("fortnite", "Fortnite"), ("apex", "Apex"), ("rivals", "Marvel Rivals"), ("dota", "Dota 2"), ("rocket", "Rocket League")];
@@ -27,6 +28,18 @@ fn add(all: &mut Days, today: &str, more: &BTreeMap<String, i64>) -> (i64, i64) 
     (before, after)
 }
 
+fn sum_year(all: &Days, year: i32) -> BTreeMap<String, i64> {
+    let mut out = BTreeMap::new();
+    for (_, games) in all.iter().filter(|(d, _)| d.starts_with(&format!("{year}-"))) {
+        games.iter().for_each(|(g, s)| *out.entry(g.clone()).or_default() += s);
+    }
+    out
+}
+
+pub fn year(y: i32) -> BTreeMap<String, i64> {
+    store::load(&format!("{YEAR}{y}")).unwrap_or_else(|| sum_year(&store::load(KEY).unwrap_or_default(), y))
+}
+
 pub fn tick(games: &[&str]) {
     let mut w = WAIT.lock().unwrap();
     games.iter().for_each(|g| *w.entry(g.to_string()).or_default() += STEP);
@@ -35,6 +48,10 @@ pub fn tick(games: &[&str]) {
     }
     let more = std::mem::take(&mut *w);
     drop(w);
+    let now = crate::annee::year_of(now_ms());
+    let mut whole = year(now);
+    more.iter().for_each(|(g, s)| *whole.entry(g.clone()).or_default() += s);
+    store::save(&format!("{YEAR}{now}"), &whole);
     let mut all: Days = store::load(KEY).unwrap_or_default();
     let (before, after) = add(&mut all, &day(now_ms()), &more);
     store::save(KEY, &all);
@@ -88,6 +105,8 @@ mod tests {
         assert_eq!(add(&mut all, &day(now - 86_400_000), &more), (0, 6000));
         assert_eq!(add(&mut all, &day(now), &more), (0, 6000));
         assert_eq!(add(&mut all, &day(now), &more), (6000, 12000));
+        assert_eq!(sum_year(&all, 2027), BTreeMap::from([("cs2".to_string(), 5400), ("lol".to_string(), 12600)]));
+        assert!(sum_year(&all, 2026).is_empty());
         assert_eq!(describe(&all, now), "Aujourd'hui : League 2 h 20, CS2 1 h 00. Sur 7 jours : 5 h 00.");
         (0..80).for_each(|i| { add(&mut all, &day(now + i * 86_400_000), &more); });
         assert_eq!(all.len(), 60);

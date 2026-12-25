@@ -17,6 +17,7 @@ mod build_live;
 mod champ_tabs;
 mod clips;
 mod collection;
+mod annee;
 mod wrapped;
 mod onboard;
 mod mes_builds;
@@ -465,7 +466,9 @@ impl App {
         let autre = page_jeux::home(&self.game).is_some();
         d.set_searchable(!tft && !autre);
         d.set_xmas(welcome::xmas_on());
-        d.set_wrap_year(ss(wrapped::wrap_year().map(|y| y.to_string()).unwrap_or_default()));
+        let year = wrapped::wrap_year();
+        d.set_wrap_year(ss(year.map(|y| y.to_string()).unwrap_or_default()));
+        d.set_wrap_here(year.is_some_and(|y| annee::known(y, &self.game)));
         d.set_search_hint(ss(tr!("Rechercher", "Search")));
         let connected = if valo { self.vopen } else { self.phase.is_some() };
         d.set_client_on(connected);
@@ -1035,6 +1038,7 @@ fn main() {
     poll_lcu();
     page_valo::poll();
     jeu_lance::start();
+    jeux_stats::daily();
     page_jeux::watch_wishes();
     overlay::start();
     ov_extra::watch_keys();

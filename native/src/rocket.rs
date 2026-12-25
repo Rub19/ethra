@@ -189,6 +189,22 @@ fn me(live: Option<&Match>) -> String {
     known(&all, crate::page_jeux::steam_id(), store::get(ME))
 }
 
+pub fn mine() -> String {
+    me(None)
+}
+
+pub fn past() -> Vec<(crate::annee::Past, String)> {
+    let who = mine();
+    games()
+        .iter()
+        .filter_map(|m| {
+            let p = m.find(&who)?;
+            let win = if m.winner.is_none() { 0 } else if m.won(p) { 1 } else { 2 };
+            Some((crate::annee::Past { at: m.start, win, name: arena(&m.arena), secs: (m.end - m.start) / 1000, ..Default::default() }, String::new()))
+        })
+        .collect()
+}
+
 fn documents() -> Option<PathBuf> {
     let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders").ok()?;
     key.get_value::<String, _>("Personal").ok().map(PathBuf::from)

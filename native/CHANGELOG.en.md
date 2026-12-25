@@ -24,6 +24,9 @@ Your 2026 rank stays on your profile after the reset, with the LP you need to ge
 ### Rocket League
 A new game: the live score, then your goals, assists, saves, wins and records, game after game. The game itself sends these numbers to your PC, using its official method. Click "Link the game" to start.
 
+### Your year, game by game
+Wrapped now exists for every game, with an overall recap of all your games: games, hours, favorite characters, best games and play hours. It shows from December 1 to January 14. All year long, Kairo keeps a small summary of your games on your PC to prepare the next one.
+
 ### A home page for TFT
 The safest comps for a top 4 and the items most often built on carries, as soon as you open it.
 

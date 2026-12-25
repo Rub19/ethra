@@ -1,5 +1,6 @@
 import { Theme, Motion, Act, Press, Pic, Bar, Card, T, Small, Num, Seg, Select, Ghost, SearchBox, StatBox, Table, Skeleton, TileSkeleton, Waiting, Empty, PageHead, Page } from "theme.slint";
 import { Data, JeuxBar, JeuxCard, JeuxGroup, JeuxGun, JeuxSpell } from "data.slint";
+import { WrapBanner } from "wrapped.slint";
 
 component Lift inherits Rectangle {
     in property <string> route;
@@ -395,6 +396,7 @@ export component JeuxView inherits Rectangle {
         if !Data.jeux.loading && Data.jeux.error == "": VerticalLayout {
             spacing: 16px;
             padding-top: Data.jeux.banner != "" || Data.jeux.figure != "" ? 18px : 0px;
+            if Data.wrap-year != "" && Data.jeux.home: WrapBanner { here: Data.wrap-here; game: Data.game; }
             if Data.jeux.stats.length > 0: HorizontalLayout {
                 spacing: 34px;
                 alignment: start;

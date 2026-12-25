@@ -1,0 +1,49 @@
+wait 3000
+act game:dota
+go o-stats
+waitfor Parties récentes|20000
+waitfor Ton Wrapped|4000
+wait 2500
+snap 1-bandeau
+act wrapped:dota
+waitfor Ton année sur Dota 2|30000
+wait 1200
+snap 2-dota
+act wrap-next
+wait 1200
+snap 3-parties
+act wrap-next
+wait 1500
+snap 4-heros
+act wrap-next
+wait 1500
+snap 5-meilleure
+act wrap-next
+wait 1200
+snap 6-heure
+act wrap-next
+wait 1500
+snap 7-fin
+act wrap-close
+act wrapped:tout
+waitfor Ton année, tous jeux réunis|30000
+wait 1200
+act wrap-next
+wait 1200
+snap 8-tout-parties
+act wrap-next
+wait 1200
+snap 9-tout-temps
+act wrap-next
+act wrap-next
+wait 1500
+snap a-tout-fin
+act wrap-close
+act wrapped:apex
+waitfor pas encore vu|8000
+snap b-vide
+act wrap-close
+act game:lol
+go accueil
+wait 2500
+snap c-lol

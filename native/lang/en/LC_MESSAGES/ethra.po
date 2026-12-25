@@ -1844,3 +1844,6 @@ msgstr "Kairo logo"
 
 msgid "Change la fenêtre, la barre des tâches et l'icône près de l'heure. Le raccourci et l'icône épinglée gardent le logo d'origine."
 msgstr "Changes the window, the taskbar and the icon near the clock. The shortcut and the pinned icon keep the original logo."
+
+msgid "Tous mes jeux"
+msgstr "All my games"

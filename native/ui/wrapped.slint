@@ -1,5 +1,5 @@
 import { Theme, Motion, Act, Press, Pic, T, Small, Primary } from "theme.slint";
-import { WrapData, WBar } from "data.slint";
+import { Data, WrapData, WBar } from "data.slint";
 
 component Pop inherits Rectangle {
     in property <int> i;
@@ -38,7 +38,7 @@ component Foot inherits HorizontalLayout {
     }
     Text { text: " Kairo"; color: Theme.text; font-weight: 700; font-size: 13px; vertical-alignment: center; }
     Rectangle { horizontal-stretch: 1; }
-    Text { text: root.name + ", Wrapped " + root.year; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
+    Text { text: (root.name != "" ? root.name + ", " : "") + "Wrapped " + root.year; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
 }
 
 component Shade inherits Rectangle {
@@ -72,7 +72,7 @@ export component WrapCard inherits Rectangle {
             Pop { i: 0; HorizontalLayout { spacing: 8px; Image { source: @image-url("../assets/logo-128.png"); width: 26px; height: 26px; } Text { text: "Kairo"; font-size: 22px; font-weight: 800; color: #1a0d06; vertical-alignment: center; } } }
             Pop { i: 1; Text { text: "Wrapped"; font-size: 64px; font-weight: 800; color: #fff; } }
             Pop { i: 2; Big { text: w.year; font-size: 132px; color: #1a0d06; } }
-            Pop { i: 3; Text { text: @tr("Ton année sur League."); font-size: 22px; font-weight: 700; color: #fff; } }
+            Pop { i: 3; Text { text: w.line; font-size: 22px; font-weight: 700; color: #fff; } }
             Rectangle { }
         }
     }
@@ -81,8 +81,8 @@ export component WrapCard inherits Rectangle {
         padding: 30px;
         spacing: 10px;
         Pop { i: 0; Head { text: @tr("Tu as joué"); } }
-        Pop { i: 1; Big { text: w.games; font-size: 150px; color: Theme.accent; } }
-        Pop { i: 2; Head { text: @tr("parties en ") + w.year; font-size: 30px; } }
+        Pop { i: 1; Big { text: w.games; font-size: w.games.character-count > 4 ? 104px : 150px; color: Theme.accent; } }
+        Pop { i: 2; Head { text: w.unit; font-size: 30px; } }
         Pop { i: 3; Small { text: w.busy; font-size: 15px; wrap: word-wrap; } }
         Rectangle { }
         Foot { name: w.name; year: w.year; }
@@ -175,13 +175,13 @@ export component WrapCard inherits Rectangle {
         spacing: 8px;
         Pop { i: 0; HorizontalLayout { spacing: 10px; alignment: start; Head { text: w.champ-count; color: Theme.accent; } Head { text: w.champ-word; } } }
         Pop { i: 1; Head { text: w.champ-lead; } }
-        Small { text: @tr("Parties par champion, ton top 8."); font-size: 14px; }
+        Small { text: w.fav-sub; font-size: 14px; }
         Pop { i: 2; HorizontalLayout { alignment: start; spacing: 6px; Big { text: w.top3-share + @tr(" %"); font-size: 56px; color: Theme.accent; } Small { text: w.champ-share-text; vertical-alignment: center; font-size: 12px; } } }
         bars := Rectangle {
             vertical-stretch: 1;
             property <length> bw: (self.width - 7 * 8px) / 8;
             for b[i] in w.champs: Rectangle {
-                x: i * (bars.bw + 8px);
+                x: (i + max(0, 8 - w.champs.length) / 2) * (bars.bw + 8px);
                 width: bars.bw;
                 Rectangle {
                     property <length> h: max(8px, (parent.height - 70px) * b.value);
@@ -280,7 +280,7 @@ export component WrapCard inherits Rectangle {
     if w.kind == "best": Rectangle {
         Pic { url: w.best-splash; height: 470px; y: 0px; }
         Shade { }
-        Rectangle {
+        if w.best-score != "": Rectangle {
             x: parent.width - 120px;
             y: 230px;
             width: 92px;
@@ -365,7 +365,7 @@ export component WrapCard inherits Rectangle {
                 spacing: 4px;
                 alignment: start;
                 horizontal-stretch: 1;
-                Small { text: @tr("Champions principaux"); font-size: 11px; }
+                if w.final-champs.length > 0: Small { text: w.fav-title; font-size: 11px; }
                 for c[i] in w.final-champs: HorizontalLayout {
                     spacing: 8px;
                     Text { text: i + 1; color: Theme.accent; font-weight: 700; width: 12px; }
@@ -377,7 +377,7 @@ export component WrapCard inherits Rectangle {
                 spacing: 4px;
                 alignment: start;
                 horizontal-stretch: 1;
-                Small { text: @tr("Meilleures parties"); font-size: 11px; }
+                if w.final-best.length > 0: Small { text: w.best-title; font-size: 11px; }
                 for c[i] in w.final-best: HorizontalLayout {
                     spacing: 8px;
                     Text { text: i + 1; color: Theme.accent; font-weight: 700; width: 12px; }
@@ -393,13 +393,68 @@ export component WrapCard inherits Rectangle {
         Rectangle { }
         HorizontalLayout {
             spacing: 10px;
-            for s[i] in [{ l: @tr("Parties"), v: w.games }, { l: @tr("Victoires"), v: w.winrate }, { l: @tr("Heures"), v: w.hours-played }]: VerticalLayout {
+            for s[i] in [{ l: @tr("Parties"), v: w.games }, { l: w.win-label, v: w.winrate }, { l: @tr("Heures"), v: w.hours-played }]: VerticalLayout {
                 horizontal-stretch: 1;
                 Small { text: s.l; font-size: 11px; }
                 Big { text: s.v; font-size: 34px; }
             }
         }
         Foot { name: w.name; year: w.year; }
+    }
+}
+
+export component WrapBanner inherits Rectangle {
+    in property <bool> here;
+    in property <string> game;
+    property <bool> custom: Theme.skin > 1 || Theme.tinted;
+    height: 96px;
+    border-radius: 16px;
+    clip: true;
+    background: @linear-gradient(100deg, Theme.accent 0%, root.custom ? Theme.accent.darker(0.7) : #c2410c 60%, root.custom ? Theme.accent.darker(4) : #2a1206 100%);
+    wp := Press { ring-radius: 16px; clicked => { Act.act(root.here ? "wrapped:" + root.game : "wrapped:tout"); } }
+    Text {
+        x: parent.width - 560px;
+        y: -18px;
+        text: Data.wrap-year;
+        font-family: Theme.num;
+        font-weight: 800;
+        font-size: 118px;
+        color: #1a0d0699;
+    }
+    HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 22px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: "Kairo Wrapped"; color: root.custom ? Theme.on-accent : #1a0d06; font-size: 12.5px; font-weight: 700; }
+            Text { text: @tr("Ton Wrapped ") + Data.wrap-year + @tr(" est prêt"); color: root.custom ? Theme.on-accent : #fff; font-size: 22px; font-weight: 800; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 140px;
+                height: 38px;
+                border-radius: 19px;
+                background: ap.hover ? #000 : #1a0d0699;
+                animate background { duration: Motion.fast; }
+                ap := Press { ring-radius: 19px; clicked => { Act.act("wrapped:tout"); } }
+                Text { text: @tr("Tous mes jeux"); color: #fff; font-weight: 700; font-size: 14px; }
+            }
+        }
+        if root.here: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 116px;
+                height: 38px;
+                border-radius: 19px;
+                background: wp.hover ? #000 : #1a0d06;
+                animate background { duration: Motion.fast; }
+                Text { text: @tr("Regarder"); color: #fff; font-weight: 700; font-size: 14px; }
+            }
+        }
     }
 }
 

@@ -2,6 +2,7 @@ import { Theme, PlayBtn, Motion, Act, Press, Pic, T, Small, Num, Reveal, Card, C
 import { Data, VComp, VMapCard, VSkin } from "data.slint";
 import { ScoreRing, MetricRow, LpChart, AbilityCard } from "pages_lol.slint";
 import { VLine, VMini } from "pages_valo.slint";
+import { WrapBanner } from "wrapped.slint";
 
 component Tips inherits Card {
     in property <string> title;
@@ -64,6 +65,7 @@ export component VHomeView inherits Rectangle {
                 Rectangle { horizontal-stretch: 1; }
                 Seg { options: Data.vprofile.filters; fsize: 13px; pad: 10px; }
             }
+            if Data.wrap-year != "": WrapBanner { here: Data.wrap-here; game: Data.game; }
             HorizontalLayout {
                 spacing: 16px;
                 VerticalLayout {

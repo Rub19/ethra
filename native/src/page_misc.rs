@@ -809,6 +809,7 @@ pub fn render_settings(a: &mut App) {
             setrow(tr!("Cache TFT", "TFT cache").into(), tr!("Noms et icônes du set en cours, rechargés une fois par jour.", "Names and icons of the current set, reloaded once a day.").into(), tr!("Vider", "Clear"), "clear:tft", true),
             setrow("Images".into(), tf!("{} d'images gardées sur ce PC pour aller plus vite.", "{} of images kept on this PC to go faster.", human(crate::images::disk_cache_size())), tr!("Vider", "Clear"), "clear:images", true),
             setrow(tr!("Parties conservées", "Saved games").into(), tf!("{games} parties League gardées sur ce PC, au-delà des 20 du client.", "{games} League games kept on this PC, beyond the client's 20."), tr!("Effacer", "Delete"), "clear:games", games > 0),
+            setrow(tr!("Récap de l'année", "Yearly recap").into(), tr!("Résumé de tes parties dans chaque jeu, gardé sur ce PC pour ton Wrapped. Kairo le complète deux fois par jour pour les jeux dont tu as déjà ouvert les stats.", "Summary of your games in each game, kept on this PC for your Wrapped. Kairo updates it twice a day for games whose stats you have already opened.").into(), tr!("Effacer", "Delete"), "clear:recap", !store::keys_with("rw-annee-").is_empty() || !store::keys_with("rw-temps-annee-").is_empty()),
             setrow(tr!("Exporter mes parties", "Export my games").into(), tr!("Enregistre tes parties conservées dans un fichier CSV pour Excel.", "Saves your kept games to a CSV file for Excel.").into(), tr!("Exporter", "Export"), "export-csv", games > 0),
             setrow(tr!("Exporter mes parties VALORANT", "Export my VALORANT games").into(), tf!("{} chargées dans Kairo, dans un fichier CSV pour Excel.", "{} loaded in Kairo, to a CSV file for Excel.", a.valo.by_id.len()), tr!("Exporter", "Export"), "export-vcsv", !a.valo.by_id.is_empty()),
             setrow(tr!("Historique LP", "LP history").into(), if lp > 0 { tr!("La courbe de LP de tes comptes repart de zéro si tu l'effaces.", "Your accounts' LP graph starts from zero if you delete it.").into() } else { tr!("Aucune courbe enregistrée.", "No graph saved.").to_string() }, tr!("Effacer", "Delete"), "clear:lp", lp > 0),
@@ -866,6 +867,11 @@ fn clear_data(a: &mut App, what: &str) {
         "games" => {
             store::remove(&store::keys_with("rw-games-"));
             a.toast(tr!("Parties conservées effacées", "Saved games deleted"));
+        }
+        "recap" => {
+            store::remove(&store::keys_with("rw-annee-"));
+            store::remove(&store::keys_with("rw-temps-annee-"));
+            a.toast(tr!("Récap de l'année effacé", "Yearly recap deleted"));
         }
         "lp" => {
             store::remove(&store::keys_with("rw-lp-"));
@@ -1055,6 +1061,7 @@ pub fn open_tft_profile(a: &mut App) {
                         a.tft.more = "end".into();
                     }
                     a.tft.rank = q.remove("RANKED_TFT");
+                    crate::annee::tactics(&s.puuid, &list);
                     a.tft.sum = s;
                     a.tft.games = Some(list);
                     a.d = Some(dd);

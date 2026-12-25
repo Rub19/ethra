@@ -244,6 +244,7 @@ export struct OnboardData { show: bool, step: int, steps: int, detected: bool, n
 export struct WBar { label: string, pic: string, value: float, rate: float, text: string, sub: string, hi: bool }
 export struct WrapData {
     show: bool, loading: bool, error: string, status: string, page: int, pages: int, kind: string, year: string, name: string,
+    game: string, line: string, unit: string, fav-sub: string, fav-title: string, best-title: string, win-label: string,
     games: string, busy: string, top: [WBar], guess: [WBar], guessed: int, guess-ok: bool,
     first-name: string, first-splash: string, first-pct: string, first-wl: string, first-text: string,
     champ-count: string, champ-word: string, champ-lead: string, champ-share-text: string, top3-share: string, champs: [WBar], role-name: string, roles: [WBar],
@@ -305,6 +306,7 @@ export global Data {
     in property <ClipsData> clips;
     in property <CollData> coll;
     in property <WrapData> wrap;
+    in property <bool> wrap-here;
     in property <OnboardData> onboard;
     in property <string> wrap-year;
     in-out property <string> coll-q;

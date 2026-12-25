@@ -1,3 +1,4 @@
+use crate::annee::{Past, Year};
 use crate::history::{cs, is_remake, kda, n, win, Game, Participant};
 use crate::lol::*;
 use crate::page_profile::score;
@@ -26,6 +27,7 @@ pub struct Played {
 }
 
 struct St {
+    game: String,
     year: i32,
     puuid: String,
     list: Vec<Played>,
@@ -40,13 +42,17 @@ fn local(ms: i64) -> chrono::DateTime<chrono::Local> {
     chrono::Local.timestamp_millis_opt(ms).single().unwrap_or_else(chrono::Local::now)
 }
 
-pub fn wrap_year() -> Option<i32> {
-    let now = chrono::Local::now();
-    match now.month() {
-        12 => Some(now.year()),
-        1 => Some(now.year() - 1),
+fn shown(year: i32, month: u32, day: u32) -> Option<i32> {
+    match (month, day) {
+        (12, _) => Some(year),
+        (1, ..15) => Some(year - 1),
         _ => None,
     }
+}
+
+pub fn wrap_year() -> Option<i32> {
+    let now = chrono::Local::now();
+    shown(now.year(), now.month(), now.day())
 }
 
 fn role_of(p: &Participant) -> String {
@@ -104,14 +110,14 @@ pub fn open(a: &mut App) {
     };
     {
         let g = ST.lock().unwrap();
-        if let Some(st) = g.as_ref().filter(|s| s.year == year && s.puuid == me.puuid) {
-            let mut st2 = St { year, puuid: st.puuid.clone(), list: st.list.clone(), kinds: vec![], page: 0, guess: -1 };
+        if let Some(st) = g.as_ref().filter(|s| s.game == "lol" && s.year == year && s.puuid == me.puuid) {
+            let mut st2 = St { game: "lol".into(), year, puuid: st.puuid.clone(), list: st.list.clone(), kinds: vec![], page: 0, guess: -1 };
             drop(g);
             finish(a, &mut st2);
             return;
         }
     }
-    a.data().set_wrap(WrapData { show: true, loading: true, year: ss(year.to_string()), status: ss(tr!("Lecture de tes parties…", "Reading your games…")), ..Default::default() });
+    a.data().set_wrap(WrapData { show: true, loading: true, game: ss("lol"), year: ss(year.to_string()), status: ss(tr!("Lecture de tes parties…", "Reading your games…")), ..Default::default() });
     let puuid = me.puuid.clone();
     spawn(async move {
         let mut games: Vec<Game> = crate::store::load(&format!("rw-games-{puuid}")).unwrap_or_default();
@@ -146,17 +152,21 @@ pub fn open(a: &mut App) {
                 let msg = tf!("{} parties lues sur {}", "{} games read out of {}", i + 1, total);
                 on_ui(move |a| {
                     let mut w = a.data().get_wrap();
+                    if w.game != "lol" {
+                        return;
+                    }
                     w.status = ss(msg);
                     a.data().set_wrap(w);
                 });
             }
         }
         on_ui(move |a| {
-            if !a.data().get_wrap().show {
-                *ST.lock().unwrap() = Some(St { year, puuid: puuid.clone(), list, kinds: vec![], page: 0, guess: -1 });
+            let w = a.data().get_wrap();
+            if !w.show || w.game != "lol" {
+                *ST.lock().unwrap() = Some(St { game: "lol".into(), year, puuid: puuid.clone(), list, kinds: vec![], page: 0, guess: -1 });
                 return;
             }
-            let mut st = St { year, puuid, list, kinds: vec![], page: 0, guess: -1 };
+            let mut st = St { game: "lol".into(), year, puuid, list, kinds: vec![], page: 0, guess: -1 };
             finish(a, &mut st);
         });
     });
@@ -170,7 +180,7 @@ fn finish(a: &mut App, st: &mut St) {
             if let Ok(d) = ddragon().await {
                 on_ui(move |a| {
                     a.d = Some(d);
-                    finish(a, &mut St { year, puuid, list, kinds: vec![], page: 0, guess: -1 });
+                    finish(a, &mut St { game: "lol".into(), year, puuid, list, kinds: vec![], page: 0, guess: -1 });
                 });
             }
         });
@@ -182,7 +192,7 @@ fn finish(a: &mut App, st: &mut St) {
     let name = a.self_.as_ref().map(|s| s.game_name.clone()).unwrap_or_default();
     let data = view(&d, st, &name);
     a.data().set_wrap(data);
-    *ST.lock().unwrap() = Some(St { year: st.year, puuid: st.puuid.clone(), list: std::mem::take(&mut st.list), kinds: st.kinds.clone(), page: 0, guess: -1 });
+    *ST.lock().unwrap() = Some(St { game: "lol".into(), year: st.year, puuid: st.puuid.clone(), list: std::mem::take(&mut st.list), kinds: st.kinds.clone(), page: 0, guess: -1 });
 }
 
 fn by_champ(list: &[Played]) -> Vec<(i64, usize, usize)> {
@@ -352,6 +362,12 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
     WrapData {
         show: true,
         loading: false,
+        game: ss("lol"),
+        line: ss(tr!("Ton année sur League.", "Your year in League.")),
+        unit: ss(tf!("parties en {}", "games in {}", st.year)),
+        fav_sub: ss(tr!("Parties par champion, ton top 8.", "Games per champion, your top 8.")),
+        fav_title: ss(tr!("Champions principaux", "Top champions")),
+        best_title: ss(tr!("Meilleures parties", "Best games")),
         error: ss(if total == 0 { tf!("Aucune partie trouvée en {} sur ce compte.", "No games found in {} on this account.", st.year) } else { String::new() }),
         status: ss(""),
         page: st.page as i32,
@@ -398,7 +414,8 @@ fn view(d: &DD, st: &St, name: &str) -> WrapData {
         final_champs: ms(champs.iter().take(5).map(|c| bar(cname(c.0), "", 0.0, tf!("{} parties", "{} games", c.1), "", false)).collect()),
         final_best: ms(best.iter().take(3).map(|p| bar(cname(p.champ), "", 0.0, p.score.to_string(), format!("{} min", p.minutes.round() as i64), p.mvp)).collect()),
         winrate: ss(pct0(wins as f64 / total.max(1) as f64)),
-        hours_played: ss(format!("{}", (minutes / 60.0).round() as i64)),
+        win_label: ss(tr!("Victoires", "Wins")),
+        hours_played: ss(format!("{} h", (minutes / 60.0).round() as i64)),
         share_msg: ss(""),
     }
 }
@@ -414,7 +431,230 @@ fn role_key(r: &str) -> String {
     .into()
 }
 
+fn fav_words(game: &str, n: usize) -> (&'static str, &'static str, &'static str) {
+    let one = n < 2;
+    match game {
+        "valo" => (if one { tr!("agent,", "agent,") } else { tr!("agents,", "agents,") }, tr!("Parties par agent.", "Games per agent."), tr!("Agents principaux", "Top agents")),
+        "cs2" => (if one { tr!("carte,", "map,") } else { tr!("cartes,", "maps,") }, tr!("Parties par carte.", "Games per map."), tr!("Cartes principales", "Top maps")),
+        "rocket" => (if one { tr!("arène,", "arena,") } else { tr!("arènes,", "arenas,") }, tr!("Parties par arène.", "Games per arena."), tr!("Arènes principales", "Top arenas")),
+        "echecs" => (if one { "cadence," } else { tr!("cadences,", "time controls,") }, tr!("Parties par cadence.", "Games per time control."), tr!("Cadences principales", "Top time controls")),
+        "" => (if one { tr!("jeu,", "game,") } else { tr!("jeux,", "games,") }, tr!("Ton temps sur chaque jeu.", "Your time in each game."), tr!("Tes jeux", "Your games")),
+        _ => (if one { tr!("héros,", "hero,") } else { tr!("héros,", "heroes,") }, tr!("Parties par héros.", "Games per hero."), tr!("Héros principaux", "Top heroes")),
+    }
+}
+
+fn lead(n: usize) -> &'static str {
+    match n {
+        1 => tr!("un seul pour tout", "one above all"),
+        2 => tr!("deux en tête", "two in the lead"),
+        _ => tr!("trois en tête", "three in the lead"),
+    }
+}
+
+fn picture(game: &str) -> String {
+    if ["lol", "tft", "valo"].contains(&game) { format!("cover:{game}") } else { crate::jeux_stats::banner(game) }
+}
+
+fn rate_text(w: i64, l: i64) -> String {
+    if w + l > 0 { pct0(w as f64 / (w + l) as f64) } else { "–".into() }
+}
+
+fn hours_text(secs: i64) -> String {
+    if secs >= 3600 { tf!("{} h", "{} h", (secs as f64 / 3600.0).round() as i64) } else if secs >= 60 { format!("{} min", secs / 60) } else { "–".into() }
+}
+
+fn games_text(n: i64) -> String {
+    tf!("{} partie{}", "{} game{}", fr(n), crate::lang::s(n as usize))
+}
+
+fn common(year: i32, played: i64, secs: i64, games: &[&Past]) -> (WrapData, Vec<&'static str>) {
+    let mut days: HashMap<(u32, u32), i64> = HashMap::new();
+    let mut hours = [0i64; 24];
+    let (mut late, mut day) = ((0, 0), (0, 0));
+    for g in games {
+        let t = local(g.at);
+        *days.entry((t.month(), t.day())).or_default() += 1;
+        hours[t.hour() as usize] += 1;
+        let side = if night(t.hour()) { &mut late } else { &mut day };
+        match g.win {
+            1 => side.0 += 1,
+            2 => side.1 += 1,
+            _ => {}
+        }
+    }
+    let busy = days.iter().max_by_key(|x| (x.1, std::cmp::Reverse(*x.0))).map(|((m, d), c)| tf!("Jour le plus chargé : {d} {}, {}.", "Busiest day: {} {d}, {}.", crate::text::MONTHS[(*m as usize - 1).min(11)], games_text(*c))).unwrap_or_default();
+    let nights: i64 = (0..24).filter(|h| night(*h as u32)).map(|h| hours[h]).sum();
+    let top = *hours.iter().max().unwrap_or(&1).max(&1) as f64;
+    let at: Vec<Played> = games.iter().map(|g| Played { at: g.at, ..Default::default() }).collect();
+    let (big, unit) = if played > 0 { (fr(played), if played > 1 { tf!("parties en {year}", "games in {year}") } else { tf!("partie en {year}", "game in {year}") }) } else { (fr((secs as f64 / 3600.0).round() as i64), tf!("heures en {year}", "hours in {year}")) };
+    let night_text = if late.0 + late.1 > 0 && day.0 + day.1 > 0 {
+        tf!("de tes parties lancées après 22 h. Tu en as gagné {}, contre {} le reste de la journée.", "of your games started after 10 pm. You won {} of them, vs {} the rest of the day.", rate_text(late.0, late.1), rate_text(day.0, day.1))
+    } else {
+        tr!("de tes parties lancées après 22 h.", "of your games started after 10 pm.").into()
+    };
+    let mut kinds = vec!["intro"];
+    if played > 0 || secs >= 3600 {
+        kinds.push("games");
+    }
+    let data = WrapData {
+        show: true,
+        year: ss(year.to_string()),
+        games: ss(big),
+        unit: ss(unit),
+        busy: ss(busy),
+        night_pct: ss(format!("{}", (nights as f64 / games.len().max(1) as f64 * 100.0).round() as i64)),
+        night_text: ss(night_text),
+        hours: ms(hours.iter().enumerate().map(|(h, c)| bar(format!("{h:02}"), "", *c as f64 / top, c.to_string(), "", night(h as u32))).collect()),
+        style: ss(if games.len() >= 5 { style(&at) } else { "–".into() }),
+        hours_played: ss(hours_text(secs)),
+        best_title: ss(tr!("Meilleures parties", "Best games")),
+        ..Default::default()
+    };
+    (data, kinds)
+}
+
+fn favorites(w: &mut WrapData, kinds: &mut Vec<&'static str>, game: &str, list: &[(String, String, i64, String)]) {
+    if list.is_empty() {
+        return;
+    }
+    let (word, sub, title) = fav_words(game, list.len());
+    let (all, top) = (list.iter().map(|x| x.2).sum::<i64>().max(1) as f64, list[0].2.max(1) as f64);
+    let few = list.len() <= 3;
+    let share = list.iter().take(if few { 1 } else { 3 }).map(|x| x.2).sum::<i64>() as f64 / all;
+    w.champ_count = ss(list.len().to_string());
+    w.champ_word = ss(word);
+    w.champ_lead = ss(lead(list.len()));
+    let first = &list[0].0;
+    w.champ_share_text = ss(match (game, few) {
+        ("", true) => tf!("de ton temps : {first}", "of your time: {first}"),
+        ("", _) => tr!("de ton temps sur ces trois", "of your time on these three").into(),
+        (_, true) => tf!("de tes parties : {first}", "of your games: {first}"),
+        _ => tr!("de tes parties sur ces trois", "of your games on these three").into(),
+    });
+    w.top3_share = ss(format!("{}", (share * 100.0).round() as i64));
+    w.fav_sub = ss(sub);
+    w.fav_title = ss(title);
+    w.champs = ms(list.iter().take(8).enumerate().map(|(i, x)| bar(&x.0, &x.1, x.2 as f64 / top, &x.3, "", i < 3)).collect());
+    w.final_champs = ms(list.iter().take(5).map(|x| bar(&x.0, "", 0.0, &x.3, "", false)).collect());
+    kinds.push("champs");
+}
+
+fn one_game(game: &str, year: i32, y: &Year, clock: i64) -> (WrapData, Vec<&'static str>) {
+    let games: Vec<&Past> = y.games.iter().collect();
+    let secs = clock.max(games.iter().map(|g| g.secs).sum());
+    let (mut w, mut kinds) = common(year, y.played(), secs, &games);
+    let mut by: HashMap<&str, i64> = HashMap::new();
+    games.iter().filter(|g| !g.name.is_empty()).for_each(|g| *by.entry(&g.name).or_default() += 1);
+    let mut by: Vec<(&str, i64)> = by.into_iter().collect();
+    by.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let list: Vec<(String, String, i64, String)> = by.iter().map(|(n, c)| (n.to_string(), y.icons.get(*n).cloned().unwrap_or_default(), *c, fr(*c))).collect();
+    favorites(&mut w, &mut kinds, game, &list);
+    let ratio = |g: &Past| (g.k + g.a) as f64 / g.d.max(1) as f64;
+    let mut best: Vec<&&Past> = games.iter().filter(|g| g.k + g.a > 0 && ratio(g) >= 1.0).collect();
+    best.sort_by(|a, b| ratio(b).total_cmp(&ratio(a)).then(b.k.cmp(&a.k)).then(a.at.cmp(&b.at)));
+    let line = |g: &Past| format!("{} / {} / {}", g.k, g.d, g.a);
+    let splash = picture(game);
+    if let Some(b) = best.first() {
+        let t = local(b.at);
+        let day = tf!("{} {}", "{1} {0}", t.day(), crate::text::MONTHS[t.month0() as usize]);
+        (w.best_k, w.best_d, w.best_a) = (ss(b.k.to_string()), ss(b.d.to_string()), ss(b.a.to_string()));
+        w.best_text = ss(if b.name.is_empty() { day } else { format!("{}, {day}.", b.name) });
+        w.best_splash = ss(&splash);
+        kinds.push("best");
+    }
+    w.final_best = ms(best.iter().take(3).map(|g| bar(&g.name, "", 0.0, line(g), "", false)).collect());
+    if games.len() >= 5 {
+        kinds.push("night");
+    }
+    kinds.push("final");
+    let (won, lost) = y.results();
+    let name = crate::annee::label(game);
+    w.winrate = ss(rate_text(won, lost));
+    w.win_label = ss(if game == "tft" { "Top 4" } else { tr!("Victoires", "Wins") });
+    w.final_splash = ss(splash);
+    w.name = ss(name);
+    w.line = ss(tf!("Ton année sur {name}.", "Your year in {name}."));
+    if y.played() == 0 && secs < 3600 {
+        w.error = ss(tf!("Kairo n'a pas encore vu de partie de {name} en {year}. Ouvre « Mes stats » dans ce jeu, puis reviens.", "Kairo hasn't seen any {name} games in {year} yet. Open \"My stats\" in this game, then come back."));
+    }
+    (w, kinds)
+}
+
+fn all_games(year: i32, list: &[(&'static str, Year, i64)]) -> (WrapData, Vec<&'static str>) {
+    let mut rows: Vec<(&'static str, &Year, i64)> = list.iter().map(|(g, y, clock)| (*g, y, (*clock).max(y.games.iter().map(|x| x.secs).sum()))).filter(|x| x.1.played() > 0 || x.2 >= 600).collect();
+    rows.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.played().cmp(&a.1.played())));
+    let games: Vec<&Past> = rows.iter().flat_map(|x| &x.1.games).collect();
+    let (played, secs) = (rows.iter().map(|x| x.1.played()).sum(), rows.iter().map(|x| x.2).sum());
+    let (mut w, mut kinds) = common(year, played, secs, &games);
+    let name = crate::annee::label;
+    let favs: Vec<(String, String, i64, String)> = rows.iter().filter(|x| x.2 > 0).map(|x| (name(x.0).to_string(), format!("cover:{}", x.0), x.2, hours_text(x.2))).collect();
+    favorites(&mut w, &mut kinds, "", &favs);
+    if games.len() >= 5 {
+        kinds.push("night");
+    }
+    kinds.push("final");
+    let of: Vec<(i64, i64)> = rows.iter().map(|x| x.1.results()).collect();
+    let mut wins: Vec<(usize, f64)> = of.iter().enumerate().filter(|(_, r)| r.0 + r.1 >= 5).map(|(i, r)| (i, r.0 as f64 / (r.0 + r.1) as f64)).collect();
+    wins.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    w.final_best = ms(wins.iter().take(5).map(|(i, r)| bar(name(rows[*i].0), "", 0.0, pct0(*r), "", false)).collect());
+    w.best_title = ss(tr!("Victoires par jeu", "Wins per game"));
+    w.winrate = ss(rate_text(of.iter().map(|r| r.0).sum(), of.iter().map(|r| r.1).sum()));
+    w.win_label = ss(tr!("Victoires", "Wins"));
+    w.final_splash = ss(rows.first().map(|x| picture(x.0)).unwrap_or_default());
+    w.name = ss(tr!("Tous mes jeux", "All my games"));
+    w.line = ss(tr!("Ton année, tous jeux réunis.", "Your year, all games together."));
+    if rows.is_empty() {
+        w.error = ss(tf!("Kairo n'a pas encore vu de partie en {year}.", "Kairo hasn't seen any games in {year} yet."));
+    }
+    (w, kinds)
+}
+
+fn open_other(a: &mut App, game: &str) {
+    let year = wrap_year().unwrap_or_else(|| chrono::Local::now().year());
+    crate::annee::sweep();
+    if game == "dota" || game == "tout" && crate::annee::known(year, "dota") {
+        a.data().set_wrap(WrapData { show: true, loading: true, game: ss(game), year: ss(year.to_string()), status: ss(tr!("Lecture de tes parties…", "Reading your games…")), ..Default::default() });
+        let game = game.to_string();
+        spawn(async move {
+            crate::jeux_stats::dota_year(year).await;
+            on_ui(move |a| {
+                let w = a.data().get_wrap();
+                if w.show && w.loading && w.game == game.as_str() {
+                    show_other(a, &game, year);
+                }
+            });
+        });
+        return;
+    }
+    show_other(a, game, year);
+}
+
+fn show_other(a: &mut App, game: &str, year: i32) {
+    let clock = crate::temps::year(year);
+    let secs = |g: &str| clock.get(g).copied().unwrap_or(0);
+    let (mut w, kinds) = if game == "tout" {
+        let list: Vec<(&'static str, Year, i64)> = crate::annee::GAMES.iter().map(|g| (g.0, crate::annee::of(a, year, g.0), secs(g.0))).collect();
+        all_games(year, &list)
+    } else {
+        one_game(game, year, &crate::annee::of(a, year, game), secs(game))
+    };
+    (w.game, w.kind, w.pages) = (ss(game), ss("intro"), kinds.len() as i32);
+    a.data().set_wrap(w);
+    *ST.lock().unwrap() = Some(St { game: game.into(), year, puuid: String::new(), list: vec![], kinds, page: 0, guess: -1 });
+}
+
 fn rerender(a: &mut App) {
+    {
+        let g = ST.lock().unwrap();
+        let Some(st) = g.as_ref() else { return };
+        if st.game != "lol" {
+            let mut w = a.data().get_wrap();
+            (w.page, w.kind, w.share_msg) = (st.page as i32, ss(st.kinds.get(st.page).copied().unwrap_or("intro")), ss(""));
+            drop(g);
+            a.data().set_wrap(w);
+            return;
+        }
+    }
     let Some(d) = a.d.clone() else { return };
     let name = a.self_.as_ref().map(|s| s.game_name.clone()).unwrap_or_default();
     let g = ST.lock().unwrap();
@@ -450,7 +690,9 @@ fn share(a: &mut App, save: bool) {
                 if save {
                     let dir = dirs_pictures();
                     let kind = a.data().get_wrap().kind.to_string();
-                    let path = dir.join(format!("Kairo Wrapped {} {kind}.png", a.data().get_wrap().year));
+                    let w = a.data().get_wrap();
+                    let game = if w.game == "lol" { String::new() } else { format!(" {}", w.game) };
+                    let path = dir.join(format!("Kairo Wrapped {}{game} {kind}.png", w.year));
                     image::save_buffer(&path, b.as_bytes(), b.width(), b.height(), image::ColorType::Rgba8).map(|_| tf!("Image enregistrée dans {}", "Image saved to {}", dir.display())).map_err(|e| e.to_string())
                 } else {
                     crate::page_profile::copy_rgba(b.width() as usize, b.height() as usize, b.as_bytes()).map(|_| tr!("Image copiée, colle-la sur Discord", "Image copied, paste it on Discord").to_string())
@@ -480,8 +722,14 @@ fn msg(a: &mut App, m: &str) {
 }
 
 pub fn action(a: &mut App, key: &str) -> bool {
-    if key == "wrapped" {
+    if key == "wrapped" || key == "wrapped:lol" {
         open(a);
+        return true;
+    }
+    if let Some(game) = key.strip_prefix("wrapped:") {
+        if game == "tout" || crate::annee::GAMES.iter().any(|g| g.0 == game) {
+            open_other(a, game);
+        }
         return true;
     }
     if !key.starts_with("wrap-") {
@@ -553,6 +801,29 @@ mod tests {
         let d = duo(&list).unwrap();
         assert_eq!((d.2, d.3), (3, 2));
         assert_eq!(style(&list), "Oiseau de nuit");
-        assert_eq!(wrap_year().is_some(), [12, 1].contains(&chrono::Local::now().month()));
+        assert_eq!((shown(2026, 12, 1), shown(2027, 1, 14), shown(2027, 1, 15), shown(2027, 11, 30)), (Some(2026), Some(2026), None, None));
+    }
+
+    #[test]
+    fn every_game_has_its_year() {
+        use slint::Model;
+        let t = chrono::Local.with_ymd_and_hms(2026, 6, 12, 23, 0, 0).unwrap().timestamp_millis();
+        let g = |i: i64, win: i64, name: &str, k: i64| Past { at: t + i, win, name: name.into(), k, d: 2, a: 1, secs: 1800 };
+        let dota = Year { games: vec![g(1, 1, "Axe", 9), g(2, 1, "Axe", 3), g(3, 2, "Lina", 1), g(4, 1, "Axe", 2), g(5, 2, "Lina", 0)], ..Default::default() };
+        let (w, k) = one_game("dota", 2026, &dota, 0);
+        assert_eq!(k, ["intro", "games", "champs", "best", "night", "final"]);
+        assert_eq!((w.games.as_str(), w.best_k.as_str(), w.winrate.as_str(), w.champs.row_data(0).unwrap().label.as_str()), ("5", "9", "60%", "Axe"));
+        assert!(w.error.is_empty() && w.busy.contains("12 juin"));
+        let (w, k) = one_game("apex", 2026, &Year::default(), 7200);
+        assert_eq!((k, w.games.as_str(), w.unit.as_str()), (vec!["intro", "games", "final"], "2", "heures en 2026"));
+        assert!(!one_game("apex", 2026, &Year::default(), 0).0.error.is_empty());
+        let (w, k) = all_games(2026, &[("dota", dota, 0), ("apex", Year::default(), 36_000), ("cs2", Year::default(), 0)]);
+        assert_eq!(k, ["intro", "games", "champs", "night", "final"]);
+        assert_eq!((w.champs.row_count(), w.champs.row_data(0).unwrap().text.as_str(), w.final_best.row_count()), (2, "10 h", 1));
+        assert_eq!((w.top3_share.as_str(), w.champ_share_text.as_str()), ("80", "de ton temps : Apex Legends"));
+        assert!(!all_games(2026, &[]).0.error.is_empty());
+        let bad = Year { games: vec![g(1, 2, "Lina", 0)], ..Default::default() };
+        assert!(!one_game("dota", 2026, &bad, 0).1.contains(&"best"));
+        assert_eq!((picture("lol").as_str(), picture("tft").as_str()), ("cover:lol", "cover:tft"));
     }
 }

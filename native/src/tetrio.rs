@@ -19,6 +19,22 @@ fn grade(r: &str) -> String {
     }
 }
 
+pub fn past(me: &Value, games: &Value) -> Vec<(crate::annee::Past, String)> {
+    let id = &me["data"]["_id"];
+    games["data"]["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|g| {
+            let two = g["results"]["leaderboard"].as_array()?;
+            let mine = two.iter().find(|p| &p["id"] == id)?;
+            let foe = two.iter().find(|p| &p["id"] != id)?;
+            let win = if num(&mine["wins"]) > num(&foe["wins"]) { 1 } else { 2 };
+            Some((crate::annee::Past { at: when(&g["ts"]), win, ..Default::default() }, String::new()))
+        })
+        .collect()
+}
+
 pub fn clock(ms: f64) -> String {
     let s = ms / 1000.0;
     crate::lang::dec(if s < 60.0 { format!("{s:.3} s") } else { format!("{}:{:06.3}", (s / 60.0) as i64, s % 60.0) })
@@ -139,6 +155,7 @@ mod tests {
         assert_eq!(out.modes.row_data(0).unwrap().value, "1:23,622");
         assert_eq!(out.strip.iter().collect::<Vec<_>>(), [true, false]);
         assert_eq!(out.right.row_data(0).unwrap().lines.row_data(0).unwrap().title, "Saison 2");
+        assert_eq!(past(&get("joueur"), &get("parties")).iter().map(|p| p.0.win).collect::<Vec<_>>(), [1, 2]);
         stats(&mut GsData::default(), &|_: &str| Arc::new(Value::Null));
         assert!(valid("garbo_1") && !valid("a/b") && !valid("x"));
     }

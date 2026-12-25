@@ -931,6 +931,7 @@ pub fn export_csv(a: &mut App) {
 }
 
 pub fn render_profile(a: &mut App, rows_too: bool) {
+    crate::annee::valorant(a);
     if !a.valo.err.is_empty() {
         let e = &a.valo.err;
         let ask = !a.route().contains('/') && e.contains("_CLOSED");

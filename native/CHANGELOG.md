@@ -24,6 +24,9 @@ Ton rang 2026 reste sur ton profil après la remise à zéro, avec les LP qu'il 
 ### Rocket League
 Un nouveau jeu : le score en direct, puis tes buts, passes, arrêts, victoires et records, partie après partie. C'est le jeu lui-même qui envoie ces chiffres à ton PC, par sa méthode officielle. Clique sur « Relier le jeu » pour commencer.
 
+### Ton année, jeu par jeu
+Le Wrapped existe maintenant pour chaque jeu, avec un récap global de tous tes jeux : parties, heures, personnages préférés, meilleures parties et heures de jeu. Il apparaît du 1er décembre au 14 janvier. Toute l'année, Kairo garde sur ton PC un petit résumé de tes parties pour préparer le suivant.
+
 ### Un accueil pour TFT
 Les decks les plus sûrs pour finir dans le top 4 et les objets les plus posés sur les carrys, dès l'ouverture.
 

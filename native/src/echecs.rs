@@ -98,7 +98,7 @@ pub fn valid(name: &str) -> bool {
     (2..=30).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
 }
 
-fn speed(k: &str) -> &'static str {
+pub fn speed(k: &str) -> &'static str {
     match k {
         "bullet" | "ultraBullet" => "Bullet",
         "blitz" => "Blitz",
@@ -137,8 +137,9 @@ pub fn chesscom(player: &Value, stats: &Value, months: &[Value]) -> Value {
         })
         .collect();
     games.sort_by_key(|g| std::cmp::Reverse(int(&g["at"])));
+    let seen: Vec<Value> = games.iter().map(|g| json!({"at": g["at"], "mode": g["mode"], "result": g["result"]})).collect();
     games.truncate(20);
-    json!({"name": player["username"], "avatar": player["avatar"], "title": player["title"], "modes": modes, "games": games})
+    json!({"seen": seen, "name": player["username"], "avatar": player["avatar"], "title": player["title"], "modes": modes, "games": games})
 }
 
 pub fn lichess(user: &Value, lines: &str) -> Value {

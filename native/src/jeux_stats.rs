@@ -1,3 +1,4 @@
+use crate::annee::Past;
 use crate::lang::Tr;
 use crate::cs2::{mode as cs_mode, place, pretty, Played};
 use crate::text::{ago, d1, d2, fr, now_ms, pct0, pct1};
@@ -408,6 +409,7 @@ fn load(a: &mut App) {
                 return;
             }
             a.gs.busy = false;
+            let fine = got.iter().all(|x| !x.1 || x.2.is_ok());
             for (k, must, r) in got {
                 match r {
                     Ok(v) => {
@@ -417,8 +419,126 @@ fn load(a: &mut App) {
                     Err(_) => {}
                 }
             }
+            if fine {
+                learn(&a.gs);
+            }
             render(a);
         });
+    });
+}
+
+pub fn owner(game: &str) -> Option<String> {
+    let me = crate::page_jeux::steam_id();
+    match game {
+        "deadlock" => me.map(|i| i.to_string()),
+        "cs2" => me.map(|i| (i + BASE_ID).to_string()),
+        "dota" => dota_target(None, &account(game), me).map(|i| i.to_string()),
+        _ => Some(account(game)).filter(|a| !a.name.is_empty()).map(|a| format!("{}:{}", a.plat, a.name.trim().to_lowercase())),
+    }
+}
+
+fn past(game: &str, get: &dyn Fn(&str) -> Arc<Value>) -> Vec<(Past, String)> {
+    let who = |v: &Value| if truth(v) { 1 } else { 2 };
+    let int = |v: &Value| num(v) as i64;
+    let named = |names: &HashMap<String, (String, String)>, m: &Value| names.get(&m["hero_id"].to_string()).cloned().unwrap_or_default();
+    match game {
+        "deadlock" => {
+            let names = heroes(&get("heros"));
+            list(&get("parties"))
+                .filter(|m| dl_counts(m))
+                .map(|m| {
+                    let (name, icon) = named(&names, m);
+                    (Past { at: int(&m["start_time"]) * 1000, win: if m["match_result"] == m["player_team"] { 1 } else { 2 }, name, k: int(&m["player_kills"]), d: int(&m["player_deaths"]), a: int(&m["player_assists"]), secs: int(&m["match_duration_s"]) }, icon)
+                })
+                .collect()
+        }
+        "dota" => {
+            let names = crate::dota::heroes(&get("heros"));
+            list(&get("parties"))
+                .map(|m| {
+                    let (name, icon) = named(&names, m);
+                    (Past { at: int(&m["start_time"]) * 1000, win: if dota_won(m) { 1 } else { 2 }, name, k: int(&m["kills"]), d: int(&m["deaths"]), a: int(&m["assists"]), secs: int(&m["duration"]) }, icon)
+                })
+                .collect()
+        }
+        "rivals" => {
+            let faces = get("heros");
+            list(&get("joueur")["match_history"])
+                .filter(|m| m.is_object())
+                .map(|m| {
+                    let x = &m["player_performance"];
+                    let known = &faces["heroes"][x["hero_id"].as_i64().map(|i| i.to_string()).unwrap_or_else(|| text(&x["hero_id"]).to_string())];
+                    let name = known["name"].as_str().map(String::from).unwrap_or_else(|| crate::jeux_plus::title_case(text(&x["hero_name"])));
+                    (Past { at: int(&m["match_time_stamp"]) * 1000, win: who(&x["is_win"]), name, k: int(&x["kills"]), d: int(&x["deaths"]), a: int(&x["assists"]), secs: num(&m["match_duration"]).max(num(&m["duration"])) as i64 }, text(&known["image"]).to_string())
+                })
+                .collect()
+        }
+        "tetrio" => crate::tetrio::past(&get("joueur"), &get("parties")),
+        "echecs" => {
+            let v = get("joueur");
+            let seen = if v["seen"].is_array() { &v["seen"] } else { &v["games"] };
+            list(seen).map(|g| (Past { at: int(&g["at"]), win: int(&g["result"]), name: crate::echecs::speed(text(&g["mode"])).into(), ..Default::default() }, String::new())).collect()
+        }
+        _ => vec![],
+    }
+}
+
+fn learn(st: &StatsState) {
+    let game = st.game.as_str();
+    let Some(who) = owner(game).filter(|_| st.who.is_none() && !st.data.contains_key("recherche")) else { return };
+    let get = |k: &str| st.data.get(k).cloned().unwrap_or_default();
+    if game == "fortnite" && !st.recent {
+        let all = &get("joueur")["data"]["stats"]["all"]["overall"];
+        crate::annee::totals(game, &who, [num(&all["matches"]) as i64, num(&all["wins"]) as i64]);
+        return;
+    }
+    crate::annee::learn(game, &who, past(game, &get).into_iter().filter(|p| p.0.at > 0).collect());
+}
+
+async fn fetch(game: &'static str) {
+    let st = StatsState { game: game.into(), plat: account(game).plat, ..Default::default() };
+    let mut data = HashMap::new();
+    for s in sources(&st).into_iter().filter(|s| s.must || ["parties", "heros"].contains(&s.key)) {
+        match run(s.job).await {
+            Ok(v) => {
+                data.insert(s.key, Arc::new(v));
+            }
+            Err(_) if s.must => return,
+            Err(_) => {}
+        }
+    }
+    learn(&StatsState { data, ..st });
+}
+
+pub async fn dota_year(year: i32) {
+    let Some(id) = owner("dota") else { return };
+    let days = (now_ms() - chrono::NaiveDate::from_ymd_opt(year, 1, 1).and_then(|d| d.and_hms_opt(0, 0, 0)).map_or(0, |d| d.and_utc().timestamp_millis())) / DAY + 1;
+    let days = days.to_string();
+    let mut fields = vec![("significant", "0"), ("date", days.as_str())];
+    fields.extend(["hero_id", "player_slot", "radiant_win", "kills", "deaths", "assists", "duration", "start_time"].map(|f| ("project", f)));
+    let Some(url) = address(&format!("{}/players/{id}/matches", crate::dota::API), &fields) else { return };
+    let (all, names) = tokio::join!(run(Job::Json(url, None)), run(Job::Keep(format!("{}/heroStats", crate::dota::API))));
+    let (Ok(all), Ok(names)) = (all, names) else { return };
+    let (all, names) = (Arc::new(all), Arc::new(names));
+    crate::annee::learn("dota", &id, past("dota", &|k| if k == "heros" { names.clone() } else { all.clone() }));
+}
+
+pub fn daily() {
+    if ["KAIRO_E2E", "KAIRO_SCRIPT", "KAIRO_FAKE"].iter().any(|k| std::env::var(k).is_ok()) {
+        return;
+    }
+    spawn(async {
+        tokio::time::sleep(std::time::Duration::from_secs(90)).await;
+        loop {
+            crate::annee::sweep();
+            for game in ["deadlock", "dota", "rivals", "echecs", "tetrio", "fortnite"] {
+                if ready(game) && crate::annee::accounts(game) {
+                    fetch(game).await;
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(12 * 3600)).await;
+        }
     });
 }
 
@@ -917,7 +1037,7 @@ fn cs_maps(n: &HashMap<String, f64>) -> Vec<(String, f64, f64)> {
     out
 }
 
-fn outcome(p: &Played) -> i32 {
+pub fn outcome(p: &Played) -> i32 {
     match p.us.cmp(&p.them) {
         _ if p.mode == "deathmatch" || p.mode.starts_with("gungame") => 0,
         std::cmp::Ordering::Greater => 1,
@@ -1035,7 +1155,7 @@ fn setup(out: &mut GsData, st: &StatsState, g: &Guide) {
     out.setup_foot = ss(if st.game == "tetrio" { tr!("Ton pseudo va seulement à TETR.IO.", "Your name only goes to TETR.IO.") } else if st.game == "echecs" { tr!("Ton pseudo va seulement au site choisi.", "Your name only goes to the site you pick.") } else if st.game == "dota" { tr!("Le pseudo ou le numéro va seulement à OpenDota.", "The name or number only goes to OpenDota.") } else { "" });
 }
 
-fn banner(game: &str) -> String {
+pub fn banner(game: &str) -> String {
     if game == "echecs" || game == "tetrio" {
         return format!("hd:500:70:50:cover:{game}-fond");
     }

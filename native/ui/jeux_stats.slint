@@ -1,5 +1,6 @@
 import { Theme, Act, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Select, Bar, Card, Skeleton, Empty, Page } from "theme.slint";
 import { Data, GsLine, GsList, GsMode, GsGame } from "data.slint";
+import { WrapBanner } from "wrapped.slint";
 
 component DarkStat inherits VerticalLayout {
     in property <string> value;
@@ -330,6 +331,7 @@ export component GameStatsView inherits Rectangle {
         VerticalLayout {
             spacing: 16px;
             Head { }
+            if Data.wrap-year != "": WrapBanner { here: Data.wrap-here; game: Data.game; }
             if Data.gs.periods.length > 0 || Data.gs.can-edit: HorizontalLayout {
                 height: 36px;
                 spacing: 12px;
