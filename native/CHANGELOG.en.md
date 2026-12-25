@@ -30,6 +30,27 @@ The safest comps for a top 4 and the items most often built on carries, as soon 
 ### Cleaner pages
 Images that are still loading now have a placeholder instead of an empty hole. The Deadlock leaderboard has a podium and everyone's most played hero. Stats pages with nothing to show take up less room.
 
+### Ranked Rush
+The League home page gets ready for season 2027: what's changing, your 2026 rank to keep, then the LP you've gained since Iron IV and your ranked win missions. Early in the season, Kairo reminds you that the ranks shown are misleading.
+
+### VALORANT: maps and economy
+The Maps tab shows your attack and defense rounds, and your best agent on each map. The Economy tab shows how many rounds you win depending on your buy.
+
+### TFT: "I have these items"
+In Meta comps, pick up to three items: Kairo keeps the comps that use them.
+
+### Fortnite: get a heads-up
+Click an item in the shop or in the new items. Kairo tells you when it's in the shop.
+
+### Your data follows you
+Settings, Data: back everything up to a file and get it back on another PC. You'll also find your play time, with a limit you can set, and what Kairo reads on your PC.
+
+### Out loud
+The Windows voice can warn you before Dragon and Baron. Off by default, turn it on in the League settings.
+
+### Compact tables
+In Appearance: shorter rows, to see more at once.
+
 ### Colorblind-friendly colors
 In Settings, Appearance: wins and good numbers turn from green to blue.
 

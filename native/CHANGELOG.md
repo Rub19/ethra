@@ -30,6 +30,27 @@ Les decks les plus sûrs pour finir dans le top 4 et les objets les plus posés 
 ### Pages plus propres
 Les images qui chargent ont une forme qui les attend, au lieu d'un trou vide. Le classement Deadlock a un podium et le héros le plus joué de chacun. Les pages de stats encore vides prennent moins de place.
 
+### Rush Classé
+L'accueil League prépare la saison 2027 : ce qui change, ton rang 2026 à garder, puis tes LP gagnés depuis Fer IV et tes missions de victoires classées. Au début de la saison, Kairo rappelle que les rangs affichés trompent.
+
+### VALORANT : cartes et économie
+L'onglet Cartes montre tes manches en attaque et en défense, et ton meilleur agent sur chaque carte. L'onglet Économie dit combien de manches tu gagnes selon ton achat.
+
+### TFT : « j'ai ces objets »
+Dans Decks méta, choisis jusqu'à trois objets : Kairo garde les decks qui s'en servent.
+
+### Fortnite : être prévenu
+Clique sur un objet de la boutique ou des nouveautés. Kairo te prévient quand il est en boutique.
+
+### Tes données te suivent
+Paramètres, Données : sauvegarde tout dans un fichier et retrouve-le sur un autre PC. Tu y vois aussi ton temps de jeu, avec une limite à choisir, et ce que Kairo lit sur ton PC.
+
+### Annonces à voix haute
+La voix de Windows peut prévenir avant dragon et Nashor. Coupé au départ, à activer dans les paramètres League.
+
+### Tableaux serrés
+Dans Apparence : des lignes moins hautes, pour en voir plus d'un coup.
+
 ### Couleurs pour daltoniens
 Dans Paramètres, Apparence : les victoires et les bons chiffres passent du vert au bleu.
 

@@ -444,6 +444,58 @@ fn shown(st: &JeuxState, mut lines: Vec<Line>) -> Vec<Line> {
     lines
 }
 
+const WISHES: &str = "rw-envies";
+
+fn wishes() -> Vec<String> {
+    crate::store::load(WISHES).unwrap_or_default()
+}
+
+fn wished(mut c: JeuxCard, all: &[String]) -> JeuxCard {
+    c.route = ss(format!("fn-envie:{}", c.title));
+    if all.iter().any(|w| c.title == w.as_str()) {
+        c.sub = ss(tf!("Surveillé, {}", "Watched, {}", c.sub.to_lowercase()));
+    }
+    c
+}
+
+pub fn wish_action(a: &mut App, key: &str) -> bool {
+    let Some(name) = key.strip_prefix("fn-envie:") else { return false };
+    let mut all = wishes();
+    if let Some(i) = all.iter().position(|w| w == name) {
+        all.remove(i);
+        a.toast(tf!("{name} n'est plus surveillé", "{name} is no longer watched"));
+    } else {
+        all.push(name.into());
+        a.toast(tf!("{name} est surveillé : Kairo te prévient quand il est en boutique", "{name} is watched: Kairo tells you when it's in the shop"));
+    }
+    crate::store::save(WISHES, &all);
+    render(a);
+    true
+}
+
+pub fn watch_wishes() {
+    if ["KAIRO_E2E", "KAIRO_SCRIPT", "KAIRO_FAKE"].iter().any(|k| std::env::var(k).is_ok()) {
+        return;
+    }
+    spawn(async {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+            let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
+            if !wishes().is_empty() && crate::store::get("rw-envies-vu").as_deref() != Some(&day) {
+                if let Ok(v) = json_now(sources("f-boutique", 0, "").remove(0).1).await {
+                    let all = wishes();
+                    let found: Vec<String> = shop(&v).into_iter().map(|x| x.1.title.to_string()).filter(|t| all.contains(t)).collect();
+                    crate::store::set("rw-envies-vu", day);
+                    if !found.is_empty() {
+                        on_ui(move |a| a.toast(tf!("En boutique Fortnite aujourd'hui : {}", "In the Fortnite shop today: {}", found.join(", "))));
+                    }
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(1800)).await;
+        }
+    });
+}
+
 fn shop(v: &Value) -> Vec<(String, JeuxCard)> {
     let mut out: Vec<(i64, String, JeuxCard)> = list(&v["data"]["entries"])
         .filter_map(|e| {
@@ -808,8 +860,8 @@ pub fn render(a: &mut App) {
             cats.extend(names.iter().map(|n| opt(format!("jcat:{n}"), n, *n == st.cat)));
             out.pick_label = ss(if st.cat.is_empty() { tr!("Toute la boutique", "The whole shop") } else { &st.cat });
             out.pick = ms(cats);
-            out.text = ss(tr!("Les prix sont en V-Bucks. La boutique change chaque nuit, à 1 h ou 2 h.", "Prices are in V-Bucks. The shop changes every night, at 1 or 2 am (Paris time)."));
-            out.cards = ms(all.iter().filter(|x| (st.cat.is_empty() || x.0 == st.cat) && fold(&x.1.title).contains(&q)).map(|x| x.1.clone()).collect());
+            out.text = ss(tr!("Les prix sont en V-Bucks. La boutique change chaque nuit, à 1 h ou 2 h. Clique sur un objet pour être prévenu quand il revient.", "Prices are in V-Bucks. The shop changes every night, at 1 or 2 am (Paris time). Click an item to be told when it comes back."));
+            out.cards = ms(all.iter().filter(|x| (st.cat.is_empty() || x.0 == st.cat) && fold(&x.1.title).contains(&q)).map(|x| wished(x.1.clone(), &wishes())).collect());
         }
         "f-carte" => {
             out.search = false;
@@ -994,7 +1046,7 @@ pub fn render(a: &mut App) {
             out.pick_label = ss(if st.cat.is_empty() { tr!("Tous les types", "All types") } else { &st.cat });
             out.pick = ms(cats);
             let q = fold(st.q.trim());
-            out.cards = ms(all.iter().filter(|x| (st.cat.is_empty() || x["type"]["displayValue"] == st.cat.as_str()) && fold(text(&x["name"])).contains(&q)).map(|x| cosmetic(x)).collect());
+            out.cards = ms(all.iter().filter(|x| (st.cat.is_empty() || x["type"]["displayValue"] == st.cat.as_str()) && fold(text(&x["name"])).contains(&q)).map(|x| wished(cosmetic(x), &wishes())).collect());
         }
         v if v.ends_with("-accueil") => {
             out.search = false;
@@ -1119,6 +1171,10 @@ pub fn render(a: &mut App) {
             out.cats = ms(select(&CS_KINDS, &st.cat));
             out.cards = ms(skins(&get("skins"), &st.cat, &st.q));
         }
+    }
+    let old = a.data().get_jeux();
+    if old.cards.row_count() == out.cards.row_count() && old.cards.iter().eq(out.cards.iter()) {
+        out.cards = old.cards;
     }
     a.data().set_jeux(out);
 }

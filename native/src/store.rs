@@ -205,6 +205,37 @@ pub fn remove(keys: &[String]) {
     flush();
 }
 
+fn portable(key: &str) -> bool {
+    key.starts_with("rw-") && !key.starts_with("rw-cle-") && !["rw-window", "rw-tabs", "rw-version", "rw-tft"].iter().any(|k| key.starts_with(k))
+}
+
+pub fn pack() -> String {
+    let m = map().lock().unwrap();
+    let kept: BTreeMap<&String, &String> = m.iter().filter(|(k, _)| portable(k)).collect();
+    serde_json::json!({"kairo": 1, "donnees": kept}).to_string()
+}
+
+fn unpack(text: &str) -> Option<BTreeMap<String, String>> {
+    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    if v["kairo"] != 1 {
+        return None;
+    }
+    let all: BTreeMap<String, String> = serde_json::from_value(v["donnees"].clone()).ok()?;
+    let all: BTreeMap<_, _> = all.into_iter().filter(|(k, _)| portable(k)).collect();
+    (!all.is_empty()).then_some(all)
+}
+
+pub fn restore(text: &str) -> Result<usize, String> {
+    let all = unpack(text).ok_or_else(|| tr!("ce fichier ne vient pas de Kairo", "this file isn't from Kairo").to_string())?;
+    let before = data_dir().join("avant-restauration.json");
+    std::fs::write(&before, pack()).map_err(|e| e.to_string())?;
+    let n = all.len();
+    for (k, v) in all {
+        set(&k, v);
+    }
+    Ok(n)
+}
+
 pub fn keys_with(prefix: &str) -> Vec<String> {
     map().lock().unwrap().keys().filter(|k| k.starts_with(prefix)).cloned().collect()
 }
@@ -341,6 +372,9 @@ pub struct Settings {
     pub ui_scale: i64,
     pub reduced_motion: bool,
     pub color_safe: bool,
+    pub compact: bool,
+    pub voice: bool,
+    pub play_limit: i64,
     pub discord_rpc: bool,
 }
 
@@ -415,6 +449,9 @@ impl Default for Settings {
             ui_scale: 100,
             reduced_motion: false,
             color_safe: false,
+            compact: false,
+            voice: false,
+            play_limit: 0,
             discord_rpc: false,
         }
     }
@@ -443,6 +480,15 @@ pub fn save_settings(s: &Settings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backups_leave_keys_behind() {
+        assert!(portable("rw-settings") && portable("rw-games-ab") && portable("rw-lp-ab"));
+        assert!(!portable("rw-cle-steam") && !portable("rw-window") && !portable("autre"));
+        let file = r#"{"kairo":1,"donnees":{"rw-settings":"{}","rw-cle-steam":"x","../a":"y"}}"#;
+        assert_eq!(unpack(file).unwrap().into_keys().collect::<Vec<_>>(), ["rw-settings"]);
+        assert!(unpack("{}").is_none() && unpack(r#"{"kairo":1,"donnees":{}}"#).is_none() && unpack("rien").is_none());
+    }
 
     #[test]
     fn old_overlays_become_lean_once() {

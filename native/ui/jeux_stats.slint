@@ -65,7 +65,7 @@ component Head inherits Rectangle {
             height: 8px;
             spacing: 3px;
             alignment: start;
-            for w in Data.gs.strip: Rectangle { width: 16px; border-radius: 4px; background: w ? #5fd4a8 : #ff5470; }
+            for w in Data.gs.strip: Rectangle { width: 16px; Rectangle { y: parent.height - self.height; height: w ? parent.height : 4px; border-radius: self.height / 2; background: w ? (Theme.color-safe ? #5aa9ff : #5fd4a8) : #ff5470; } }
         }
     }
 }

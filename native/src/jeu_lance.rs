@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub static PLAYING: AtomicBool = AtomicBool::new(false);
+static LEAGUE: AtomicBool = AtomicBool::new(false);
 
 const PROGRAMS: [(&str, &str); 11] = [
     ("LeagueClientUx.exe", "lol"),
@@ -28,6 +29,7 @@ fn playing(now: &[&str]) -> bool {
 
 fn running() -> Vec<&'static str> {
     let names = crate::net::process_names();
+    LEAGUE.store(names.iter().any(|n| n.eq_ignore_ascii_case("League of Legends.exe")), Ordering::SeqCst);
     PROGRAMS.iter().filter(|(exe, _)| names.iter().any(|n| n.eq_ignore_ascii_case(exe))).map(|x| x.1).collect()
 }
 
@@ -57,6 +59,7 @@ pub fn start() {
                 on_ui(move |a| follow(a, g));
             }
             PLAYING.store(playing(&now), Ordering::SeqCst);
+            crate::temps::tick(&now.iter().copied().filter(|g| *g != "lol" || LEAGUE.load(Ordering::SeqCst)).collect::<Vec<_>>());
             before = now;
             let user = tokio::task::spawn_blocking(crate::page_jeux::steam_id).await.unwrap_or_default();
             if user.is_some() && user != steam {

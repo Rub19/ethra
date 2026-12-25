@@ -1152,6 +1152,7 @@ pub fn render_live(a: &mut App) {
     let now = if cs_phase { None } else { crate::overlay::now() }.unwrap_or_default();
     let now_items = now.items.iter().filter_map(|(id, why)| Some(crate::OvAug { icon: ss(crate::lol::img_item(&d, *id)), name: ss(&d.items.get(id)?.name), letter: ss(why), tone: i32::from(why == tr!("Déjà acheté", "Already bought")) })).collect::<Vec<_>>();
     let data = LiveData {
+        note: ss(crate::saison::live_note()),
         now_note: ss(&now.note),
         now_items: ms(now_items),
         aram_team: ms(aram_team),

@@ -26,6 +26,7 @@ export struct AnData {
     fixes: [AnHabit], wins: [AnHabit], last: AnLast, picks: [AnCard], records: [AnCard],
 }
 export struct HomePlus {
+    rush-title: string, rush-text: string, rush: [AnCard],
     news-title: string, news-text: string, news: [AnCard], goal: AnCard, goal-opts: [Opt], times-label: string, times-opts: [Opt], times: [AnBar], times-note: string,
 }
 export struct LpPoint { x: float, y: float, tip: string }
@@ -89,7 +90,7 @@ export struct PickAxis { label: string, mine: string, other: string, tone: int }
 export struct LivePick { key: string, icon: string, name: string, win: string, tags: [Chip], on: bool }
 export struct PickSheet { name: string, icon: string, win: string, sub: string, grid: string, shape: string, other-shape: string, other-name: string, other-icon: string, axes: [RadarAxis], compare: [PickAxis], reasons: [string] }
 export struct LiveTile { icon: string, name: string, letter: string, tone: int, act: string, key: string, me: bool, hot: bool }
-export struct LiveData { waiting: bool, auto-accept: bool, title: string, tabs: [Opt], tab: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard], show-picks: bool, picks-title: string, picks-note: string, picks: [LivePick], sheet: PickSheet, scout-cols: [Col], scout-rows: [TRow], aram-team: [LiveTile], aram-bench: [LiveTile], styles: [Stat], now-items: [OvAug], now-note: string }
+export struct LiveData { note: string, waiting: bool, auto-accept: bool, title: string, tabs: [Opt], tab: string, show-build: bool, build-hint: bool, dmg1: DmgBar, dmg2: DmgBar, team1: [PlayerCard], team2: [PlayerCard], show-picks: bool, picks-title: string, picks-note: string, picks: [LivePick], sheet: PickSheet, scout-cols: [Col], scout-rows: [TRow], aram-team: [LiveTile], aram-bench: [LiveTile], styles: [Stat], now-items: [OvAug], now-note: string }
 export struct OvStat { label: string, value: string, goal: string, tone: int }
 export struct OvObj { icon: string, name: string, time: string, state: int, bar: float }
 export struct OvPart { icon: string, text: string, state: int }
@@ -116,7 +117,7 @@ export struct SettingsData {
 export struct TftUnitV { icon: string, name: string, stars: string, color: color, core: bool, items: [string] }
 export struct TftTraitV { icon: string, n: string, name: string, style: int }
 export struct TftDeckV { tier: string, tier-tone: int, name: string, tags: [string], stats: [Stat], units: [[TftUnitV]], traits: [[TftTraitV]] }
-export struct TftDecksData { loading: bool, error: string, sub: string, text: string, decks: [TftDeckV] }
+export struct TftDecksData { held: [Opt], held-label: string, none: bool, loading: bool, error: string, sub: string, text: string, decks: [TftDeckV] }
 export struct TftRow { place: string, top: bool, queue: string, when: string, level: string, units: [TftUnitV], traits: [TftTraitV] }
 export struct TftProfileData { loading: bool, error: string, avatar: string, level: string, name: string, tag: string, quick: [Stat], rank: RankRow, top-traits: [Perf], top-units: [Perf], games: [TftRow], empty: bool, more: string, more-enabled: bool }
 export struct VDayAgent { icon: string, text: string }

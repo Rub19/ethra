@@ -60,6 +60,7 @@ export global Theme {
     out property <color> on-dark: #f3eee8;
     out property <color> muted: muteds[skin];
     in property <bool> color-safe;
+    in property <bool> compact;
     out property <color> teal: color-safe ? (light ? #1667c7 : #5aa9ff) : light ? #12996a : #5fd4a8;
     out property <color> loss: light ? #e0294a : #ff5470;
     out property <color> bad-soft: light ? #d0435a : #ff7a8e;
@@ -643,7 +644,9 @@ export component Strip {
             rise: false;
             width: root.item-width;
             Rectangle {
-                border-radius: 3px;
+                y: parent.height - self.height;
+                height: w ? 6px : 3px;
+                border-radius: self.height / 2;
                 background: w ? Theme.teal : Theme.loss;
             }
         }
@@ -1030,7 +1033,7 @@ export component Table inherits Rectangle {
             }
             for r[ri] in root.rows: Rectangle {
                 property <bool> near: self.absolute-position.y > -400px && self.absolute-position.y < Theme.win-h + 400px;
-                height: r.header ? 40px : root.row-height;
+                height: r.header ? 40px : Theme.compact ? max(36px, root.row-height * 0.74) : root.row-height;
                 border-radius: root.framed && ri == root.rows.length - 1 ? 16px : 0px;
                 background: r.me ? Theme.accent.transparentize(0.92) : rp.hover && r.route != "" ? Theme.panel2 : transparent;
                 animate background { duration: Motion.xfast; }

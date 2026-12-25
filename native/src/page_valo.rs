@@ -1064,6 +1064,18 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
             *rr.entry(key).or_default() += r.earned;
         }
     }
+    let mut by_map: HashMap<&str, [(i64, i64); 2]> = HashMap::new();
+    let mut duo: HashMap<(&str, String), (i64, i64)> = HashMap::new();
+    for (m, p) in &mine {
+        let id = m.match_info.map_id.as_str();
+        let s = v_sides(m, &p.team_id);
+        let e = by_map.entry(id).or_default();
+        (0..2).for_each(|i| *e = std::array::from_fn(|j| if i == j { (e[j].0 + s[j].0, e[j].1 + s[j].1) } else { e[j] }));
+        if !v_draw(m) {
+            let e = duo.entry((id, p.character_id.to_lowercase())).or_default();
+            *e = (e.0 + 1, e.1 + i64::from(v_team_won(m, &p.team_id)));
+        }
+    }
     let table = source
         .iter()
         .map(|(k, x)| {
@@ -1074,7 +1086,24 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
             } else {
                 iconed(d.maps.get(k).map(|y| y.0.clone()).unwrap_or_else(|| "?".into()), d.maps.get(k).map(|y| y.1.clone()).unwrap_or_default())
             };
-            row(vec![c0, txt(x.g.to_string()), toned(pct(x.rate()), good(x.rate() >= 0.5)), txt(kd(x)), txt(((x.acs / x.g).round() as i64).to_string()), txt(((x.adr / x.g).round() as i64).to_string()), txt(pct(x.hs / x.g)), txt(if x.r > 0.0 { pct(x.rw / x.r) } else { "–".to_string() }), rr.get(k).map_or_else(|| txt("–".to_string()), |v| toned(signed(*v), good(*v >= 0)))], route(k))
+            let mut r = row(vec![c0, txt(x.g.to_string()), toned(pct(x.rate()), good(x.rate() >= 0.5)), txt(kd(x)), txt(((x.acs / x.g).round() as i64).to_string()), txt(((x.adr / x.g).round() as i64).to_string()), txt(pct(x.hs / x.g)), txt(if x.r > 0.0 { pct(x.rw / x.r) } else { "–".to_string() }), rr.get(k).map_or_else(|| txt("–".to_string()), |v| toned(signed(*v), good(*v >= 0)))], route(k));
+            if tab == "cartes" {
+                let mut cells: Vec<crate::Cell> = r.cells.iter().collect();
+                let s = by_map.get(k.as_str()).copied().unwrap_or_default();
+                let side = |(w, n): (i64, i64)| if n > 0 { toned(pct(w as f64 / n as f64), good(w * 2 >= n)) } else { txt("–") };
+                cells.splice(5..8, [side(s[0]), side(s[1])]);
+                cells.push(match best_agent(&duo, k) {
+                    Some((id, n, w)) => {
+                        let v = d.agents.get(id);
+                        let mut c = iconed(v.map_or("?", |v| v.name.as_str()), v.map_or("", |v| v.icon.as_str()));
+                        c.sub = ss(tf!("{} en {n} parties", "{} in {n} games", pct(w as f64 / n as f64)));
+                        c
+                    }
+                    None => txt("–"),
+                });
+                r.cells = ms(cells);
+            }
+            r
         })
         .collect::<Vec<_>>();
     let mut kills: HashMap<String, i64> = HashMap::new();
@@ -1101,11 +1130,15 @@ pub fn render_profile(a: &mut App, rows_too: bool) {
             }
         })
         .collect::<Vec<_>>();
-    let tabs: Vec<Opt> = [("apercu", tr!("Aperçu", "Overview")), ("parties", tr!("Parties", "Games")), ("agents", "Agents"), ("roles", tr!("Rôles", "Roles")), ("cartes", tr!("Cartes", "Maps")), ("armes", tr!("Armes", "Weapons")), ("avec", tr!("Joué avec", "Played with"))].iter().filter(|x| x.0 != "apercu" || a.vself.as_deref() == Some(who.as_str())).map(|(k, l)| opt(format!("vtab:{k}"), l, tab == *k)).collect();
+    let tabs: Vec<Opt> = [("apercu", tr!("Aperçu", "Overview")), ("parties", tr!("Parties", "Games")), ("agents", "Agents"), ("roles", tr!("Rôles", "Roles")), ("cartes", tr!("Cartes", "Maps")), ("armes", tr!("Armes", "Weapons")), ("economie", tr!("Économie", "Economy")), ("avec", tr!("Joué avec", "Played with"))].iter().filter(|x| x.0 != "apercu" || a.vself.as_deref() == Some(who.as_str())).map(|(k, l)| opt(format!("vtab:{k}"), l, tab == *k)).collect();
     let more = st.more.as_str();
     let name = st.name.clone();
     let (cols, table) = if tab == "avec" {
         (vec![col(tr!("Joueur", "Player"), 0.0), col(tr!("Parties", "Games"), 90.0), col(tr!("Winrate ensemble", "Win rate together"), 150.0), col("ACS", 80.0), col("K/D", 80.0)], mates(a, &d, &mine))
+    } else if tab == "economie" {
+        (vec![col(tr!("Type de manche", "Round type"), 0.0), col(tr!("Manches", "Rounds"), 110.0), col(tr!("Gagnées", "Won"), 110.0), col(tr!("Réussite", "Success"), 110.0), col(tr!("Équipement moyen", "Average loadout"), 170.0)], eco_total(&mine))
+    } else if tab == "cartes" {
+        (vec![col(tr!("Carte", "Map"), 0.0), col(tr!("Parties", "Games"), 80.0), col(tr!("Winrate", "Win rate"), 80.0), col("K/D", 70.0), col("ACS", 70.0), col(tr!("Attaque", "Attack"), 90.0), col(tr!("Défense", "Defense"), 90.0), col("RR", 70.0), col(tr!("Ton meilleur agent", "Your best agent"), 210.0)], table)
     } else {
         (vec![col(match tab.as_str() { "agents" => "Agent", "roles" => tr!("Rôle", "Role"), _ => tr!("Carte", "Map") }, 0.0), col(tr!("Parties", "Games"), 80.0), col(tr!("Winrate", "Win rate"), 80.0), col("K/D", 70.0), col("ACS", 70.0), col("ADR", 70.0), col("HS", 70.0), col(tr!("Manches", "Rounds"), 90.0), col("RR", 70.0)], table)
     };
@@ -1241,6 +1274,27 @@ pub fn standing(mine: f64, all: &[f64]) -> i64 {
     let below = all.iter().filter(|v| **v < mine).count() as f64;
     let same = all.iter().filter(|v| **v == mine).count().saturating_sub(1) as f64;
     ((below + same / 2.0) / (all.len() - 1) as f64 * 100.0).round() as i64
+}
+
+fn best_agent<'a>(all: &'a HashMap<(&str, String), (i64, i64)>, map: &str) -> Option<(&'a str, i64, i64)> {
+    all.iter().filter(|(k, v)| k.0 == map && v.0 >= 3).map(|(k, v)| (k.1.as_str(), v.0, v.1)).max_by(|x, y| (x.2 * y.1).cmp(&(y.2 * x.1)).then(x.1.cmp(&y.1)).then(y.0.cmp(x.0)))
+}
+
+fn eco_total(mine: &Mine) -> Vec<crate::TRow> {
+    let mut all: HashMap<&str, (i64, i64, i64)> = HashMap::new();
+    for (m, p) in mine.iter().filter(|(m, _)| matches!(m.match_info.queue_id.as_str(), "competitive" | "unrated" | "premier")) {
+        for ((value, kind), r) in v_economy(m, &p.team_id).into_iter().zip(m.round_results.iter().flatten()).filter(|x| x.1.played()) {
+            let e = all.entry(kind).or_default();
+            *e = (e.0 + 1, e.1 + i64::from(r.winning_team == p.team_id), e.2 + value);
+        }
+    }
+    [(tr!("Pistolet", "Pistol"), tr!("Pistolet", "Pistol")), (tr!("Éco", "Eco"), tr!("Éco", "Eco")), (tr!("Semi-éco", "Semi-eco"), tr!("Semi-éco", "Semi-eco")), ("Semi", tr!("Achat partiel", "Half buy")), ("Full", tr!("Achat complet", "Full buy"))]
+        .iter()
+        .filter_map(|(k, label)| {
+            let (n, w, v) = all.get(k)?;
+            Some(row(vec![txt(label), txt(n.to_string()), txt(w.to_string()), toned(pct(*w as f64 / *n as f64), good(w * 2 >= *n)), txt(fr(v / n))], ""))
+        })
+        .collect()
 }
 
 fn eco_rows(eco: &[(i64, &'static str)], other: &[(i64, &'static str)], rounds: &[VRound], team: &str) -> Vec<crate::TRow> {

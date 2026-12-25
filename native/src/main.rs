@@ -8,6 +8,8 @@ mod neuf;
 mod otp;
 mod replay;
 mod saison;
+mod temps;
+mod voix;
 mod suivi;
 mod aram;
 mod bilan;
@@ -514,6 +516,7 @@ pub fn apply_look(ui: &AppWindow) {
     ui.global::<Data>().set_auto_accept(s.auto_accept);
     ui.global::<Theme>().set_skin(skin(&s.theme));
     ui.global::<Theme>().set_color_safe(s.color_safe);
+    ui.global::<Theme>().set_compact(s.compact);
     ui.global::<Motion>().set_reduced(s.reduced_motion || reduced_motion() || std::env::var("KAIRO_REDUCED").is_ok());
     let zoom = s.ui_scale.clamp(80, 150) as f32 / 100.0;
     let win = ui.window();
@@ -725,7 +728,7 @@ fn dispatch(a: &mut App, key: &str) {
                 page_matchups::refresh(a);
                 return;
             }
-            let _ = rocket::action(a, key) || tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || mes_builds::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || sensi::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
+            let _ = saison::action(a, key) || page_jeux::wish_action(a, key) || rocket::action(a, key) || tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || mes_builds::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || sensi::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
         }
     }
 }
@@ -1000,6 +1003,7 @@ fn main() {
     poll_lcu();
     page_valo::poll();
     jeu_lance::start();
+    page_jeux::watch_wishes();
     overlay::start();
     ov_extra::watch_keys();
     if !offscreen() {

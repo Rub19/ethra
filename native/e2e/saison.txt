@@ -1,0 +1,28 @@
+wait 3000
+act game:lol
+go accueil
+waitfor Rush Classé|12000
+expect Rush Classé
+scrollto Rush Classé
+wait 800
+snap 1-rush
+click Voir ce qui change
+wait 800
+expect Kleptomancie revient
+scrollto Kleptomancie revient
+wait 500
+snap 2-changements
+click Paramètres
+wait 800
+click Apparence
+wait 500
+act set:compact
+wait 300
+snap 3-apparence
+act set:compact
+click Données
+wait 600
+expect Temps de jeu
+snap 4-donnees
+act backup-save
+wait 500

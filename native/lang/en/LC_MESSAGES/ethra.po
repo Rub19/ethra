@@ -1787,3 +1787,9 @@ msgstr "”"
 
 msgid " : "
 msgstr ": "
+
+msgid "Aucun deck méta avec ces objets"
+msgstr "No meta comp with these items"
+
+msgid "Retire un objet pour élargir la recherche."
+msgstr "Remove an item to widen the search."

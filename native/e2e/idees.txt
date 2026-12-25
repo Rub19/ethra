@@ -1,0 +1,23 @@
+wait 3000
+act game:valo
+go v-profil
+wait 6000
+act vtab:cartes
+wait 1500
+expect Ton meilleur agent
+snap 1-cartes
+act vtab:economie
+wait 1000
+expect Équipement moyen
+snap 2-economie
+act game:tft
+go t-decks
+waitfor J'ai ces objets : jusqu'à 3|15000
+click J'ai ces objets : jusqu'à 3
+wait 800
+snap 3-objets
+act game:fortnite
+go f-boutique
+waitfor Toute la boutique|10000
+wait 2500
+snap 4-boutique

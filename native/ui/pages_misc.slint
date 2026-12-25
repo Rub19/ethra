@@ -640,6 +640,12 @@ export component TftDecksView inherits Rectangle {
         }
         if Data.tft-decks.error != "": Empty { title: @tr("Données TFT indisponibles"); text: Data.tft-decks.error; button: @tr("Réessayer"); key: "retry"; }
         if Data.tft-decks.loading && Data.tft-decks.error == "": Skeleton { rows: 4; row-height: 200px; }
+        if !Data.tft-decks.loading && Data.tft-decks.error == "" && Data.tft-decks.held.length > 0: HorizontalLayout {
+            alignment: start;
+            padding-bottom: 14px;
+            Select { options: Data.tft-decks.held; label: Data.tft-decks.held-label; list-width: 300px; min-width: 260px; }
+        }
+        if Data.tft-decks.none: Empty { title: @tr("Aucun deck méta avec ces objets"); text: @tr("Retire un objet pour élargir la recherche."); button: @tr("Tout afficher"); key: "tft-objet:"; }
         if !Data.tft-decks.loading && Data.tft-decks.error == "": grid := Rectangle {
             property <int> cols: max(1, floor((self.width + 16px) / 976px));
             property <length> cw: (self.width - (cols - 1) * 16px) / cols;

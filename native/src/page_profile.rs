@@ -160,6 +160,17 @@ fn lp_between(pts: &[LpPt], g: &Game, all: &[Game]) -> Option<i64> {
     (!other).then_some(p1.v - p0.v)
 }
 
+fn dip(kdas: &[f64]) -> Option<(f64, f64)> {
+    let (last, rest) = kdas.split_at_checked(3)?;
+    let rest = &rest[..rest.len().min(20)];
+    if rest.len() < 7 {
+        return None;
+    }
+    let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
+    let (now, usual) = (mean(last), mean(rest));
+    (now < usual * 0.55).then_some((now, usual))
+}
+
 pub fn record_lp() {
     spawn(async {
         let Ok(me) = crate::lol::me().await else { return };
@@ -686,6 +697,9 @@ fn fill_plus(a: &mut App, dd: &Arc<DD>) {
         times_opts.push(opt("leave-off", tr!("Effacer l'heure", "Clear the time"), false));
     }
     let plus = crate::HomePlus {
+        rush_title: ss(crate::saison::title()),
+        rush_text: ss(crate::saison::sub()),
+        rush: ms(crate::saison::cards(&st.sum.puuid, games, &st.ranks, &st.lp)),
         news_title: ss(a.news.as_ref().map(crate::neuf::title).unwrap_or_default()),
         news_text: ss(a.news.as_ref().map(crate::neuf::sub).unwrap_or_default()),
         news: ms(a.news.as_ref().map(|n| crate::neuf::cards(n, dd)).unwrap_or_default()),
@@ -784,6 +798,7 @@ pub fn render(a: &mut App, rebuild_rows: bool) {
     }
     let session_note = match run {
         Some((false, count)) if count >= 3 && settings.tilt_advice => tf!("{count} défaites d'affilée : une pause de 10 minutes aide souvent à repartir.", "{count} losses in a row: a 10-minute break often helps."),
+        _ if settings.tilt_advice => dip(&recent.iter().map(|g| kda(&g.me().stats)).collect::<Vec<_>>()).map(|(now, usual)| tf!("Tes 3 dernières parties sont sous ton niveau : KDA {} au lieu de {}. Une pause peut aider.", "Your last 3 games are below your usual level: {} KDA instead of {}. A break can help.", d2(now), d2(usual))).unwrap_or_default(),
         _ => String::new(),
     };
     if own {
@@ -1488,6 +1503,7 @@ fn share_image(a: &mut App) {
     win.global::<crate::Theme>().set_game(ss(&a.game));
     win.global::<crate::Theme>().set_skin(crate::skin(&crate::store::settings().theme));
     win.global::<crate::Theme>().set_color_safe(crate::store::settings().color_safe);
+    win.global::<crate::Theme>().set_compact(crate::store::settings().compact);
     win.set_share(share);
     crate::OVERLAY_NEXT.store(true, std::sync::atomic::Ordering::SeqCst);
     win.window().set_position(slint::PhysicalPosition::new(-20000, -20000));

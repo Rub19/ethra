@@ -37,6 +37,7 @@ pub struct SettingsState {
 pub struct TftState {
     pub data: Option<Arc<TftData>>,
     pub decks: Option<TftDecks>,
+    pub held: Vec<String>,
     pub err: String,
     pub sum: Summoner,
     pub rank: Option<Queue>,
@@ -618,6 +619,8 @@ fn flag<'a>(s: &'a mut Settings, key: &str) -> Option<&'a mut bool> {
         "tiltAdvice" => &mut s.tilt_advice,
         "reducedMotion" => &mut s.reduced_motion,
         "colorSafe" => &mut s.color_safe,
+        "compact" => &mut s.compact,
+        "voice" => &mut s.voice,
         "discordRpc" => &mut s.discord_rpc,
         _ => return None,
     })
@@ -754,7 +757,7 @@ pub fn render_settings(a: &mut App) {
         theme_opts: ms(crate::THEMES.iter().map(|(k, l)| opt(format!("settheme:{k}"), l, s.theme == *k)).collect()),
         lang_opts: ms([("fr", "Français"), ("en", "English")].iter().map(|(k, l)| opt(format!("setlang:{k}"), l, crate::lang::code() == *k)).collect()),
         scale_opts: ms(SCALES.iter().map(|k| opt(format!("setscale:{k}"), tf!("{k} %", "{k}%"), s.ui_scale == *k)).collect()),
-        look: ms(vec![gopt("reducedMotion", tr!("Animations réduites", "Reduced motion"), tr!("Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", "Turns off fades and slides. Kairo also follows the Windows setting."), s.reduced_motion), gopt("colorSafe", tr!("Couleurs pour daltoniens", "Colorblind-friendly colors"), tr!("Les victoires et les bons chiffres passent du vert au bleu.", "Wins and good numbers turn from green to blue."), s.color_safe)]),
+        look: ms(vec![gopt("reducedMotion", tr!("Animations réduites", "Reduced motion"), tr!("Coupe les fondus et les glissements. Kairo suit aussi le réglage de Windows.", "Turns off fades and slides. Kairo also follows the Windows setting."), s.reduced_motion), gopt("colorSafe", tr!("Couleurs pour daltoniens", "Colorblind-friendly colors"), tr!("Les victoires et les bons chiffres passent du vert au bleu.", "Wins and good numbers turn from green to blue."), s.color_safe), gopt("compact", tr!("Tableaux serrés", "Compact tables"), tr!("Des lignes moins hautes, pour en voir plus d'un coup.", "Shorter rows, to see more at once."), s.compact)]),
         acc_on: acc.is_some(),
         acc_name: ss(acc.map(|m| m.game_name.clone()).unwrap_or_default()),
         acc_tag: ss(acc.map(|m| format!("#{}", m.tag_line)).unwrap_or_default()),
@@ -767,6 +770,7 @@ pub fn render_settings(a: &mut App) {
         discord: ms(vec![gopt("discordRpc", "Rich Presence", crate::discord::status(), s.discord_rpc)]),
         lol: ms(vec![
             gopt("tiltAdvice", tr!("Conseil de pause", "Break advice"), tr!("Après 3 défaites d'affilée, la session du jour propose une pause.", "After 3 losses in a row, today's session suggests a break."), s.tilt_advice),
+            gopt("voice", tr!("Annoncer dragon et Nashor à voix haute", "Announce Dragon and Baron out loud"), tr!("La voix de Windows prévient juste avant leur arrivée, quand l'overlay des objectifs est actif.", "The Windows voice warns you just before they spawn, when the objectives overlay is on."), s.voice),
             gopt("autoRunes", tr!("Importer les runes", "Import runes"), tr!("Crée une page « Kairo : Champion Rôle » dès que tu verrouilles ton champion.", "Creates a \"Kairo: Champion Role\" page as soon as you lock in your champion."), s.auto_runes),
             gopt("autoSpells", tr!("Importer les sorts d'invocateur", "Import summoner spells"), tr!("Applique les sorts les plus joués avec ce champion.", "Applies the most played spells with this champion."), s.auto_spells),
             gopt("flashLeft", tr!("Flash sur la touche D", "Flash on D"), tr!("Quand Kairo importe tes sorts. Coupé, le Flash va sur F.", "When Kairo imports your spells. If off, Flash goes on F."), s.flash_left),
@@ -780,6 +784,10 @@ pub fn render_settings(a: &mut App) {
         seen: setrow(tr!("Joueurs croisés", "Players met").into(), tf!("{seen} joueurs mémorisés pour la recherche. Ils restent sur ce PC.", "{seen} players remembered for the search. They stay on this PC."), tr!("Oublier", "Forget"), "clear:seen", seen > 0),
         keys: ms([(tr!("Ctrl K ou Ctrl F", "Ctrl K or Ctrl F"), tr!("Rechercher un joueur ou un champion", "Search for a player or a champion")), (tr!("Ctrl 1 à 9", "Ctrl 1 to 9"), tr!("Changer de jeu", "Switch game")), (tr!("Ctrl T et Ctrl W", "Ctrl T and Ctrl W"), tr!("Ouvrir et fermer un onglet", "Open and close a tab")), (tr!("Ctrl Maj T", "Ctrl Shift T"), tr!("Rouvrir le dernier onglet fermé", "Reopen the last closed tab")), ("Ctrl Tab", tr!("Onglet suivant", "Next tab")), (tr!("Page haut et bas", "Page Up and Down"), tr!("Faire défiler la page", "Scroll the page")), (tr!("Début et Fin", "Home and End"), tr!("Aller en haut ou en bas de la page", "Go to the top or bottom of the page")), (tr!("Ctrl + molette", "Ctrl + wheel"), tr!("Agrandir ou réduire l'interface", "Make the interface bigger or smaller")), ("Ctrl 0", tr!("Remettre la taille normale", "Back to normal size")), ("F11", tr!("Agrandir la fenêtre", "Maximize the window")), (tr!("Alt ← et Alt →", "Alt ← and Alt →"), tr!("Page précédente et suivante", "Previous and next page")), (tr!("Boutons latéraux", "Side buttons"), tr!("Page précédente et suivante", "Previous and next page")), (tr!("Ctrl Maj O", "Ctrl Shift O"), tr!("Montrer ou cacher les overlays, même en jeu", "Show or hide the overlays, even in game")), ("F5", tr!("Recharger la page", "Reload the page"))].iter().map(|(k, t)| KeyLine { key: ss(k), text: ss(t) }).collect()),
         data_rows: ms(vec![
+            setrow(tr!("Ce que Kairo lit sur ce PC", "What Kairo reads on this PC").into(), tr!("Le client League et VALORANT en local, les stats que CS2 et Rocket League envoient eux-mêmes, et ton numéro Steam. Jamais la mémoire d'un jeu. Tes données restent ici.", "The local League and VALORANT clients, the stats CS2 and Rocket League send themselves, and your Steam number. Never a game's memory. Your data stays here.").into(), tr!("Voir le code", "See the code"), "open-code", true),
+            setrow(tr!("Temps de jeu", "Play time").into(), crate::temps::text(s.play_limit), &crate::temps::limit_label(s.play_limit), "play-limit", true),
+            setrow(tr!("Sauvegarder mes données", "Back up my data").into(), tr!("Réglages, historique, notes et courbes dans un seul fichier, pour les retrouver sur un autre PC. Tes clés n'y sont pas.", "Settings, history, notes and graphs in a single file, to get them back on another PC. Your keys aren't included.").into(), tr!("Sauvegarder", "Back up"), "backup-save", true),
+            setrow(tr!("Restaurer une sauvegarde", "Restore a backup").into(), tr!("Remplace les données de ce PC par celles du fichier. Kairo garde une copie des anciennes.", "Replaces the data on this PC with the file's. Kairo keeps a copy of the old data.").into(), tr!("Restaurer", "Restore"), "clear:restore", true),
             setrow(tr!("Cache TFT", "TFT cache").into(), tr!("Noms et icônes du set en cours, rechargés une fois par jour.", "Names and icons of the current set, reloaded once a day.").into(), tr!("Vider", "Clear"), "clear:tft", true),
             setrow("Images".into(), tf!("{} d'images gardées sur ce PC pour aller plus vite.", "{} of images kept on this PC to go faster.", human(crate::images::disk_cache_size())), tr!("Vider", "Clear"), "clear:images", true),
             setrow(tr!("Parties conservées", "Saved games").into(), tf!("{games} parties League gardées sur ce PC, au-delà des 20 du client.", "{games} League games kept on this PC, beyond the client's 20."), tr!("Effacer", "Delete"), "clear:games", games > 0),
@@ -802,8 +810,29 @@ pub fn render_settings(a: &mut App) {
     a.data().set_settings(d);
 }
 
+fn backup_path(save: bool) -> Option<std::path::PathBuf> {
+    #[cfg(feature = "e2e")]
+    if let Some(dir) = std::env::var_os("KAIRO_E2E_EXPORT") {
+        return Some(std::path::PathBuf::from(dir).join("kairo-sauvegarde.json"));
+    }
+    let d = rfd::FileDialog::new().set_file_name("kairo-sauvegarde.json").add_filter("Kairo", &["json"]);
+    if save { d.save_file() } else { d.pick_file() }
+}
+
+fn restore_backup(a: &mut App) {
+    let Some(path) = backup_path(false) else { return };
+    match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| store::restore(&t)) {
+        Ok(_) => {
+            crate::apply_look(&a.ui);
+            a.toast(tr!("Sauvegarde restaurée. Relance Kairo pour tout retrouver.", "Backup restored. Restart Kairo to get everything back."));
+        }
+        Err(e) => a.toast(tf!("Restauration impossible : {e}", "Restore failed: {e}")),
+    }
+}
+
 fn clear_data(a: &mut App, what: &str) {
     match what {
+        "restore" => restore_backup(a),
         "seen" => {
             store::remove(&["rw-vseen".to_string()]);
             a.toast(tr!("Joueurs croisés oubliés", "Players met forgotten"));
@@ -927,15 +956,51 @@ pub fn deck_view(k: &Value, t: &TftData) -> TftDeckV {
     }
 }
 
+fn deck_items(k: &Value) -> Vec<&str> {
+    k["units"].as_array().into_iter().flatten().flat_map(|u| u["items"].as_array().into_iter().flatten()).filter_map(Value::as_str).collect()
+}
+
+fn with_items<'a>(decks: &'a [Value], held: &[String]) -> Vec<&'a Value> {
+    decks
+        .iter()
+        .filter(|k| {
+            let mut has = deck_items(k);
+            held.iter().all(|h| has.iter().position(|x| x == h).map(|i| has.swap_remove(i)).is_some())
+        })
+        .collect()
+}
+
+fn hold(held: &mut Vec<String>, key: &str) {
+    if key.is_empty() {
+        held.clear();
+    } else if let Some(i) = held.iter().position(|x| x == key) {
+        held.remove(i);
+    } else if held.len() < 3 {
+        held.push(key.into());
+    }
+}
+
 fn render_decks(a: &mut App) {
     let (Some(t), Some(r)) = (a.tft.data.clone(), a.tft.decks.as_ref()) else { return };
+    let held = &a.tft.held;
+    let name = |k: &str| t.items.get(k).map(|i| i.name.clone()).filter(|n| !n.is_empty());
+    let mut items: Vec<(String, &str)> = r.decks.iter().flat_map(deck_items).filter_map(|k| Some((name(k)?, k))).collect();
+    items.sort();
+    items.dedup();
+    let mut opts = vec![opt("tft-objet:", tr!("Tous les decks", "All comps"), held.is_empty())];
+    opts.extend(items.iter().map(|(n, k)| opt(format!("tft-objet:{k}"), n, held.iter().any(|h| h == k))));
+    let label = if held.is_empty() { tr!("J'ai ces objets : jusqu'à 3", "I have these items: up to 3").to_string() } else { held.iter().filter_map(|k| name(k)).collect::<Vec<_>>().join(", ") };
+    let decks = with_items(&r.decks, held);
     let date = parse_iso_date(&r.at).map(|x| tf!(", mises à jour le {}", ", updated {}", date_long(x))).unwrap_or_default();
     a.data().set_tft_decks(TftDecksData {
         loading: false,
         error: ss(""),
         sub: ss(format!("Set {}", t.set)),
         text: ss(tf!("Les meilleures compositions du moment d'après OP.GG, sur {} compositions jouées en classé{date}. Les unités encadrées sont les carrys à équiper en priorité.", "The best comps right now from OP.GG, over {} comps played in ranked{date}. Outlined units are the carries to itemize first.", fr(r.games))),
-        decks: ms(r.decks.iter().map(|k| deck_view(k, &t)).collect()),
+        held: ms(opts),
+        held_label: ss(label),
+        none: decks.is_empty(),
+        decks: ms(decks.into_iter().map(|k| deck_view(k, &t)).collect()),
     });
 }
 
@@ -1207,6 +1272,23 @@ pub fn action(a: &mut App, key: &str) -> bool {
             a.toast(tf!("Réglage impossible : {e}", "Setting failed: {e}"));
         }
         render_settings(a);
+    } else if let Some(k) = key.strip_prefix("tft-objet:") {
+        hold(&mut a.tft.held, k);
+        render_decks(a);
+    } else if key == "open-code" {
+        let _ = crate::net::open_url("https://github.com/Rub19/kairo");
+    } else if key == "play-limit" {
+        let mut s = settings();
+        s.play_limit = crate::temps::next(s.play_limit);
+        save_settings(&s);
+        render_settings(a);
+    } else if key == "backup-save" {
+        if let Some(path) = backup_path(true) {
+            match std::fs::write(&path, store::pack()) {
+                Ok(()) => a.toast(tr!("Données sauvegardées", "Data backed up")),
+                Err(e) => a.toast(tf!("Sauvegarde impossible : {e}", "Backup failed: {e}")),
+            }
+        }
     } else if key == "export-csv" {
         export_csv(a);
     } else if key == "export-vcsv" {
@@ -1399,6 +1481,18 @@ fn run_script(dir: String, steps: Vec<String>, i: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decks_need_every_held_item() {
+        let decks = [serde_json::json!({"units": [{"items": ["a", "b"]}, {"items": ["a"]}]}), serde_json::json!({"units": [{"items": ["a"]}]})];
+        let n = |h: &[&str]| with_items(&decks, &h.iter().map(|x| x.to_string()).collect::<Vec<_>>()).len();
+        assert_eq!((n(&[]), n(&["a"]), n(&["a", "b"]), n(&["a", "a"]), n(&["c"])), (2, 2, 1, 1, 0));
+        let mut held = vec![];
+        ["a", "b", "c", "d", "a"].iter().for_each(|k| hold(&mut held, k));
+        assert_eq!(held, ["b", "c"]);
+        hold(&mut held, "");
+        assert!(held.is_empty());
+    }
 
     #[test]
     fn overlay_reset_keeps_the_rest() {

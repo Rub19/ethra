@@ -1369,6 +1369,15 @@ export component HomeView inherits Rectangle {
                     }
                 }
             }
+            if Data.plus.rush-title != "": VerticalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    spacing: 2px;
+                    CardTitle { text: Data.plus.rush-title; }
+                    Small { text: Data.plus.rush-text; wrap: word-wrap; }
+                }
+                CardGrid { cards: Data.plus.rush; per: Theme.win-w < 1180px ? 2 : 3; }
+            }
             if Data.plus.news-title != "": VerticalLayout {
                 spacing: 10px;
                 VerticalLayout {
@@ -3173,7 +3182,7 @@ component PCard inherits Rectangle {
         HorizontalLayout {
             height: 7px;
             spacing: 3px;
-            for w in root.c.form: Rectangle { min-width: 4px; horizontal-stretch: 1; border-radius: 3.5px; background: w ? #45d19a : #ff5470; }
+            for w in root.c.form: Rectangle { min-width: 4px; horizontal-stretch: 1; Rectangle { y: parent.height - self.height; height: w ? parent.height : 3px; border-radius: self.height / 2; background: w ? (Theme.color-safe ? #5aa9ff : #45d19a) : #ff5470; } }
         }
         Rectangle { height: 12px; }
         Text { height: 15px; text: root.c.stats-title; color: #a79fac; font-size: 11.5px; overflow: elide; vertical-alignment: center; }
@@ -3644,7 +3653,7 @@ export component LiveView inherits Rectangle {
         if Data.live.waiting: WaitingLol { }
         if !Data.live.waiting: VerticalLayout {
             spacing: 12px;
-            PageHead { title: Data.live.title; }
+            PageHead { title: Data.live.title; text: Data.live.note; }
             HorizontalLayout {
                 alignment: start;
                 Seg { options: Data.live.tabs; }

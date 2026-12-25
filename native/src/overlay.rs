@@ -297,6 +297,9 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
     if cfg.ov_minimap && sr {
         out.camps = map_marks(&timers, &inhibs, t, cfg.ov_map_epic, &crate::screen::minimap(&CFG.lock().unwrap(), crate::screen::aspect()));
     }
+    if cfg.voice && cfg.ov_timers {
+        crate::voix::objectives(&timers, t, cfg.ov_alert_sec as f64);
+    }
     if cfg.ov_timers {
         out.drakes = [my_team, enemy_team].map(|x| drakes(g, x).iter().map(|k| drake_icon(k)).collect());
         if cfg.ov_next_first {
