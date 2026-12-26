@@ -1443,7 +1443,7 @@ mod tests {
         games.extend([play("de_mirage", "premier", 3), play("de_mirage", "premier", 13), play("de_mirage", "premier", 4)]);
         games.extend([play("de_dust2", "premier", 1), play("de_mirage", "casual", 13), play("de_mirage", "premier", 10)]);
         let l = cs_bans(&games);
-        assert_eq!(l.iter().map(|x| (x.value.to_string(), x.note.to_string(), x.tone)).collect::<Vec<_>>(), [("33 %".into(), "à bannir".into(), 2), ("67 %".into(), "à garder".into(), 1)]);
+        assert_eq!(l.iter().map(|x| (x.value.to_string(), x.note.to_string(), x.tone)).collect::<Vec<_>>(), [("33%".into(), "à bannir".into(), 2), ("67%".into(), "à garder".into(), 1)]);
     }
 
     #[test]
