@@ -153,6 +153,9 @@ export struct SensiGame { name: string, value: string, sub: string, key: string,
 export struct SensiAim { name: string, code: string, copy: string, drop: string, armed: bool }
 export struct ChessCell { id: int, piece: string, name: string, white: bool, dark: bool, sel: bool, goal: bool, last: bool, tip: bool, row: string, col: string }
 export struct ChessData { verdict: string, verdict-tone: int, cells: [ChessCell], title: string, text: string, tip: string, tip-text: string, score: string, moves: string, camp: [Opt], level: [Opt], help: bool, can-back: bool, over: bool, bot: bool }
+export struct RevPly { v: float, known: bool, bad: bool }
+export struct RevErr { key: string, title: string, text: string, on: bool }
+export struct ReviewData { error: string, title: string, sub: string, cells: [ChessCell], at: int, count: int, step: string, played: string, verdict: string, tone: int, best: string, best-text: string, score: string, busy: string, ready: bool, good: string, mid: string, wrong: string, plies: [RevPly], errs: [RevErr] }
 export struct SensiData { from: [Opt], games: [SensiGame], cm: string, inch: string, note: string, aims: [SensiAim], how: string }
 export struct VMatchData {
     aim: VAimData,
@@ -339,6 +342,7 @@ export global Data {
     in property <VArms> varms;
     in property <SensiData> sensi;
     in property <ChessData> chess;
+    in property <ReviewData> review;
     in-out property <string> sensi-sens;
     in-out property <string> sensi-dpi;
     in-out property <string> viseur-name;

@@ -2,23 +2,23 @@ use crate::{ms, opt, ss, App, ChessCell, ChessData};
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
-const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
+pub const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
 const VALUE: [i32; 7] = [0, 100, 320, 330, 500, 900, 0];
-const MATE: i32 = 100_000;
+pub const MATE: i32 = 100_000;
 const KNIGHT: [(i8, i8); 8] = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)];
 const KING: [(i8, i8); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Move {
-    from: u8,
-    to: u8,
-    promo: i8,
+pub struct Move {
+    pub from: u8,
+    pub to: u8,
+    pub promo: i8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Pos {
-    b: [i8; 64],
-    white: bool,
+pub struct Pos {
+    pub b: [i8; 64],
+    pub white: bool,
     castle: u8,
     ep: i8,
     quiet: u16,
@@ -30,7 +30,7 @@ fn shift(sq: usize, (dr, df): (i8, i8)) -> Option<usize> {
 }
 
 impl Pos {
-    fn read(fen: &str) -> Option<Pos> {
+    pub fn read(fen: &str) -> Option<Pos> {
         let mut parts = fen.split_whitespace();
         let mut b = [0i8; 64];
         let mut at = 0;
@@ -79,7 +79,7 @@ impl Pos {
         self.b.iter().position(|p| *p == if white { 6 } else { -6 }).unwrap_or(0)
     }
 
-    fn check(&self) -> bool {
+    pub fn check(&self) -> bool {
         self.attacked(self.king(self.white), !self.white)
     }
 
@@ -164,7 +164,7 @@ impl Pos {
         out
     }
 
-    fn play(&self, m: Move) -> Pos {
+    pub fn play(&self, m: Move) -> Pos {
         let mut n = self.clone();
         let (from, to, s) = (m.from as usize, m.to as usize, self.side());
         let p = self.b[from];
@@ -194,7 +194,7 @@ impl Pos {
         n
     }
 
-    fn legal(&self) -> Vec<Move> {
+    pub fn legal(&self) -> Vec<Move> {
         self.raw(false).into_iter().filter(|m| self.play(*m).left_safe()).collect()
     }
 
@@ -306,7 +306,7 @@ impl Search {
     }
 }
 
-fn search(p: &Pos, past: &[Pos], max: i32, time: Duration) -> Vec<(Move, i32)> {
+pub fn search(p: &Pos, past: &[Pos], max: i32, time: Duration) -> Vec<(Move, i32)> {
     let mut s = Search { end: Instant::now() + time, nodes: 0, stop: false };
     let mut l = p.legal();
     Search::sort(p, &mut l);
@@ -347,11 +347,11 @@ fn bot(p: &Pos, past: &[Pos], level: u8, seed: u64) -> Option<(Move, i32)> {
     l.get(if slack == 0 { 0 } else { seed as usize % near }).copied()
 }
 
-fn square(sq: u8) -> String {
+pub fn square(sq: u8) -> String {
     format!("{}{}", (b'a' + sq % 8) as char, 8 - sq / 8)
 }
 
-fn piece(k: i8) -> &'static str {
+pub fn piece(k: i8) -> &'static str {
     match k.abs() {
         1 => tr!("le pion", "the pawn"),
         2 => tr!("le cavalier", "the knight"),
@@ -362,7 +362,7 @@ fn piece(k: i8) -> &'static str {
     }
 }
 
-fn why(p: &Pos, m: Move, value: i32) -> String {
+pub fn why(p: &Pos, m: Move, value: i32) -> String {
     let n = p.play(m);
     let (from, to) = (m.from as usize, m.to as usize);
     let got = p.b[to];
@@ -563,35 +563,49 @@ fn render(a: &App) {
     a.data().set_chess(GAME.with(|g| view(&g.borrow())));
 }
 
-fn view(g: &Game) -> ChessData {
-    let p = g.pos();
-    let end = g.end();
-    let goals: Vec<u8> = g.sel.map(|s| p.legal().into_iter().filter(|m| m.from == s).map(|m| m.to).collect()).unwrap_or_default();
-    let last = g.moves.last();
-    let tip = g.tip.filter(|_| g.help && end.is_none());
-    let order: Vec<u8> = if g.camp == Camp::Black { (0..64).rev().collect() } else { (0..64).collect() };
-    let cells = order
+pub fn balance(v: i32) -> &'static str {
+    match v {
+        v if v.abs() > MATE - 100 => if v > 0 { tr!("Mat forcé pour les blancs", "Forced mate for White") } else { tr!("Mat forcé pour les noirs", "Forced mate for Black") },
+        -60..=60 => tr!("Position égale", "Even position"),
+        61..=250 => tr!("Petit avantage blanc", "White is slightly better"),
+        -250..=-61 => tr!("Petit avantage noir", "Black is slightly better"),
+        v if v > 0 => tr!("Gros avantage blanc", "White is winning"),
+        _ => tr!("Gros avantage noir", "Black is winning"),
+    }
+}
+
+pub fn cells(p: &Pos, turned: bool, sel: Option<u8>, goals: &[u8], last: Option<&Move>, tip: Option<&Move>) -> Vec<ChessCell> {
+    let order: Vec<u8> = if turned { (0..64).rev().collect() } else { (0..64).collect() };
+    let mark = |m: Option<&Move>, sq: u8| m.is_some_and(|m| m.from == sq || m.to == sq);
+    order
         .iter()
         .enumerate()
         .map(|(i, &sq)| {
             let k = p.b[sq as usize];
-            let mark = |m: Option<&Move>| m.is_some_and(|m| m.from == sq || m.to == sq);
             ChessCell {
                 id: i32::from(sq),
                 piece: ss(["", "♟", "♞", "♝", "♜", "♛", "♚"][k.unsigned_abs() as usize]),
                 name: ss(if k == 0 { square(sq) } else { format!("{} {}", piece(k), square(sq)) }),
                 white: k > 0,
                 dark: (sq / 8 + sq % 8) % 2 == 1,
-                sel: g.sel == Some(sq),
+                sel: sel == Some(sq),
                 goal: goals.contains(&sq),
-                last: mark(last),
-                tip: mark(tip.as_ref().map(|t| &t.0)),
+                last: mark(last, sq),
+                tip: mark(tip, sq),
                 row: ss(if i % 8 == 0 { (8 - sq / 8).to_string() } else { String::new() }),
                 col: ss(if i >= 56 { ((b'a' + sq % 8) as char).to_string() } else { String::new() }),
             }
         })
-        .collect();
-    let mut out = ChessData { cells: ms(cells), help: g.help, can_back: !g.moves.is_empty(), over: end.is_some(), bot: g.camp != Camp::Both, ..Default::default() };
+        .collect()
+}
+
+fn view(g: &Game) -> ChessData {
+    let p = g.pos();
+    let end = g.end();
+    let goals: Vec<u8> = g.sel.map(|s| p.legal().into_iter().filter(|m| m.from == s).map(|m| m.to).collect()).unwrap_or_default();
+    let last = g.moves.last();
+    let tip = g.tip.filter(|_| g.help && end.is_none());
+    let mut out = ChessData { cells: ms(cells(p, g.camp == Camp::Black, g.sel, &goals, last, tip.as_ref().map(|t| &t.0))), help: g.help, can_back: !g.moves.is_empty(), over: end.is_some(), bot: g.camp != Camp::Both, ..Default::default() };
     out.title = ss(end.unwrap_or_else(|| match (g.mine(), p.white) {
         (false, _) => tr!("Le bot réfléchit", "The bot is thinking"),
         (_, true) => tr!("Aux blancs de jouer", "White to move"),
@@ -601,15 +615,7 @@ fn view(g: &Game) -> ChessData {
     if let Some((m, v)) = tip {
         out.tip = ss(format!("{} → {}", square(m.from), square(m.to)));
         out.tip_text = ss(why(p, m, v));
-        let v = if p.white { v } else { -v };
-        out.score = ss(match v {
-            v if v.abs() > MATE - 100 => if v > 0 { tr!("Mat forcé pour les blancs", "Forced mate for White") } else { tr!("Mat forcé pour les noirs", "Forced mate for Black") },
-            -60..=60 => tr!("Position égale", "Even position"),
-            61..=250 => tr!("Petit avantage blanc", "White is slightly better"),
-            -250..=-61 => tr!("Petit avantage noir", "Black is slightly better"),
-            v if v > 0 => tr!("Gros avantage blanc", "White is winning"),
-            _ => tr!("Gros avantage noir", "Black is winning"),
-        });
+        out.score = ss(balance(if p.white { v } else { -v }));
     } else if g.help && g.mine() && !out.over {
         out.tip_text = ss(tr!("Kairo cherche le meilleur coup.", "Kairo is looking for the best move."));
     }

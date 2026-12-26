@@ -274,6 +274,11 @@ component GameLine inherits Rectangle {
     clip: true;
     background: p.hover && g.route != "" ? Theme.panel2 : Theme.panel;
     p := Press { enabled: g.route != ""; ring-radius: 12px; clicked => { Act.act("go:" + g.route); } }
+    if g.route != "": Rectangle {
+        accessible-role: button;
+        accessible-label: @tr("Voir la partie") + ", " + g.title;
+        accessible-action-default => { Act.act("go:" + g.route); }
+    }
     Rectangle { x: 0px; width: 4px; background: g.result == 1 ? Theme.teal : g.result == 2 ? Theme.loss : Theme.line; }
     HorizontalLayout {
         padding-left: 16px;

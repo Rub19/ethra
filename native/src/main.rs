@@ -41,6 +41,7 @@ mod hotkey;
 mod discord;
 mod echecs;
 mod echiquier;
+mod revue;
 mod dota;
 mod images;
 mod jungle;
@@ -329,7 +330,7 @@ impl App {
             slint::Timer::single_shot(Duration::from_millis(0), move || {
                 with_app(|a| {
                     a.data().set_view(ss(&v));
-                    a.data().set_jeu_view(page_jeux::game_of(&v).is_some() && !v.ends_with("-stats") && v != "e-echiquier");
+                    a.data().set_jeu_view(page_jeux::game_of(&v).is_some() && !v.ends_with("-stats") && !["e-echiquier", "e-revue"].contains(&v.as_str()));
                 });
             });
         }
@@ -370,6 +371,7 @@ impl App {
             }
             v if v.ends_with("-stats") => jeux_stats::open(self, page_jeux::game_of(v).unwrap_or_default(), arg(1).and_then(|x| x.parse().ok())),
             "e-echiquier" => echiquier::open(self),
+            "e-revue" => revue::open(self, arg(1)),
             v if page_jeux::game_of(v).is_some() => page_jeux::open(self, v, arg(1)),
             "v-profil" => page_valo::open_profile(self, arg(1)),
             "v-match" => page_valo::open_match(self, arg(1).unwrap_or_default(), arg(2).unwrap_or_default()),
@@ -401,6 +403,8 @@ impl App {
             "champions".to_string()
         } else if page == "v-agent" {
             "v-agents".to_string()
+        } else if page == "e-revue" {
+            "e-stats".to_string()
         } else if page == "v-maitrise" {
             "v-profil".to_string()
         } else if ["v-equipement", "v-groupe", "v-missions", "v-passe", "v-objectifs"].contains(&page.as_str()) {
@@ -763,7 +767,7 @@ fn dispatch(a: &mut App, key: &str) {
                 page_matchups::refresh(a);
                 return;
             }
-            let _ = saison::action(a, key) || fiches::action(a, key) || echiquier::action(a, key) || page_jeux::wish_action(a, key) || rocket::action(a, key) || tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || mes_builds::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || sensi::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
+            let _ = saison::action(a, key) || fiches::action(a, key) || echiquier::action(a, key) || revue::action(a, key) || page_jeux::wish_action(a, key) || rocket::action(a, key) || tabs::action(a, key) || video::action(a, key) || replay::action(a, key) || bande::action(a, key) || welcome::action(a, key) || favs::action(a, key) || analyses::action(a, key) || clips::action(a, key) || collection::action(a, key) || wrapped::action(a, key) || onboard::action(a, key) || page_misc::action(a, key) || page_profile::action(a, key) || mes_builds::action(a, key) || page_builds::action(a, key) || live_draft::action(a, key) || page_valo::action(a, key) || valo_meta::action(a, key) || valo_compte::action(a, key) || sensi::action(a, key) || update::action(a, key) || jeux_stats::action(a, key) || page_jeux::action(a, key);
         }
     }
 }

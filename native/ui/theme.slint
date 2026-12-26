@@ -22,6 +22,74 @@ export global Act {
     callback act(string);
 }
 
+export global Words {
+    in-out property <string> word;
+    in-out property <length> x;
+    in-out property <length> y;
+    pure public function text(k: string) -> string {
+        if (k == "KDA") { return @tr("Kills et passes divisés par les morts."); }
+        if (k == "K/D") { return @tr("Kills divisés par les morts. Au-dessus de 1, tu tues plus que tu ne meurs."); }
+        if (k == "K / D / A") { return @tr("Kills, morts et passes."); }
+        if (k == "KP") { return @tr("Part des kills de l'équipe où le joueur a participé."); }
+        if (k == "CS") { return @tr("Sbires et monstres tués. Ils donnent de l'or."); }
+        if (k == "CS/min" || k == "CS / min") { return @tr("Sbires et monstres tués par minute. 7 est un bon repère."); }
+        if (k == "LP") { return @tr("Points de classement. Il en faut 100 pour monter d'une division."); }
+        if (k == "RR") { return @tr("Points de classement de VALORANT. Il en faut 100 pour monter d'un rang."); }
+        if (k == "ACS") { return @tr("Score de combat moyen par manche : dégâts, kills et passes. 200 est un bon score."); }
+        if (k == "ADR") { return @tr("Dégâts moyens par manche."); }
+        if (k == "HS") { return @tr("Part des tirs touchés qui vont dans la tête."); }
+        if (k == "FK") { return @tr("Premier kill de la manche."); }
+        if (k == "FD") { return @tr("Premier mort de la manche."); }
+        if (k == "FK/FD") { return @tr("Premiers kills de la manche, comparés aux premières morts."); }
+        if (k == "KAST") { return @tr("Part des manches où tu as fait un kill, une passe, survécu ou été vengé."); }
+        if (k == "+/-") { return @tr("Kills moins les morts."); }
+        if (k == "Multi") { return @tr("Manches avec plusieurs kills."); }
+        if (k == "Tier") { return @tr("Niveau dans le classement du moment : S est le meilleur."); }
+        if (k == "Pick") { return @tr("Part des parties où ce choix est pris."); }
+        if (k == "Ban") { return @tr("Part des parties où ce choix est interdit."); }
+        return "";
+    }
+    public function show(on: bool, k: string, x: length, y: length) {
+        if (on && self.text(k) != "") {
+            self.word = k;
+            self.x = x;
+            self.y = y;
+        } else if (self.word == k) {
+            self.word = "";
+        }
+    }
+}
+
+export component WordArea inherits TouchArea {
+    in property <string> word;
+    changed has-hover => { Words.show(self.has-hover, root.word, self.absolute-position.x + self.width / 2, self.absolute-position.y + self.height); }
+}
+
+export component WordBubble inherits Rectangle {
+    in property <length> room-w;
+    in property <length> room-h;
+    property <string> said: Words.text(Words.word);
+    visible: root.said != "";
+    width: min(300px, tx.preferred-width + 28px);
+    height: tx.preferred-height + 20px;
+    x: max(8px, min(root.room-w - self.width - 8px, Words.x - self.width / 2));
+    y: min(root.room-h - self.height - 8px, Words.y + 4px);
+    border-radius: 10px;
+    background: Theme.panel2;
+    border-width: 1px;
+    border-color: Theme.line;
+    tx := Text {
+        x: 14px;
+        width: root.width - 28px;
+        height: root.height;
+        text: root.said;
+        font-size: 13px;
+        color: Theme.text;
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+}
+
 export global Motion {
     in property <bool> reduced;
     in property <bool> keyboard;
@@ -671,6 +739,7 @@ export component StatBox {
         Small {
             text: root.s.label;
             horizontal-alignment: root.align;
+            if Words.text(root.s.label) != "": WordArea { word: root.s.label; }
         }
     }
 }
@@ -1014,7 +1083,9 @@ export component Table inherits Rectangle {
                     if c.sort != "": hp := Press {
                         ring-radius: 6px;
                         clicked => { Act.act(c.sort); }
+                        changed hover => { Words.show(self.hover, c.label, self.absolute-position.x + self.width / 2, self.absolute-position.y + self.height); }
                     }
+                    if c.sort == "" && Words.text(c.label) != "": WordArea { word: c.label; }
                     if c.active: Chevron {
                         x: c.px > 0 ? (parent.width + hl.preferred-width) / 2 + 2px : hl.preferred-width + 12px;
                         y: (parent.height - 10px) / 2;

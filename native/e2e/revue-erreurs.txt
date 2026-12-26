@@ -1,0 +1,20 @@
+# Partie perdue avec des erreurs, relue. A lancer avec une graine qui contient rw-echecs-revue
+wait 3000
+act game:echecs
+wait 1500
+go e-revue/5
+waitfor moyens|60000
+act rv-erreur
+wait 600
+expect Une erreur.
+expect Il fallait
+snap 1-erreur
+click Erreur suivante
+wait 600
+snap 2-suivante
+key Left
+wait 400
+snap 3-fleche
+act rv-fin
+wait 400
+snap 4-mat

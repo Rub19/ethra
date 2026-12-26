@@ -133,12 +133,16 @@ pub fn chesscom(player: &Value, stats: &Value, months: &[Value]) -> Value {
             let (mine, foe) = if white { (&g["white"], &g["black"]) } else { (&g["black"], &g["white"]) };
             let end = mine["result"].as_str().unwrap_or_default();
             let result = if end == "win" { 1 } else if DRAWS.contains(&end) { 0 } else { 2 };
-            json!({"at": int(&g["end_time"]) * 1000, "mode": g["time_class"], "white": white, "result": result, "rating": mine["rating"], "end": end_kind(end), "opening": opening(g["eco"].as_str().unwrap_or_default()), "foe": foe["username"], "foe_rating": foe["rating"]})
+            json!({"at": int(&g["end_time"]) * 1000, "mode": g["time_class"], "white": white, "result": result, "rating": mine["rating"], "end": end_kind(end), "opening": opening(g["eco"].as_str().unwrap_or_default()), "foe": foe["username"], "foe_rating": foe["rating"], "pgn": g["pgn"]})
         })
         .collect();
     games.sort_by_key(|g| std::cmp::Reverse(int(&g["at"])));
     let seen: Vec<Value> = games.iter().map(|g| json!({"at": g["at"], "mode": g["mode"], "result": g["result"]})).collect();
     games.truncate(20);
+    for g in &mut games {
+        g["moves"] = json!(crate::revue::clean(g["pgn"].as_str().unwrap_or_default()));
+        g.as_object_mut().map(|o| o.remove("pgn"));
+    }
     json!({"seen": seen, "name": player["username"], "avatar": player["avatar"], "title": player["title"], "modes": modes, "games": games})
 }
 
@@ -154,7 +158,7 @@ pub fn lichess(user: &Value, lines: &str) -> Value {
     let games: Vec<Value> = lines
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .filter(|g| g["variant"] == "standard" && g["status"] != "aborted")
+        .filter(|g| g["variant"] == "standard" && !["aborted", "created", "started"].contains(&g["status"].as_str().unwrap_or_default()))
         .map(|g| {
             let white = g["players"]["white"]["user"]["id"] == me;
             let (side, other) = if white { ("white", "black") } else { ("black", "white") };
@@ -164,7 +168,7 @@ pub fn lichess(user: &Value, lines: &str) -> Value {
                 Some(_) => 2,
                 None => 0,
             };
-            json!({"at": g["lastMoveAt"], "mode": g["speed"], "white": white, "result": result, "rating": mine["rating"], "gain": mine["ratingDiff"], "end": end_kind(g["status"].as_str().unwrap_or_default()), "opening": g["opening"]["name"].as_str().map(|n| n.split(':').next().unwrap_or(n)), "foe": foe["user"]["name"], "foe_rating": foe["rating"]})
+            json!({"at": g["lastMoveAt"], "mode": g["speed"], "white": white, "result": result, "rating": mine["rating"], "gain": mine["ratingDiff"], "end": end_kind(g["status"].as_str().unwrap_or_default()), "opening": g["opening"]["name"].as_str().map(|n| n.split(':').next().unwrap_or(n)), "foe": foe["user"]["name"], "foe_rating": foe["rating"], "moves": g["moves"]})
         })
         .collect();
     let c = &user["count"];
@@ -208,6 +212,7 @@ pub fn stats(out: &mut GsData, v: &Value, site: &str) {
         })
         .collect());
     out.strip = ms(games.iter().filter(|g| g["result"] != 0).map(|g| g["result"] == 1).collect());
+    crate::revue::keep(&games);
     out.games = ms(games
         .iter()
         .map(|g| {
@@ -220,6 +225,7 @@ pub fn stats(out: &mut GsData, v: &Value, site: &str) {
                 score: ss(match r { 1 => tr!("Victoire", "Victory"), 2 => tr!("Défaite", "Defeat"), _ => tr!("Nulle", "Draw") }),
                 result: r as i32,
                 result_text: ss(g["gain"].as_i64().map(|x| format!("{x:+}")).unwrap_or_default()),
+                route: ss(crate::revue::route(g)),
                 ..Default::default()
             }
         })

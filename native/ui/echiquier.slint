@@ -1,5 +1,48 @@
-import { Theme, Act, T, Small, Num, Primary, Ghost, Seg, Switch, Card, CardTitle, PageHead, Page } from "theme.slint";
-import { Data } from "data.slint";
+import { Theme, Act, T, Small, Num, Primary, Ghost, Seg, Switch, Card, CardTitle, PageHead, Page, Press } from "theme.slint";
+import { Data, ChessCell } from "data.slint";
+
+component ChessBoard inherits Rectangle {
+    in property <[ChessCell]> cells;
+    in property <length> cell;
+    in property <bool> live;
+    width: 100%;
+    height: 100%;
+    for c[i] in root.cells: Rectangle {
+        x: mod(i, 8) * root.cell;
+        y: floor(i / 8) * root.cell;
+        width: root.cell;
+        height: root.cell;
+        background: c.dark ? #4a6b52 : #a9b996;
+        if root.live: Rectangle {
+            accessible-role: button;
+            accessible-label: c.name;
+            accessible-action-default => { Act.act("ec-case:" + c.id); }
+        }
+        if !root.live: Rectangle {
+            accessible-role: image;
+            accessible-label: c.name;
+        }
+        if c.last: Rectangle { background: #e2c25a.with-alpha(0.4); }
+        if c.sel: Rectangle { background: #ffffff.with-alpha(0.35); }
+        if c.tip: Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px; border-width: 4px; border-color: Theme.accent; background: Theme.accent.with-alpha(0.28); }
+        Text {
+            width: 100%;
+            height: 100%;
+            text: c.piece;
+            font-family: "Segoe UI Symbol";
+            font-size: root.cell * 0.72;
+            color: c.white ? #fffaf0 : #14171a;
+            stroke: c.white ? #14171a : #a9b996;
+            stroke-width: 1px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if c.goal: Rectangle { width: root.cell * 0.28; height: self.width; border-radius: self.width / 2; background: #14171a.with-alpha(0.45); }
+        if c.row != "": Text { x: 4px; y: 2px; text: c.row; font-size: 12px; font-weight: 700; color: c.dark ? #dfe8d2 : #2f4a37; }
+        if c.col != "": Text { x: parent.width - self.width - 4px; y: parent.height - self.height - 2px; text: c.col; font-size: 12px; font-weight: 700; color: c.dark ? #dfe8d2 : #2f4a37; }
+        if root.live: TouchArea { mouse-cursor: pointer; clicked => { Act.act("ec-case:" + c.id); } }
+    }
+}
 
 export component ChessView inherits Rectangle {
     property <length> side: max(320px, min(root.width - 420px, root.height - 130px));
@@ -18,35 +61,7 @@ export component ChessView inherits Rectangle {
                     height: root.side;
                     border-radius: 12px;
                     clip: true;
-                    for c[i] in Data.chess.cells: Rectangle {
-                        x: mod(i, 8) * root.cell;
-                        y: floor(i / 8) * root.cell;
-                        width: root.cell;
-                        height: root.cell;
-                        background: c.dark ? #4a6b52 : #a9b996;
-                        accessible-role: button;
-                        accessible-label: c.name;
-                        accessible-action-default => { Act.act("ec-case:" + c.id); }
-                        if c.last: Rectangle { background: #e2c25a.with-alpha(0.4); }
-                        if c.sel: Rectangle { background: #ffffff.with-alpha(0.35); }
-                        if c.tip: Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px; border-width: 4px; border-color: Theme.accent; background: Theme.accent.with-alpha(0.28); }
-                        Text {
-                            width: 100%;
-                            height: 100%;
-                            text: c.piece;
-                            font-family: "Segoe UI Symbol";
-                            font-size: root.cell * 0.72;
-                            color: c.white ? #fffaf0 : #14171a;
-                            stroke: c.white ? #14171a : #a9b996;
-                            stroke-width: 1px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        if c.goal: Rectangle { width: root.cell * 0.28; height: self.width; border-radius: self.width / 2; background: #14171a.with-alpha(0.45); }
-                        if c.row != "": Text { x: 4px; y: 2px; text: c.row; font-size: 12px; font-weight: 700; color: c.dark ? #dfe8d2 : #2f4a37; }
-                        if c.col != "": Text { x: parent.width - self.width - 4px; y: parent.height - self.height - 2px; text: c.col; font-size: 12px; font-weight: 700; color: c.dark ? #dfe8d2 : #2f4a37; }
-                        TouchArea { mouse-cursor: pointer; clicked => { Act.act("ec-case:" + c.id); } }
-                    }
+                    ChessBoard { cells: Data.chess.cells; cell: root.cell; live: true; }
                 }
             }
             VerticalLayout {
@@ -97,6 +112,122 @@ export component ChessView inherits Rectangle {
                     }
                 }
                 Small { text: @tr("Pour les bots et l'entraînement seulement. Contre un joueur, l'aide est de la triche et ton compte peut être banni."); font-size: 13px; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+export component ReviewView inherits Rectangle {
+    property <length> side: max(300px, min(root.width - 420px, root.height - 250px));
+    Page {
+        width: 100%;
+        height: 100%;
+        PageHead { title: Data.review.title; text: Data.review.sub; }
+        if Data.review.error != "": Card {
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                T { text: Data.review.error; font-size: 14px; }
+                HorizontalLayout { alignment: start; Primary { label: @tr("Voir mes parties"); clicked => { Act.act("go:e-stats"); } } }
+            }
+        }
+        if Data.review.error == "": HorizontalLayout {
+            spacing: 20px;
+            alignment: start;
+            VerticalLayout {
+                alignment: start;
+                spacing: 12px;
+                width: root.side;
+                Rectangle {
+                    width: root.side;
+                    height: root.side;
+                    border-radius: 12px;
+                    clip: true;
+                    ChessBoard { cells: Data.review.cells; cell: root.side / 8; }
+                }
+                chart := Rectangle {
+                    height: 56px;
+                    border-radius: 8px;
+                    clip: true;
+                    background: #14171a;
+                    property <length> step: self.width / max(1, Data.review.plies.length);
+                    for p[i] in Data.review.plies: Rectangle {
+                        x: i * chart.step;
+                        width: chart.step + 0.5px;
+                        height: 100%;
+                        if p.known: Rectangle { y: parent.height - self.height; height: parent.height * p.v; background: #d9d4c7; }
+                        if p.bad: Rectangle { y: 0px; height: 5px; background: Theme.loss; }
+                        if i == Data.review.at: Rectangle { x: (parent.width - self.width) / 2; width: 3px; background: Theme.accent; }
+                    }
+                    Rectangle { y: parent.height / 2; height: 1px; background: #7f7f7f.with-alpha(0.5); }
+                    ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { Act.act("rv-aller:" + floor(self.mouse-x / chart.step)); }
+                        moved => { if (self.pressed) { Act.act("rv-aller:" + max(0, floor(self.mouse-x / chart.step))); } }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: center;
+                    Ghost { label: "«"; a11y: @tr("Début de la partie"); enabled: Data.review.at > 0; clicked => { Act.act("rv-debut"); } }
+                    Ghost { label: "‹"; a11y: @tr("Coup d'avant"); enabled: Data.review.at > 0; clicked => { Act.act("rv-avant"); } }
+                    Num { text: Data.review.step; font-size: 15px; min-width: 74px; horizontal-alignment: center; vertical-alignment: center; }
+                    Ghost { label: "›"; a11y: @tr("Coup d'après"); enabled: Data.review.at < Data.review.count; clicked => { Act.act("rv-apres"); } }
+                    Ghost { label: "»"; a11y: @tr("Fin de la partie"); enabled: Data.review.at < Data.review.count; clicked => { Act.act("rv-fin"); } }
+                }
+            }
+            VerticalLayout {
+                width: 320px;
+                spacing: 14px;
+                alignment: start;
+                Card {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        CardTitle { text: Data.review.played; }
+                        if Data.review.verdict != "": T { text: Data.review.verdict; font-size: 14px; color: Data.review.tone == 0 ? Theme.muted : Theme.tone(Data.review.tone); wrap: word-wrap; }
+                        if Data.review.best != "": Small { text: @tr("Le mieux était"); font-size: 13px; }
+                        if Data.review.best != "": Num { text: Data.review.best; font-size: 30px; color: Theme.accent; }
+                        if Data.review.best != "": T { text: Data.review.best-text; font-size: 14px; wrap: word-wrap; }
+                        if Data.review.score != "": Small { text: Data.review.score; font-size: 13.5px; }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 12px;
+                        CardTitle { text: @tr("Tes coups"); }
+                        if Data.review.busy != "": Small { text: Data.review.busy; font-size: 13.5px; wrap: word-wrap; }
+                        if Data.review.ready: HorizontalLayout {
+                            spacing: 8px;
+                            VerticalLayout { horizontal-stretch: 1; preferred-width: 1px; Num { text: Data.review.good; font-size: 24px; color: Theme.teal; } Small { text: @tr("bons"); font-size: 13px; } }
+                            VerticalLayout { horizontal-stretch: 1; preferred-width: 1px; Num { text: Data.review.mid; font-size: 24px; } Small { text: @tr("moyens"); font-size: 13px; } }
+                            VerticalLayout { horizontal-stretch: 1; preferred-width: 1px; Num { text: Data.review.wrong; font-size: 24px; color: Theme.loss; } Small { text: @tr("erreurs"); font-size: 13px; } }
+                        }
+                        if Data.review.ready && Data.review.errs.length == 0: T { text: @tr("Aucune grosse erreur trouvée."); font-size: 14px; wrap: word-wrap; }
+                        if Data.review.errs.length > 0: VerticalLayout {
+                            spacing: 4px;
+                            for e in Data.review.errs: Rectangle {
+                                height: 44px;
+                                border-radius: 8px;
+                                background: e.on || pr.hover ? Theme.panel2 : transparent;
+                                accessible-role: button;
+                                accessible-label: e.title + ", " + e.text;
+                                accessible-action-default => { Act.act(e.key); }
+                                pr := Press { clicked => { Act.act(e.key); } }
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 10px;
+                                    Num { text: e.title; font-size: 15px; font-weight: 700; color: Theme.loss; vertical-alignment: center; min-width: 88px; }
+                                    Small { text: e.text; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                }
+                            }
+                        }
+                        if Data.review.errs.length > 0: HorizontalLayout { alignment: start; Ghost { label: @tr("Erreur suivante"); clicked => { Act.act("rv-erreur"); } } }
+                    }
+                }
+                Small { text: @tr("Les flèches gauche et droite avancent dans la partie. Le petit moteur de Kairo peut se tromper."); font-size: 13px; wrap: word-wrap; }
             }
         }
     }

@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Motion, Act, Api, Chevron, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Card, Reveal, Page, Notice, PageHead, Opt } from "theme.slint";
+import { Theme, Motion, Act, Api, Chevron, Press, Pic, T, Small, Num, Primary, Ghost, Seg, Card, Reveal, Page, Notice, PageHead, Opt, WordBubble } from "theme.slint";
 import { Data, SearchOpt, ShareData, GameCard } from "data.slint";
 import { OnboardView } from "onboard.slint";
 import { WrapView, WrapShareWindow } from "wrapped.slint";
@@ -10,7 +10,7 @@ import { HomeView, MatchupsView, FavsView, ClipsView, CollectionView, ProfilePag
 import { VProfileView, VMatchView, VLiveView } from "pages_valo.slint";
 import { VHomeView, VAgentsView, VAgentView, VMapsView, VMapView, VArmsView, VCollView } from "valo_meta.slint";
 import { SensiView } from "sensi.slint";
-import { ChessView } from "echiquier.slint";
+import { ChessView, ReviewView } from "echiquier.slint";
 import { VShopView, VLookView, VPartyView, VMasteryView, VQuestView, VPassView, VAimView } from "valo_compte.slint";
 import { OvG, OvScene, OverlaysView } from "overlay.slint";
 import { JeuxView } from "jeux.slint";
@@ -1568,6 +1568,10 @@ export component AppWindow inherits Window {
     }
     root-scope := FocusScope {
         key-pressed(e) => {
+            if (Data.view == "e-revue" && !e.modifiers.alt && !e.modifiers.control && (e.text == Key.LeftArrow || e.text == Key.RightArrow)) {
+                Act.act(e.text == Key.LeftArrow ? "rv-avant" : "rv-apres");
+                return accept;
+            }
             if (e.text == Key.PageDown) {
                 root.scroll-page(1);
                 return accept;
@@ -1707,6 +1711,7 @@ export component AppWindow inherits Window {
                     if Data.view == "v-armes": VArmsView { width: 100%; height: 100%; }
                     if Data.view == "v-sensi": SensiView { width: 100%; height: 100%; }
                     if Data.view == "e-echiquier": ChessView { width: 100%; height: 100%; }
+                    if Data.view == "e-revue": ReviewView { width: 100%; height: 100%; }
                     if Data.view == "v-boutique": VShopView { width: 100%; height: 100%; }
                     if Data.view == "v-equipement": VLookView { width: 100%; height: 100%; }
                     if Data.view == "v-groupe": VPartyView { width: 100%; height: 100%; }
@@ -1863,6 +1868,7 @@ export component AppWindow inherits Window {
             height: root.height;
             d: Data.onboard;
         }
+        WordBubble { room-w: root.width; room-h: root.height; }
         if Data.welcome.show: Welcome {
             width: root.width;
             height: root.height;

@@ -1,0 +1,12 @@
+# Carte à bannir sur CS2. À lancer avec une graine qui contient rw-cs2-parties
+wait 3000
+act game:cs2
+wait 1000
+go c-stats
+waitfor Quelle carte bannir|20000
+wait 1000
+scroll Quelle carte bannir|-500
+wait 800
+expect à bannir
+expect à garder
+snap 1-cartes

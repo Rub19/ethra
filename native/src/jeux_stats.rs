@@ -297,7 +297,7 @@ async fn run(job: Job) -> Result<Value, String> {
             let read = |t: String| serde_json::from_str::<Value>(&t).map_err(|_| bad());
             if site == "lichess" {
                 let user = read(page(format!("https://lichess.org/api/user/{name}"), None).await?)?;
-                let games = match address(&format!("https://lichess.org/api/games/user/{name}"), &[("max", "20"), ("moves", "false"), ("opening", "true")]) {
+                let games = match address(&format!("https://lichess.org/api/games/user/{name}"), &[("max", "20"), ("moves", "true"), ("opening", "true")]) {
                     Some(u) => ask(u, Some(("accept", "application/x-ndjson".into()))).await.unwrap_or_default(),
                     None => String::new(),
                 };
@@ -1129,12 +1129,37 @@ fn counter_strike(out: &mut GsData, get: &dyn Fn(&str) -> Arc<Value>, games: &[P
             right.push(GsList { title: ss(tr!("Tes armes", "Your weapons")), note: ss(tr!("L'arme en main au moment du kill, dans les parties suivies par Kairo.", "The weapon in hand at the time of the kill, in games tracked by Kairo.")), lines: ms(held.iter().take(10).map(|(w, k)| gun_line(w, *k as f64, top, String::new())).collect()) });
         }
     }
+    let bans = cs_bans(games);
+    if !bans.is_empty() {
+        right.insert(0, GsList { title: ss(tr!("Quelle carte bannir ?", "Which map to ban?")), note: ss(tr!("Tes victoires en Premier et en Compétitif, avec Kairo ouvert. 3 parties au moins par carte.", "Your Premier and Competitive wins, with Kairo open. At least 3 games per map.")), lines: ms(bans) });
+    }
     (out.left, out.right) = (ms(left), ms(right));
     out.note = ss(if n.is_empty() || cs_sane(&n) {
         tr!("Le jeu ne donne pas ton rang ni ta note Premier. Les parties récentes sont celles jouées avec Kairo ouvert.", "The game doesn't share your rank or Premier rating. Recent games are the ones played with Kairo open.")
     } else {
         tr!("Certains compteurs Steam de ce compte se contredisent : Kairo cache le K/D et les victoires calculés avec. Le jeu ne donne pas ton rang ni ta note Premier.", "Some Steam counters of this account contradict each other: Kairo hides the K/D and wins computed from them. The game doesn't share your rank or Premier rating.")
     });
+}
+
+fn cs_bans(games: &[Played]) -> Vec<GsLine> {
+    let mut maps: std::collections::BTreeMap<&str, (f64, f64)> = Default::default();
+    for p in games.iter().filter(|p| ["premier", "competitive"].contains(&p.mode.as_str()) && outcome(p) != 0) {
+        let m = maps.entry(p.map.as_str()).or_default();
+        *m = (m.0 + 1.0, m.1 + f64::from(u8::from(outcome(p) == 1)));
+    }
+    let mut maps: Vec<(&str, f64, f64)> = maps.into_iter().filter(|x| x.1 .0 >= 3.0).map(|(k, (n, w))| (k, n, w / n)).collect();
+    if maps.len() < 2 {
+        return vec![];
+    }
+    maps.sort_by(|a, b| a.2.total_cmp(&b.2).then(b.1.total_cmp(&a.1)));
+    let (low, high) = (maps[0].2, maps[maps.len() - 1].2);
+    maps.iter()
+        .enumerate()
+        .map(|(i, (map, n, rate))| {
+            let word = if low == high { "" } else if i == 0 { tr!("à bannir", "ban it") } else if *rate == high { tr!("à garder", "keep it") } else { "" };
+            GsLine { title: ss(place(map)), sub: ss(count(*n, tr!("partie", "game"))), value: ss(pct0(*rate)), note: ss(word), tone: good(*rate >= 0.5), bar: *rate as f32, ..Default::default() }
+        })
+        .collect()
 }
 
 fn setup(out: &mut GsData, st: &StatsState, g: &Guide) {
@@ -1408,6 +1433,17 @@ mod tests {
         let line = out.right.row_data(0).unwrap().lines.row_data(0).unwrap();
         assert_eq!((line.title.as_str(), line.icon.as_str(), line.sub.as_str()), ("Doctor Strange", "f", "20 parties, KDA 4,00"));
         assert_eq!((out.big.value.as_str(), out.games.row_data(0).unwrap().result), ("60,0%", 1));
+    }
+
+    #[test]
+    fn the_map_to_ban_is_the_one_lost_most() {
+        let play = |map: &str, mode: &str, us: i64| Played { map: map.into(), mode: mode.into(), us, them: 10, ..Default::default() };
+        let mut games = vec![play("de_nuke", "premier", 13), play("de_nuke", "premier", 13), play("de_nuke", "competitive", 5)];
+        assert!(cs_bans(&games).is_empty());
+        games.extend([play("de_mirage", "premier", 3), play("de_mirage", "premier", 13), play("de_mirage", "premier", 4)]);
+        games.extend([play("de_dust2", "premier", 1), play("de_mirage", "casual", 13), play("de_mirage", "premier", 10)]);
+        let l = cs_bans(&games);
+        assert_eq!(l.iter().map(|x| (x.value.to_string(), x.note.to_string(), x.tone)).collect::<Vec<_>>(), [("33 %".into(), "à bannir".into(), 2), ("67 %".into(), "à garder".into(), 1)]);
     }
 
     #[test]

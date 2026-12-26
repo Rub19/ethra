@@ -1847,3 +1847,105 @@ msgstr "Changes the window, the taskbar and the icon near the clock. The shortcu
 
 msgid "Tous mes jeux"
 msgstr "All my games"
+
+msgid "Voir mes parties"
+msgstr "See my games"
+
+msgid "Début de la partie"
+msgstr "Start of the game"
+
+msgid "Coup d'avant"
+msgstr "Previous move"
+
+msgid "Coup d'après"
+msgstr "Next move"
+
+msgid "Fin de la partie"
+msgstr "End of the game"
+
+msgid "Le mieux était"
+msgstr "The best was"
+
+msgid "Tes coups"
+msgstr "Your moves"
+
+msgid "bons"
+msgstr "good"
+
+msgid "moyens"
+msgstr "so-so"
+
+msgid "erreurs"
+msgstr "mistakes"
+
+msgid "Aucune grosse erreur trouvée."
+msgstr "No big mistake found."
+
+msgid "Erreur suivante"
+msgstr "Next mistake"
+
+msgid "Les flèches gauche et droite avancent dans la partie. Le petit moteur de Kairo peut se tromper."
+msgstr "The left and right arrows move through the game. Kairo's small engine can be wrong."
+
+msgid "Voir la partie"
+msgstr "See the game"
+
+msgid "Kills et passes divisés par les morts."
+msgstr "Kills and assists divided by deaths."
+
+msgid "Kills divisés par les morts. Au-dessus de 1, tu tues plus que tu ne meurs."
+msgstr "Kills divided by deaths. Above 1, you kill more than you die."
+
+msgid "Kills, morts et passes."
+msgstr "Kills, deaths and assists."
+
+msgid "Part des kills de l'équipe où le joueur a participé."
+msgstr "Share of the team's kills the player took part in."
+
+msgid "Sbires et monstres tués. Ils donnent de l'or."
+msgstr "Minions and monsters killed. They give gold."
+
+msgid "Sbires et monstres tués par minute. 7 est un bon repère."
+msgstr "Minions and monsters killed per minute. 7 is a good mark."
+
+msgid "Points de classement. Il en faut 100 pour monter d'une division."
+msgstr "Ranked points. You need 100 to climb one division."
+
+msgid "Points de classement de VALORANT. Il en faut 100 pour monter d'un rang."
+msgstr "VALORANT ranked points. You need 100 to climb one rank."
+
+msgid "Score de combat moyen par manche : dégâts, kills et passes. 200 est un bon score."
+msgstr "Average combat score per round: damage, kills and assists. 200 is a good score."
+
+msgid "Dégâts moyens par manche."
+msgstr "Average damage per round."
+
+msgid "Part des tirs touchés qui vont dans la tête."
+msgstr "Share of hits that land on the head."
+
+msgid "Premier kill de la manche."
+msgstr "First kill of the round."
+
+msgid "Premier mort de la manche."
+msgstr "First death of the round."
+
+msgid "Premiers kills de la manche, comparés aux premières morts."
+msgstr "First kills of the round, compared to first deaths."
+
+msgid "Part des manches où tu as fait un kill, une passe, survécu ou été vengé."
+msgstr "Share of rounds where you got a kill, an assist, survived or were traded."
+
+msgid "Kills moins les morts."
+msgstr "Kills minus deaths."
+
+msgid "Manches avec plusieurs kills."
+msgstr "Rounds with several kills."
+
+msgid "Niveau dans le classement du moment : S est le meilleur."
+msgstr "Level in the current ranking: S is the best."
+
+msgid "Part des parties où ce choix est pris."
+msgstr "Share of games where this is picked."
+
+msgid "Part des parties où ce choix est interdit."
+msgstr "Share of games where this is banned."

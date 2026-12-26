@@ -200,6 +200,7 @@ fn label(a: &App, route: &str) -> (String, String, String) {
         "v-agent" => a.valo.d.as_ref().and_then(|d| d.agents.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or(("Agent".into(), String::new(), PROFIL.into())),
         "v-carte" => a.valo.d.as_ref().and_then(|d| d.places.get(*parts.get(1)?)).map(|x| (x.name.clone(), x.icon.clone(), String::new())).unwrap_or((tr!("Carte", "Map").into(), String::new(), crate::MAP.into())),
         "v-equipement" => (tr!("Équipement", "Loadout").into(), String::new(), crate::LAYERS.into()),
+        "e-revue" => (tr!("Partie", "Game").into(), String::new(), crate::DECKS.into()),
         "v-maitrise" => (tr!("Maîtrise", "Mastery").into(), String::new(), PROFIL.into()),
         "v-groupe" => (tr!("Groupe", "Party").into(), String::new(), crate::GROUP.into()),
         "v-missions" => ("Missions".into(), String::new(), crate::STAR.into()),

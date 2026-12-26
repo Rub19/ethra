@@ -75,6 +75,15 @@ In VALORANT and CS2, add your screenshots and write how to throw. Kairo keeps th
 ### Deadlock and Dota 2
 The Deadlock hero list shows who's rising and falling over 7 days. Your Dota 2 games show how long they lasted.
 
+### Review your chess games
+In My stats, click a finished game: Kairo goes through it move by move, shows your mistakes and the move you should have played. The arrow keys move through the game.
+
+### Counter-Strike: the map to ban
+Kairo ranks your maps by your Premier and Competitive wins, using games played while it was open. It needs 3 per map.
+
+### Words explained
+Move your mouse over KP, ACS, ADR or RR at the top of a table: Kairo tells you what it means.
+
 ### New: chess
 Type your Chess.com or Lichess name: Kairo shows your rating, your time controls, your latest games and whether you win more as White or Black. A Tips page helps against bots, in the opening and in endgames, and Kairo spots what makes you lose. A board lets you play a bot or copy your game against an online bot: the square to play lights up, with the reason, and Kairo tells you if your move was good.
 

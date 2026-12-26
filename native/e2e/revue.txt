@@ -1,0 +1,30 @@
+# Partie d'échecs terminée, relue coup par coup. À lancer avec -Seed (pseudo Chess.com public)
+wait 3000
+act game:echecs
+waitfor Parties récentes|20000
+snap 1-parties
+click Voir la partie
+wait 1500
+expect Position de départ
+expect Kairo relit la partie
+snap 2-debut
+act rv-apres
+wait 500
+expect 1.
+waitfor moyens|60000
+snap 3-relue
+act rv-erreur
+wait 600
+snap 4-erreur
+act rv-fin
+wait 600
+snap 5-fin
+click Passer en anglais
+wait 2000
+expect Your moves
+anglais
+snap 6-anglais
+act go:e-revue/12
+wait 800
+expect Game not found
+snap 7-introuvable

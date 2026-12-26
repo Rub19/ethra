@@ -57,10 +57,10 @@ La version personnelle de Rub19 se prépare avec le dépôt privé `Rub19/kairo-
 
 ## 4. Autres points à décider, règles de Riot
 
-Détail dans `docs/OVERLAYS.md`. Rien n'a été changé sur ces points.
+Détail dans `docs/OVERLAYS.md`. Seul le point 2 a été corrigé.
 
 1. VALORANT : le rang et les stats des autres joueurs de la partie s'affichent sans leur accord, alors que Riot le demande.
-2. League : un nom caché par le mode streamer pourrait être retrouvé et affiché. À vérifier avec le vrai client.
+2. League : un nom caché par le mode streamer reste caché (« Nom non affiché »). C'est corrigé dans le code, à vérifier avec le vrai client.
 3. Vérifier si Kairo est enregistré sur le portail développeur de Riot.
 
 ## 5. À vérifier

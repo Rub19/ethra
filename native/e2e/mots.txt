@@ -1,0 +1,23 @@
+# Bulles qui expliquent les mots des tableaux
+wait 3000
+key Ctrl+2
+waitfor TesteurV|20000
+click Méta
+waitfor Toutes les cartes|30000
+wait 1200
+click ACS
+wait 400
+expect Score de combat moyen
+snap 1-acs
+click K/D
+wait 400
+expect Kills divisés par les morts
+absent Score de combat moyen
+snap 2-kd
+click Passer en anglais
+wait 2000
+absent Kills divisés par les morts
+click ACS
+wait 400
+expect Average combat score
+snap 3-anglais

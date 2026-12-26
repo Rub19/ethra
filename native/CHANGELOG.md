@@ -75,6 +75,15 @@ Dans VALORANT et CS2, ajoute tes captures d'écran et écris comment lancer. Kai
 ### Deadlock et Dota 2
 La liste des héros Deadlock montre qui monte et qui descend sur 7 jours. Tes parties Dota 2 affichent leur durée.
 
+### Revois tes parties d'échecs
+Dans Mes stats, clique sur une partie finie : Kairo la relit coup par coup, montre tes erreurs et le coup qu'il fallait jouer. Les flèches du clavier avancent dans la partie.
+
+### Counter-Strike : la carte à bannir
+Kairo classe tes cartes selon tes victoires en Premier et en Compétitif, avec les parties jouées quand il est ouvert. Il en faut 3 par carte.
+
+### Les mots expliqués
+Passe la souris sur KP, ACS, ADR ou RR en haut d'un tableau : Kairo dit ce que ça veut dire.
+
 ### Nouveau : les échecs
 Écris ton pseudo Chess.com ou Lichess : Kairo montre ton classement, tes cadences, tes dernières parties et si tu gagnes plus avec les blancs ou les noirs. Une page Conseils aide contre les bots, dans l'ouverture et en finale, et Kairo repère ce qui te fait perdre. Un échiquier te laisse jouer contre un bot ou recopier ta partie contre un bot en ligne : la case à jouer s'allume, avec la raison, et Kairo dit si ton coup était bon.
 
