@@ -89,5 +89,5 @@ La liste complète, 50 idées triées avec leurs sources : `docs/IDEES.md`.
 
 - Lineups VALORANT et fiche joueur Counter-Strike 2.
 - Overlay TFT : fiche de composition choisie avant la partie, recettes d'objets.
-- PUBG : la clé est un secret du Worker `kairo` et le site répond. Ne jamais l'écrire dans un dépôt, même privé. Limite de 10 demandes par minute pour tout le monde (4 par joueur, réponse gardée 30 minutes) : demander plus à PUBG.
+- PUBG : la clé est un secret du Worker `kairo` et le site répond. Ne jamais l'écrire dans un dépôt, même privé. Suite dans `docs/PUBG-A-FAIRE.md`.
 - Suivre la refonte de League annoncée pour 2027 : elle change le client dont Kairo dépend.
