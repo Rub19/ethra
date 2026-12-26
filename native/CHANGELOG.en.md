@@ -21,6 +21,12 @@ Pages open faster. Kairo frees up memory when it's minimized or while you're in 
 ### Ready for the 2027 League season
 Your 2026 rank stays on your profile after the reset, with the LP you need to get it back. The LP graph starts over with the new season instead of showing a crash.
 
+### A tip against your enemies
+In game, the build order is now shown by default. It shows the most played build, then adds one or two useful items against the enemy team below, like "Health against Darius". You can keep the build alone, or turn the block off, in Overlays.
+
+### Hidden names stay hidden
+During a League game, Kairo only shows the names the game shows. A player in streamer mode keeps their name hidden, and their profile doesn't open.
+
 ### Rocket League
 A new game: the live score, then your goals, assists, saves, wins and records, game after game. The game itself sends these numbers to your PC, using its official method. Click "Link the game" to start.
 

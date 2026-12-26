@@ -66,7 +66,7 @@ Oui : trouvé. ? : pas vérifié. — : non cité par la source.
 | Rappel de changer de relique | Non | Oui | — | — | — | ? |
 | **Objectif personnel suivi en direct** | **Oui, nouveau** | — | — | — | — | ? |
 | **Note personnelle sur le duel en cours** | **Oui, nouveau** | — | — | — | — | ? |
-| **Build fixe au choix** | **Oui, nouveau** | — | — | — | — | ? |
+| **Build seul au choix** | **Oui, nouveau** | — | — | — | — | ? |
 | Déplacer, redimensionner, choisir quand afficher | Oui | ? | ? | ? | ? | ? |
 
 ### Teamfight Tactics
@@ -112,11 +112,11 @@ Lecture du code et des règles, pas un avis juridique. Seul Riot peut trancher. 
 
 1. **VALORANT, joueurs de la partie (activé de base).** Montre le rang, le taux de victoire et la forme des 10 joueurs sans leur accord. Contraire au texte sur l'[accord obligatoire][valo]. S'y ajoute l'interdiction de voir les stats adverses avant le match.
 2. **VALORANT, joueurs masqués.** Le nom est bien caché, mais le rang, le rang max, le taux de victoire, la forme et le niveau restent affichés (`page_valo.rs`, création de `VLiveRow`). La règle interdit aussi d'**analyser** un joueur caché.
-3. **LoL, noms masqués.** Si le client ne donne pas de nom, `refresh_lobby` le cherche avec l'identifiant du joueur, puis `live_names` avec les données de la partie. Le code ne sait pas distinguer un nom simplement absent d'un nom caché par le mode streamer. Le risque est d'afficher un nom que le joueur a voulu cacher. À vérifier avec le vrai client.
+3. **LoL, noms masqués : corrigé.** Pendant une partie, Kairo ne montre que les noms donnés par le client ou par le jeu, et n'ouvre pas le profil d'un joueur sans nom. Il ne cherche plus un nom avec l'identifiant. Rang et stats restent affichés sans le nom. À vérifier avec le vrai client.
 
 ### Zone grise
 
-4. **Ordre d'achat « Selon la partie » (coupé de base).** `build_live.rs` change l'objet conseillé d'après les ennemis et explique pourquoi. C'est une conclusion tirée pendant la partie. Le nouveau réglage « Build fixe » donne une version avec des données fixes. La même analyse sert à la page Partie en direct, que ce réglage ne change pas.
+4. **Ordre d'achat (activé de base, choix de Rub19).** Le build le plus joué reste tel quel. `build_live.rs` ajoute dessous un ou deux objets contre un ennemi nommé, par exemple « Vie contre Darius ». C'est un conseil tiré de la partie en cours, donc Riot pourrait le refuser. Le réglage « Conseils : Aucun » garde le build seul. La page Partie en direct montre la même chose.
 5. **Analyse au chargement et fiche d'un joueur (activées de base).** Les règles LoL citent les statistiques du joueur lui-même comme usage accepté, et refusent une information de partie qu'il ne connaîtrait pas. Les pseudos et rangs adverses, et surtout les groupes devinés avec les anciennes parties, sont donc discutables. Les concurrents le font aussi, ce qui n'est pas une autorisation.
 6. **Niveau des augments (activé de base).** Kairo n'affiche aucun taux de victoire, seulement S, A ou B. Le texte vise les taux de victoire. Mais la lettre est posée sur les cartes proposées, lues à l'écran : c'est un conseil lié à la partie.
 7. **Timers sur la minicarte (activés de base).** Le retour des inhibiteurs vient des événements officiels. L'interdiction de couvrir la carte est écrite pour VALORANT, pas pour LoL. En revanche, cela contredit la règle du projet « jamais sur la minicarte ».
@@ -138,9 +138,9 @@ Lecture du code et des règles, pas un avis juridique. Seul Riot peut trancher. 
 |---|---|---|---|
 | 1 | Ton objectif en direct : l'objectif choisi avant la partie et ton chiffre actuel | Tes données, déjà visibles en jeu | Codé, coupé de base |
 | 2 | Carnet de duel : ta note et ton bilan contre le champion en face | Tes données, connues avant la partie | Codé, coupé de base |
-| 3 | Build fixe pour l'ordre d'achat | Donnée fixe, usage cité comme accepté | Codé, au choix |
+| 3 | Build seul, sans conseil, pour l'ordre d'achat | Donnée fixe, usage cité comme accepté | Codé, au choix |
 | 4 | Masquer toutes les stats d'un joueur VALORANT masqué | Rapproche de la règle | À décider |
-| 5 | Respecter les noms cachés sur LoL | Rapproche de la règle | À vérifier avec le vrai client |
+| 5 | Respecter les noms cachés sur LoL | Rapproche de la règle | Codé, à vérifier avec le vrai client |
 | 6 | Fiche de composition TFT choisie avant la partie, sans rien lire du plateau | Donnée fixe | Demande un overlay TFT |
 | 7 | Recettes d'objets TFT avec une touche | Donnée fixe | Demande un overlay TFT |
 | 8 | Bilan de visée VALORANT, après la partie seulement | Analyse après coup, usage voulu par Riot | Hors overlay |

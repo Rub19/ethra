@@ -56,10 +56,10 @@ pub fn now() -> Option<Now> {
 pub fn now_of(g: &Value, d: &DD, k: &Skills) -> Option<Now> {
     let me = g["allPlayers"].as_array()?.iter().find(|p| p["riotId"] == g["activePlayer"]["riotId"])?;
     let owned: Vec<i64> = me["items"].as_array().into_iter().flatten().filter_map(|i| i["itemID"].as_i64()).collect();
-    let t = crate::build_live::threat(g, d);
-    let plan = crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t);
+    let mut items: Vec<(i64, String)> = k.items.iter().map(|id| (*id, if has(d, *id, &owned) { tr!("Déjà acheté", "Already bought") } else { tr!("Dans le build le plus joué", "In the most played build") }.to_string())).collect();
+    items.extend(crate::build_live::tips(g, d, &k.items, &k.pool, &owned).into_iter().map(|t| (t.item, t.text)));
     let s = |x: &str| me["scores"][x].as_i64().unwrap_or(0);
-    Some(Now { items: plan.path.into_iter().zip(plan.notes).collect(), note: crate::build_live::words(&t), score: format!("{}/{}/{}", s("kills"), s("deaths"), s("assists")) })
+    Some(Now { items, note: crate::build_live::words(&crate::build_live::threat(g, d)), score: format!("{}/{}/{}", s("kills"), s("deaths"), s("assists")) })
 }
 
 pub fn icon_dragon() -> String {
@@ -207,9 +207,13 @@ pub fn left_to_pay(d: &DD, id: i64, bag: &mut Vec<i64>) -> i64 {
     it.total - parts + it.from.iter().map(|x| left_to_pay(d, *x, bag)).sum::<i64>()
 }
 
-pub fn buy_view(d: &DD, path: &[i64], owned: &[i64], gold: i64) -> Option<OvBuy> {
+fn has(d: &DD, id: i64, owned: &[i64]) -> bool {
     let boots = |id: &i64| d.items.get(id).is_some_and(|x| x.tags.iter().any(|t| t == "Boots") && x.total > 300);
-    let has = |id: &i64| owned.contains(id) || (boots(id) && owned.iter().any(boots));
+    owned.contains(&id) || (boots(&id) && owned.iter().any(boots))
+}
+
+pub fn buy_view(d: &DD, path: &[i64], owned: &[i64], gold: i64) -> Option<OvBuy> {
+    let has = |id: &i64| has(d, *id, owned);
     let next = *path.iter().find(|id| !has(id))?;
     let it = d.items.get(&next)?;
     let left = left_to_pay(d, next, &mut owned.to_vec());
@@ -233,6 +237,7 @@ pub fn buy_view(d: &DD, path: &[i64], owned: &[i64], gold: i64) -> Option<OvBuy>
         icon: ss(img_item(d, next)),
         name: ss(&it.name),
         why: ss(""),
+        tips: Default::default(),
         note: ss(if left <= gold { tr!("Tu peux l'acheter", "You can buy it").to_string() } else { tf!("encore {} or", "{} gold to go", fr(left - gold)) }),
         ready: left <= gold,
         bar: if left > 0 { (gold as f32 / left as f32).min(1.0) } else { 1.0 },
@@ -339,15 +344,14 @@ pub fn build_frame(g: &Value, d: Option<&DD>, skills: Option<&Skills>, mine: &[c
     }
     if cfg.ov_item {
         let owned: Vec<i64> = me["items"].as_array().into_iter().flatten().filter_map(|i| i["itemID"].as_i64()).collect();
-        let t = crate::build_live::threat(g, d);
         out.buy = skills.and_then(|k| {
-            let plan = if cfg.ov_fixed { crate::build_live::Plan { path: k.items.clone(), ..Default::default() } } else { crate::build_live::adapt(d, &k.items, &k.pool, &owned, &t) };
-            let mut b = buy_view(d, &plan.path, &owned, gold)?;
-            if !plan.why.is_empty() {
-                b.why = ss(tf!("Choisi {}", "Picked by {}", plan.why));
+            let more: Vec<i64> = k.items.iter().chain(k.pool.iter().filter(|x| !k.items.contains(x))).copied().collect();
+            let mut b = buy_view(d, &k.items, &owned, gold).or_else(|| buy_view(d, &more, &owned, gold))?;
+            if !cfg.ov_fixed {
+                b.tips = ms(crate::build_live::tips(g, d, &k.items, &k.pool, &owned).iter().filter_map(|t| Some(crate::OvAug { icon: ss(img_item(d, t.item)), name: ss(&d.items.get(&t.item)?.name), letter: ss(&t.text), tone: 0 })).collect());
             }
             if let Some(q) = crate::otp::quest(&owned, d) {
-                b.why = ss([b.why.as_str(), &q].join("\n").trim_start());
+                b.why = ss(q);
             }
             Some(b)
         });
@@ -466,6 +470,9 @@ pub fn fill(o: &OvG, f: Frame) {
         let old = o.get_buy();
         sync(old.parts.clone(), b.parts.iter().collect(), |_| {});
         sync(old.path.clone(), b.path.iter().collect(), |_| {});
+        sync(old.tips.clone(), b.tips.iter().collect(), |_| {});
+        let tips = if old.tips.row_count() == b.tips.row_count() { old.tips.clone() } else { b.tips.clone() };
+        let b = OvBuy { tips, ..b };
         let keep = old.parts.row_count() == b.parts.row_count() && old.path.row_count() == b.path.row_count();
         o.set_buy(if keep { OvBuy { parts: old.parts, path: old.path, ..b } } else { b });
     }
@@ -1280,7 +1287,7 @@ mod tests {
     #[test]
     fn aram_keeps_only_its_own_overlays() {
         let on = in_map(Settings::default(), 11);
-        assert!(on.ov_timers && on.ov_bench && !on.ov_item);
+        assert!(on.ov_timers && on.ov_bench && on.ov_item);
         let s = in_map(Settings::default(), 12);
         assert!(s.ov_aram && s.ov_relics && !(s.ov_timers || s.ov_deaths || s.ov_item || s.ov_bench || s.ov_skill || s.ov_jungle || s.ov_minimap));
         assert!(in_map(Settings { ov_aram_only: false, ..Default::default() }, 12).ov_bench);

@@ -809,7 +809,6 @@ pub struct Slot {
 
 #[derive(Clone, Default)]
 pub struct PlayerInfo {
-    pub name: String,
     pub q: Option<Queue>,
     pub games: Vec<Game>,
     pub mastered: Option<HashMap<i64, i64>>,
@@ -889,7 +888,7 @@ fn load_live(a: &App) {
             let my = me_.ok().and_then(|m| m["puuid"].as_str().map(String::from)).unwrap_or_default();
             let slot = |m: &serde_json::Value| {
                 let pu = m["puuid"].as_str().unwrap_or_default().to_string();
-                Slot { me: pu == my && !pu.is_empty(), puuid: pu, champion: m["championId"].as_i64().unwrap_or(0), position: m["selectedPosition"].as_str().unwrap_or_default().to_lowercase(), name: String::new(), cell: -1 }
+                Slot { me: pu == my && !pu.is_empty(), puuid: pu, champion: m["championId"].as_i64().unwrap_or(0), position: m["selectedPosition"].as_str().unwrap_or_default().to_lowercase(), name: crate::ov_extra::given_name(m), cell: -1 }
             };
             let x: Vec<Slot> = s["gameData"]["teamOne"].as_array().into_iter().flatten().map(slot).collect();
             let y: Vec<Slot> = s["gameData"]["teamTwo"].as_array().into_iter().flatten().map(slot).collect();
@@ -989,9 +988,11 @@ pub fn bench_of(s: &serde_json::Value) -> Vec<i64> {
 
 pub async fn player_info(puuid: &str) -> Option<PlayerInfo> {
     let mastery = format!("/lol-champion-mastery/v1/{puuid}/champion-mastery");
-    let (s, r, h, m) = tokio::join!(summoner(puuid), ranked(puuid), history(puuid, 20), net::get(&mastery));
+    let (r, h, m) = tokio::join!(ranked(puuid), history(puuid, 20), net::get(&mastery));
+    if r.is_err() && h.is_err() {
+        return None;
+    }
     Some(PlayerInfo {
-        name: s.ok()?.game_name,
         q: r.ok().and_then(|mut m| m.remove("RANKED_SOLO_5x5")),
         games: h.unwrap_or_default().into_iter().filter(|g| !crate::history::is_remake(g)).collect(),
         mastered: m.ok().and_then(|v| v.as_array().map(|l| l.iter().filter_map(|x| Some((x["championId"].as_i64()?, x["championPoints"].as_i64().unwrap_or(0)))).collect())),
@@ -1057,6 +1058,15 @@ fn top_champs(info: &PlayerInfo) -> Vec<(i64, i64)> {
     l.into_iter().take(3).map(|(p, c)| (c, p)).collect()
 }
 
+fn slot_name(s: &Slot, a: &App) -> Option<String> {
+    let own = a.self_.as_ref().filter(|_| s.me).map(|m| m.game_name.clone()).unwrap_or_default();
+    [own, s.name.clone(), crate::ov_extra::name_shown(&s.puuid)].into_iter().find(|x| !x.is_empty())
+}
+
+fn slot_route(s: &Slot, a: &App) -> String {
+    if s.puuid.is_empty() || slot_name(s, a).is_none() { String::new() } else { format!("profil/{}", s.puuid) }
+}
+
 fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(String, u32)>) -> PlayerCard {
     let info = a.live.info.get(&s.puuid);
     let g: &[Game] = info.map(|i| i.games.as_slice()).unwrap_or(&[]);
@@ -1088,15 +1098,7 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(String, u32)>) -> Play
         }),
         rank_color: tier.map(|q| tier_color(&q.tier)).unwrap_or(plain),
         record: ss(q.filter(|q| q.wins + q.losses > 0).map(|q| tf!("{}V - {}D", "{}W - {}L", q.wins, q.losses)).unwrap_or_default()),
-        name: ss(info.map(|i| i.name.clone()).filter(|x| !x.is_empty()).unwrap_or_else(|| {
-            if !s.name.is_empty() {
-                s.name.clone()
-            } else if s.puuid.is_empty() {
-                tr!("Joueur masqué", "Hidden player").to_string()
-            } else {
-                "…".to_string()
-            }
-        })),
+        name: ss(slot_name(s, a).unwrap_or_else(|| crate::ov_extra::NO_NAME.get().to_string())),
         sub: ss(format!("{}{}", c.map(|x| x.name.as_str()).unwrap_or(tr!("Pas encore choisi", "Not picked yet")), if s.position.is_empty() { String::new() } else { format!(", {}", pos_fr(&s.position)) })),
         wr: ss(if g.is_empty() { String::new() } else { pct0(wr) }),
         wr_tone: good(wr >= 0.5),
@@ -1108,7 +1110,7 @@ fn player_card(s: &Slot, a: &App, d: &DD, party: Option<&(String, u32)>) -> Play
             _ => String::new(),
         }),
         stats: ms(if shown.is_empty() { vec![] } else { vec![stat(pct0(sw), tr!("victoires", "wins"), good(sw >= 0.5)), stat(d1(sk), "KDA", if sk >= 3.0 { 1 } else { 0 }), stat(shown.len().to_string(), if shown.len() > 1 { tr!("parties", "games") } else { tr!("partie", "game") }, 0)] }),
-        route: ss(if s.puuid.is_empty() { String::new() } else { format!("profil/{}", s.puuid) }),
+        route: ss(slot_route(s, a)),
         me: s.me,
     }
 }
@@ -1126,7 +1128,7 @@ pub fn render_live(a: &mut App) {
         let p = team_parties(a, &t[i], i == 0);
         t[i].iter().map(|s| player_card(s, a, &d, p.get(&s.puuid))).collect()
     });
-    let scout_rows = [0, 1].iter().flat_map(|i| t[*i].iter().zip(cards[*i].iter()).map(|(s, c)| crate::live_draft::scout_row(s, a.live.info.get(&s.puuid), &d, *i == 0, &c.name))).collect();
+    let scout_rows = [0, 1].iter().flat_map(|i| t[*i].iter().zip(cards[*i].iter()).map(|(s, c)| crate::live_draft::scout_row(s, a.live.info.get(&s.puuid), &d, *i == 0, &c.name, slot_route(s, a)))).collect();
     let show_picks = cs_phase && !a.live.aram && t[0].iter().any(|s| s.me);
     let (picks_note, picks, sheet) = if show_picks { crate::live_draft::picks_view(a, &d) } else { Default::default() };
     if cs_phase && crate::overlay::selecting() {

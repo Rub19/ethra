@@ -403,7 +403,7 @@ pub fn scout_cols() -> Vec<crate::Col> {
     vec![col(tr!("Joueur", "Player"), 0.0), col(tr!("Rang", "Rank"), 150.0), col(tr!("Forme récente", "Recent form"), 150.0), col(tr!("Champions favoris", "Favorite champions"), 130.0), col(tr!("Sur ce champion", "On this champion"), 150.0), col(tr!("Repère", "Tag"), 220.0)]
 }
 
-pub fn scout_row(s: &Slot, info: Option<&PlayerInfo>, d: &DD, mine_team: bool, display: &str) -> TRow {
+pub fn scout_row(s: &Slot, info: Option<&PlayerInfo>, d: &DD, mine_team: bool, display: &str, route: String) -> TRow {
     let g: &[Game] = info.map(|i| i.games.as_slice()).unwrap_or(&[]);
     let c = d.champs.get(&s.champion);
     let mut who = iconed(display, img_champ(d, s.champion));
@@ -447,7 +447,7 @@ pub fn scout_row(s: &Slot, info: Option<&PlayerInfo>, d: &DD, mine_team: bool, d
     let m = marks(info, s);
     let mut mark = toned(m.first().map(|x| x.0.clone()).unwrap_or_default(), m.first().map(|x| x.1).unwrap_or(0));
     mark.sub = ss(m.iter().skip(1).map(|x| x.0.clone()).collect::<Vec<_>>().join(" · "));
-    row(vec![who, rank, form, favs, champ, mark], if s.puuid.is_empty() { String::new() } else { format!("profil/{}", s.puuid) })
+    row(vec![who, rank, form, favs, champ, mark], route)
 }
 
 pub fn tabs(a: &App, cs: bool) -> Vec<crate::Opt> {

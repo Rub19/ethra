@@ -94,7 +94,7 @@ export struct LiveData { note: string, waiting: bool, auto-accept: bool, title: 
 export struct OvStat { label: string, value: string, goal: string, tone: int }
 export struct OvObj { icon: string, name: string, time: string, state: int, bar: float }
 export struct OvPart { icon: string, text: string, state: int }
-export struct OvBuy { icon: string, name: string, note: string, why: string, ready: bool, bar: float, total: string, parts: [OvPart], path: [OvPart] }
+export struct OvBuy { icon: string, name: string, note: string, why: string, ready: bool, bar: float, total: string, parts: [OvPart], path: [OvPart], tips: [OvAug] }
 export struct OvGoal { head: string, title: string, value: string, bar: float, tone: int }
 export struct OvDuel { art: string, title: string, facts: string, note: string }
 export struct OvPos { x: float, y: float, size: float, show: int }

@@ -23,11 +23,12 @@ wait 500
 snap 03-duel-allume
 click Ordre d'achat
 wait 800
-expect Selon la partie
+expect Contre tes ennemis
+expect contre Yasuo
 snap 04-achat-partie
-click Build fixe
+click Aucun
 wait 800
-absent Choisi contre
+absent Armure contre Yasuo
 snap 05-achat-fixe
 click Passer en anglais
 wait 2500
@@ -45,6 +46,6 @@ anglais
 snap 07-duel
 act ovsel:buy
 wait 800
-expect Fixed build
+expect Against your enemies
 anglais
 snap 08-buy

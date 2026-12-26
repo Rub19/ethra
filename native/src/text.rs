@@ -37,11 +37,6 @@ pub fn friendly_error(raw: &str) -> String {
     }
 }
 
-pub fn upper(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|x| x.to_uppercase().chain(c).collect()).unwrap_or_default()
-}
-
 pub fn fr(v: i64) -> String {
     let s = v.abs().to_string();
     let mut out = String::new();
@@ -160,11 +155,6 @@ pub fn fold(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn first_letter_can_have_an_accent() {
-        assert_eq!((upper("équilibre"), upper("contre"), upper("")), ("Équilibre".into(), "Contre".into(), String::new()));
-    }
 
     #[test]
     fn numbers() {

@@ -29,10 +29,11 @@ pub struct Lobby {
     pub rev: u64,
 }
 
-pub const BOXES: [(&str, f32, f32); 10] = [("valo", 0.988, 0.84), ("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.575), ("jungle", 0.045, 0.33), ("goal", 0.045, 0.12), ("duel", 0.045, 0.56), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
+pub const BOXES: [(&str, f32, f32); 10] = [("valo", 0.988, 0.84), ("top", 0.5, 0.006), ("perf", 0.996, 0.112), ("buy", 0.996, 0.545), ("jungle", 0.045, 0.33), ("goal", 0.045, 0.12), ("duel", 0.045, 0.56), ("aram", 0.045, 0.2), ("runes", 0.012, 0.18), ("draft", 0.988, 0.18)];
 
 pub const LOAD_STATS: [(&str, Tr); 8] = [("wr", Tr("Winrate classé", "Ranked win rate")), ("form", Tr("20 dernières", "Last 20")), ("champ", Tr("Sur ce champion", "On this champion")), ("mastery", Tr("Maîtrise", "Mastery")), ("kda", Tr("KDA", "KDA")), ("csm", Tr("CS/min", "CS/min")), ("dpm", Tr("Dégâts/min", "Damage/min")), ("vis", Tr("Vision/min", "Vision/min"))];
 pub const LOAD_MAX: usize = 4;
+pub const NO_NAME: Tr = Tr("Nom non affiché", "Name not shown");
 
 static LOBBY: Mutex<Option<Lobby>> = Mutex::new(None);
 pub static OPEN: AtomicBool = AtomicBool::new(false);
@@ -132,7 +133,7 @@ pub fn scout(d: &DD, g: &Value, list: &[Pl]) -> OvScout {
     let champ = d.champs.get(&p.champ).map(|c| c.name.clone()).unwrap_or_default();
     OvScout {
         show: true,
-        name: ss(if p.name.is_empty() { tr!("Nom masqué", "Hidden name") } else { &p.name }),
+        name: ss(if p.name.is_empty() { NO_NAME.get() } else { &p.name }),
         champ: ss(&champ),
         art: ss(img_champ(d, p.champ)),
         sub: ss(if me.is_some_and(|m| !m.pos.is_empty() && m.pos == p.pos) { tf!("{champ}, ta lane", "{champ}, your lane") } else { champ.clone() }),
@@ -198,6 +199,14 @@ fn role_rank(p: &str) -> usize {
     ["top", "jungle", "middle", "bottom", "utility"].iter().position(|r| *r == p).unwrap_or(9)
 }
 
+pub fn given_name(p: &Value) -> String {
+    ["gameName", "summonerName"].iter().filter_map(|k| p[*k].as_str()).map(str::trim).find(|x| !x.is_empty()).unwrap_or_default().to_string()
+}
+
+pub fn name_shown(puuid: &str) -> String {
+    LOBBY.lock().unwrap().iter().flat_map(|l| &l.list).find(|p| !puuid.is_empty() && p.puuid == puuid).map(|p| p.name.clone()).unwrap_or_default()
+}
+
 pub fn parse_lobby(s: &Value, my: &str) -> (String, Vec<Pl>) {
     let team = |k: &str| s["gameData"][k].as_array().cloned().unwrap_or_default();
     let (one, two) = (team("teamOne"), team("teamTwo"));
@@ -207,7 +216,7 @@ pub fn parse_lobby(s: &Value, my: &str) -> (String, Vec<Pl>) {
         for p in arr.iter() {
             let t = |k: &str| p[k].as_str().unwrap_or_default().trim().to_string();
             let puuid = t("puuid");
-            let name = [t("gameName"), t("summonerName")].into_iter().find(|x| !x.is_empty()).unwrap_or_default();
+            let name = given_name(p);
             list.push(Pl { me: puuid == my && !puuid.is_empty(), done: puuid.is_empty(), puuid, name, champ: p["championId"].as_i64().unwrap_or(0), ally, pos: t("selectedPosition").to_lowercase(), info: None });
         }
     }
@@ -253,9 +262,9 @@ pub async fn refresh_lobby() {
             if same_game(&old.key, &key) {
                 p.info = o.info.clone();
                 p.done = o.info.is_some();
-            }
-            if p.name.is_empty() {
-                p.name = o.name.clone();
+                if p.name.is_empty() {
+                    p.name = o.name.clone();
+                }
             }
         }
     }
@@ -267,7 +276,7 @@ pub async fn refresh_lobby() {
             for wait in [0, 2, 5] {
                 tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
                 let named = async {
-                    if p.name.is_empty() {
+                    if p.me && p.name.is_empty() {
                         if let Ok(s) = summoner(&p.puuid).await {
                             update(&key, &p.puuid, |x| x.name = s.game_name);
                         }
@@ -275,12 +284,7 @@ pub async fn refresh_lobby() {
                 };
                 let (_, info) = tokio::join!(named, player_info(&p.puuid));
                 if let Some(i) = info {
-                    update(&key, &p.puuid, |x| {
-                        if x.name.is_empty() {
-                            x.name = i.name.clone();
-                        }
-                        x.info = Some(i);
-                    });
+                    update(&key, &p.puuid, |x| x.info = Some(i));
                     break;
                 }
             }
@@ -297,7 +301,7 @@ pub fn live_names(g: &Value, d: &DD) {
     let mut changed = false;
     for p in l.list.iter_mut().filter(|p| p.name.is_empty()) {
         let hit = players.iter().find(|x| (x["team"].as_str() == Some(my_team.as_str())) == p.ally && crate::opgg::champ_id(d, x["championName"].as_str().unwrap_or_default()) == p.champ);
-        if let Some(name) = hit.and_then(|x| x["riotIdGameName"].as_str()).filter(|x| !x.is_empty()) {
+        if let Some(name) = hit.filter(|x| x["riotIdGameName"] != x["championName"]).and_then(|x| x["riotIdGameName"].as_str()).filter(|x| !x.is_empty()) {
             p.name = name.to_string();
             changed = true;
         }
@@ -418,11 +422,7 @@ pub fn to_ov(d: Option<&DD>, list: &[Pl], ally: bool) -> Vec<OvPlayer> {
             OvPlayer {
                 party: crate::history::mark_label(marks.get(&p.puuid)),
                 party_color: crate::history::mark_color(marks.get(&p.puuid)),
-                name: ss(match (p.name.is_empty(), p.done) {
-                    (false, _) => p.name.as_str(),
-                    (true, false) => tr!("Recherche du nom…", "Looking up the name…"),
-                    _ => tr!("Nom masqué", "Hidden name"),
-                }),
+                name: ss(if p.name.is_empty() { NO_NAME.get() } else { p.name.as_str() }),
                 named: !p.name.is_empty(),
                 champ: ss(d.map(|d| img_champ(d, p.champ)).unwrap_or_default()),
                 champ_name: ss(c.map(|c| c.name.clone()).unwrap_or_default()),
@@ -836,6 +836,21 @@ mod tests {
         assert!(l.iter().find(|p| p.puuid == "me").unwrap().ally);
         let foes: Vec<(&str, &str)> = l.iter().filter(|p| !p.ally).map(|p| (p.puuid.as_str(), p.name.as_str())).collect();
         assert_eq!(foes, [("y", "Yo"), ("x", "")]);
+    }
+
+    #[test]
+    fn only_names_the_game_shows_are_kept() {
+        let mut d = DD::default();
+        for (id, name) in [(1, "Ahri"), (2, "Zed"), (3, "Lux")] {
+            d.champs.insert(id, crate::lol::Champ { id: name.into(), name: name.into(), ..Default::default() });
+        }
+        let pl = |puuid: &str, champ: i64, me: bool| Pl { me, ally: me, puuid: puuid.into(), champ, ..Default::default() };
+        *LOBBY.lock().unwrap() = Some(Lobby { key: "9-x".into(), list: vec![pl("test-a", 1, true), pl("test-b", 2, false), pl("test-c", 3, false)], rev: 0 });
+        let p = |name: &str, champ: &str, team: &str| json!({"riotId": format!("{name}#1"), "riotIdGameName": name, "championName": champ, "team": team});
+        live_names(&json!({"activePlayer": {"riotId": "Moi#1"}, "allPlayers": [p("Moi", "Ahri", "ORDER"), p("Zed", "Zed", "CHAOS"), p("Lui", "Lux", "CHAOS")]}), &d);
+        assert_eq!([name_shown("test-a"), name_shown("test-b"), name_shown("test-c"), name_shown("")], ["Moi", "", "Lui", ""]);
+        let shown = to_ov(Some(&d), &lobby().list, false);
+        assert_eq!((shown[0].name.as_str(), shown[0].named, shown[1].name.as_str()), (NO_NAME.get(), false, "Lui"));
     }
 
     #[test]

@@ -21,6 +21,12 @@ Les pages s'ouvrent plus vite. Kairo libère de la mémoire quand il est réduit
 ### Prêt pour la saison 2027 de League
 Ton rang 2026 reste sur ton profil après la remise à zéro, avec les LP qu'il te manque pour le retrouver. La courbe de LP repart avec la nouvelle saison, au lieu de montrer une chute.
 
+### Un conseil contre tes ennemis
+En jeu, l'ordre d'achat est maintenant affiché de base. Il montre le build le plus joué, puis ajoute dessous un ou deux objets utiles contre l'équipe en face, comme « Vie contre Darius ». Tu peux garder le build seul, ou couper le bloc, dans Overlays.
+
+### Les noms cachés restent cachés
+Pendant une partie de League, Kairo montre seulement les noms que le jeu affiche. Un joueur en mode streamer garde son nom caché, et son profil ne s'ouvre pas.
+
 ### Rocket League
 Un nouveau jeu : le score en direct, puis tes buts, passes, arrêts, victoires et records, partie après partie. C'est le jeu lui-même qui envoie ces chiffres à ton PC, par sa méthode officielle. Clique sur « Relier le jeu » pour commencer.
 

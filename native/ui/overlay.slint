@@ -377,6 +377,17 @@ component OvBuyView inherits OvBoxed {
                 Rectangle { border-radius: 5px; border-width: p.state == 1 ? 1.5px : 0px; border-color: Ov.gold; }
             }
         }
+        if b.tips.length > 0: Rectangle { height: 1px; background: Ov.hair; }
+        for t in b.tips: HorizontalLayout {
+            spacing: 8px;
+            height: 30px;
+            Rectangle { width: 26px; Pic { url: t.icon; width: 26px; height: 26px; radius: 5px; } }
+            VerticalLayout {
+                alignment: center;
+                OvText { text: t.letter; font-size: 12.5px; font-weight: 700; color: Ov.gold; }
+                OvText { text: t.name; font-size: 11px; color: Ov.label; }
+            }
+        }
     }
 }
 

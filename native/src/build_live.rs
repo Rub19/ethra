@@ -1,10 +1,10 @@
 use crate::lol::{Item, DD};
 use crate::opgg::champ_id;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 const HEALERS: [&str; 21] = ["Aatrox", "Briar", "DrMundo", "Fiora", "Fiddlesticks", "Illaoi", "Kayn", "Milio", "Nami", "Olaf", "Samira", "Senna", "Sona", "Soraka", "Swain", "Sylas", "Trundle", "Vladimir", "Warwick", "Yuumi", "Zac"];
-const CLEANSE: [i64; 2] = [3139, 3140];
+const TRUE_DAMAGE: [&str; 5] = ["Chogath", "Darius", "Garen", "MasterYi", "Olaf"];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Threat {
@@ -12,80 +12,71 @@ pub struct Threat {
     pub tank: f64,
     pub heal: f64,
     pub fed: String,
-    pub fed_physical: bool,
     pub dying: bool,
+}
+
+#[derive(Clone)]
+struct Foe {
+    name: String,
+    position: String,
+    part: f64,
+    weight: f64,
+    bulk: f64,
+    heals: bool,
+    pure: bool,
+    support: bool,
+    fed: bool,
+}
+
+fn score(p: &Value, k: &str) -> f64 {
+    p["scores"][k].as_f64().unwrap_or(0.0)
+}
+
+fn foe(p: &Value, d: &DD) -> Option<Foe> {
+    let c = d.champs.get(&champ_id(d, p["championName"].as_str().unwrap_or_default()))?;
+    let tags = |k: &str| p["items"].as_array().into_iter().flatten().filter_map(|i| d.items.get(&i["itemID"].as_i64()?)).filter(|x| x.total >= 900 && tagged(x, k)).count() as f64;
+    let (dmg, magic) = (tags("Damage") + tags("CriticalStrike"), tags("SpellDamage"));
+    let base = c.attack / (c.attack + c.magic).max(1.0);
+    let bulky = (tags("Health") + tags("Armor") + tags("SpellBlock")).min(4.0) * 0.25;
+    let first = c.tags.first().map(String::as_str);
+    Some(Foe {
+        name: c.name.clone(),
+        position: p["position"].as_str().unwrap_or_default().to_string(),
+        part: if dmg + magic >= 1.0 { (base + 2.0 * dmg / (dmg + magic)) / 3.0 } else { base },
+        weight: 1.0 + (score(p, "kills") + 0.3 * score(p, "assists") - 0.5 * score(p, "deaths")).max(0.0) * 0.35,
+        bulk: if first == Some("Tank") { bulky.max(0.6) } else { bulky * 0.5 },
+        heals: HEALERS.contains(&c.id.as_str()) || tags("LifeSteal") + tags("SpellVamp") >= 2.0,
+        pure: TRUE_DAMAGE.contains(&c.id.as_str()),
+        support: first == Some("Support"),
+        fed: score(p, "kills") >= 5.0 && score(p, "kills") >= score(p, "deaths") + 3.0,
+    })
 }
 
 pub fn threat(g: &Value, d: &DD) -> Threat {
     let empty = vec![];
     let players = g["allPlayers"].as_array().unwrap_or(&empty);
     let Some(me) = players.iter().find(|p| !g["activePlayer"]["riotId"].is_null() && p["riotId"] == g["activePlayer"]["riotId"]) else { return Threat::default() };
-    let score = |p: &Value, k: &str| p["scores"][k].as_f64().unwrap_or(0.0);
-    let mut out = Threat { physical: 0.5, ..Default::default() };
-    let (mut ad, mut all, mut top) = (0.0, 0.0, 0.0);
-    for p in players.iter().filter(|p| p["team"] != me["team"]) {
-        let Some(c) = d.champs.get(&champ_id(d, p["championName"].as_str().unwrap_or_default())) else { continue };
-        let tags = |k: &str| p["items"].as_array().into_iter().flatten().filter_map(|i| d.items.get(&i["itemID"].as_i64()?)).filter(|x| x.total >= 900 && x.tags.iter().any(|t| t == k)).count() as f64;
-        let (dmg, magic) = (tags("Damage") + tags("CriticalStrike"), tags("SpellDamage"));
-        let base = c.attack / (c.attack + c.magic).max(1.0);
-        let part = if dmg + magic >= 1.0 { (base + 2.0 * dmg / (dmg + magic)) / 3.0 } else { base };
-        let weight = 1.0 + (score(p, "kills") + 0.3 * score(p, "assists") - 0.5 * score(p, "deaths")).max(0.0) * 0.35;
-        ad += part * weight;
-        all += weight;
-        let bulky = (tags("Health") + tags("Armor") + tags("SpellBlock")).min(4.0) * 0.25;
-        out.tank += if c.tags.first().is_some_and(|t| t == "Tank") { bulky.max(0.6) } else { bulky * 0.5 };
-        if HEALERS.contains(&c.id.as_str()) || tags("LifeSteal") + tags("SpellVamp") >= 2.0 {
-            out.heal += weight;
-        }
-        if score(p, "kills") >= 5.0 && score(p, "kills") >= score(p, "deaths") + 3.0 && weight > top {
-            top = weight;
-            out.fed = c.name.clone();
-            out.fed_physical = part >= 0.5;
+    let foes: Vec<Foe> = players.iter().filter(|p| p["team"] != me["team"]).filter_map(|p| foe(p, d)).collect();
+    let all: f64 = foes.iter().map(|f| f.weight).sum();
+    let mut top: Option<&Foe> = None;
+    for f in foes.iter().filter(|f| f.fed) {
+        if top.is_none_or(|t| f.weight > t.weight) {
+            top = Some(f);
         }
     }
-    if all > 0.0 {
-        out.physical = ad / all;
+    Threat {
+        physical: if all > 0.0 { foes.iter().map(|f| f.part * f.weight).sum::<f64>() / all } else { 0.5 },
+        tank: foes.iter().map(|f| f.bulk).sum(),
+        heal: foes.iter().filter(|f| f.heals).map(|f| f.weight).sum(),
+        fed: top.map(|f| f.name.clone()).unwrap_or_default(),
+        dying: score(me, "deaths") >= 5.0 && score(me, "deaths") > score(me, "kills") + score(me, "assists") * 0.5,
     }
-    out.dying = score(me, "deaths") >= 5.0 && score(me, "deaths") > score(me, "kills") + score(me, "assists") * 0.5;
-    out
-}
-
-fn value(d: &DD, id: i64, t: &Threat) -> (f64, String) {
-    let Some(it) = d.items.get(&id) else { return (0.0, String::new()) };
-    let has = |k: &str| it.tags.iter().any(|x| x == k);
-    let mut best = (0.0, String::new());
-    let mut add = |v: f64, why: String| {
-        if v > best.0 {
-            best = (v, why);
-        }
-    };
-    let hurt = if t.dying { 1.5 } else { 1.0 };
-    if has("Armor") && t.physical >= 0.58 {
-        add((t.physical - 0.5) * 8.0 * hurt, tr!("contre leurs dégâts physiques", "against their physical damage").into());
-    }
-    if has("SpellBlock") && t.physical <= 0.42 {
-        add((0.5 - t.physical) * 8.0 * hurt, tr!("contre leurs dégâts magiques", "against their magic damage").into());
-    }
-    if !t.fed.is_empty() && has(if t.fed_physical { "Armor" } else { "SpellBlock" }) {
-        add(1.4 * hurt, tf!("contre {}, très en avance", "against {}, far ahead", t.fed));
-    }
-    if t.tank >= 1.2 && (has("ArmorPenetration") || has("MagicPenetration")) {
-        add(t.tank * 0.9, tr!("contre leurs résistances", "against their resistances").into());
-    }
-    if t.heal >= 1.0 && it.wounds {
-        add(1.0 + t.heal * 0.6, tr!("pour réduire leurs soins", "to cut their healing").into());
-    }
-    if t.dying && CLEANSE.contains(&id) {
-        add(0.6, tr!("pour te libérer des contrôles", "to break free from crowd control").into());
-    }
-    best
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Plan {
-    pub path: Vec<i64>,
-    pub why: String,
-    pub notes: Vec<String>,
+pub struct Tip {
+    pub item: i64,
+    pub text: String,
 }
 
 pub fn words(t: &Threat) -> String {
@@ -112,84 +103,64 @@ pub fn words(t: &Threat) -> String {
 
 type Need = fn(&Item) -> bool;
 
-fn needs(t: &Threat) -> Vec<Need> {
-    let armor = t.physical >= 0.58 || (!t.fed.is_empty() && t.fed_physical);
-    let magic = t.physical <= 0.42 || (!t.fed.is_empty() && !t.fed_physical);
-    let all: [(bool, Need); 3] = [(t.heal >= 1.0, |x| x.wounds), (armor, |x| x.tags.iter().any(|k| k == "Armor")), (magic, |x| x.tags.iter().any(|k| k == "SpellBlock"))];
-    all.into_iter().filter(|x| x.0).map(|x| x.1).collect()
+fn tagged(x: &Item, tag: &str) -> bool {
+    x.tags.iter().any(|k| k == tag)
 }
 
-fn missing(d: &DD, base: &[i64], known: &[i64], t: &Threat) -> Vec<i64> {
-    let full = |id: &i64| d.items.get(id).filter(|x| x.total >= 2000 && !x.into);
+fn full(x: &Item) -> bool {
+    x.total >= 2000 && !x.into && !tagged(x, "Boots")
+}
+
+fn suited(d: &DD, base: &[i64], ok: Need, used: &[i64]) -> Option<i64> {
     let mut style: HashMap<&str, i32> = HashMap::new();
-    for x in base.iter().filter_map(full) {
+    for x in base.iter().filter_map(|id| d.items.get(id)).filter(|x| full(x)) {
         x.tags.iter().for_each(|k| *style.entry(k).or_default() += 1);
     }
-    let Some(main) = ["Health", "SpellDamage", "Damage"].into_iter().filter(|k| style.contains_key(k)).max_by_key(|k| style[k]) else { return vec![] };
+    let main = ["Health", "SpellDamage", "Damage"].into_iter().filter(|k| style.contains_key(k)).max_by_key(|k| style[k])?;
     let fit = |x: &Item| x.tags.iter().map(|k| style.get(k.as_str()).copied().unwrap_or(-1)).sum::<i32>();
-    needs(t)
-        .iter()
-        .filter(|ok| !known.iter().filter_map(full).any(ok))
-        .filter_map(|ok| d.items.iter().filter(|(_, x)| x.shop && !x.into && x.total >= 2000 && ok(x) && x.tags.iter().any(|k| k == main)).max_by_key(|(id, x)| (fit(x), -**id)).map(|x| *x.0))
-        .collect()
+    d.items.iter().filter(|(id, x)| x.shop && full(x) && ok(x) && tagged(x, main) && !used.contains(id)).max_by_key(|(id, x)| (fit(x), -**id)).map(|x| *x.0)
 }
 
-pub fn adapt(d: &DD, base: &[i64], pool: &[i64], owned: &[i64], t: &Threat) -> Plan {
-    let known: Vec<i64> = base.iter().chain(pool).chain(owned).copied().collect();
-    let extra = missing(d, base, &known, t);
-    let first = base.len();
-    let boots = |id: &i64| d.items.get(id).is_some_and(|x| x.tags.iter().any(|t| t == "Boots"));
-    let full = |id: &i64| !boots(id) && d.items.get(id).is_some_and(|x| x.total >= 2000 && !x.into);
-    let anchor = base.iter().find(|id| !boots(id)).copied().filter(|_| !owned.iter().any(full));
-    let mut seen = HashSet::new();
-    let mut done: Vec<i64> = base.iter().chain(pool).chain(owned.iter().filter(|id| full(id) || (boots(id) && d.items[*id].total >= 900))).filter(|id| owned.contains(id)).copied().filter(|id| seen.insert(*id)).collect();
-    let mut rest: Vec<(f64, usize, i64, String)> = base
-        .iter()
-        .chain(pool)
-        .filter(|id| !owned.contains(id) && seen.insert(**id))
-        .enumerate()
-        .map(|(i, id)| (i, *id))
-        .chain(extra.iter().map(|id| (first, *id)))
-        .map(|(i, id)| {
-            let (v, why) = value(d, id, t);
-            let lead = if Some(id) == anchor { 100.0 } else if boots(&id) { 1.2 } else { 0.0 };
-            (v + lead - i as f64 * 0.35, i, id, why)
-        })
-        .collect();
-    rest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let shod = done.iter().any(boots);
-    let mut pair = shod;
-    rest.retain(|x| !boots(&x.2) || !std::mem::replace(&mut pair, true));
-    let needs = needs(t);
-    let room = 6usize.saturating_sub(done.len()).min(rest.len());
-    let meets = |id: &i64, ok: &Need| full(id) && ok(&d.items[id]);
-    for ok in &needs {
-        if done.iter().chain(rest[..room].iter().map(|x| &x.2)).any(|id| meets(id, ok)) {
+pub fn tips(g: &Value, d: &DD, base: &[i64], pool: &[i64], owned: &[i64]) -> Vec<Tip> {
+    let empty = vec![];
+    let players = g["allPlayers"].as_array().unwrap_or(&empty);
+    let Some(me) = players.iter().find(|p| !g["activePlayer"]["riotId"].is_null() && p["riotId"] == g["activePlayer"]["riotId"]) else { return vec![] };
+    let foes: Vec<Foe> = players.iter().filter(|p| p["team"] != me["team"]).filter_map(|p| foe(p, d)).collect();
+    let top = |l: Vec<&Foe>| l.into_iter().max_by(|a, b| a.weight.total_cmp(&b.weight)).cloned();
+    let lane = me["position"].as_str().filter(|x| !x.is_empty());
+    let main = top(foes.iter().filter(|f| f.fed).collect()).or_else(|| foes.iter().find(|f| lane == Some(f.position.as_str()) && !f.support).cloned());
+    let mut wants: Vec<(Need, String)> = vec![];
+    if let Some(f) = main {
+        let n = &f.name;
+        wants.push(if f.pure || (f.part > 0.42 && f.part < 0.58) {
+            (|x| tagged(x, "Health"), tf!("Vie contre {n}", "Health against {n}"))
+        } else if f.part >= 0.58 {
+            (|x| tagged(x, "Armor"), tf!("Armure contre {n}", "Armor against {n}"))
+        } else {
+            (|x| tagged(x, "SpellBlock"), tf!("Résistance magique contre {n}", "Magic resist against {n}"))
+        });
+    }
+    if let Some(f) = top(foes.iter().filter(|f| f.heals).collect()) {
+        wants.push((|x| x.wounds, tf!("Anti-soin contre {}", "Anti-heal against {}", f.name)));
+    }
+    if let Some(f) = foes.iter().filter(|f| f.bulk >= 0.6).max_by(|a, b| a.bulk.total_cmp(&b.bulk)) {
+        wants.push((|x| tagged(x, "ArmorPenetration") || tagged(x, "MagicPenetration"), tf!("Pénétration contre {}", "Penetration against {}", f.name)));
+    }
+    let mut out: Vec<Tip> = vec![];
+    for (ok, text) in wants {
+        if owned.iter().filter_map(|id| d.items.get(id)).any(|x| ok(x) && (full(x) || x.wounds)) {
             continue;
         }
-        let from = rest.iter().position(|x| meets(&x.2, ok));
-        let to = (0..room).rev().find(|k| Some(rest[*k].2) != anchor && !boots(&rest[*k].2) && !needs.iter().any(|n| meets(&rest[*k].2, n)));
-        if let (Some(from), Some(to)) = (from, to) {
-            rest.swap(from, to);
+        let used: Vec<i64> = owned.iter().copied().chain(out.iter().map(|x| x.item)).collect();
+        let ready = base.iter().chain(pool).find(|id| !used.contains(id) && d.items.get(id).is_some_and(|x| full(x) && ok(x))).copied();
+        if let Some(item) = ready.or_else(|| suited(d, base, ok, &used)) {
+            out.push(Tip { item, text });
+        }
+        if out.len() == 2 {
+            break;
         }
     }
-    let why = rest.first().filter(|x| Some(x.2) != anchor && x.1 > 0).map(|x| x.3.clone()).unwrap_or_default();
-    let mut notes = vec![tr!("Déjà acheté", "Already bought").to_string(); done.len()];
-    for (_, _, id, reason) in rest {
-        notes.push(if Some(id) == anchor {
-            tr!("Le cœur de ton build", "The core of your build").into()
-        } else if !reason.is_empty() {
-            crate::text::upper(&reason)
-        } else if base.contains(&id) {
-            tr!("Dans le build le plus joué", "In the most played build").into()
-        } else {
-            tr!("Souvent acheté ensuite", "Often bought next").into()
-        });
-        done.push(id);
-    }
-    done.truncate(6);
-    notes.truncate(6);
-    Plan { path: done, why, notes }
+    out
 }
 
 #[cfg(test)]
@@ -216,7 +187,7 @@ mod tests {
         item(72, 3000, &["Health", "Armor"]);
         d.items.get_mut(&3033).unwrap().wounds = true;
         d.items.values_mut().for_each(|x| x.shop = true);
-        for (id, key, attack, magic, tag) in [(10, "Zed", 9.0, 1.0, "Assassin"), (11, "Soraka", 2.0, 7.0, "Support"), (12, "Ornn", 5.0, 3.0, "Tank"), (13, "Jinx", 9.0, 2.0, "Marksman")] {
+        for (id, key, attack, magic, tag) in [(10, "Zed", 9.0, 1.0, "Assassin"), (11, "Soraka", 2.0, 7.0, "Support"), (12, "Ornn", 5.0, 3.0, "Tank"), (13, "Jinx", 9.0, 2.0, "Marksman"), (14, "Darius", 9.0, 1.0, "Fighter")] {
             d.champs.insert(id, Champ { id: key.into(), name: key.into(), tags: vec![tag.into()], attack, magic });
         }
         d
@@ -233,40 +204,34 @@ mod tests {
     }
 
     #[test]
-    fn follows_the_game() {
+    fn reads_the_enemies() {
         let d = data();
-        let (base, pool) = ([1, 3, 2], [5, 3033, 4]);
-        let calm = Threat { physical: 0.5, ..Default::default() };
-        let plan = adapt(&d, &base, &pool, &[], &calm);
-        assert_eq!((plan.path, plan.why), (vec![1, 3, 2, 5, 3033], String::new()));
         let zed = threat(&game(json!([foe("Zed", 8), foe("Jinx", 1)]), 6), &d);
-        assert!(zed.physical > 0.8 && zed.dying && zed.fed == "Zed" && zed.fed_physical);
-        let Plan { path: list, why, notes } = adapt(&d, &base, &pool, &[1, 3], &zed);
-        assert_eq!((list.len(), notes[0].as_str(), notes[2].as_str()), (notes.len(), "Déjà acheté", "Contre leurs dégâts physiques"));
-        assert_eq!(list[..3], [1, 3, 5]);
-        assert_eq!(why, "contre leurs dégâts physiques");
-        assert_eq!(adapt(&d, &base, &pool, &[], &zed).path[0], 1);
-        assert!(adapt(&d, &base, &[], &[1, 3], &zed).path.contains(&5));
-        assert!(!adapt(&d, &base, &[], &[1, 3], &zed).path.contains(&51));
-        assert!(!adapt(&d, &base, &[], &[1, 3], &calm).path.contains(&5));
+        assert!(zed.physical > 0.8 && zed.dying && zed.fed == "Zed");
         assert!(words(&zed).starts_with("Leurs dégâts sont surtout physiques"));
-        let heal = threat(&game(json!([foe("Soraka", 3), foe("Ornn", 0)]), 0), &d);
-        assert!(heal.heal > 1.0);
-        assert!(adapt(&d, &base, &[], &[1, 3], &heal).path.contains(&3033));
-        let Plan { path: list, why, .. } = adapt(&d, &base, &pool, &[1, 3], &heal);
-        assert_eq!((list[2], why.as_str()), (3033, "pour réduire leurs soins"));
-        assert_eq!(adapt(&d, &[], &[], &[], &calm), Plan::default());
-        let long = [1, 3, 2, 60, 61, 62, 63];
-        let one = Threat { physical: 0.5, heal: 1.0, ..Default::default() };
-        for pool in [vec![], vec![3033]] {
-            let path = adapt(&d, &long, &pool, &[], &one).path;
-            assert!(path.len() == 6 && path[0] == 1 && path.contains(&3) && path.contains(&3033), "{path:?}");
-        }
-        let both = Threat { physical: 0.6, heal: 1.0, ..Default::default() };
-        let path = adapt(&d, &long, &[], &[], &both).path;
-        assert!(path.contains(&3033) && path.iter().any(|i| [5, 50].contains(i)), "{path:?}");
-        let shod = adapt(&d, &base, &[], &[4], &calm).path;
-        assert!(shod.contains(&4) && !shod.contains(&3));
-        assert_eq!(missing(&d, &[70, 71], &[], &Threat { physical: 0.9, ..Default::default() }), vec![51]);
+        assert!(threat(&game(json!([foe("Soraka", 3), foe("Ornn", 0)]), 0), &d).heal > 1.0);
+        assert_eq!(threat(&json!({}), &d), Threat::default());
+    }
+
+    #[test]
+    fn tips_name_the_enemy() {
+        let d = data();
+        let said = |foes: Value, base: &[i64], pool: &[i64], owned: &[i64]| tips(&game(foes, 0), &d, base, pool, owned).into_iter().map(|t| (t.item, t.text)).collect::<Vec<_>>();
+        let (base, pool) = ([1, 3, 2], [5, 3033]);
+        let armor = |id: i64| vec![(id, "Armure contre Zed".to_string())];
+        assert_eq!(said(json!([foe("Zed", 8)]), &base, &pool, &[]), armor(5));
+        assert_eq!(said(json!([foe("Zed", 8)]), &base, &[], &[]), armor(5));
+        assert_eq!(said(json!([foe("Zed", 8)]), &[70, 71], &[], &[]), armor(51));
+        assert!(said(json!([foe("Zed", 8)]), &base, &pool, &[5]).is_empty());
+        assert!(said(json!([foe("Zed", 1)]), &base, &pool, &[]).is_empty());
+        assert_eq!(said(json!([foe("Darius", 8)]), &[72, 1], &[], &[]), vec![(72, "Vie contre Darius".to_string())]);
+        let lane = json!({"riotId": "z", "team": "CHAOS", "championName": "Darius", "position": "TOP", "scores": {}, "items": []});
+        let mut g = game(json!([lane]), 0);
+        g["allPlayers"][0]["position"] = json!("TOP");
+        assert_eq!(tips(&g, &d, &[72, 1], &[], &[])[0].text, "Vie contre Darius");
+        let two = said(json!([foe("Zed", 8), foe("Soraka", 1), foe("Ornn", 0)]), &base, &pool, &[]);
+        assert_eq!(two, vec![(5, "Armure contre Zed".to_string()), (3033, "Anti-soin contre Soraka".to_string())]);
+        assert_eq!(said(json!([foe("Ornn", 0)]), &base, &pool, &[]), vec![(3033, "Pénétration contre Ornn".to_string())]);
+        assert!(tips(&json!({}), &d, &base, &pool, &[]).is_empty());
     }
 }

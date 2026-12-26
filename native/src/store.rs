@@ -399,7 +399,7 @@ impl Default for Settings {
             ov_bench: true,
             ov_skill: false,
             ov_deaths: false,
-            ov_item: false,
+            ov_item: true,
             ov_fixed: false,
             ov_target: false,
             ov_duel: false,
@@ -409,7 +409,7 @@ impl Default for Settings {
             ov_tab: false,
             ov_aram: true,
             ov_aram_list: false,
-            ov_rev: 2,
+            ov_rev: 3,
             ov_relics: true,
             ov_aram_only: true,
             ov_cards_back: false,
@@ -480,7 +480,7 @@ pub fn lean(s: Settings) -> Settings {
     if s.ov_rev >= d.ov_rev {
         return s;
     }
-    let s = Settings { auto_accept: true, ..s };
+    let s = Settings { auto_accept: s.auto_accept || s.ov_rev < 2, ov_item: true, ..s };
     if s.ov_rev > 0 {
         return Settings { ov_rev: d.ov_rev, ..s };
     }
@@ -508,12 +508,14 @@ mod tests {
     fn old_overlays_become_lean_once() {
         let old: Settings = serde_json::from_str(r#"{"ovItem":true,"ovSkill":true,"theme":"light"}"#).unwrap();
         let s = lean(old);
-        assert!(!s.ov_item && !s.ov_skill && s.ov_soon && s.theme == "light");
+        assert!(s.ov_item && !s.ov_skill && s.ov_soon && s.theme == "light");
         assert!(s.auto_accept);
         assert!(!lean(Settings { auto_accept: false, ..s.clone() }).auto_accept);
-        let kept = lean(Settings { ov_rev: 1, ov_item: true, auto_accept: false, ..s.clone() });
-        assert!(kept.auto_accept && kept.ov_item && kept.ov_rev == 2);
-        assert!(lean(Settings { ov_item: true, ..s }).ov_item);
+        let kept = lean(Settings { ov_rev: 1, ov_item: false, auto_accept: false, ..s.clone() });
+        assert!(kept.auto_accept && kept.ov_item && kept.ov_rev == 3);
+        let kept = lean(Settings { ov_rev: 2, auto_accept: false, ov_item: false, ..s.clone() });
+        assert!(!kept.auto_accept && kept.ov_item);
+        assert!(!lean(Settings { ov_item: false, ..s }).ov_item);
     }
 
     #[test]

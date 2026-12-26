@@ -222,7 +222,6 @@ fn demo_player(i: usize, name: &str, champ: i64) -> crate::ov_extra::Pl {
         me: i == 2,
         pos: ["top", "jungle", "middle", "bottom", "utility"][i % 5].into(),
         info: Some(crate::page_builds::PlayerInfo {
-            name: name.into(),
             q: Some(crate::lol::Queue { queue_type: "RANKED_SOLO_5x5".into(), tier: tier.into(), division: division.into(), league_points: 12 + 7 * i as i64, wins: 48 + 3 * i as i64, losses: 52 - 2 * i as i64 }),
             games: (0..20).map(g).collect(),
             mastered: Some([(champ, 23_000 * (i as i64 + 1)), (1, 5000)].into()),
@@ -237,7 +236,7 @@ fn demo_live() -> serde_json::Value {
         "gameData": {"gameTime": 1185.0, "mapNumber": 11, "gameMode": "CLASSIC"},
         "events": {"Events": [{"EventName": "DragonKill", "EventTime": 330.0, "KillerName": "me", "DragonType": "Fire"}, {"EventName": "DragonKill", "EventTime": 612.0, "KillerName": "x", "DragonType": "Air"}, {"EventName": "DragonKill", "EventTime": 912.0, "KillerName": "a", "DragonType": "Water"}, {"EventName": "InhibKilled", "EventTime": 1077.0, "InhibKilled": "Barracks_T2_C1"}]},
         "activePlayer": {"riotId": "me#1", "level": 13, "currentGold": 1240.0, "abilities": {"Q": {"abilityLevel": 5}, "W": {"abilityLevel": 1}, "E": {"abilityLevel": 4}, "R": {"abilityLevel": 2}}},
-        "allPlayers": [p("me#1", "ORDER", "Ahri", "MIDDLE", [6, 2, 5, 158, 13], &[3118, 3020, 1052], 0.0), p("a#1", "ORDER", "Jinx", "BOTTOM", [11, 3, 4, 170, 12], &[], 0.0), p("x#1", "CHAOS", "Yasuo", "MIDDLE", [4, 5, 2, 149, 12], &[3006, 3153], 24.0), p("y#1", "CHAOS", "Thresh", "UTILITY", [6, 4, 9, 22, 10], &[], 11.0)]
+        "allPlayers": [p("me#1", "ORDER", "Ahri", "MIDDLE", [6, 2, 5, 158, 13], &[3118, 3020, 1052], 0.0), p("a#1", "ORDER", "Jinx", "BOTTOM", [11, 3, 4, 170, 12], &[], 0.0), p("x#1", "CHAOS", "Yasuo", "MIDDLE", [4, 5, 2, 149, 12], &[3006, 3153], 24.0), p("y#1", "CHAOS", "Soraka", "UTILITY", [6, 4, 9, 22, 10], &[], 11.0)]
     })
 }
 
@@ -262,7 +261,7 @@ const OVERLAYS: [(Tr, &[OvDef]); 6] = [
     (Tr("En jeu", "In game"), &[
         ov("top", Tr("Objectifs", "Objectives"), Tr("Dragon, larves, Héraut, Nashor, dragons pris et ennemis morts.", "Dragon, grubs, Herald, Baron, dragons taken and dead enemies."), "ovTimers", false),
         ov("perf", Tr("Performances", "Performance"), Tr("Tes stats en direct, comparées à ton adversaire ou à ta moyenne.", "Your live stats, compared with your opponent or your average."), "ovBench", false),
-        ov("buy", Tr("Ordre d'achat", "Build order"), Tr("L'objet suivant de ton build et l'or qu'il te manque. Coupé de base.", "The next item in your build and the gold you still need. Off by default."), "ovItem", false),
+        ov("buy", Tr("Ordre d'achat", "Build order"), Tr("Le build le plus joué, l'or qu'il te manque, puis un conseil contre tes ennemis.", "The most played build, the gold you still need, then a tip against your enemies."), "ovItem", false),
         ov("skill", Tr("Prochain sort", "Next ability"), Tr("La case à monter, selon le build de ton champion.", "The slot to level up, based on your champion's build."), "ovSkill", true),
         ov("map", Tr("Timers de la minicarte", "Minimap timers"), Tr("Le retour de chaque inhibiteur, à sa place.", "When each inhibitor respawns, right on its spot."), "ovMinimap", true),
         ov("goal", Tr("Ton objectif", "Your goal"), Tr("L'objectif choisi sur l'accueil, et où tu en es. Sans objectif, rien ne s'affiche.", "The goal you picked on the home page, and where you stand. Without a goal, nothing shows."), "ovTarget", false),
@@ -333,7 +332,7 @@ fn ov_rows(sel: &str, s: &Settings) -> Vec<crate::OvRow> {
         "buy" | "jungle" | "aram" | "goal" | "duel" => {
             let mut v = when();
             if sel == "buy" {
-                v.push(two(tr!("Objets", "Items"), "fixed", tr!("Selon la partie", "Based on the game"), tr!("Build fixe", "Fixed build"), s.ov_fixed));
+                v.push(two(tr!("Conseils", "Tips"), "fixed", tr!("Contre tes ennemis", "Against your enemies"), tr!("Aucun", "None"), s.ov_fixed));
             }
             if sel == "duel" && !matches!(s.ov_show.get("duel").map(String::as_str), Some("tab" | "key")) {
                 v.push(two(tr!("Durée", "Duration"), "long", tr!("5 premières minutes", "First 5 minutes"), tr!("Toute la partie", "Whole game"), s.ov_duel_long));
