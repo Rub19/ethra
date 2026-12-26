@@ -35,7 +35,16 @@ Rub19 a donné son accord pour publier la 0.7.2 le 25 décembre 2026. Il ne manq
 
 Le site est en ligne depuis le 26 décembre 2026, avec la base `kairo-stats` et les clés. Il reste, dans le dossier `site` :
 
-1. `wrangler secret put ADMIN_KEY` : Rub19 tape lui-même une clé d'au moins 16 caractères, sinon `/admin` reste fermé.
+1. Ouvrir la page admin : il manque le secret `ADMIN_KEY` sur le Worker `kairo`. Tant qu'il n'existe pas, `/admin` reste fermé.
+   - Vérifier d'abord s'il est déjà là : `npx wrangler secret list --name kairo`.
+   - S'il manque, donner cette commande à Rub19, qui la lance lui-même dans PowerShell. Elle crée un mot de passe au hasard, le copie et l'envoie à Cloudflare sans l'afficher :
+
+     ```powershell
+     $k = [guid]::NewGuid().ToString('N'); Set-Clipboard $k; $k | npx wrangler secret put ADMIN_KEY --name kairo
+     ```
+
+   - Rub19 colle ensuite le mot de passe dans son gestionnaire de mots de passe, puis essaie https://kairo.ethone.dev/admin.
+   - Ne jamais écrire ce mot de passe dans un fichier, un dépôt (même privé) ou une conversation. S'il est perdu, relancer la commande.
 
 Pour une mise à jour : `node tools/test.mjs`, puis `wrangler deploy` avec l'accord de Rub19. Pas de tâche programmée : le compte gratuit en a déjà 5, donc le site efface lui-même les vieux compteurs.
 
