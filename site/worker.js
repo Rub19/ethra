@@ -1,4 +1,5 @@
-import { clean, count, mesure } from "./mesure.js";
+import { count, mesure } from "./mesure.js";
+import { NAME as PUBG_NAME, PLATS, pubg } from "./pubg.js";
 
 const ROLES = ["top", "jungle", "mid", "adc", "support"];
 const REGIONS = ["euw", "eune", "na", "kr", "br", "tr", "jp", "lan", "las", "oce", "me", "vn", "sg", "tw"];
@@ -81,9 +82,9 @@ class Up extends Error {
     this.status = status;
   }
 }
-export async function relay(env, slot, url, query, header) {
+export async function relay(env, slot, url, query, header, accept) {
   if (!env[slot]) throw new Up(501);
-  const r = await fetch(url + (query ? "?" + new URLSearchParams(query) : ""), { headers: { [header]: env[slot], "user-agent": "Kairo" }, redirect: "manual", signal: AbortSignal.timeout(20000) });
+  const r = await fetch(url + (query ? "?" + new URLSearchParams(query) : ""), { headers: { [header]: env[slot], "user-agent": "Kairo", ...(accept && { accept }) }, redirect: "manual", signal: AbortSignal.timeout(20000) });
   if (!r.ok) console.log("source", slot, r.status);
   if (r.status === 401 || (r.status === 403 && slot === "APEX_KEY")) throw new Up(503);
   if (r.status === 400 && slot === "STEAM_KEY") throw new Up(403);
@@ -183,6 +184,11 @@ const API = {
   }],
   "stats-fortnite": [600, (q, env) => relay(env, "FORTNITE_KEY", "https://fortnite-api.com/v2/stats/br/v2", { name: word(q, "name", NAME), accountType: one(q, "plat", ["epic", "psn", "xbl"], "epic"), timeWindow: one(q, "span", ["lifetime", "season"], "lifetime") }, "authorization")],
   "stats-apex": [600, (q, env) => relay(env, "APEX_KEY", "https://api.apexlegendsstatus.com/bridge", { player: word(q, "name", NAME), platform: one(q, "plat", ["PC", "PS4", "X1"], "PC") }, "authorization")],
+  "stats-pubg": [1800, (q, env) => {
+    const [name, plat] = [word(q, "name", PUBG_NAME), one(q, "plat", PLATS, "steam")];
+    const head = { ...env, PUBG_KEY: env.PUBG_KEY && "Bearer " + env.PUBG_KEY.trim() };
+    return pubg((url, query) => relay(head, "PUBG_KEY", url, query, "authorization", "application/vnd.api+json"), name, plat);
+  }],
   "stats-rivals": [600, (q) => rivals(word(q, "name", NAME))],
   pros: [1800, async (q, env, url) => {
     const list = await (await env.ASSETS.fetch(new URL("/data/pros.json", url))).json();
@@ -217,8 +223,5 @@ export default {
       if (e instanceof Up) return Response.json({ erreur: "Donnée introuvable" }, { status: e.status });
       return Response.json({ erreur: bad ? "Demande invalide" : "Donnée introuvable" }, { status: bad ? 400 : 502 });
     }
-  },
-  scheduled(_, env, ctx) {
-    ctx.waitUntil(clean(env));
   },
 };

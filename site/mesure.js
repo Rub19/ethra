@@ -10,10 +10,14 @@ const refuse = (erreur, status) => Response.json({ erreur }, { status, headers: 
 const same = (req) => req.headers.get("origin") === new URL(req.url).origin;
 const ip = (req) => req.headers.get("cf-connecting-ip") || "";
 
+let swept = "";
 export function count(env, ctx, list) {
   if (!env.STATS || !list.length) return;
   const q = env.STATS.prepare("INSERT INTO compteurs (jour, type, nom, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (jour, type, nom) DO UPDATE SET n = n + 1");
   ctx.waitUntil(env.STATS.batch(list.map(([type, name]) => q.bind(day(), type, name))).catch((e) => console.log("compteurs", e.message)));
+  if (swept === day()) return;
+  swept = day();
+  ctx.waitUntil(clean(env).catch((e) => console.log("nettoyage", e.message)));
 }
 
 export function seen(body, req) {

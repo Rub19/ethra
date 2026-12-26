@@ -33,15 +33,11 @@ Rub19 a donné son accord pour publier la 0.7.2 le 25 décembre 2026. Il ne manq
 
 ## 2. Mettre le site en ligne
 
-À faire dans le dossier `site`.
+Le site est en ligne depuis le 26 décembre 2026, avec la base `kairo-stats` et les clés. Il reste, dans le dossier `site` :
 
-1. `wrangler login`
-2. `wrangler d1 create kairo-stats`, puis mettre l'identifiant reçu à la place de `A_REMPLACER` dans `wrangler.jsonc`.
-3. `wrangler d1 migrations apply kairo-stats --remote`
-4. `wrangler secret put ADMIN_KEY` : Rub19 tape lui-même une clé d'au moins 16 caractères.
-5. `node tools/test.mjs`
-6. Avec l'accord de Rub19 : `wrangler deploy`
-7. Vérifier `/admin`, `/confidentialite`, `/cookies` et `/mentions-legales` sur kairo.ethone.dev.
+1. `wrangler secret put ADMIN_KEY` : Rub19 tape lui-même une clé d'au moins 16 caractères, sinon `/admin` reste fermé.
+
+Pour une mise à jour : `node tools/test.mjs`, puis `wrangler deploy` avec l'accord de Rub19. Pas de tâche programmée : le compte gratuit en a déjà 5, donc le site efface lui-même les vieux compteurs.
 
 À compléter dans `site/public/legal.js` :
 
@@ -84,5 +80,5 @@ La liste complète, 50 idées triées avec leurs sources : `docs/IDEES.md`.
 
 - Lineups VALORANT et fiche joueur Counter-Strike 2.
 - Overlay TFT : fiche de composition choisie avant la partie, recettes d'objets.
-- PUBG (clé gratuite à créer). Étude dans `docs/JEUX.md`.
+- PUBG : la clé est un secret du Worker `kairo` et le site répond. Ne jamais l'écrire dans un dépôt, même privé. Limite de 10 demandes par minute pour tout le monde (4 par joueur, réponse gardée 30 minutes) : demander plus à PUBG.
 - Suivre la refonte de League annoncée pour 2027 : elle change le client dont Kairo dépend.
