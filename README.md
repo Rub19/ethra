@@ -10,10 +10,13 @@
   <br/><br/>
 
   <p>
-    <a href="https://github.com/Rub19/ethra/releases/latest/download/Kairo_0.3.4_x64-setup.exe">
-      <img src="https://img.shields.io/badge/Télécharger-Kairo%200.3.4-0d1117?style=for-the-badge&logo=windows&logoColor=38BDF8&labelColor=161b22" alt="Télécharger Kairo" />
+    <a href="https://kairo.ethone.dev">
+      <img src="https://img.shields.io/badge/Site-kairo.ethone.dev-0d1117?style=for-the-badge&logo=googlechrome&logoColor=38BDF8&labelColor=161b22" alt="Site de Kairo" />
     </a>
-    <a href="https://github.com/Rub19/ethra/releases">
+    <a href="https://github.com/Rub19/kairo/releases/latest/download/Kairo-Setup.exe">
+      <img src="https://img.shields.io/badge/Télécharger-Kairo-0d1117?style=for-the-badge&logo=windows&logoColor=38BDF8&labelColor=161b22" alt="Télécharger Kairo" />
+    </a>
+    <a href="https://github.com/Rub19/kairo/releases">
       <img src="https://img.shields.io/badge/GitHub-Releases-0d1117?style=for-the-badge&logo=github&logoColor=38BDF8&labelColor=161b22" alt="Releases" />
     </a>
     <img src="https://img.shields.io/badge/Tauri-Rust%20%2B%20TS-0d1117?style=for-the-badge&logo=tauri&logoColor=38BDF8&labelColor=161b22" alt="Tauri" />
@@ -43,7 +46,8 @@
 
 ## Téléchargement
 
-- **[Kairo 0.3.4 pour Windows (installeur x64)](https://github.com/Rub19/ethra/releases/latest/download/Kairo_0.3.4_x64-setup.exe)** · [Toutes les versions](https://github.com/Rub19/ethra/releases)
+- **Site officiel : [kairo.ethone.dev](https://kairo.ethone.dev)**
+- **[Kairo pour Windows (installeur x64)](https://github.com/Rub19/kairo/releases/latest/download/Kairo-Setup.exe)** · [Toutes les versions](https://github.com/Rub19/kairo/releases)
 
 > L'installeur n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Clique sur **Informations complémentaires → Exécuter quand même**.
 
